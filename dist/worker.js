@@ -92,6 +92,17 @@ var Hub = class extends DurableObject {
       PRIMARY KEY (from_id, to_id)
     )`);
     this.sql.exec("CREATE INDEX IF NOT EXISTS friend_reqs_to ON friend_reqs (to_id)");
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS settings (
+      k TEXT PRIMARY KEY,
+      v TEXT NOT NULL
+    )`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS match_reports (
+      match_id INTEGER NOT NULL,
+      tg_id INTEGER NOT NULL,
+      topic_id INTEGER,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (match_id, tg_id)
+    )`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS client_errors (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       tg_id INTEGER,
@@ -318,6 +329,28 @@ var Hub = class extends DurableObject {
     const r = this.sql.exec("SELECT avatar FROM players WHERE tg_id = ?", id).toArray()[0];
     return r && r.avatar ? String(r.avatar) : null;
   }
+  /* ---------- settings / match reports ---------- */
+  async getSetting(k) {
+    const r = this.sql.exec("SELECT v FROM settings WHERE k = ?", k).toArray()[0];
+    return r ? String(r.v) : null;
+  }
+  async setSetting(k, v) {
+    if (v === null) this.sql.exec("DELETE FROM settings WHERE k = ?", k);
+    else this.sql.exec("INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", k, v);
+  }
+  async reporter(user) {
+    const r = this.row(user.id);
+    return r ? { nick: String(r.nick), gid: String(r.gid) } : null;
+  }
+  /** One report per player per match; returns false if this player already sent one. */
+  async reportOnce(matchId, tgId) {
+    if (this.sql.exec("SELECT 1 FROM match_reports WHERE match_id = ? AND tg_id = ?", matchId, tgId).toArray().length) return false;
+    this.sql.exec("INSERT INTO match_reports (match_id, tg_id, created_at) VALUES (?, ?, ?)", matchId, tgId, Date.now());
+    return true;
+  }
+  async reportUndo(matchId, tgId) {
+    this.sql.exec("DELETE FROM match_reports WHERE match_id = ? AND tg_id = ?", matchId, tgId);
+  }
   async stats() {
     const one = /* @__PURE__ */ __name((q) => Number(this.sql.exec(q).one().n), "one");
     return {
@@ -400,6 +433,18 @@ async function botApi(token, method, body) {
   }
 }
 __name(botApi, "botApi");
+async function botApiForm(token, method, fields, file) {
+  const form = new FormData();
+  for (const [k, v] of Object.entries(fields)) form.append(k, v);
+  if (file) form.append(file.field, new Blob([file.data], { type: file.type }), file.name);
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${token}/${method}`, { method: "POST", body: form });
+    return await r.json();
+  } catch (e) {
+    return { ok: false, description: "network: " + String(e) };
+  }
+}
+__name(botApiForm, "botApiForm");
 
 // src/worker.ts
 var MAX_BODY = 3e5;
@@ -427,9 +472,9 @@ function hub(env) {
   return env.HUB.get(env.HUB.idFromName("main"));
 }
 __name(hub, "hub");
-async function readJson(req) {
+async function readJson(req, max = MAX_BODY) {
   const text = await req.text();
-  if (text.length > MAX_BODY) return null;
+  if (text.length > max) return null;
   try {
     const v = JSON.parse(text);
     return v && typeof v === "object" ? v : null;
@@ -465,6 +510,11 @@ async function handleApi(req, env, url, ctx) {
   if (route === "friends" && req.method === "GET") return json(await h.friends(user));
   if (route === "search" && req.method === "GET") return json(await h.search(user, url.searchParams.get("q") || ""));
   if (req.method !== "POST") return json({ ok: false, error: "not_found" }, 404);
+  if (route === "match/result") {
+    const b = await readJson(req, 4e6);
+    if (!b) return json({ ok: false, error: "bad_body" }, 400);
+    return json(await sendMatchResult(env, url, user, b));
+  }
   const body = await readJson(req);
   if (!body) return json({ ok: false, error: "bad_body" }, 400);
   switch (route) {
@@ -500,6 +550,56 @@ async function handleApi(req, env, url, ctx) {
   return json({ ok: false, error: "not_found" }, 404);
 }
 __name(handleApi, "handleApi");
+async function sendMatchResult(env, url, user, b) {
+  const h = hub(env), token = env.BOT_TOKEN;
+  const chat = await h.getSetting("games_chat");
+  if (!chat) return { ok: false, error: "no_group", text: "\u0411\u0435\u0441\u0435\u0434\u0430 \u043C\u043E\u0434\u0435\u0440\u0430\u0442\u043E\u0440\u043E\u0432 \u0435\u0449\u0451 \u043D\u0435 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D\u0430" };
+  const me = await h.reporter(user);
+  if (!me) return { ok: false, error: "not_registered" };
+  const id = Math.floor(Number(b.id));
+  if (!Number.isSafeInteger(id) || id <= 0) return { ok: false, error: "bad_match" };
+  const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(b.img || ""));
+  if (!m || m[2].length > 35e5) return { ok: false, error: "bad_image", text: "\u0421\u043A\u0440\u0438\u043D\u0448\u043E\u0442 \u043D\u0435 \u043F\u043E\u0434\u043E\u0448\u0451\u043B, \u0432\u044B\u0431\u0435\u0440\u0438 \u0434\u0440\u0443\u0433\u043E\u0439" };
+  if (!await h.reportOnce(id, user.id)) return { ok: false, error: "already", text: "\u0422\u044B \u0443\u0436\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u043B \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442 \u044D\u0442\u043E\u0433\u043E \u043C\u0430\u0442\u0447\u0430" };
+  const line = /* @__PURE__ */ __name((p) => {
+    const nick = esc(String(p.nick ?? "\u2014").slice(0, 24));
+    return p.me ? `${p.cap ? "\u{1F451} " : ""}<b>${nick}</b> \u2014 [<code>${user.id}</code>]` : `${p.cap ? "\u{1F451} " : ""}${nick} \u2014 [\u0434\u0435\u043C\u043E-\u0438\u0433\u0440\u043E\u043A]`;
+  }, "line");
+  const side = /* @__PURE__ */ __name((v) => Array.isArray(v) ? v.slice(0, 5) : [], "side");
+  const map = esc(String(b.map ?? "\u2014").slice(0, 20));
+  const title = `[\u0422\u0415\u0421\u0422] \u041C\u0430\u0442\u0447 #${id} \xB7 Default`;
+  const caption = `<b>${esc(title)}</b>
+\u041A\u0430\u0440\u0442\u0430: <b>${map}</b>
+
+\u{1F535} <b>CT</b> (\u043D\u0430\u0447\u0438\u043D\u0430\u043B\u0438 \u0437\u0430 \u0441\u043F\u0435\u0446\u043D\u0430\u0437)
+${side(b.ct).map(line).join("\n")}
+
+\u{1F534} <b>T</b> (\u043D\u0430\u0447\u0438\u043D\u0430\u043B\u0438 \u0437\u0430 \u0430\u0442\u0430\u043A\u0443)
+${side(b.t).map(line).join("\n")}
+
+\u{1F4F8} \u041E\u0442\u043F\u0440\u0430\u0432\u0438\u043B: <b>${esc(me.nick)}</b> \xB7 WalkerX ID <code>${esc(me.gid)}</code> \xB7 [<code>${user.id}</code>]`;
+  const topic = await botApi(token, "createForumTopic", { chat_id: chat, name: title.slice(0, 128), icon_color: 16478047 });
+  if (!topic.ok) {
+    await h.reportUndo(id, user.id);
+    console.error("createForumTopic", topic.description);
+    return { ok: false, error: "tg", text: "\u0411\u043E\u0442 \u043D\u0435 \u0441\u043C\u043E\u0433 \u0441\u043E\u0437\u0434\u0430\u0442\u044C \u0432\u0435\u0442\u043A\u0443: \u043F\u0440\u043E\u0432\u0435\u0440\u044C, \u0447\u0442\u043E \u043E\u043D \u0430\u0434\u043C\u0438\u043D \u0441 \u043F\u0440\u0430\u0432\u043E\u043C \xAB\u0423\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435 \u0442\u0435\u043C\u0430\u043C\u0438\xBB" };
+  }
+  const bin = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+  const sent = await botApiForm(token, "sendPhoto", {
+    chat_id: chat,
+    message_thread_id: String(topic.result.message_thread_id),
+    caption: caption.slice(0, 1024),
+    parse_mode: "HTML",
+    reply_markup: JSON.stringify({ inline_keyboard: [[{ text: "\u{1F4DD} \u0417\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C", callback_data: "reg:" + id }]] })
+  }, { field: "photo", name: "result." + (m[1] === "jpeg" ? "jpg" : m[1]), type: "image/" + m[1], data: bin });
+  if (!sent.ok) {
+    await h.reportUndo(id, user.id);
+    console.error("sendPhoto", sent.description);
+    return { ok: false, error: "tg", text: "\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0441\u043A\u0440\u0438\u043D \u043C\u043E\u0434\u0435\u0440\u0430\u0442\u043E\u0440\u0430\u043C" };
+  }
+  return { ok: true };
+}
+__name(sendMatchResult, "sendMatchResult");
 async function notifyFriend(env, url, tgId, text, button) {
   await botApi(env.BOT_TOKEN, "sendMessage", {
     chat_id: tgId,
@@ -567,6 +667,16 @@ async function handleWebhook(req, env, url, ctx) {
   if (req.headers.get("X-Telegram-Bot-Api-Secret-Token") !== await webhookSecret(env.BOT_TOKEN))
     return new Response("forbidden", { status: 403 });
   const upd = await readJson(req);
+  const cb = upd?.callback_query;
+  if (cb) {
+    ctx.waitUntil(botApi(env.BOT_TOKEN, "answerCallbackQuery", { callback_query_id: cb.id, text: "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u043C\u0430\u0442\u0447\u0430 \u0447\u0435\u0440\u0435\u0437 \u0431\u043E\u0442\u0430 \u043F\u043E\u044F\u0432\u0438\u0442\u0441\u044F \u0432 \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u043C \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0438", show_alert: true }));
+    return new Response("ok");
+  }
+  const gm = upd?.message;
+  if (gm && (gm.chat.type === "supergroup" || gm.chat.type === "group") && gm.from && /^\/(bind|unbind)(@\w+)?\b/.test(gm.text || "")) {
+    ctx.waitUntil(groupCommand(env, gm));
+    return new Response("ok");
+  }
   const msg = upd?.message;
   if (msg && msg.chat.type === "private" && msg.from) {
     const from = msg.from;
@@ -580,6 +690,33 @@ async function handleWebhook(req, env, url, ctx) {
   return new Response("ok");
 }
 __name(handleWebhook, "handleWebhook");
+async function groupCommand(env, m) {
+  const token = env.BOT_TOKEN, chat = m.chat.id;
+  const reply = /* @__PURE__ */ __name((text) => botApi(token, "sendMessage", { chat_id: chat, text, parse_mode: "HTML", message_thread_id: m.message_thread_id, reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true } }), "reply");
+  const who = await botApi(token, "getChatMember", { chat_id: chat, user_id: m.from.id });
+  if (!who.ok || !["creator", "administrator"].includes(who.result.status)) {
+    await reply("\u041F\u0440\u0438\u0432\u044F\u0437\u0430\u0442\u044C \u0431\u0435\u0441\u0435\u0434\u0443 \u043C\u043E\u0436\u0435\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0430\u0434\u043C\u0438\u043D.");
+    return;
+  }
+  if ((m.text || "").startsWith("/unbind")) {
+    await hub(env).setSetting("games_chat", null);
+    await reply("\u0411\u0435\u0441\u0435\u0434\u0430 \u043E\u0442\u0432\u044F\u0437\u0430\u043D\u0430: \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u044B \u043C\u0430\u0442\u0447\u0435\u0439 \u0441\u044E\u0434\u0430 \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435 \u043F\u0440\u0438\u0445\u043E\u0434\u044F\u0442.");
+    return;
+  }
+  if (!m.chat.is_forum) {
+    await reply("\u0412\u043A\u043B\u044E\u0447\u0438 \u0432 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445 \u0433\u0440\u0443\u043F\u043F\u044B \xAB\u0422\u0435\u043C\u044B\xBB (Topics) \u2014 \u0431\u043E\u0442 \u0441\u043E\u0437\u0434\u0430\u0451\u0442 \u043E\u0442\u0434\u0435\u043B\u044C\u043D\u0443\u044E \u0432\u0435\u0442\u043A\u0443 \u043D\u0430 \u043A\u0430\u0436\u0434\u044B\u0439 \u043C\u0430\u0442\u0447. \u041F\u043E\u0442\u043E\u043C \u0441\u043D\u043E\u0432\u0430 \u043D\u0430\u043F\u0438\u0448\u0438 /bind.");
+    return;
+  }
+  const me = await botApi(token, "getMe", {});
+  const rights = me.ok ? await botApi(token, "getChatMember", { chat_id: chat, user_id: me.result.id }) : null;
+  if (!rights || !rights.ok || rights.result.status !== "administrator" || !rights.result.can_manage_topics) {
+    await reply("\u0421\u0434\u0435\u043B\u0430\u0439 \u0431\u043E\u0442\u0430 \u0430\u0434\u043C\u0438\u043D\u043E\u043C \u0441 \u043F\u0440\u0430\u0432\u043E\u043C \xAB\u0423\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435 \u0442\u0435\u043C\u0430\u043C\u0438\xBB, \u043F\u043E\u0442\u043E\u043C \u0441\u043D\u043E\u0432\u0430 \u043D\u0430\u043F\u0438\u0448\u0438 /bind.");
+    return;
+  }
+  await hub(env).setSetting("games_chat", String(chat));
+  await reply(`\u2705 \u0411\u0435\u0441\u0435\u0434\u0430 <b>${esc(m.chat.title || "")}</b> \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D\u0430. \u0420\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u044B \u043C\u0430\u0442\u0447\u0435\u0439 \u0431\u0443\u0434\u0443\u0442 \u043F\u0440\u0438\u0445\u043E\u0434\u0438\u0442\u044C \u0441\u044E\u0434\u0430 \u043E\u0442\u0434\u0435\u043B\u044C\u043D\u044B\u043C\u0438 \u0432\u0435\u0442\u043A\u0430\u043C\u0438.`);
+}
+__name(groupCommand, "groupCommand");
 function page(title, body) {
   return new Response(
     `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><body style="margin:0;padding:24px;background:#0B0B0C;color:#fff;font:16px/1.5 system-ui,sans-serif"><h2 style="color:#FF5500;margin-top:0">${title}</h2>${body}</body>`,
@@ -603,7 +740,7 @@ async function handleSetup(env, url) {
   steps.push(["Webhook", await botApi(token, "setWebhook", {
     url: "https://" + url.host + "/tg/webhook",
     secret_token: await webhookSecret(token),
-    allowed_updates: ["message"],
+    allowed_updates: ["message", "callback_query"],
     max_connections: 40
   })]);
   steps.push(["\u041A\u043D\u043E\u043F\u043A\u0430 \u043C\u0435\u043D\u044E \xAB\u0418\u0433\u0440\u0430\u0442\u044C\xBB", await botApi(token, "setChatMenuButton", {

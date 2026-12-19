@@ -80,3 +80,16 @@ export async function botApi<T = unknown>(token: string, method: string, body: R
     return { ok: false, description: 'HTTP ' + r.status };
   }
 }
+
+/** Bot API call with a file (multipart). */
+export async function botApiForm<T = unknown>(token: string, method: string, fields: Record<string, string>, file?: { field: string; name: string; type: string; data: Uint8Array }): Promise<{ ok: boolean; result?: T; description?: string }> {
+  const form = new FormData();
+  for (const [k, v] of Object.entries(fields)) form.append(k, v);
+  if (file) form.append(file.field, new Blob([file.data], { type: file.type }), file.name);
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${token}/${method}`, { method: 'POST', body: form });
+    return (await r.json()) as { ok: boolean; result?: T; description?: string };
+  } catch (e) {
+    return { ok: false, description: 'network: ' + String(e) };
+  }
+}

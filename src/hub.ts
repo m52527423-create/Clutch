@@ -117,6 +117,17 @@ export class Hub extends DurableObject<Env> {
       PRIMARY KEY (from_id, to_id)
     )`);
     this.sql.exec('CREATE INDEX IF NOT EXISTS friend_reqs_to ON friend_reqs (to_id)');
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS settings (
+      k TEXT PRIMARY KEY,
+      v TEXT NOT NULL
+    )`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS match_reports (
+      match_id INTEGER NOT NULL,
+      tg_id INTEGER NOT NULL,
+      topic_id INTEGER,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (match_id, tg_id)
+    )`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS client_errors (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       tg_id INTEGER,
@@ -322,6 +333,34 @@ export class Hub extends DurableObject<Env> {
     if (!id) return null;
     const r = this.sql.exec('SELECT avatar FROM players WHERE tg_id = ?', id).toArray()[0];
     return r && r.avatar ? String(r.avatar) : null;
+  }
+
+  /* ---------- settings / match reports ---------- */
+
+  async getSetting(k: string): Promise<string | null> {
+    const r = this.sql.exec('SELECT v FROM settings WHERE k = ?', k).toArray()[0];
+    return r ? String(r.v) : null;
+  }
+
+  async setSetting(k: string, v: string | null): Promise<void> {
+    if (v === null) this.sql.exec('DELETE FROM settings WHERE k = ?', k);
+    else this.sql.exec('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', k, v);
+  }
+
+  async reporter(user: TgUser): Promise<{ nick: string; gid: string } | null> {
+    const r = this.row(user.id);
+    return r ? { nick: String(r.nick), gid: String(r.gid) } : null;
+  }
+
+  /** One report per player per match; returns false if this player already sent one. */
+  async reportOnce(matchId: number, tgId: number): Promise<boolean> {
+    if (this.sql.exec('SELECT 1 FROM match_reports WHERE match_id = ? AND tg_id = ?', matchId, tgId).toArray().length) return false;
+    this.sql.exec('INSERT INTO match_reports (match_id, tg_id, created_at) VALUES (?, ?, ?)', matchId, tgId, Date.now());
+    return true;
+  }
+
+  async reportUndo(matchId: number, tgId: number): Promise<void> {
+    this.sql.exec('DELETE FROM match_reports WHERE match_id = ? AND tg_id = ?', matchId, tgId);
   }
 
   async stats(): Promise<{ players: number; botUsers: number; errors: number }> {

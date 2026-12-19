@@ -1,6 +1,6 @@
 // Clutch Faceit Worker: mini app files, API for the mini app, Telegram bot webhook.
 import { Hub } from './hub';
-import { botApi, checkInitData, webhookSecret, type TgUser } from './telegram';
+import { botApi, botApiForm, checkInitData, webhookSecret, type TgUser } from './telegram';
 
 export { Hub };
 
@@ -39,9 +39,9 @@ function hub(env: Env) {
   return env.HUB.get(env.HUB.idFromName('main'));
 }
 
-async function readJson(req: Request): Promise<Record<string, unknown> | null> {
+async function readJson(req: Request, max = MAX_BODY): Promise<Record<string, unknown> | null> {
   const text = await req.text();
-  if (text.length > MAX_BODY) return null;
+  if (text.length > max) return null;
   try {
     const v = JSON.parse(text);
     return v && typeof v === 'object' ? (v as Record<string, unknown>) : null;
@@ -81,6 +81,11 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
   if (route === 'search' && req.method === 'GET') return json(await h.search(user, url.searchParams.get('q') || ''));
 
   if (req.method !== 'POST') return json({ ok: false, error: 'not_found' }, 404);
+  if (route === 'match/result') {
+    const b = await readJson(req, 4_000_000);
+    if (!b) return json({ ok: false, error: 'bad_body' }, 400);
+    return json(await sendMatchResult(env, url, user, b));
+  }
   const body = await readJson(req);
   if (!body) return json({ ok: false, error: 'bad_body' }, 400);
   switch (route) {
@@ -116,6 +121,57 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
   return json({ ok: false, error: 'not_found' }, 404);
 }
 
+/* ---------------- match results → game registrars' group ---------------- */
+
+interface Side { nick?: unknown; me?: unknown; cap?: unknown }
+
+async function sendMatchResult(env: Env, url: URL, user: TgUser, b: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const h = hub(env), token = env.BOT_TOKEN!;
+  const chat = await h.getSetting('games_chat');
+  if (!chat) return { ok: false, error: 'no_group', text: 'Беседа модераторов ещё не привязана' };
+  const me = await h.reporter(user);
+  if (!me) return { ok: false, error: 'not_registered' };
+  const id = Math.floor(Number(b.id));
+  if (!Number.isSafeInteger(id) || id <= 0) return { ok: false, error: 'bad_match' };
+  const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(b.img || ''));
+  if (!m || m[2].length > 3_500_000) return { ok: false, error: 'bad_image', text: 'Скриншот не подошёл, выбери другой' };
+  if (!(await h.reportOnce(id, user.id))) return { ok: false, error: 'already', text: 'Ты уже отправил результат этого матча' };
+
+  const line = (p: Side) => {
+    const nick = esc(String(p.nick ?? '—').slice(0, 24));
+    return p.me ? `${p.cap ? '👑 ' : ''}<b>${nick}</b> — [<code>${user.id}</code>]` : `${p.cap ? '👑 ' : ''}${nick} — [демо-игрок]`;
+  };
+  const side = (v: unknown) => (Array.isArray(v) ? (v as Side[]).slice(0, 5) : []);
+  const map = esc(String(b.map ?? '—').slice(0, 20));
+  const title = `[ТЕСТ] Матч #${id} · Default`;
+  const caption =
+    `<b>${esc(title)}</b>\nКарта: <b>${map}</b>\n\n` +
+    `🔵 <b>CT</b> (начинали за спецназ)\n${side(b.ct).map(line).join('\n')}\n\n` +
+    `🔴 <b>T</b> (начинали за атаку)\n${side(b.t).map(line).join('\n')}\n\n` +
+    `📸 Отправил: <b>${esc(me.nick)}</b> · WalkerX ID <code>${esc(me.gid)}</code> · [<code>${user.id}</code>]`;
+
+  const topic = await botApi<{ message_thread_id: number }>(token, 'createForumTopic', { chat_id: chat, name: title.slice(0, 128), icon_color: 16478047 });
+  if (!topic.ok) {
+    await h.reportUndo(id, user.id);
+    console.error('createForumTopic', topic.description);
+    return { ok: false, error: 'tg', text: 'Бот не смог создать ветку: проверь, что он админ с правом «Управление темами»' };
+  }
+  const bin = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+  const sent = await botApiForm(token, 'sendPhoto', {
+    chat_id: chat,
+    message_thread_id: String(topic.result!.message_thread_id),
+    caption: caption.slice(0, 1024),
+    parse_mode: 'HTML',
+    reply_markup: JSON.stringify({ inline_keyboard: [[{ text: '📝 Зарегистрировать', callback_data: 'reg:' + id }]] }),
+  }, { field: 'photo', name: 'result.' + (m[1] === 'jpeg' ? 'jpg' : m[1]), type: 'image/' + m[1], data: bin });
+  if (!sent.ok) {
+    await h.reportUndo(id, user.id);
+    console.error('sendPhoto', sent.description);
+    return { ok: false, error: 'tg', text: 'Не получилось отправить скрин модераторам' };
+  }
+  return { ok: true };
+}
+
 /* ---------------- bot ---------------- */
 
 async function notifyFriend(env: Env, url: URL, tgId: number, text: string, button: string): Promise<void> {
@@ -127,7 +183,8 @@ async function notifyFriend(env: Env, url: URL, tgId: number, text: string, butt
 
 interface TgUpdate {
   update_id: number;
-  message?: { chat: { id: number; type: string }; from?: TgUser; text?: string };
+  message?: { message_id: number; message_thread_id?: number; chat: { id: number; type: string; is_forum?: boolean; title?: string }; from?: TgUser; text?: string };
+  callback_query?: { id: string; from: TgUser; data?: string; message?: { chat: { id: number } } };
 }
 
 function appUrl(url: URL): string {
@@ -188,6 +245,16 @@ async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionCon
   if (req.headers.get('X-Telegram-Bot-Api-Secret-Token') !== (await webhookSecret(env.BOT_TOKEN)))
     return new Response('forbidden', { status: 403 });
   const upd = (await readJson(req)) as TgUpdate | null;
+  const cb = upd?.callback_query;
+  if (cb) {
+    ctx.waitUntil(botApi(env.BOT_TOKEN, 'answerCallbackQuery', { callback_query_id: cb.id, text: 'Регистрация матча через бота появится в следующем обновлении', show_alert: true }));
+    return new Response('ok');
+  }
+  const gm = upd?.message;
+  if (gm && (gm.chat.type === 'supergroup' || gm.chat.type === 'group') && gm.from && /^\/(bind|unbind)(@\w+)?\b/.test(gm.text || '')) {
+    ctx.waitUntil(groupCommand(env, gm as Required<Pick<NonNullable<TgUpdate['message']>, 'chat' | 'from' | 'message_id'>> & NonNullable<TgUpdate['message']>));
+    return new Response('ok');
+  }
   const msg = upd?.message;
   if (msg && msg.chat.type === 'private' && msg.from) {
     const from = msg.from;
@@ -199,6 +266,27 @@ async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionCon
     })());
   }
   return new Response('ok');
+}
+
+async function groupCommand(env: Env, m: NonNullable<TgUpdate['message']> & { from: TgUser }): Promise<void> {
+  const token = env.BOT_TOKEN!, chat = m.chat.id;
+  const reply = (text: string) => botApi(token, 'sendMessage', { chat_id: chat, text, parse_mode: 'HTML', message_thread_id: m.message_thread_id, reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true } });
+  const who = await botApi<{ status: string }>(token, 'getChatMember', { chat_id: chat, user_id: m.from.id });
+  if (!who.ok || !['creator', 'administrator'].includes(who.result!.status)) { await reply('Привязать беседу может только админ.'); return; }
+  if ((m.text || '').startsWith('/unbind')) {
+    await hub(env).setSetting('games_chat', null);
+    await reply('Беседа отвязана: результаты матчей сюда больше не приходят.');
+    return;
+  }
+  if (!m.chat.is_forum) { await reply('Включи в настройках группы «Темы» (Topics) — бот создаёт отдельную ветку на каждый матч. Потом снова напиши /bind.'); return; }
+  const me = await botApi<{ id: number }>(token, 'getMe', {});
+  const rights = me.ok ? await botApi<{ status: string; can_manage_topics?: boolean }>(token, 'getChatMember', { chat_id: chat, user_id: me.result!.id }) : null;
+  if (!rights || !rights.ok || rights.result!.status !== 'administrator' || !rights.result!.can_manage_topics) {
+    await reply('Сделай бота админом с правом «Управление темами», потом снова напиши /bind.');
+    return;
+  }
+  await hub(env).setSetting('games_chat', String(chat));
+  await reply(`✅ Беседа <b>${esc(m.chat.title || '')}</b> привязана. Результаты матчей будут приходить сюда отдельными ветками.`);
 }
 
 function page(title: string, body: string): Response {
@@ -228,7 +316,7 @@ async function handleSetup(env: Env, url: URL): Promise<Response> {
   steps.push(['Webhook', await botApi(token, 'setWebhook', {
     url: 'https://' + url.host + '/tg/webhook',
     secret_token: await webhookSecret(token),
-    allowed_updates: ['message'],
+    allowed_updates: ['message', 'callback_query'],
     max_connections: 40,
   })]);
   steps.push(['Кнопка меню «Играть»', await botApi(token, 'setChatMenuButton', {

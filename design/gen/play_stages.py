@@ -61,7 +61,7 @@ plCapStart_() { const s = this.state; const M = [this.plMe_()].concat(s.party.ma
   spin(caps[1], 1, 4600); this.later_(() => { this.beep(523, 784, 0.2, 0.05, 'sine'); this.setState({ caps: [caps[0], caps[1]], caPh: 2 }); }, 7600);
   this.later_(() => this.plDraftStart_(), 9000); }
 plTeams_() { this.swipe(); this.beep(440, 660, 0.3, 0.05, 'sine'); this.setState({ plv: 'teams' }); this.later_(() => { this.whoosh(); this.setState({ plv: 'load' }); }, 3800); this.later_(() => this.plMatch_(), 6600); }
-plMatch_() { const s = this.state, M = s.M; const host = s.caps[0]; const sid = String(10000000 + Math.floor(Math.random() * 89999999)); this.swipe(); this.setState({ plv: 'match', myLob: -1, mLive: true, mHost: host, mSid: sid, mT: 300, chat: [] });
+plMatch_() { const s = this.state, M = s.M; const host = s.caps[0]; const sid = String(10000000 + Math.floor(Math.random() * 89999999)); this.swipe(); this.setState({ plv: 'match', myLob: -1, mLive: true, mHost: host, mSid: sid, mT: 300, chat: [], rs: false, rsImg: '', rsBusy: false, mRes: '', mResImg: '', cn: false, cnV: 0, cnMy: -1, mCan: false });
   this.plIv_('mt', () => { const t = this.state; if (!t.mLive) { this.plStop_('mt'); return; } this.setState({ mT: Math.max(0, t.mT - 1) }); }, 1000);
   this.later_(() => { const t = this.state; if (!t.mLive) return; this.tick(); this.setState({ chat: t.chat.concat([[M[host][0], 'Создал лобби, ID ' + sid + ', заходите', 0]]).slice(-6) }); }, 3500);
   this.later_(() => { const t = this.state; if (!t.mLive) return; const k = t.tB[2] !== undefined ? t.tB[2] : 1; this.setState({ chat: t.chat.concat([[M[k][0], '+, захожу', 0]]).slice(-6) }); }, 6500); }

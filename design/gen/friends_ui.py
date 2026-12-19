@@ -192,3 +192,4 @@ plVals4(s) {
 """
 RENDER_ADD = RENDER_ADD + " ...this.plVals4(s),"
 exec(open('/home/claude/gen/subs_ui.py').read())
+exec(open('/home/claude/gen/match_actions.py').read())

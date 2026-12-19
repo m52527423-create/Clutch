@@ -211,6 +211,14 @@
       }
       click() { haptic('light'); return super.click(); }
 
+      resSend_(p) {
+        if (!online) return super.resSend_(p);
+        return api('match/result', p).then(function (r) {
+          if (!r.ok && !r.text) r.text = { network: 'Нет связи с сервером', not_registered: 'Сначала пройди регистрацию' }[r.error] || 'Не отправилось, попробуй ещё раз';
+          return r;
+        });
+      }
+
       /* ---------- friends ---------- */
       takePlayers_(list) {
         var self = this;
