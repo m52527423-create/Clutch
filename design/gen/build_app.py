@@ -160,6 +160,12 @@ s=s.replace(_st,".fxpause .floatcase, .fxpause .podf, .fxpause .pods, .fxpause .
 _tf="toForm = () => { if (!this.state.accepted) return; this.click();"
 assert s.count(_tf)==1
 s=s.replace(_tf,"toForm = () => { if (!this.state.accepted) return; if (!this.state.sbOk) { this.click(); this.sbOpen('form'); return; } this.click();",1)
+_dk="top: 178px; bottom: 104px; perspective: 1200px;"
+assert s.count(_dk)==1
+s=s.replace(_dk,"top: 178px; bottom: {{deckB}}; transition: bottom .35s ease; perspective: 1200px;",1)
+_dv="toForm: this.toForm,"
+assert s.count(_dv)==1
+s=s.replace(_dv,"toForm: this.toForm, deckB: last ? '156px' : '104px',",1)
 _toast='role="status" style="position: absolute; left: 40px; right: 40px; top: 690px;'
 assert s.count(_toast)==1
 s=s.replace(_toast,'role="status" style="position: absolute; left: 40px; right: 40px; bottom: 108px;',1)  # toast stays above the nav on short phones

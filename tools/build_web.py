@@ -79,6 +79,7 @@ def build_screen(urls):
         sys.exit('missing images: %s' % sorted(set(missing)))
     # The canvas frame is 390x844. On a phone the height follows the screen: --H.
     s = s.replace('height: 844px', 'height: var(--H, 844px)')
+    s = s.replace('margin-bottom: -844px', 'margin-bottom: calc(-1 * var(--H, 844px))')
     s = s.replace('const W = 390, H = 844,', 'const W = 390, H = (window.__H || 844),')
     s = s.replace('<script src="./support.js"></script>', '')
     return s

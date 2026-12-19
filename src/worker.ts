@@ -113,23 +113,22 @@ const E = {
 const em = (k: keyof typeof E) => `<tg-emoji emoji-id="${E[k][0]}">${E[k][1]}</tg-emoji>`;
 
 export function welcomeText(name: string, profile: { nick: string } | null): { text: string; button: string } {
-  const head = `<blockquote>${em('logo')} <b>CLUTCH FACEIT</b>\n<i>Честная игра — единственный путь к вершине</i></blockquote>\n\n`;
+  const head = `<blockquote><b>CLUTCH FACEIT</b>\n<i>Честная игра — единственный путь к вершине</i></blockquote>\n\n`;
   if (!profile) {
     return {
       text: head +
         `${em('wave')} Приветствую тебя, <b>${esc(name)}</b>!\n\n` +
-        `${em('shield')} Для начала тебе нужно пройти регистрацию: прочитать правила и привязать свой WalkerX ID.\n\n` +
+        `Для начала тебе нужно пройти регистрацию: прочитать правила и привязать свой WalkerX ID.\n\n` +
         `Жми кнопку ниже ${em('down')}`,
-      button: '🚀 Пройти регистрацию',
+      button: 'Пройти регистрацию',
     };
   }
   return {
     text: head +
       `${em('wave')} С возвращением, <b>${esc(profile.nick)}</b>!\n\n` +
-      `${em('target')} Калибровка: <b>0/10</b> — сыграй 10 матчей, чтобы получить уровень и ELO.\n` +
-      `${em('trophy')} Лобби уже собираются.\n\n` +
-      `${em('game')} Жми ниже, чтобы найти матч ${em('down')}`,
-    button: '🎮 Играть',
+      `${em('target')} Калибровка <b>0/10</b> — сыграй 10 матчей, чтобы получить уровень и ELO.\n\n` +
+      `Жми «Играть», чтобы найти матч ${em('down')}`,
+    button: 'Играть',
   };
 }
 

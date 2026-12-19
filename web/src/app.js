@@ -24,7 +24,11 @@
     } catch (e) {}
   }
   document.getElementById('errClose').onclick = function () { errBox.hidden = true; };
-  window.addEventListener('error', function (e) { if (e.error || e.message) showError(e.error || e.message); });
+  window.addEventListener('error', function (e) {
+    // "Script error." with no details comes from Telegram's own script (other origin): not ours, not shown.
+    if (!e.error && /^Script error\.?$/.test(e.message || '')) return;
+    if (e.error || e.message) showError(e.error || e.message);
+  });
   window.addEventListener('unhandledrejection', function (e) { showError(e.reason || 'promise rejected'); });
 
   /* ---------- Telegram ---------- */

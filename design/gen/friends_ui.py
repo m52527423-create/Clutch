@@ -95,7 +95,7 @@ plFrClr = () => { this.click(); this.setState({ frQ: '' }); };
 plPfOpen(r) { this.click(); this.swipe(); this.setState({ pf: r }); }
 plPfClose = () => { this.click(); this.swipe(); this.setState({ pf: '' }); };
 plFrAdd(r) { const s = this.state; if (s.frL.includes(r)) return; if (s.frL.length >= 12) { this.click(); this.showToast('Список друзей полон'); return; } this.click(); this.beep(660, 990, 0.15, 0.05, 'triangle'); this.setState({ frL: s.frL.concat([r]) }); this.showToast(this.frP_(r).nick + ' теперь в друзьях'); }
-plFrDel(r) { const s = this.state, P = this.frP_(r); this.click(); if (P.k === 'f' && (s.party.includes(P.i) || s.invd.includes(P.i))) { this.showToast('Сначала убери ' + P.nick + ' из пати'); return; } this.setState({ frL: s.frL.filter(x => x !== r) }); this.showToast(P.nick + ' удалён из друзей'); }
+plFrDel(r) { const s = this.state, P = this.frP_(r); this.click(); const inP = P.k === 'f' && (s.party.includes(P.i) || s.invd.includes(P.i)); const ch = { frL: s.frL.filter(x => x !== r) }; if (inP) { ch.party = s.party.filter(x => x !== P.i); ch.invd = s.invd.filter(x => x !== P.i); } this.setState(ch); this.showToast(P.nick + (inP ? ' удалён из друзей и пати' : ' удалён из друзей')); }
 plFrInv(r) { const P = this.frP_(r); if (P.k !== 'f' || !this.state.frL.includes(r)) return; this.plInvite(P.i); }
 plPfCopy = () => { const id = this.frP_(this.state.pf || 'f0').id; try { if (navigator.clipboard) navigator.clipboard.writeText(id).catch(() => {}); } catch (e) {} this.click(); this.showToast('ID ' + id + ' скопирован'); };
 """
