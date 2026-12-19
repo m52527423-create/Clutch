@@ -17,6 +17,20 @@ type Res<T = Record<string, unknown>> = ({ ok: true } & T) | { ok: false; error:
 
 const MAX_AVATAR = 220_000; // data URL of a 256x256 jpeg is ~20-60 KB
 const MAX_PROGRESS = 4_000;
+const ONLINE_MS = 3 * 60_000; // seen within 3 minutes = online
+const MAX_FRIENDS = 100;
+
+export interface PublicPlayer {
+  key: string;
+  nick: string;
+  gid: string;
+  device: 'mobile' | 'pc';
+  av: boolean;
+  fEq: number;
+  bEq: number;
+  online: boolean;
+  seen: number;
+}
 
 function nickKey(n: string): string {
   return n.normalize('NFKC').toLowerCase();
@@ -90,6 +104,19 @@ export class Hub extends DurableObject<Env> {
       started_at INTEGER NOT NULL,
       last_at INTEGER NOT NULL
     )`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS friends (
+      a INTEGER NOT NULL,
+      b INTEGER NOT NULL,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (a, b)
+    )`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS friend_reqs (
+      from_id INTEGER NOT NULL,
+      to_id INTEGER NOT NULL,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (from_id, to_id)
+    )`);
+    this.sql.exec('CREATE INDEX IF NOT EXISTS friend_reqs_to ON friend_reqs (to_id)');
     this.sql.exec(`CREATE TABLE IF NOT EXISTS client_errors (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       tg_id INTEGER,
@@ -178,6 +205,123 @@ export class Hub extends DurableObject<Env> {
     this.sql.exec('INSERT INTO client_errors (tg_id, msg, build, ua, at) VALUES (?, ?, ?, ?, ?)',
       tgId, msg.slice(0, 600), build.slice(0, 40), ua.slice(0, 200), Date.now());
     this.sql.exec('DELETE FROM client_errors WHERE id <= (SELECT MAX(id) - 300 FROM client_errors)');
+  }
+
+  /* ---------- friends ---------- */
+
+  private pub(r: Record<string, SqlStorageValue>): PublicPlayer {
+    let prog: Record<string, unknown> = {};
+    try { prog = r.progress ? JSON.parse(String(r.progress)) : {}; } catch { prog = {}; }
+    const seen = Number(r.seen_at);
+    return {
+      key: 'u' + r.tg_id,
+      nick: String(r.nick),
+      gid: String(r.gid),
+      device: r.device === 'pc' ? 'pc' : 'mobile',
+      av: !!r.avatar,
+      fEq: typeof prog.fEq === 'number' ? prog.fEq : -1,
+      bEq: typeof prog.bEq === 'number' ? prog.bEq : -1,
+      online: Date.now() - seen < ONLINE_MS,
+      seen,
+    };
+  }
+
+  private players(ids: number[]): PublicPlayer[] {
+    if (!ids.length) return [];
+    const rows = this.sql.exec(`SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at FROM players WHERE tg_id IN (${ids.map(() => '?').join(',')})`, ...ids).toArray();
+    return rows.map((r) => this.pub(r));
+  }
+
+  async ping(user: TgUser): Promise<void> {
+    this.sql.exec('UPDATE players SET seen_at = ? WHERE tg_id = ?', Date.now(), user.id);
+  }
+
+  async friends(user: TgUser): Promise<Res<{ friends: PublicPlayer[]; incoming: PublicPlayer[]; outgoing: PublicPlayer[] }>> {
+    if (!this.row(user.id)) return { ok: false, error: 'not_registered' };
+    this.sql.exec('UPDATE players SET seen_at = ? WHERE tg_id = ?', Date.now(), user.id);
+    const col = (q: string) => this.sql.exec(q, user.id).toArray().map((r) => Number(r.id));
+    return {
+      ok: true,
+      friends: this.players(col('SELECT b AS id FROM friends WHERE a = ?')),
+      incoming: this.players(col('SELECT from_id AS id FROM friend_reqs WHERE to_id = ? ORDER BY created_at DESC')),
+      outgoing: this.players(col('SELECT to_id AS id FROM friend_reqs WHERE from_id = ?')),
+    };
+  }
+
+  async search(user: TgUser, raw: string): Promise<Res<{ players: PublicPlayer[] }>> {
+    const q = String(raw || '').normalize('NFKC').trim().replace(/^#/, '').toLowerCase().slice(0, 24);
+    if (q.length < 2) return { ok: true, players: [] };
+    const like = q.replace(/[\\%_]/g, (c) => '\\' + c);
+    const rows = this.sql.exec(
+      `SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at FROM players
+       WHERE tg_id != ? AND (gid_key = ? OR gid_key LIKE ? ESCAPE '\\' OR nick_key LIKE ? ESCAPE '\\')
+       ORDER BY (gid_key = ?) DESC, (nick_key = ?) DESC, (nick_key LIKE ? ESCAPE '\\') DESC, seen_at DESC LIMIT 8`,
+      user.id, q, like + '%', '%' + like + '%', q, q, like + '%').toArray();
+    return { ok: true, players: rows.map((r) => this.pub(r)) };
+  }
+
+  private targetOf(key: unknown): number | null {
+    const id = Number(String(key || '').replace(/^u/, ''));
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  }
+
+  /** Sends a request, or makes friends at once if the other side already asked. */
+  async friendAdd(user: TgUser, key: unknown): Promise<Res<{ state: 'sent' | 'friends'; notify?: { tgId: number; nick: string } }>> {
+    const me = this.row(user.id), to = this.targetOf(key);
+    if (!me) return { ok: false, error: 'not_registered' };
+    if (!to || to === user.id || !this.row(to)) return { ok: false, error: 'no_player' };
+    if (this.sql.exec('SELECT 1 FROM friends WHERE a = ? AND b = ?', user.id, to).toArray().length) return { ok: true, state: 'friends' };
+    if (this.sql.exec('SELECT 1 FROM friend_reqs WHERE from_id = ? AND to_id = ?', to, user.id).toArray().length) {
+      this.makeFriends(user.id, to);
+      return { ok: true, state: 'friends' };
+    }
+    if (Number(this.sql.exec('SELECT COUNT(*) AS n FROM friends WHERE a = ?', user.id).one().n) >= MAX_FRIENDS) return { ok: false, error: 'friends_full' };
+    const fresh = !this.sql.exec('SELECT 1 FROM friend_reqs WHERE from_id = ? AND to_id = ?', user.id, to).toArray().length;
+    this.sql.exec('INSERT OR IGNORE INTO friend_reqs (from_id, to_id, created_at) VALUES (?, ?, ?)', user.id, to, Date.now());
+    return { ok: true, state: 'sent', notify: fresh ? { tgId: to, nick: String(me.nick) } : undefined };
+  }
+
+  private makeFriends(a: number, b: number): void {
+    const now = Date.now();
+    this.sql.exec('DELETE FROM friend_reqs WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)', a, b, b, a);
+    this.sql.exec('INSERT OR IGNORE INTO friends (a, b, created_at) VALUES (?, ?, ?)', a, b, now);
+    this.sql.exec('INSERT OR IGNORE INTO friends (a, b, created_at) VALUES (?, ?, ?)', b, a, now);
+  }
+
+  async friendAccept(user: TgUser, key: unknown): Promise<Res<{ notify?: { tgId: number; nick: string } }>> {
+    const from = this.targetOf(key), me = this.row(user.id);
+    if (!from || !me) return { ok: false, error: 'no_player' };
+    if (!this.sql.exec('SELECT 1 FROM friend_reqs WHERE from_id = ? AND to_id = ?', from, user.id).toArray().length) return { ok: false, error: 'no_request' };
+    this.makeFriends(user.id, from);
+    return { ok: true, notify: { tgId: from, nick: String(me.nick) } };
+  }
+
+  async friendDecline(user: TgUser, key: unknown): Promise<Res> {
+    const from = this.targetOf(key);
+    if (!from) return { ok: false, error: 'no_player' };
+    this.sql.exec('DELETE FROM friend_reqs WHERE from_id = ? AND to_id = ?', from, user.id);
+    return { ok: true };
+  }
+
+  async friendCancel(user: TgUser, key: unknown): Promise<Res> {
+    const to = this.targetOf(key);
+    if (!to) return { ok: false, error: 'no_player' };
+    this.sql.exec('DELETE FROM friend_reqs WHERE from_id = ? AND to_id = ?', user.id, to);
+    return { ok: true };
+  }
+
+  async friendRemove(user: TgUser, key: unknown): Promise<Res> {
+    const o = this.targetOf(key);
+    if (!o) return { ok: false, error: 'no_player' };
+    this.sql.exec('DELETE FROM friends WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)', user.id, o, o, user.id);
+    return { ok: true };
+  }
+
+  async avatarOf(key: string): Promise<string | null> {
+    const id = this.targetOf(key);
+    if (!id) return null;
+    const r = this.sql.exec('SELECT avatar FROM players WHERE tg_id = ?', id).toArray()[0];
+    return r && r.avatar ? String(r.avatar) : null;
   }
 
   async stats(): Promise<{ players: number; botUsers: number; errors: number }> {

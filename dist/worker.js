@@ -5,6 +5,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 import { DurableObject } from "cloudflare:workers";
 var MAX_AVATAR = 22e4;
 var MAX_PROGRESS = 4e3;
+var ONLINE_MS = 3 * 6e4;
+var MAX_FRIENDS = 100;
 function nickKey(n) {
   return n.normalize("NFKC").toLowerCase();
 }
@@ -77,6 +79,19 @@ var Hub = class extends DurableObject {
       started_at INTEGER NOT NULL,
       last_at INTEGER NOT NULL
     )`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS friends (
+      a INTEGER NOT NULL,
+      b INTEGER NOT NULL,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (a, b)
+    )`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS friend_reqs (
+      from_id INTEGER NOT NULL,
+      to_id INTEGER NOT NULL,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (from_id, to_id)
+    )`);
+    this.sql.exec("CREATE INDEX IF NOT EXISTS friend_reqs_to ON friend_reqs (to_id)");
     this.sql.exec(`CREATE TABLE IF NOT EXISTS client_errors (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       tg_id INTEGER,
@@ -188,6 +203,120 @@ var Hub = class extends DurableObject {
       Date.now()
     );
     this.sql.exec("DELETE FROM client_errors WHERE id <= (SELECT MAX(id) - 300 FROM client_errors)");
+  }
+  /* ---------- friends ---------- */
+  pub(r) {
+    let prog = {};
+    try {
+      prog = r.progress ? JSON.parse(String(r.progress)) : {};
+    } catch {
+      prog = {};
+    }
+    const seen = Number(r.seen_at);
+    return {
+      key: "u" + r.tg_id,
+      nick: String(r.nick),
+      gid: String(r.gid),
+      device: r.device === "pc" ? "pc" : "mobile",
+      av: !!r.avatar,
+      fEq: typeof prog.fEq === "number" ? prog.fEq : -1,
+      bEq: typeof prog.bEq === "number" ? prog.bEq : -1,
+      online: Date.now() - seen < ONLINE_MS,
+      seen
+    };
+  }
+  players(ids) {
+    if (!ids.length) return [];
+    const rows = this.sql.exec(`SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at FROM players WHERE tg_id IN (${ids.map(() => "?").join(",")})`, ...ids).toArray();
+    return rows.map((r) => this.pub(r));
+  }
+  async ping(user) {
+    this.sql.exec("UPDATE players SET seen_at = ? WHERE tg_id = ?", Date.now(), user.id);
+  }
+  async friends(user) {
+    if (!this.row(user.id)) return { ok: false, error: "not_registered" };
+    this.sql.exec("UPDATE players SET seen_at = ? WHERE tg_id = ?", Date.now(), user.id);
+    const col = /* @__PURE__ */ __name((q) => this.sql.exec(q, user.id).toArray().map((r) => Number(r.id)), "col");
+    return {
+      ok: true,
+      friends: this.players(col("SELECT b AS id FROM friends WHERE a = ?")),
+      incoming: this.players(col("SELECT from_id AS id FROM friend_reqs WHERE to_id = ? ORDER BY created_at DESC")),
+      outgoing: this.players(col("SELECT to_id AS id FROM friend_reqs WHERE from_id = ?"))
+    };
+  }
+  async search(user, raw) {
+    const q = String(raw || "").normalize("NFKC").trim().replace(/^#/, "").toLowerCase().slice(0, 24);
+    if (q.length < 2) return { ok: true, players: [] };
+    const like = q.replace(/[\\%_]/g, (c) => "\\" + c);
+    const rows = this.sql.exec(
+      `SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at FROM players
+       WHERE tg_id != ? AND (gid_key = ? OR gid_key LIKE ? ESCAPE '\\' OR nick_key LIKE ? ESCAPE '\\')
+       ORDER BY (gid_key = ?) DESC, (nick_key = ?) DESC, (nick_key LIKE ? ESCAPE '\\') DESC, seen_at DESC LIMIT 8`,
+      user.id,
+      q,
+      like + "%",
+      "%" + like + "%",
+      q,
+      q,
+      like + "%"
+    ).toArray();
+    return { ok: true, players: rows.map((r) => this.pub(r)) };
+  }
+  targetOf(key) {
+    const id = Number(String(key || "").replace(/^u/, ""));
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  }
+  /** Sends a request, or makes friends at once if the other side already asked. */
+  async friendAdd(user, key) {
+    const me = this.row(user.id), to = this.targetOf(key);
+    if (!me) return { ok: false, error: "not_registered" };
+    if (!to || to === user.id || !this.row(to)) return { ok: false, error: "no_player" };
+    if (this.sql.exec("SELECT 1 FROM friends WHERE a = ? AND b = ?", user.id, to).toArray().length) return { ok: true, state: "friends" };
+    if (this.sql.exec("SELECT 1 FROM friend_reqs WHERE from_id = ? AND to_id = ?", to, user.id).toArray().length) {
+      this.makeFriends(user.id, to);
+      return { ok: true, state: "friends" };
+    }
+    if (Number(this.sql.exec("SELECT COUNT(*) AS n FROM friends WHERE a = ?", user.id).one().n) >= MAX_FRIENDS) return { ok: false, error: "friends_full" };
+    const fresh = !this.sql.exec("SELECT 1 FROM friend_reqs WHERE from_id = ? AND to_id = ?", user.id, to).toArray().length;
+    this.sql.exec("INSERT OR IGNORE INTO friend_reqs (from_id, to_id, created_at) VALUES (?, ?, ?)", user.id, to, Date.now());
+    return { ok: true, state: "sent", notify: fresh ? { tgId: to, nick: String(me.nick) } : void 0 };
+  }
+  makeFriends(a, b) {
+    const now = Date.now();
+    this.sql.exec("DELETE FROM friend_reqs WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)", a, b, b, a);
+    this.sql.exec("INSERT OR IGNORE INTO friends (a, b, created_at) VALUES (?, ?, ?)", a, b, now);
+    this.sql.exec("INSERT OR IGNORE INTO friends (a, b, created_at) VALUES (?, ?, ?)", b, a, now);
+  }
+  async friendAccept(user, key) {
+    const from = this.targetOf(key), me = this.row(user.id);
+    if (!from || !me) return { ok: false, error: "no_player" };
+    if (!this.sql.exec("SELECT 1 FROM friend_reqs WHERE from_id = ? AND to_id = ?", from, user.id).toArray().length) return { ok: false, error: "no_request" };
+    this.makeFriends(user.id, from);
+    return { ok: true, notify: { tgId: from, nick: String(me.nick) } };
+  }
+  async friendDecline(user, key) {
+    const from = this.targetOf(key);
+    if (!from) return { ok: false, error: "no_player" };
+    this.sql.exec("DELETE FROM friend_reqs WHERE from_id = ? AND to_id = ?", from, user.id);
+    return { ok: true };
+  }
+  async friendCancel(user, key) {
+    const to = this.targetOf(key);
+    if (!to) return { ok: false, error: "no_player" };
+    this.sql.exec("DELETE FROM friend_reqs WHERE from_id = ? AND to_id = ?", user.id, to);
+    return { ok: true };
+  }
+  async friendRemove(user, key) {
+    const o = this.targetOf(key);
+    if (!o) return { ok: false, error: "no_player" };
+    this.sql.exec("DELETE FROM friends WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)", user.id, o, o, user.id);
+    return { ok: true };
+  }
+  async avatarOf(key) {
+    const id = this.targetOf(key);
+    if (!id) return null;
+    const r = this.sql.exec("SELECT avatar FROM players WHERE tg_id = ?", id).toArray()[0];
+    return r && r.avatar ? String(r.avatar) : null;
   }
   async stats() {
     const one = /* @__PURE__ */ __name((q) => Number(this.sql.exec(q).one().n), "one");
@@ -309,9 +438,16 @@ async function readJson(req) {
   }
 }
 __name(readJson, "readJson");
-async function handleApi(req, env, url) {
+async function handleApi(req, env, url, ctx) {
   const route = url.pathname.slice("/api/".length);
   if (route === "health") return json({ ok: true, token: !!env.BOT_TOKEN });
+  if (route.startsWith("av/") && req.method === "GET") {
+    const data = await hub(env).avatarOf(route.slice(3));
+    const m = data && /^data:(image\/[a-z]+);base64,(.+)$/.exec(data);
+    if (!m) return new Response("no avatar", { status: 404 });
+    const bin = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+    return new Response(bin, { headers: { "Content-Type": m[1], "Cache-Control": "public, max-age=300" } });
+  }
   if (!env.BOT_TOKEN) return json({ ok: false, error: "no_token" }, 503);
   const user = await checkInitData(req.headers.get("X-Init-Data") || "", env.BOT_TOKEN);
   if (route === "log" && req.method === "POST") {
@@ -326,6 +462,8 @@ async function handleApi(req, env, url) {
     return json({ ...me, subs });
   }
   if (route === "subs" && req.method === "GET") return json({ ok: true, subs: await subsOf(env, user.id) });
+  if (route === "friends" && req.method === "GET") return json(await h.friends(user));
+  if (route === "search" && req.method === "GET") return json(await h.search(user, url.searchParams.get("q") || ""));
   if (req.method !== "POST") return json({ ok: false, error: "not_found" }, 404);
   const body = await readJson(req);
   if (!body) return json({ ok: false, error: "bad_body" }, 400);
@@ -337,12 +475,40 @@ async function handleApi(req, env, url) {
     }
     case "avatar":
       return json(await h.setAvatar(user, body.av));
+    case "ping":
+      await h.ping(user);
+      return json({ ok: true });
+    case "friends/add": {
+      const r = await h.friendAdd(user, body.key);
+      if (r.ok && r.notify) ctx.waitUntil(notifyFriend(env, url, r.notify.tgId, `\u{1F44B} <b>${esc(r.notify.nick)}</b> \u0445\u043E\u0447\u0435\u0442 \u0434\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0442\u0435\u0431\u044F \u0432 \u0434\u0440\u0443\u0437\u044C\u044F`, "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0437\u0430\u044F\u0432\u043A\u0438"));
+      return json(r);
+    }
+    case "friends/accept": {
+      const r = await h.friendAccept(user, body.key);
+      if (r.ok && r.notify) ctx.waitUntil(notifyFriend(env, url, r.notify.tgId, `\u{1F91D} <b>${esc(r.notify.nick)}</b> \u043F\u0440\u0438\u043D\u044F\u043B \u0442\u0432\u043E\u044E \u0437\u0430\u044F\u0432\u043A\u0443 \u0432 \u0434\u0440\u0443\u0437\u044C\u044F`, "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch"));
+      return json(r);
+    }
+    case "friends/decline":
+      return json(await h.friendDecline(user, body.key));
+    case "friends/cancel":
+      return json(await h.friendCancel(user, body.key));
+    case "friends/remove":
+      return json(await h.friendRemove(user, body.key));
     case "progress":
       return json(await h.setProgress(user, body.progress));
   }
   return json({ ok: false, error: "not_found" }, 404);
 }
 __name(handleApi, "handleApi");
+async function notifyFriend(env, url, tgId, text, button) {
+  await botApi(env.BOT_TOKEN, "sendMessage", {
+    chat_id: tgId,
+    text,
+    parse_mode: "HTML",
+    reply_markup: { inline_keyboard: [[{ text: button, web_app: { url: appUrl(url) } }]] }
+  });
+}
+__name(notifyFriend, "notifyFriend");
 function appUrl(url) {
   return "https://" + url.host + "/";
 }
@@ -456,7 +622,7 @@ var worker_default = {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     try {
-      if (url.pathname.startsWith("/api/")) return await handleApi(req, env, url);
+      if (url.pathname.startsWith("/api/")) return await handleApi(req, env, url, ctx);
       if (url.pathname === "/tg/webhook") return await handleWebhook(req, env, url, ctx);
       if (url.pathname === "/tg/setup") return await handleSetup(env, url);
     } catch (e) {

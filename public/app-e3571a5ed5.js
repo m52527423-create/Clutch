@@ -161,6 +161,9 @@
       constructor(props) {
         super(props);
         if (online && BOOT.progress) this.state = Object.assign({}, this.state, fitProgress(BOOT.progress, this.state));
+        // Real accounts: friends come from the server, not from the demo list.
+        this.RU = {};
+        if (online) this.state = Object.assign({}, this.state, { frL: [], rin: [], rout: [], rq: [] });
         this.savedProg_ = JSON.stringify(pick(this.state));
         var origToProfile = this.toProfile;
         var self = this;
@@ -207,6 +210,79 @@
         fetch('/api/progress', { method: 'POST', keepalive: !!keep, headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData }, body: body }).catch(function () {});
       }
       click() { haptic('light'); return super.click(); }
+
+      /* ---------- friends ---------- */
+      takePlayers_(list) {
+        var self = this;
+        (list || []).forEach(function (p) { self.RU[p.key] = p; });
+        return (list || []).map(function (p) { return p.key; });
+      }
+      loadFriends_() {
+        if (!online || !BOOT.profile || this.frLoading_) return;
+        var self = this;
+        this.frLoading_ = true;
+        api('friends').then(function (r) {
+          self.frLoading_ = false;
+          if (!r.ok) return;
+          var before = self.state.rin.length;
+          var ch = { frL: self.takePlayers_(r.friends), rin: self.takePlayers_(r.incoming), rout: self.takePlayers_(r.outgoing) };
+          self.setState(ch);
+          if (ch.rin.length > before && self.mountedOnce_) { haptic('ok'); self.beep(660, 990, 0.15, 0.05, 'triangle'); }
+          self.mountedOnce_ = true;
+        });
+      }
+      frSearch_(q, s) {
+        if (!online) return super.frSearch_(q, s);
+        var self = this;
+        return (s.rq || []).filter(function (r) { return s.frL.indexOf(r) < 0; }).map(function (r) { return self.frP_(r); });
+      }
+      frAct_(path, r, okText, apply) {
+        var self = this;
+        this.click();
+        return api('friends/' + path, { key: r }).then(function (res) {
+          if (!res.ok) {
+            haptic('error');
+            self.showToast({ friends_full: 'Список друзей полон', no_player: 'Игрок не найден', no_request: 'Заявка уже неактуальна' }[res.error] || 'Не получилось, попробуй ещё раз');
+            self.loadFriends_();
+            return;
+          }
+          apply(res);
+          if (okText) self.showToast(typeof okText === 'function' ? okText(res) : okText);
+        });
+      }
+      plFrAdd(r) {
+        if (!online || String(r)[0] !== 'u') return super.plFrAdd(r);
+        var s = this.state, self = this, nick = this.frP_(r).nick;
+        if (s.frL.indexOf(r) >= 0 || s.rout.indexOf(r) >= 0) return;
+        this.frAct_('add', r, function (res) { return res.state === 'friends' ? nick + ' теперь в друзьях' : 'Заявка отправлена ' + nick; }, function (res) {
+          var t = self.state;
+          if (res.state === 'friends') self.setState({ frL: t.frL.concat([r]), rin: t.rin.filter(function (x) { return x !== r; }) });
+          else { self.setState({ rout: t.rout.concat([r]) }); self.beep(660, 990, 0.15, 0.05, 'triangle'); haptic('ok'); }
+        });
+      }
+      plFrAcc(r) {
+        if (!online || String(r)[0] !== 'u') return super.plFrAcc(r);
+        var self = this, nick = this.frP_(r).nick;
+        this.frAct_('accept', r, nick + ' теперь в друзьях', function () {
+          var t = self.state; haptic('ok'); self.beep(660, 990, 0.15, 0.05, 'triangle');
+          self.setState({ rin: t.rin.filter(function (x) { return x !== r; }), frL: t.frL.indexOf(r) >= 0 ? t.frL : t.frL.concat([r]) });
+        });
+      }
+      plFrDec(r) {
+        if (!online || String(r)[0] !== 'u') return super.plFrDec(r);
+        var self = this;
+        this.frAct_('decline', r, 'Заявка отклонена', function () { self.setState({ rin: self.state.rin.filter(function (x) { return x !== r; }) }); });
+      }
+      plFrCancel(r) {
+        if (!online || String(r)[0] !== 'u') return super.plFrCancel(r);
+        var self = this;
+        this.frAct_('cancel', r, 'Заявка отменена', function () { self.setState({ rout: self.state.rout.filter(function (x) { return x !== r; }) }); });
+      }
+      plFrDel(r) {
+        if (!online || String(r)[0] !== 'u') return super.plFrDel(r);
+        var self = this, nick = this.frP_(r).nick;
+        this.frAct_('remove', r, nick + ' удалён из друзей', function () { self.setState({ frL: self.state.frL.filter(function (x) { return x !== r; }) }); });
+      }
       sbFetch_() {
         if (!online) return super.sbFetch_();
         return api('subs').then(function (r) { if (!r.ok) throw new Error(r.error); return r.subs; });
@@ -226,9 +302,30 @@
       componentDidMount() {
         super.componentDidMount();
         var self = this;
+        if (online) {
+          // Search runs on the server as the player types.
+          var origQ = this.plFrQ;
+          this.plFrQ = function (e) {
+            origQ(e);
+            var q = String((e && e.target && e.target.value) || '').trim();
+            clearTimeout(self.frQT_);
+            if (q.replace(/^#/, '').length < 2) { self.setState({ rq: [] }); return; }
+            self.frQT_ = setTimeout(function () {
+              api('search?q=' + encodeURIComponent(q)).then(function (r) {
+                if (r.ok && String(self.state.frQ || '').trim() === q) self.setState({ rq: self.takePlayers_(r.players) });
+              });
+            }, 280);
+          };
+          var origOpen = this.plFrOpen;
+          this.plFrOpen = function () { origOpen(); self.loadFriends_(); };
+          this.loadFriends_();
+          // Friends list, requests and "online" status refresh every 25 s while the app is open.
+          setInterval(function () { if (!document.hidden) self.loadFriends_(); }, 25000);
+          this.forceUpdate();
+        }
         document.addEventListener('visibilitychange', function () {
           if (document.hidden) self.flushProg_(true);
-          else if (self.state.sb) self.sbCheck(true);
+          else { if (self.state.sb) self.sbCheck(true); self.loadFriends_(); }
         });
         if (tg) tgCall(function () { tg.onEvent('activated', function () { if (self.state.sb) self.sbCheck(true); }); });
         if (online && BOOT.subs) {

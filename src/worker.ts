@@ -50,9 +50,16 @@ async function readJson(req: Request): Promise<Record<string, unknown> | null> {
   }
 }
 
-async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
+async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext): Promise<Response> {
   const route = url.pathname.slice('/api/'.length);
   if (route === 'health') return json({ ok: true, token: !!env.BOT_TOKEN });
+  if (route.startsWith('av/') && req.method === 'GET') {
+    const data = await hub(env).avatarOf(route.slice(3));
+    const m = data && /^data:(image\/[a-z]+);base64,(.+)$/.exec(data);
+    if (!m) return new Response('no avatar', { status: 404 });
+    const bin = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+    return new Response(bin, { headers: { 'Content-Type': m[1], 'Cache-Control': 'public, max-age=300' } });
+  }
   if (!env.BOT_TOKEN) return json({ ok: false, error: 'no_token' }, 503);
 
   const user = await checkInitData(req.headers.get('X-Init-Data') || '', env.BOT_TOKEN);
@@ -70,6 +77,8 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
     return json({ ...me, subs });
   }
   if (route === 'subs' && req.method === 'GET') return json({ ok: true, subs: await subsOf(env, user.id) });
+  if (route === 'friends' && req.method === 'GET') return json(await h.friends(user));
+  if (route === 'search' && req.method === 'GET') return json(await h.search(user, url.searchParams.get('q') || ''));
 
   if (req.method !== 'POST') return json({ ok: false, error: 'not_found' }, 404);
   const body = await readJson(req);
@@ -82,6 +91,25 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
     }
     case 'avatar':
       return json(await h.setAvatar(user, body.av));
+    case 'ping':
+      await h.ping(user);
+      return json({ ok: true });
+    case 'friends/add': {
+      const r = await h.friendAdd(user, body.key);
+      if (r.ok && r.notify) ctx.waitUntil(notifyFriend(env, url, r.notify.tgId, `👋 <b>${esc(r.notify.nick)}</b> хочет добавить тебя в друзья`, 'Открыть заявки'));
+      return json(r);
+    }
+    case 'friends/accept': {
+      const r = await h.friendAccept(user, body.key);
+      if (r.ok && r.notify) ctx.waitUntil(notifyFriend(env, url, r.notify.tgId, `🤝 <b>${esc(r.notify.nick)}</b> принял твою заявку в друзья`, 'Открыть Clutch'));
+      return json(r);
+    }
+    case 'friends/decline':
+      return json(await h.friendDecline(user, body.key));
+    case 'friends/cancel':
+      return json(await h.friendCancel(user, body.key));
+    case 'friends/remove':
+      return json(await h.friendRemove(user, body.key));
     case 'progress':
       return json(await h.setProgress(user, body.progress));
   }
@@ -89,6 +117,13 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
 }
 
 /* ---------------- bot ---------------- */
+
+async function notifyFriend(env: Env, url: URL, tgId: number, text: string, button: string): Promise<void> {
+  await botApi(env.BOT_TOKEN!, 'sendMessage', {
+    chat_id: tgId, text, parse_mode: 'HTML',
+    reply_markup: { inline_keyboard: [[{ text: button, web_app: { url: appUrl(url) } }]] },
+  });
+}
 
 interface TgUpdate {
   update_id: number;
@@ -215,7 +250,7 @@ export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
     try {
-      if (url.pathname.startsWith('/api/')) return await handleApi(req, env, url);
+      if (url.pathname.startsWith('/api/')) return await handleApi(req, env, url, ctx);
       if (url.pathname === '/tg/webhook') return await handleWebhook(req, env, url, ctx);
       if (url.pathname === '/tg/setup') return await handleSetup(env, url);
     } catch (e) {
