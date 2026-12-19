@@ -1,0 +1,21 @@
+{
+  // Clutch Faceit: one Worker serves the mini app (public/), the API (/api/*)
+  // and the Telegram bot webhook (/tg/*). Data lives in the Hub Durable Object (SQLite).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "clutch",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/tg/*"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "HUB", "class_name": "Hub" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub"] }],
+  "observability": { "enabled": true },
+  "workers_dev": true
+  // BOT_TOKEN is a secret: Cloudflare dashboard → this Worker → Settings → Variables and Secrets.
+  // Never put it in this file or in the repo.
+}

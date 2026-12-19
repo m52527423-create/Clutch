@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Clutch — фон «Правила: разделы»</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&display=swap" rel="stylesheet">
+<style>
+img[src*="dadc7e09f421"]{filter: grayscale(1) brightness(2.6) contrast(1.35) !important}
+body{margin:0}
+a{color:#FF5500}a:hover{color:#FF7A33}
+
+@media (prefers-reduced-motion: reduce){.anim{animation:none !important}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #0B0B0C; font-family: system-ui, sans-serif">
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 300px; background: radial-gradient(ellipse 70% 60% at 50% 100%, rgba(255,85,0,0.18), rgba(11,11,12,0) 70%)"></div>
+<canvas ref="{{setCv}}" aria-hidden="true" style="position: absolute; inset: 0; width: 390px; height: 844px"></canvas>
+<div style="position: absolute; inset: 0; display: flex; flex-direction: column; padding: 24px 20px 24px; box-sizing: border-box; gap: 16px">
+<div style="display: flex; align-items: center; gap: 10px">
+<div style="width: 42px; height: 42px; border-radius: 12px; background: linear-gradient(145deg, #1E1E22, #111113); border: 1px solid rgba(255,85,0,0.55); box-shadow: 0 0 14px rgba(255,85,0,0.28); display: flex; align-items: center; justify-content: center; flex-shrink: 0"><img src="/_blob/dadc7e09f421ca78c354b6ee3d7a2775" alt="Логотип Clutch" style="width: 34px; height: 34px; mix-blend-mode: screen"></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><div style="font-family: 'Chakra Petch', sans-serif; font-weight: 700; font-size: 19px; line-height: 1; letter-spacing: 2px; color: #FFFFFF">CLUTCH</div><div style="font-family: 'Chakra Petch', sans-serif; font-weight: 500; font-size: 11px; letter-spacing: 6px; color: #FF7A33">FACEIT</div></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h1 style="margin: 0; font-family: 'Chakra Petch', sans-serif; font-size: 28px; font-weight: 700; color: #FFFFFF">Правила</h1>
+<div style="font-size: 13px; color: #A8A8AE">Действуют с 19.12.2026 · прочитай перед стартом</div>
+</div>
+<div style="flex-grow: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{sections}}" as="s" hint-placeholder-count="6">
+<div style="background: rgba(20,20,22,0.78); border: 1px solid {{s.border}}; border-radius: 16px; overflow: hidden; flex-shrink: 0">
+<button type="button" onClick="{{s.toggle}}" aria-expanded="{{s.open}}" style="width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px; background: transparent; border: 0; color: #FFFFFF; text-align: left; min-height: 56px">
+<span style="width: 32px; height: 32px; border-radius: 9px; background: rgba(255,85,0,0.14); color: #FF7A33; font-family: 'Chakra Petch', sans-serif; font-weight: 700; font-size: 15px; display: flex; align-items: center; justify-content: center; flex-shrink: 0">{{s.n}}</span>
+<span style="flex-grow: 1; font-family: 'Chakra Petch', sans-serif; font-size: 17px; font-weight: 700">{{s.title}}</span>
+<span style="font-size: 12px; color: #8E8E95">{{s.count}}</span>
+<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style="transform: {{s.rot}}; transition: transform 0.2s"><path d="M6 9l6 6 6-6" fill="none" stroke="#FF7A33" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+</button>
+<sc-if value="{{s.open}}" hint-placeholder-val="{{ false }}"><div style="padding: 0 14px 4px">
+<sc-for list="{{s.items}}" as="r" hint-placeholder-count="4"><div style="display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-top: 1px solid rgba(255,255,255,0.06)">
+<div style="display: flex; gap: 10px"><div style="font-family: 'Chakra Petch', sans-serif; font-size: 13px; font-weight: 700; color: #FF7A33; min-width: 26px">{{r.n}}</div><div style="font-size: 14px; line-height: 1.45; color: #E6E6EA">{{r.text}}</div></div>
+<sc-if value="{{r.hasPen}}" hint-placeholder-val="{{ true }}"><div style="display: flex; align-items: center; gap: 8px; padding-left: 36px"><span style="font-size: 10px; font-weight: 800; letter-spacing: 1px; padding: 3px 7px; border-radius: 6px; color: {{r.color}}; background: {{r.bg}}">{{r.tag}}</span><span style="font-size: 12px; color: {{r.color}}">{{r.pen}}</span></div></sc-if>
+</div></sc-for>
+</div></sc-if>
+</div>
+</sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px"><label style="display: flex; align-items: center; gap: 10px; font-size: 14px; color: #E6E6EA; min-height: 44px"><input type="checkbox" checked="{{accepted}}" onChange="{{toggleAccept}}" style="width: 22px; height: 22px; accent-color: #FF5500; margin: 0">Я прочитал и принимаю правила</label>
+<button type="button" disabled="{{locked}}" style="height: 54px; border: 0; border-radius: 14px; background: {{btnBg}}; color: {{btnColor}}; font-family: 'Chakra Petch', sans-serif; font-size: 18px; font-weight: 700; letter-spacing: 1px">ДАЛЕЕ</button></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+setCv = (el) => { this.cv = el; };
+componentDidMount() {
+  const cv = this.cv; if (!cv) return;
+  const W = 390, H = 844, dpr = window.devicePixelRatio || 1;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr);
+  const mk = (y) => ({ x: Math.random() * W, y: y ?? Math.random() * H, r: 0.6 + Math.random() * 1.1, v: 0.25 + Math.random() * 0.55, d: Math.random() * 6.28, a: 0.35 + Math.random() * 0.5 });
+  this.ps = Array.from({ length: 34 }, () => mk());
+  const draw = (t) => {
+    ctx.clearRect(0, 0, W, H);
+    for (const p of this.ps) {
+      const fl = p.a * (0.7 + 0.3 * Math.sin(t / 300 + p.d));
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283);
+      ctx.fillStyle = 'rgba(255,' + (90 + Math.round(p.r * 30)) + ',20,' + fl + ')';
+      ctx.shadowColor = 'rgba(255,85,0,0.9)'; ctx.shadowBlur = 6; ctx.fill();
+    }
+  };
+  const step = (t) => {
+    for (const p of this.ps) {
+      p.y -= p.v; p.x += Math.sin(t / 1400 + p.d) * 0.25;
+      if (p.y < -10) Object.assign(p, mk(H + 10));
+    }
+    draw(t); this.raf = requestAnimationFrame(step);
+  };
+  this.mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+  this.apply = () => { cancelAnimationFrame(this.raf); if (this.mq.matches) draw(0); else this.raf = requestAnimationFrame(step); };
+  this.mq.addEventListener('change', this.apply); this.apply();
+}
+componentWillUnmount() { cancelAnimationFrame(this.raf); if (this.mq) this.mq.removeEventListener('change', this.apply); }
+
+data = [{"n": "1", "title": "Аккаунты", "icon": "user", "items": [{"n": "1.1", "text": "Администрация вправе менять правила и подбирать наказание по тяжести нарушения. Средства за донат-услуги при блокировке не возвращаются.", "pen": "", "hasPen": false, "color": "#A8A8AE", "bg": "rgba(255,255,255,0.06)", "tag": "ИНФО"}, {"n": "1.2", "text": "Игровой ID и ник в боте должны совпадать с данными в игре. Нельзя копировать ники администрации и верифицированных игроков.", "pen": "Смена ника, мут до 24 ч, warn", "hasPen": true, "color": "#FF8A3D", "bg": "rgba(255,122,51,0.14)", "tag": "WARN"}, {"n": "1.3", "text": "Запрещено передавать или продавать Telegram-аккаунт, играть с чужого профиля и обходить блокировку с других аккаунтов.", "pen": "Бан", "hasPen": true, "color": "#FF4D4D", "bg": "rgba(255,77,77,0.14)", "tag": "БАН"}, {"n": "1.4", "text": "В нике и аватарке не должно быть оскорблений, рекламы, 18+ и запрещённой символики.", "pen": "Мут 24 ч + warn", "hasPen": true, "color": "#FF8A3D", "bg": "rgba(255,122,51,0.14)", "tag": "WARN"}, {"n": "1.5", "text": "Перенос данных с одного аккаунта на другой не делается.", "pen": "", "hasPen": false, "color": "#A8A8AE", "bg": "rgba(255,255,255,0.06)", "tag": "ИНФО"}]}, {"n": "2", "title": "Устройства и ПО", "icon": "device", "items": [{"n": "2.1", "text": "Игроки с ПК играют только с официального PC-билда игры.", "pen": "", "hasPen": false, "color": "#A8A8AE", "bg": "rgba(255,255,255,0.06)", "tag": "ИНФО"}, {"n": "2.2", "text": "Запрещены любые эмуляторы — это грубое нарушение.", "pen": "Перманентный бан на проекте и в игре", "hasPen": true, "color": "#FF4D4D", "bg": "rgba(255,77,77,0.14)", "tag": "БАН"}, {"n": "2.3", "text": "Запрещено использовать, хранить и распространять читы, макросы, Jitter, NetWing (Clumsy), любое ПО для нечестного преимущества и багоюз.", "pen": "Бан", "hasPen": true, "color": "#FF4D4D", "bg": "rgba(255,77,77,0.14)", "tag": "БАН"}, {"n": "2.4", "text": "Запрещено играть в пати с читером и покрывать нарушителей.", "pen": "Бан", "hasPen": true, "color": "#FF4D4D", "bg": "rgba(255,77,77,0.14)", "tag": "БАН"}, {"n": "2.5", "text": "Запрещено отказываться или уходить от проверки устройства администрацией: игнор, отказ показать соцсети или ЛС по требованию.", "pen": "Бан", "hasPen": true, "color": "#FF4D4D", "bg": "rgba(255,77,77,0.14)", "tag": "БАН"}, {"n": "2.6", "text": "Запрещены рут-права на устройстве.", "pen": "Бан", "hasPen": true, "color": "#FF4D4D", "bg": "rgba(255,77,77,0.14)", "tag": "БАН"}]}, {"n": "3", "title": "Лобби и матч", "icon": "match", "items": [{"n": "3.1", "text": "Хост создаёт лобби с соревновательными настройками и приглашает всех за 5 минут. Игроки заходят вовремя.", "pen": "Мут 24 ч хосту или не зашедшему", "hasPen": true, "color": "#FFC53D", "bg": "rgba(255,197,61,0.12)", "tag": "МУТ"}, {"n": "3.2", "text": "Запрещены додж матча, подмена игроков и игра не за свою сторону.", "pen": "Мут 24 ч + warn", "hasPen": true, "color": "#FF8A3D", "bg": "rgba(255,122,51,0.14)", "tag": "WARN"}, {"n": "3.3", "text": "Запрещено руинить: урон по своим, АФК 3+ раунда, слив инфы в общий чат.", "pen": "Мут 24 ч + warn", "hasPen": true, "color": "#FF8A3D", "bg": "rgba(255,122,51,0.14)", "tag": "WARN"}, {"n": "3.4", "text": "Пинг выше 150 три раунда подряд или вылет на 3+ раунда без доказательств — нарушение. Присутствие на финальном скриншоте обязательно.", "pen": "Счёт аннулируется (0:13), мут", "hasPen": true, "color": "#FFC53D", "bg": "rgba(255,197,61,0.12)", "tag": "МУТ"}, {"n": "3.5", "text": "Рехост можно запросить до 3-го раунда, не больше 2 раз за матч.", "pen": "Отказ в рехосте — отмена матча", "hasPen": true, "color": "#A8A8AE", "bg": "rgba(255,255,255,0.06)", "tag": "ИНФО"}, {"n": "3.6", "text": "Формат матча — только MR12: до 13 побед, максимум 25 раундов. Иначе результат не засчитывается.", "pen": "Мут 24 ч + warn", "hasPen": true, "color": "#FF8A3D", "bg": "rgba(255,122,51,0.14)", "tag": "WARN"}]}, {"n": "4", "title": "Проверки", "icon": "check", "items": [{"n": "4.1", "text": "ССМС: по запросу («игрок ссмс 1:0») игрок с телефона присылает скриншот игры и вкладок строго на красном таймере. 1 раз за игру и ещё 1 раз после перезахода.", "pen": "От мута до бана", "hasPen": true, "color": "#FF4D4D", "bg": "rgba(255,77,77,0.14)", "tag": "БАН"}, {"n": "4.2", "text": "Рек: по запросу («игрок рек 1:0») игрок с ПК записывает 1 раунд через Nvidia ShadowPlay.", "pen": "От мута до бана", "hasPen": true, "color": "#FF4D4D", "bg": "rgba(255,77,77,0.14)", "tag": "БАН"}, {"n": "4.3", "text": "Отказ от ССМС или река приравнивается к нарушению.", "pen": "От мута до бана", "hasPen": true, "color": "#FF4D4D", "bg": "rgba(255,77,77,0.14)", "tag": "БАН"}]}, {"n": "5", "title": "Поведение", "icon": "chat", "items": [{"n": "5.1", "text": "Запрещены оскорбления (в том числе завуалированные про родных), расизм, сексизм, угрозы и травля игроков и администрации.", "pen": "От мута 24 ч + warn до перманентного бана", "hasPen": true, "color": "#FF4D4D", "bg": "rgba(255,77,77,0.14)", "tag": "БАН"}, {"n": "5.2", "text": "Запрещено вводить администрацию в заблуждение и загружать поддельные фото и материалы в результаты.", "pen": "Мут 24 ч, за подделку результатов — бан", "hasPen": true, "color": "#FF4D4D", "bg": "rgba(255,77,77,0.14)", "tag": "БАН"}, {"n": "5.3", "text": "Запрещён деанон: фото, телефон, адрес любого человека без его согласия.", "pen": "Бан", "hasPen": true, "color": "#FF4D4D", "bg": "rgba(255,77,77,0.14)", "tag": "БАН"}, {"n": "5.4", "text": "Запрещены реклама, продажа услуг, скам и «взятки» за снятие жалоб.", "pen": "Мут 24 ч / бан", "hasPen": true, "color": "#FF4D4D", "bg": "rgba(255,77,77,0.14)", "tag": "БАН"}, {"n": "5.5", "text": "Запрещена покупка, продажа и обмен Clutch Coins на игровую голду.", "pen": "Бан обоих участников и обнуление Clutch Coins", "hasPen": true, "color": "#FF4D4D", "bg": "rgba(255,77,77,0.14)", "tag": "БАН"}, {"n": "5.6", "text": "Запрещено оскорблять администрацию проекта.", "pen": "На усмотрение администрации", "hasPen": true, "color": "#FFC53D", "bg": "rgba(255,197,61,0.12)", "tag": "МУТ"}]}, {"n": "6", "title": "Qualification League", "icon": "trophy", "items": [{"n": "6.1", "text": "Игроки лиги ведут запись экрана или дают чёткие скриншоты по регламенту (счёт до вылета, скрин переподключения) в любой спорной ситуации.", "pen": "", "hasPen": false, "color": "#A8A8AE", "bg": "rgba(255,255,255,0.06)", "tag": "ИНФО"}, {"n": "6.2", "text": "Нельзя менять ник до подтверждения результатов (48 часов).", "pen": "", "hasPen": false, "color": "#A8A8AE", "bg": "rgba(255,255,255,0.06)", "tag": "ИНФО"}, {"n": "6.3", "text": "Заряд устройства — ответственность игрока. Выключившийся телефон не оправдание.", "pen": "", "hasPen": false, "color": "#A8A8AE", "bg": "rgba(255,255,255,0.06)", "tag": "ИНФО"}, {"n": "6.4", "text": "После бана карт все игроки лобби заходят в голосовой канал Discord по ссылке от бота.", "pen": "", "hasPen": false, "color": "#A8A8AE", "bg": "rgba(255,255,255,0.06)", "tag": "ИНФО"}, {"n": "6.5", "text": "За нарушения в лиге выдаётся qualification warn. На 3/3 роль квалификации снимается.", "pen": "3/3 warn — снятие роли", "hasPen": true, "color": "#FF8A3D", "bg": "rgba(255,122,51,0.14)", "tag": "WARN"}]}];
+state = { open: '1', accepted: false, idx: 0 };
+toggleAccept = () => this.setState({ accepted: !this.state.accepted });
+btnVals() { const a = this.state.accepted; return { accepted: a, locked: !a, toggleAccept: this.toggleAccept, btnBg: a ? '#FF5500' : '#2A2A2E', btnColor: a ? '#0B0B0C' : '#6E6E75' }; }
+renderVals() {
+  const sections = this.data.map((s) => { const open = this.state.open === s.n; return { ...s, open, count: s.items.length + ' п.', rot: open ? 'rotate(180deg)' : 'rotate(0deg)', border: open ? 'rgba(255,85,0,0.45)' : 'rgba(255,255,255,0.07)', toggle: () => this.setState({ open: open ? null : s.n }) }; });
+  return { setCv: this.setCv, sections, ...this.btnVals() };
+}
+}
+</script>
+</body>
+</html>

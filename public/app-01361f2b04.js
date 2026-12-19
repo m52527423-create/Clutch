@@ -1,0 +1,218 @@
+/*
+ * Clutch mini app: boots the main screen inside Telegram.
+ * - Telegram WebApp setup (colours, expand, no swipe-to-close, haptics)
+ * - scales the 390px design to the phone
+ * - account: registration, avatar and progress are kept on the server
+ */
+(function () {
+  'use strict';
+
+  var tg = window.Telegram && window.Telegram.WebApp;
+  var BUILD = window.CLUTCH_BUILD || 'dev';
+
+  /* ---------- errors are shown on screen, so a screenshot tells what broke ---------- */
+  var errBox = document.getElementById('err');
+  function showError(err) {
+    var msg = (err && (err.stack || err.message)) || String(err);
+    msg = String(msg).split('\n').slice(0, 3).join(' · ');
+    document.getElementById('errMsg').textContent = ' ' + msg.slice(0, 300) + ' [' + BUILD + ']';
+    errBox.hidden = false;
+    try { console.error(err); } catch (e) {}
+    try {
+      var body = JSON.stringify({ msg: msg.slice(0, 500), build: BUILD, ua: navigator.userAgent.slice(0, 160) });
+      fetch('/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData }, body: body, keepalive: true }).catch(function () {});
+    } catch (e) {}
+  }
+  document.getElementById('errClose').onclick = function () { errBox.hidden = true; };
+  window.addEventListener('error', function (e) { if (e.error || e.message) showError(e.error || e.message); });
+  window.addEventListener('unhandledrejection', function (e) { showError(e.reason || 'promise rejected'); });
+
+  /* ---------- Telegram ---------- */
+  function hashParam(name) {
+    try {
+      var h = new URLSearchParams(location.hash.slice(1));
+      return h.get(name) || '';
+    } catch (e) { return ''; }
+  }
+  var initData = (tg && tg.initData) || hashParam('tgWebAppData') || '';
+  var online = !!initData;
+
+  function tgCall(fn) { try { fn(); } catch (e) {} }
+  if (tg) {
+    tgCall(function () { tg.ready(); });
+    tgCall(function () { tg.expand(); });
+    tgCall(function () { if (tg.isVersionAtLeast('6.1')) { tg.setHeaderColor('#0B0B0C'); tg.setBackgroundColor('#0B0B0C'); } });
+    tgCall(function () { if (tg.isVersionAtLeast('7.10')) tg.setBottomBarColor('#0B0B0C'); });
+    tgCall(function () { if (tg.isVersionAtLeast('7.7')) tg.disableVerticalSwipes(); });
+  }
+  function haptic(kind) {
+    if (!tg || !tg.HapticFeedback) return;
+    tgCall(function () {
+      if (kind === 'ok' || kind === 'error' || kind === 'warning') tg.HapticFeedback.notificationOccurred(kind === 'ok' ? 'success' : kind);
+      else tg.HapticFeedback.impactOccurred(kind || 'light');
+    });
+  }
+
+  /* ---------- fit the 390px design to the screen ---------- */
+  var stage = document.getElementById('stage');
+  var appEl = document.getElementById('app');
+  var fit = { w: 0, h: 0 };
+  function layout(force) {
+    var w = window.innerWidth, h = window.innerHeight;
+    if (!w || !h) return;
+    var typing = document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
+    // The keyboard makes the screen shorter: keep the old height while typing.
+    if (!force && w === fit.w && (h < fit.h && typing)) return;
+    fit.w = w; fit.h = h;
+    var s = w / 390, H = h / s, x = 0;
+    if (H < 640) { H = 640; s = h / 640; x = (w - 390 * s) / 2; }   // short or wide window
+    if (w / h > 0.8) { s = h / 844; H = 844; x = (w - 390 * s) / 2; } // desktop
+    H = Math.round(H);
+    window.__H = H;
+    document.documentElement.style.setProperty('--H', H + 'px');
+    appEl.style.transform = 'translate(' + x + 'px,0) scale(' + s + ')';
+  }
+  layout(true);
+  window.addEventListener('resize', function () { layout(false); });
+  if (tg) tgCall(function () { tg.onEvent('viewportChanged', function (e) { if (!e || e.isStateStable) layout(false); }); });
+
+  /* ---------- server ---------- */
+  function api(path, body) {
+    var opt = { method: body ? 'POST' : 'GET', headers: { 'X-Init-Data': initData } };
+    if (body) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+    return fetch('/api/' + path, opt).then(function (r) {
+      return r.json().catch(function () { return { ok: false, error: 'http_' + r.status }; });
+    }).catch(function () { return { ok: false, error: 'network' }; });
+  }
+
+  var ERR_TEXT = {
+    nick_taken: 'Этот ник уже занят другим игроком',
+    gid_taken: 'Этот WalkerX ID уже привязан к другому аккаунту',
+    bad_nick: 'Ник: от 2 до 20 символов',
+    bad_gid: 'ID: от 4 до 16 букв или цифр',
+    bad_device: 'Выбери устройство',
+    auth: 'Открой приложение заново через бота',
+    network: 'Нет связи с сервером, попробуй ещё раз'
+  };
+
+  // Progress kept between visits until the shop moves fully to the server.
+  var PERSIST = ['bal', 'sOwn', 'fOwn', 'bOwn', 'fEq', 'bEq', 'freeOpen', 'spins'];
+  function pick(o) {
+    var r = {};
+    PERSIST.forEach(function (k) { if (o && o[k] !== undefined) r[k] = o[k]; });
+    return r;
+  }
+
+  // Saved progress must fit the current shop: same list lengths, equipped item inside the list.
+  function fitProgress(saved, init) {
+    var out = {};
+    PERSIST.forEach(function (k) {
+      var v = saved[k], d = init[k];
+      if (v === undefined || d === undefined) return;
+      if (Array.isArray(d)) {
+        if (!Array.isArray(v)) return;
+        out[k] = d.map(function (x, i) {
+          var y = v[i];
+          if (y === undefined) return x;
+          return typeof x === 'boolean' ? !!y : (typeof y === 'number' && isFinite(y) ? y : x);
+        });
+      } else if (typeof d === 'number' && typeof v === 'number' && isFinite(v)) out[k] = v;
+    });
+    [['fEq', 'fOwn'], ['bEq', 'bOwn']].forEach(function (p) {
+      var eq = out[p[0]], own = out[p[1]] || init[p[1]];
+      if (eq === undefined) return;
+      if (eq < -1 || !own || eq >= own.length || (eq >= 0 && !own[eq])) out[p[0]] = -1;
+    });
+    if (out.bal !== undefined && out.bal < 0) out.bal = 0;
+    return out;
+  }
+
+  var BOOT = { profile: null, progress: null };
+
+  function extend(Base) {
+    return class App extends Base {
+      constructor(props) {
+        super(props);
+        if (online && BOOT.progress) this.state = Object.assign({}, this.state, fitProgress(BOOT.progress, this.state));
+        this.savedProg_ = JSON.stringify(pick(this.state));
+        var origToProfile = this.toProfile;
+        var self = this;
+        if (online && typeof origToProfile === 'function') {
+          this.toProfile = function () {
+            var s = self.state;
+            if (!s.nick || !s.nick.trim() || !s.gid || s.gid.length < 4 || !s.device) return origToProfile();
+            if (self.regBusy_) return;
+            self.regBusy_ = true;
+            api('register', { nick: s.nick.trim(), gid: s.gid, device: s.device }).then(function (r) {
+              self.regBusy_ = false;
+              if (r && r.ok) { BOOT.profile = r.profile; haptic('ok'); origToProfile(); return; }
+              haptic('error');
+              self.showToast(ERR_TEXT[r && r.error] || 'Не получилось сохранить');
+            });
+          };
+        }
+      }
+      loadReg_() {
+        if (!online) return super.loadReg_();
+        var p = BOOT.profile;
+        return p ? { done: true, nick: p.nick, gid: p.gid, device: p.device, av: p.avatar || '' } : null;
+      }
+      saveReg_(o) {
+        if (!online) return super.saveReg_(o);
+        if (o && o.av) api('avatar', { av: o.av }).then(function (r) { if (!r.ok) showError('avatar: ' + r.error); });
+      }
+      setState(u, cb) {
+        super.setState(u, cb);
+        if (!online) return;
+        var cur = JSON.stringify(pick(this.state));
+        if (cur === this.savedProg_) return;
+        var self = this;
+        clearTimeout(this.progT_);
+        this.progT_ = setTimeout(function () { self.flushProg_(); }, 1200);
+      }
+      flushProg_(keep) {
+        var cur = JSON.stringify(pick(this.state));
+        if (cur === this.savedProg_) return;
+        this.savedProg_ = cur;
+        var body = JSON.stringify({ progress: pick(this.state) });
+        fetch('/api/progress', { method: 'POST', keepalive: !!keep, headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData }, body: body }).catch(function () {});
+      }
+      click() { haptic('light'); return super.click(); }
+      componentDidMount() {
+        super.componentDidMount();
+        var self = this;
+        document.addEventListener('visibilitychange', function () { if (document.hidden) self.flushProg_(true); });
+        if (!online) setTimeout(function () { self.showToast('Открыто вне Telegram — демо-режим'); }, 1200);
+      }
+    };
+  }
+
+  /* ---------- boot ---------- */
+  var bootEl = document.getElementById('boot');
+  function bootMsg(t) { document.getElementById('bootMsg').textContent = t || ''; }
+
+  var screenP = fetch(window.CLUTCH_SCREEN || 'screen.html').then(function (r) {
+    if (!r.ok) throw new Error('screen ' + r.status);
+    return r.text();
+  });
+  var meP = online ? api('me') : Promise.resolve({ ok: true, offline: true });
+
+  Promise.all([screenP, meP]).then(function (res) {
+    var me = res[1] || {};
+    if (online && !me.ok) {
+      if (me.error === 'auth') { bootMsg('Сессия устарела. Закрой приложение и открой его снова через бота.'); return; }
+      if (me.error === 'no_token') { bootMsg('Сервер ещё не настроен: добавь секрет BOT_TOKEN в Cloudflare.'); return; }
+      bootMsg('Сервер не отвечает (' + (me.error || '?') + '). Попробуй ещё раз через минуту.');
+      return;
+    }
+    BOOT.profile = me.profile || null;
+    BOOT.progress = me.progress || null;
+    var screen = window.DCRuntime.load(res[0]);
+    window.__clutch = window.DCRuntime.mount(appEl, screen, { extend: extend, onError: showError });
+    bootEl.classList.add('gone');
+    setTimeout(function () { bootEl.remove(); }, 400);
+  }).catch(function (e) {
+    bootMsg('Не удалось загрузить приложение. Проверь интернет и открой снова.');
+    showError(e);
+  });
+})();

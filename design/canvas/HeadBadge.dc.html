@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Clutch — фон «Шапка: значок»</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&display=swap" rel="stylesheet">
+<style>
+img[src*="dadc7e09f421"]{filter: grayscale(1) brightness(2.6) contrast(1.35) !important}
+body{margin:0}
+a{color:#FF5500}a:hover{color:#FF7A33}
+
+@media (prefers-reduced-motion: reduce){.anim{animation:none !important}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #0B0B0C; font-family: system-ui, sans-serif">
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 300px; background: radial-gradient(ellipse 70% 60% at 50% 100%, rgba(255,85,0,0.18), rgba(11,11,12,0) 70%)"></div>
+<canvas ref="{{setCv}}" aria-hidden="true" style="position: absolute; inset: 0; width: 390px; height: 844px"></canvas>
+<div style="position: absolute; inset: 0; display: flex; flex-direction: column; padding: 28px 22px 32px; box-sizing: border-box; gap: 20px">
+<div style="display: flex; align-items: center; gap: 10px">
+<div style="width: 42px; height: 42px; border-radius: 12px; background: linear-gradient(145deg, #1E1E22, #111113); border: 1px solid rgba(255,85,0,0.55); box-shadow: 0 0 14px rgba(255,85,0,0.28); display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+<img src="/_blob/dadc7e09f421ca78c354b6ee3d7a2775" alt="Логотип Clutch" style="width: 34px; height: 34px; mix-blend-mode: screen">
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<div style="font-family: 'Chakra Petch', sans-serif; font-weight: 700; font-size: 19px; line-height: 1; letter-spacing: 2px; color: #FFFFFF">CLUTCH</div>
+<div style="font-family: 'Chakra Petch', sans-serif; font-weight: 500; font-size: 11px; letter-spacing: 6px; color: #FF7A33">FACEIT</div>
+</div>
+</div>
+<div style="flex-grow: 1"></div>
+<div style="background: rgba(20,20,22,0.72); border: 1px solid rgba(255,255,255,0.08); border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 6px; backdrop-filter: blur(8px)">
+<div style="font-size: 14px; color: #A8A8AE">Твой рейтинг</div>
+<div style="font-family: 'Chakra Petch', sans-serif; font-size: 40px; font-weight: 700; color: #FFFFFF">— <span style="font-size: 18px; color: #FF7A33">ELO</span></div>
+</div>
+<button type="button" style="height: 56px; border: 0; border-radius: 14px; background: #FF5500; color: #0B0B0C; font-family: 'Chakra Petch', sans-serif; font-size: 20px; font-weight: 700; letter-spacing: 1px">НАЙТИ МАТЧ</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+setCv = (el) => { this.cv = el; };
+componentDidMount() {
+  const cv = this.cv; if (!cv) return;
+  const W = 390, H = 844, dpr = window.devicePixelRatio || 1;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr);
+  const mk = (y) => ({ x: Math.random() * W, y: y ?? Math.random() * H, r: 0.6 + Math.random() * 1.1, v: 0.25 + Math.random() * 0.55, d: Math.random() * 6.28, a: 0.35 + Math.random() * 0.5 });
+  this.ps = Array.from({ length: 34 }, () => mk());
+  const draw = (t) => {
+    ctx.clearRect(0, 0, W, H);
+    for (const p of this.ps) {
+      const fl = p.a * (0.7 + 0.3 * Math.sin(t / 300 + p.d));
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283);
+      ctx.fillStyle = 'rgba(255,' + (90 + Math.round(p.r * 30)) + ',20,' + fl + ')';
+      ctx.shadowColor = 'rgba(255,85,0,0.9)'; ctx.shadowBlur = 6; ctx.fill();
+    }
+  };
+  const step = (t) => {
+    for (const p of this.ps) {
+      p.y -= p.v; p.x += Math.sin(t / 1400 + p.d) * 0.25;
+      if (p.y < -10) Object.assign(p, mk(H + 10));
+    }
+    draw(t); this.raf = requestAnimationFrame(step);
+  };
+  this.mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+  this.apply = () => { cancelAnimationFrame(this.raf); if (this.mq.matches) draw(0); else this.raf = requestAnimationFrame(step); };
+  this.mq.addEventListener('change', this.apply); this.apply();
+}
+componentWillUnmount() { cancelAnimationFrame(this.raf); if (this.mq) this.mq.removeEventListener('change', this.apply); }
+renderVals() { return { setCv: this.setCv }; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,82 @@
+// Telegram helpers: mini app initData check and Bot API calls.
+
+export interface TgUser {
+  id: number;
+  first_name?: string;
+  last_name?: string;
+  username?: string;
+  language_code?: string;
+  photo_url?: string;
+}
+
+const enc = new TextEncoder();
+
+async function hmac(key: ArrayBuffer | Uint8Array, data: string): Promise<ArrayBuffer> {
+  const k = await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return crypto.subtle.sign('HMAC', k, enc.encode(data));
+}
+
+function hex(buf: ArrayBuffer): string {
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export async function sha256Hex(s: string): Promise<string> {
+  return hex(await crypto.subtle.digest('SHA-256', enc.encode(s)));
+}
+
+function safeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let r = 0;
+  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}
+
+/**
+ * Checks Telegram.WebApp.initData as described in the Telegram docs:
+ * secret = HMAC_SHA256("WebAppData", botToken); hash = HMAC_SHA256(secret, data_check_string).
+ * Returns the user, or null if the data is forged or older than maxAgeSec.
+ */
+export async function checkInitData(initData: string, botToken: string, maxAgeSec = 7 * 24 * 3600): Promise<TgUser | null> {
+  if (!initData || !botToken) return null;
+  const params = new URLSearchParams(initData);
+  const hash = params.get('hash');
+  if (!hash) return null;
+  const pairs: string[] = [];
+  params.forEach((v, k) => { if (k !== 'hash') pairs.push(k + '=' + v); });
+  pairs.sort();
+  const secret = await hmac(enc.encode('WebAppData'), botToken);
+  const calc = hex(await hmac(secret, pairs.join('\n')));
+  if (!safeEqual(calc, hash)) return null;
+  const authDate = Number(params.get('auth_date') || 0);
+  if (!authDate || Date.now() / 1000 - authDate > maxAgeSec) return null;
+  try {
+    const user = JSON.parse(params.get('user') || 'null') as TgUser | null;
+    if (!user || typeof user.id !== 'number') return null;
+    return user;
+  } catch {
+    return null;
+  }
+}
+
+/** Secret Telegram sends back in X-Telegram-Bot-Api-Secret-Token on every webhook call. */
+export async function webhookSecret(botToken: string): Promise<string> {
+  return (await sha256Hex('clutch-webhook:' + botToken)).slice(0, 48);
+}
+
+export async function botApi<T = unknown>(token: string, method: string, body: Record<string, unknown>): Promise<{ ok: boolean; result?: T; description?: string }> {
+  let r: Response;
+  try {
+    r = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch (e) {
+    return { ok: false, description: 'network: ' + String(e) };
+  }
+  try {
+    return (await r.json()) as { ok: boolean; result?: T; description?: string };
+  } catch {
+    return { ok: false, description: 'HTTP ' + r.status };
+  }
+}

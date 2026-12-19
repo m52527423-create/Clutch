@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Clutch — фон «Приветствие»</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&display=swap" rel="stylesheet">
+<style>
+img[src*="dadc7e09f421"]{filter: grayscale(1) brightness(2.6) contrast(1.35) !important}
+body{margin:0}
+a{color:#FF5500}a:hover{color:#FF7A33}
+
+@media (prefers-reduced-motion: reduce){.anim{animation:none !important}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #0B0B0C; font-family: system-ui, sans-serif">
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 300px; background: radial-gradient(ellipse 70% 60% at 50% 100%, rgba(255,85,0,0.18), rgba(11,11,12,0) 70%)"></div>
+<canvas ref="{{setCv}}" aria-hidden="true" style="position: absolute; inset: 0; width: 390px; height: 844px"></canvas>
+<div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding: 0 22px 32px; box-sizing: border-box">
+<div style="flex-grow: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px">
+<div style="position: relative; width: 150px; height: 150px; display: flex; align-items: center; justify-content: center">
+<div aria-hidden="true" style="position: absolute; inset: -24px; border-radius: 50%; background: radial-gradient(circle, rgba(255,85,0,0.38), rgba(255,85,0,0) 65%)"></div>
+<img src="/_blob/dadc7e09f421ca78c354b6ee3d7a2775" alt="Логотип Clutch" style="position: relative; width: 150px; height: 150px; mix-blend-mode: screen">
+</div>
+<h1 style="margin: 0; font-family: 'Chakra Petch', sans-serif; font-weight: 700; font-size: 40px; letter-spacing: 10px; color: #FFFFFF; padding-left: 10px">CLUTCH</h1>
+<div style="display: flex; align-items: center; gap: 12px"><div style="width: 36px; height: 1px; background: #FF5500"></div><div style="font-family: 'Chakra Petch', sans-serif; font-weight: 500; font-size: 15px; letter-spacing: 9px; color: #FF7A33; padding-left: 9px">FACEIT</div><div style="width: 36px; height: 1px; background: #FF5500"></div></div>
+<div style="margin-top: 28px; display: flex; gap: 14px; align-items: stretch; max-width: 290px">
+<div style="width: 3px; border-radius: 2px; background: linear-gradient(180deg, #FF5500, rgba(255,85,0,0.15)); flex-shrink: 0"></div>
+<div style="display: flex; flex-direction: column; gap: 2px; text-align: left"><div style="font-family: 'Chakra Petch', sans-serif; font-size: 24px; font-weight: 700; line-height: 1.15; color: #FFFFFF">Честная игра</div><div style="font-size: 16px; line-height: 1.4; color: #B4B4BA">единственный путь к <span style="color: #FF7A33; font-weight: 600">вершине</span></div></div>
+</div>
+</div>
+<a href="RulesCards.dc.html" style="width: 100%; height: 56px; border-radius: 14px; background: #FF5500; color: #0B0B0C; font-family: 'Chakra Petch', sans-serif; font-size: 20px; font-weight: 700; letter-spacing: 1px; display: flex; align-items: center; justify-content: center; text-decoration: none">НАЧАТЬ</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+setCv = (el) => { this.cv = el; };
+componentDidMount() {
+  const cv = this.cv; if (!cv) return;
+  const W = 390, H = 844, dpr = window.devicePixelRatio || 1;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr);
+  const mk = (y) => ({ x: Math.random() * W, y: y ?? Math.random() * H, r: 0.6 + Math.random() * 1.1, v: 0.25 + Math.random() * 0.55, d: Math.random() * 6.28, a: 0.35 + Math.random() * 0.5 });
+  this.ps = Array.from({ length: 34 }, () => mk());
+  const draw = (t) => {
+    ctx.clearRect(0, 0, W, H);
+    for (const p of this.ps) {
+      const fl = p.a * (0.7 + 0.3 * Math.sin(t / 300 + p.d));
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283);
+      ctx.fillStyle = 'rgba(255,' + (90 + Math.round(p.r * 30)) + ',20,' + fl + ')';
+      ctx.shadowColor = 'rgba(255,85,0,0.9)'; ctx.shadowBlur = 6; ctx.fill();
+    }
+  };
+  const step = (t) => {
+    for (const p of this.ps) {
+      p.y -= p.v; p.x += Math.sin(t / 1400 + p.d) * 0.25;
+      if (p.y < -10) Object.assign(p, mk(H + 10));
+    }
+    draw(t); this.raf = requestAnimationFrame(step);
+  };
+  this.mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+  this.apply = () => { cancelAnimationFrame(this.raf); if (this.mq.matches) draw(0); else this.raf = requestAnimationFrame(step); };
+  this.mq.addEventListener('change', this.apply); this.apply();
+}
+componentWillUnmount() { cancelAnimationFrame(this.raf); if (this.mq) this.mq.removeEventListener('change', this.apply); }
+renderVals() { return { setCv: this.setCv }; }
+}
+</script>
+</body>
+</html>

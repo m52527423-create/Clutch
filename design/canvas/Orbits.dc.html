@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Clutch — фон «Орбиты»</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&display=swap" rel="stylesheet">
+<style>
+img[src*="dadc7e09f421"]{filter: grayscale(1) brightness(2.6) contrast(1.35) !important}
+body{margin:0}
+a{color:#FF5500}a:hover{color:#FF7A33}
+@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes spinr{from{transform:rotate(360deg)}to{transform:rotate(0deg)}}
+.o1{animation:spin 40s linear infinite}.o2{animation:spinr 60s linear infinite}.o3{animation:spin 80s linear infinite}
+@media (prefers-reduced-motion: reduce){.anim{animation:none !important}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #0B0B0C; font-family: system-ui, sans-serif">
+<div aria-hidden="true" style="position: absolute; left: 45px; top: 210px; width: 300px; height: 300px; border-radius: 50%; background: radial-gradient(circle, rgba(255,85,0,0.18), rgba(255,85,0,0) 70%)"></div>
+<div class="anim o1" aria-hidden="true" style="position: absolute; left: -85px; top: 80px; width: 560px; height: 560px"><svg width="560" height="560" viewBox="0 0 560 560"><ellipse cx="280" cy="280" rx="260" ry="90" transform="rotate(-20 280 280)" fill="none" stroke="rgba(255,85,0,0.45)" stroke-width="1.5"></ellipse><circle cx="540" cy="280" r="3" fill="#FF7A33" transform="rotate(-20 280 280)"></circle></svg></div>
+<div class="anim o2" aria-hidden="true" style="position: absolute; left: -155px; top: 10px; width: 700px; height: 700px"><svg width="700" height="700" viewBox="0 0 700 700"><ellipse cx="350" cy="350" rx="330" ry="120" transform="rotate(25 350 350)" fill="none" stroke="rgba(255,85,0,0.3)" stroke-width="1.5"></ellipse><circle cx="680" cy="350" r="3" fill="#FF7A33" transform="rotate(25 350 350)"></circle></svg></div>
+<div class="anim o3" aria-hidden="true" style="position: absolute; left: -215px; top: -50px; width: 820px; height: 820px"><svg width="820" height="820" viewBox="0 0 820 820"><ellipse cx="410" cy="410" rx="390" ry="150" transform="rotate(-8 410 410)" fill="none" stroke="rgba(255,85,0,0.18)" stroke-width="1.5"></ellipse><circle cx="800" cy="410" r="3" fill="#FF7A33" transform="rotate(-8 410 410)"></circle></svg></div>
+<div style="position: absolute; inset: 0; display: flex; flex-direction: column; padding: 28px 22px 32px; box-sizing: border-box; gap: 20px">
+<div style="display: flex; align-items: center; gap: 10px">
+<img src="/_blob/dadc7e09f421ca78c354b6ee3d7a2775" alt="Логотип Clutch" style="width: 44px; height: 44px; mix-blend-mode: screen">
+<div style="font-family: 'Chakra Petch', sans-serif; font-weight: 700; font-size: 22px; letter-spacing: 2px; color: #FFFFFF">CLUTCH <span style="color: #FF5500; font-weight: 500">FACEIT</span></div>
+</div>
+<div style="flex-grow: 1"></div>
+<div style="background: rgba(20,20,22,0.72); border: 1px solid rgba(255,255,255,0.08); border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 6px; backdrop-filter: blur(8px)">
+<div style="font-size: 14px; color: #A8A8AE">Твой рейтинг</div>
+<div style="font-family: 'Chakra Petch', sans-serif; font-size: 40px; font-weight: 700; color: #FFFFFF">— <span style="font-size: 18px; color: #FF7A33">ELO</span></div>
+</div>
+<button type="button" style="height: 56px; border: 0; border-radius: 14px; background: #FF5500; color: #0B0B0C; font-family: 'Chakra Petch', sans-serif; font-size: 20px; font-weight: 700; letter-spacing: 1px">НАЙТИ МАТЧ</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,173 @@
+// Clutch Faceit Worker: mini app files, API for the mini app, Telegram bot webhook.
+import { Hub } from './hub';
+import { botApi, checkInitData, webhookSecret, type TgUser } from './telegram';
+
+export { Hub };
+
+export interface Env {
+  HUB: DurableObjectNamespace<Hub>;
+  ASSETS: Fetcher;
+  BOT_TOKEN?: string;
+}
+
+const MAX_BODY = 300_000;
+
+function json(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+  });
+}
+
+function hub(env: Env) {
+  return env.HUB.get(env.HUB.idFromName('main'));
+}
+
+async function readJson(req: Request): Promise<Record<string, unknown> | null> {
+  const text = await req.text();
+  if (text.length > MAX_BODY) return null;
+  try {
+    const v = JSON.parse(text);
+    return v && typeof v === 'object' ? (v as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
+  const route = url.pathname.slice('/api/'.length);
+  if (route === 'health') return json({ ok: true, token: !!env.BOT_TOKEN });
+  if (!env.BOT_TOKEN) return json({ ok: false, error: 'no_token' }, 503);
+
+  const user = await checkInitData(req.headers.get('X-Init-Data') || '', env.BOT_TOKEN);
+
+  if (route === 'log' && req.method === 'POST') {
+    const b = await readJson(req);
+    if (b) await hub(env).logError(user?.id ?? null, String(b.msg ?? ''), String(b.build ?? ''), String(b.ua ?? ''));
+    return json({ ok: true });
+  }
+  if (!user) return json({ ok: false, error: 'auth' }, 401);
+
+  const h = hub(env);
+  if (route === 'me' && req.method === 'GET') return json(await h.me(user));
+
+  if (req.method !== 'POST') return json({ ok: false, error: 'not_found' }, 404);
+  const body = await readJson(req);
+  if (!body) return json({ ok: false, error: 'bad_body' }, 400);
+  switch (route) {
+    case 'register':
+      return json(await h.register(user, body));
+    case 'avatar':
+      return json(await h.setAvatar(user, body.av));
+    case 'progress':
+      return json(await h.setProgress(user, body.progress));
+  }
+  return json({ ok: false, error: 'not_found' }, 404);
+}
+
+/* ---------------- bot ---------------- */
+
+interface TgUpdate {
+  update_id: number;
+  message?: { chat: { id: number; type: string }; from?: TgUser; text?: string };
+}
+
+function appUrl(url: URL): string {
+  return 'https://' + url.host + '/';
+}
+
+async function sendWelcome(env: Env, url: URL, chatId: number): Promise<void> {
+  const token = env.BOT_TOKEN!;
+  const caption =
+    '<b>CLUTCH FACEIT</b>\n' +
+    '<i>Честная игра — единственный путь к вершине</i>\n\n' +
+    'Матчи 5×5 на WalkerX (Standoff 2 0.28.0): лобби, пати, капитаны, бан карт и рейтинг ELO.\n\n' +
+    'Жми «Играть», чтобы открыть приложение.';
+  const reply_markup = { inline_keyboard: [[{ text: 'Играть', web_app: { url: appUrl(url) } }]] };
+  const r = await botApi(token, 'sendPhoto', {
+    chat_id: chatId,
+    photo: 'https://' + url.host + '/img/bot-logo.jpg',
+    caption,
+    parse_mode: 'HTML',
+    reply_markup,
+  });
+  if (!r.ok) await botApi(token, 'sendMessage', { chat_id: chatId, text: caption, parse_mode: 'HTML', reply_markup });
+}
+
+async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionContext): Promise<Response> {
+  if (req.method !== 'POST' || !env.BOT_TOKEN) return new Response('no', { status: 404 });
+  if (req.headers.get('X-Telegram-Bot-Api-Secret-Token') !== (await webhookSecret(env.BOT_TOKEN)))
+    return new Response('forbidden', { status: 403 });
+  const upd = (await readJson(req)) as TgUpdate | null;
+  const msg = upd?.message;
+  if (msg && msg.chat.type === 'private' && msg.from) {
+    const from = msg.from;
+    ctx.waitUntil((async () => {
+      await hub(env).botSeen(from);
+      const text = (msg.text || '').trim();
+      if (text.startsWith('/start') || text.startsWith('/play') || text.startsWith('/help') || !text.startsWith('/'))
+        await sendWelcome(env, url, msg.chat.id);
+    })());
+  }
+  return new Response('ok');
+}
+
+function page(title: string, body: string): Response {
+  return new Response(
+    `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
+      `<title>${title}</title><body style="margin:0;padding:24px;background:#0B0B0C;color:#fff;font:16px/1.5 system-ui,sans-serif">` +
+      `<h2 style="color:#FF5500;margin-top:0">${title}</h2>${body}</body>`,
+    { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } },
+  );
+}
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+// Opened once by the owner after deploy: points the bot at this Worker.
+async function handleSetup(env: Env, url: URL): Promise<Response> {
+  if (!env.BOT_TOKEN)
+    return page('Токен не найден', '<p>Добавь секрет <b>BOT_TOKEN</b> в Cloudflare: Worker → Settings → Variables and Secrets → Add → тип Secret. Потом открой эту страницу снова.</p>');
+  const token = env.BOT_TOKEN;
+  const app = appUrl(url);
+  const me = await botApi<{ username: string; first_name: string }>(token, 'getMe', {});
+  if (!me.ok) {
+    if ((me.description || '').startsWith('network'))
+      return page('Telegram не ответил', '<p>Не удалось связаться с Telegram. Обнови страницу через минуту.</p>');
+    return page('Токен не подошёл', `<p>Telegram ответил: ${esc(me.description || '?')}. Проверь BOT_TOKEN в Cloudflare.</p>`);
+  }
+  const steps: [string, { ok: boolean; description?: string }][] = [];
+  steps.push(['Webhook', await botApi(token, 'setWebhook', {
+    url: 'https://' + url.host + '/tg/webhook',
+    secret_token: await webhookSecret(token),
+    allowed_updates: ['message'],
+    max_connections: 40,
+  })]);
+  steps.push(['Кнопка меню «Играть»', await botApi(token, 'setChatMenuButton', {
+    menu_button: { type: 'web_app', text: 'Играть', web_app: { url: app } },
+  })]);
+  steps.push(['Команды', await botApi(token, 'setMyCommands', {
+    commands: [{ command: 'start', description: 'Открыть Clutch Faceit' }],
+  })]);
+  const stats = await hub(env).stats();
+  const rows = steps.map(([n, r]) => `<li>${r.ok ? '✅' : '❌'} ${n}${r.ok ? '' : ' — ' + esc(r.description || '?')}</li>`).join('');
+  const bot = esc(me.result!.username);
+  return page('Бот подключён', `<p>Бот <b>@${bot}</b> теперь работает через <b>${esc(url.host)}</b>.</p><ul>${rows}</ul>` +
+    `<p>Миниапп: <a style="color:#FF7A33" href="${esc(app)}">${esc(app)}</a></p>` +
+    `<p>Игроков: ${stats.players} · писали боту: ${stats.botUsers}</p>` +
+    `<p><a style="color:#FF7A33" href="https://t.me/${bot}">Открыть бота</a></p>`);
+}
+
+export default {
+  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const url = new URL(req.url);
+    try {
+      if (url.pathname.startsWith('/api/')) return await handleApi(req, env, url);
+      if (url.pathname === '/tg/webhook') return await handleWebhook(req, env, url, ctx);
+      if (url.pathname === '/tg/setup') return await handleSetup(env, url);
+    } catch (e) {
+      console.error('request failed', url.pathname, e);
+      return json({ ok: false, error: 'server' }, 500);
+    }
+    return env.ASSETS.fetch(req);
+  },
+} satisfies ExportedHandler<Env>;

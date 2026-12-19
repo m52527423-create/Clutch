@@ -1,0 +1,70 @@
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #0B0B0C;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+input, textarea { user-select: text; -webkit-user-select: text; }
+
+/* The design is 390px wide; #app is scaled to the screen width by app.js. */
+#stage { position: fixed; inset: 0; overflow: hidden; background: #0B0B0C; }
+#app {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 390px;
+  height: var(--H, 844px);
+  transform-origin: 0 0;
+  overflow: hidden;
+}
+
+#boot {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background: #0B0B0C;
+  z-index: 100;
+  transition: opacity .35s ease;
+}
+#boot img { filter: grayscale(1) brightness(2.6) contrast(1.35); animation: bootPulse 1.6s ease-in-out infinite; }
+#boot.gone { opacity: 0; pointer-events: none; }
+#bootMsg {
+  max-width: 300px;
+  min-height: 20px;
+  text-align: center;
+  color: rgba(255,255,255,.6);
+  font: 500 14px/1.45 system-ui, sans-serif;
+}
+@keyframes bootPulse { 50% { opacity: .55; transform: scale(.96); } }
+
+#err {
+  position: fixed;
+  left: 10px;
+  right: 10px;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  z-index: 200;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #2A0E0E;
+  border: 1px solid #FF3B45;
+  color: #FFD9DB;
+  font: 12px/1.4 ui-monospace, monospace;
+  word-break: break-word;
+}
+#err b { color: #FF3B45; flex-shrink: 0; }
+#err span { flex: 1; }
+#err button { background: none; border: 0; color: #FFD9DB; font-size: 20px; line-height: 1; padding: 0 2px; }
+#err[hidden] { display: none; }
