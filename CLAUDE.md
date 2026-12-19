@@ -5,7 +5,11 @@ Owner writes in Russian from a phone. Reply in Russian, short.
 ## Rules
 - Never put the bot token in the repo, in chat or in logs. It lives only as the Cloudflare secret `BOT_TOKEN` (local: `.dev.vars`, ignored).
 - The sandbox cannot reach api.telegram.org, api.cloudflare.com or the deployed site. Test locally with `wrangler dev` + headless Chrome; the owner tests in Telegram.
-- Deploy = push to `main`; Cloudflare Workers Builds runs `npx wrangler deploy`. `public/` is committed prebuilt.
+- Deploy (Workers Builds is NOT connected: Cloudflare could not link GitHub from the owner's phone). The repo is public, so:
+  1. `npm run build:web`, `npx wrangler deploy --dry-run --outdir dist` (delete dist/*.map, dist/README.md), `python3 tools/deploy_manifest.py`, commit, push.
+  2. Cloudflare connector `execute`: import the repo into Artifacts (namespace `clutch`, new repo name per deploy, e.g. `app-<short sha>`, POST .../repos/<name>/import {url: https://github.com/m52527423-create/Clutch.git, branch: main, depth: 1}).
+  3. Read deploy/manifest.json via .../raw/main/..., assets-upload-session, upload buckets (base64 FormData), PUT /workers/scripts/clutch with bindings HUB (DO class Hub) + ASSETS, migrations v1 new_sqlite_classes [Hub] (only on first deploy; later omit or use old_tag), assets.config.run_worker_first [/api/*, /tg/*], keep_bindings [secret_text, secret_key].
+- Account 3c74e31444201b5c35224d0abf5d2d3d, zone clutchfaceit.com b3754a228cd804aae5fb11fd348ebc81, custom domain app.clutchfaceit.com -> Worker clutch.
 
 ## Layout
 - `src/worker.ts` — routes: `/api/*`, `/tg/webhook`, `/tg/setup`, static files from `public/`.
