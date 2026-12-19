@@ -11,7 +11,7 @@ PL_POOL=[("Halcyon","","#3C8CFF",1725,"1.18","17.2",55),("Feelz","","#2BC8C8",17
 ("Hex","","#FFC53D",1599,"1.04","14.4",49),("Myth","","#9B5CFF",1781,"1.29","18.8",59),("Toxa","","#FF5500",1561,"0.99","13.6",47),("Wraith","","#A8B0C0",1716,"1.20","17.0",55)]
 # friends: nick, tag, colour, elo, status, frame, banner
 PL_FR=[("Re1n","SN","#3C8CFF",1702,"online",8,0),("Feel","","#2BC8C8",1688,"online",-1,2),("mysa","ICE","#9B5CFF",1610,"online",3,-1),("Kenpachi","WX","#FFC53D",1656,"ingame",7,4),("ave","","#9B5CFF",1648,"offline",-1,-1)]
-PL_MAPS=[("Prison","#6E7682","#2A2E35"),("Sandstone","#D4A962","#5A3F1C"),("Province","#C98A55","#4F2E17"),("Breeze","#3FA7C9","#123A4A"),("Rust","#B5562E","#3E1A0D"),("Dune","#E0A441","#5B3A10"),("Hanami","#D0577F","#4A1426")]
+PL_MAPS=[("Sandstone","#D4A962","#5A3F1C"),("Rust","#B5562E","#3E1A0D"),("Province","#C98A55","#4F2E17"),("Zone 7","#7C98B4","#1A2633"),("Dune","#E0A441","#5B3A10"),("Breeze","#3FA7C9","#123A4A"),("Sakura","#E87CA6","#4A1430")]  # WalkerX 0.28.0 map pool
 LOBN=5
 def sq(sz,bg,txt,col,extra=""):
     return f'<span style="width: {sz}px; height: {sz}px; border-radius: {round(sz*0.24)}px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; {SA}; font-size: {round(sz*0.46)}px; background: {bg}; color: {col}; {extra}">{txt}</span>'

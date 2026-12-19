@@ -91,9 +91,18 @@ DRAFT=stage_fx("drOp","drPe",f'''<div style="display: flex; align-items: center;
 STEPS=["Найден","Вето","Лобби","Игра","Результат"]
 def stepdot(i):
     return f'<div style="position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 60px"><span style="width: 18px; height: 18px; border-radius: 50%; box-sizing: border-box; background: {H(f"st{i}B")}; border: 2px solid {H(f"st{i}D")}; display: flex; align-items: center; justify-content: center; color: #0B0B0C; font-size: 11px; font-weight: 700">{H(f"st{i}I")}</span><span style="font-size: 10.5px; font-weight: 600; color: {H(f"st{i}C")}">{STEPS[i]}</span></div>'
+import os as _mo, base64 as _mb
+def map_img(name):
+    # Map picture, if supplied: /home/claude/clutch/design/assets/maps/<sandstone|rust|province|zone7|dune|breeze|sakura>.webp (or .jpg)
+    slug=name.lower().replace(' ','')
+    for ext in ('webp','jpg','png'):
+        f=f'/home/claude/clutch/design/assets/maps/{slug}.{ext}'
+        if _mo.path.exists(f): return f'data:image/{"jpeg" if ext=="jpg" else ext};base64,'+_mb.b64encode(open(f,'rb').read()).decode()
+    return ''
 def mtile(i,wide=False):
     n,c1,c2=PL_MAPS[i]
-    return f'''<button type="button" onClick="{H(f"mpG{i}")}" style="position: relative; {"grid-column: 1 / -1; height: 92px" if wide else "height: 104px"}; padding: 0; border-radius: 12px; overflow: hidden; background: radial-gradient(120% 90% at 70% 20%, {c1}66, {c2}88 55%, #0C0C0F), #101013; border: 2px solid {H(f"mp{i}D")}; font-family: inherit; text-align: left; transition: border-color 0.2s ease">
+    img=map_img(n)
+    return f'''<button type="button" onClick="{H(f"mpG{i}")}" style="position: relative; {"grid-column: 1 / -1; height: 92px" if wide else "height: 104px"}; padding: 0; border-radius: 12px; overflow: hidden; background: radial-gradient(120% 90% at 70% 20%, {c1}66, {c2}88 55%, #0C0C0F), #101013; border: 2px solid {H(f"mp{i}D")}; font-family: inherit; text-align: left; transition: border-color 0.2s ease">{f'<img src="{img}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">' if img else ''}
 <div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.05) 20%, rgba(0,0,0,0.8)); "></div>
 <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(8,8,10,0.7); opacity: {H(f"mp{i}Dim")}; transition: opacity 0.3s ease"></div>
 <span style="position: absolute; right: 6px; top: 6px; display: {H(f"mp{i}BnD")}; align-items: center; gap: 3px"><span style="width: 18px; height: 18px; border-radius: 5px; background: {H(f"mp{i}SdC")}; display: flex; align-items: center; justify-content: center">{H(f"mp{i}SdI")}</span>{chip("BAN","#E5484D")}</span>
@@ -111,8 +120,7 @@ BAN=stage_fx("bnOp","bnPe",f'''<div style="position: relative; display: flex; al
 <span style="position: absolute; left: 0; bottom: 0; height: 2px; width: {H("tnW")}; background: {H("tnC")}; transition: width 1s linear"></span></div>
 <div style="display: flex; gap: 8px">{SIDE("A",KNIFE,"Спецназ")}{SIDE("B",BOMB,"Террористы")}</div>
 <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px">{"".join(mtile(i) for i in range(6))}{mtile(6,True)}</div>
-<div style="display: {H("bnActD")}; gap: 8px; position: sticky; bottom: 96px; padding: 8px; border-radius: 16px; background: rgba(14,14,17,0.96); border: 1px solid rgba(255,255,255,0.08)"><button type="button" onClick="{H("plBanCancel")}" style="flex: 0.8; height: 46px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.12); background: transparent; color: #FFFFFF; {FC}; font-size: 14px; font-weight: 700">Отмена</button><button type="button" onClick="{H("plBanGo")}" style="flex: 1.6; height: 46px; border-radius: 12px; border: 0; background: #E5484D; color: #FFFFFF; {FC}; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 7px">{BANI}Забанить {H("bnSelN")}</button></div>
-<div style="display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 16px; background: #121215; border: 1px solid rgba(255,255,255,0.06)"><div style="display: flex; align-items: center; justify-content: space-between"><span style="display: flex; align-items: center; gap: 7px; {FC}; font-size: 13px; font-weight: 700; color: #FFFFFF"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="{ACCL}" stroke-width="2"></path></svg>Чат матча</span><span style="display: flex; gap: 4px">{chip("Общий","rgba(255,85,0,0.15)",ACCL).replace("padding: 2px 7px","padding: 4px 10px")}{chip("Команда","transparent","rgba(255,255,255,0.5)").replace("padding: 2px 7px","padding: 4px 10px")}</span></div><span style="font-size: 12px; color: rgba(255,255,255,0.35)">Обсуди с командой, какую карту убрать</span></div>''',"fxBn")
+<div style="display: {H("bnActD")}; gap: 8px; position: sticky; bottom: 96px; padding: 8px; border-radius: 16px; background: rgba(14,14,17,0.96); border: 1px solid rgba(255,255,255,0.08)"><button type="button" onClick="{H("plBanCancel")}" style="flex: 0.8; height: 46px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.12); background: transparent; color: #FFFFFF; {FC}; font-size: 14px; font-weight: 700">Отмена</button><button type="button" onClick="{H("plBanGo")}" style="flex: 1.6; height: 46px; border-radius: 12px; border: 0; background: #E5484D; color: #FFFFFF; {FC}; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 7px">{BANI}Забанить {H("bnSelN")}</button></div>''',"fxBn")
 # ================= teams =================
 def trow(t,j):
     p=f"tm{t}{j}"
