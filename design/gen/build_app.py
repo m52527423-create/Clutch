@@ -110,6 +110,53 @@ assert s.count(_of)==1
 s=s.replace(_of,"this.setState({ avUrl: url, pop: true }); this.saveAv_(url);",1)
 _cdm="componentDidMount() { this.startEmbers(); }"
 assert _cdm in s
+# --- perf: cheaper embers, pause heavy effects while the case reel spins ---
+_old_draw = s[s.index("  const draw = (t) => {\n    ctx.clearRect(0, 0, W, H);"):s.index("    draw(t); this.raf = requestAnimationFrame(step);\n  };")+len("    draw(t); this.raf = requestAnimationFrame(step);\n  };")]
+_new_draw = """  const spr = document.createElement('canvas'); spr.width = spr.height = 32;
+  { const g = spr.getContext('2d'), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    gr.addColorStop(0, 'rgba(255,190,120,1)'); gr.addColorStop(0.18, 'rgba(255,120,30,0.95)'); gr.addColorStop(0.45, 'rgba(255,85,0,0.35)'); gr.addColorStop(1, 'rgba(255,85,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 32, 32); }
+  const draw = (t) => {
+    ctx.clearRect(0, 0, W, H);
+    for (const p of this.ps) {
+      ctx.globalAlpha = p.a * (0.7 + 0.3 * Math.sin(t / 300 + p.d));
+      const z = p.r * 9; ctx.drawImage(spr, p.x - z / 2, p.y - z / 2, z, z);
+    }
+    ctx.globalAlpha = 1;
+  };
+  let last = 0;
+  const step = (t) => {
+    this.raf = requestAnimationFrame(step);
+    if (this.state.opening || this.state.spinning || document.hidden) { last = t; return; }
+    const dt = last ? Math.min(t - last, 100) : 16.7;
+    if (dt < 32) return;
+    last = t; const k = dt / 16.7;
+    for (const p of this.ps) {
+      p.y -= p.v * k; p.x += Math.sin(t / 1400 + p.d) * 0.25 * k;
+      if (p.y < -10) Object.assign(p, mk(H + 10));
+    }
+    draw(t);
+  };"""
+assert s.count(_old_draw)==1
+s=s.replace(_old_draw,_new_draw,1)
+_dpr="dpr = window.devicePixelRatio || 1;"
+assert s.count(_dpr)==1
+s=s.replace(_dpr,"dpr = Math.min(window.devicePixelRatio || 1, 1.5);",1)
+_reel='transform: translateX({{reelX}}); transition: transform {{reelDur}}s cubic-bezier(.08,.6,.1,1)'
+assert s.count(_reel)==1
+s=s.replace(_reel,_reel+'; will-change: transform',1)
+_open='this.setState({ opening: true, bal: free ? s.bal : s.bal - price'
+assert s.count(_open)==1
+s=s.replace(_open,'this.fxPause_(true); '+_open,1)
+_done="this.setState({ opening: false, coWin: true });"
+assert s.count(_done)==1
+s=s.replace(_done,"this.fxPause_(false); "+_done,1)
+_cls="stopEmbers() {"
+assert s.count(_cls)==1
+s=s.replace(_cls,"""fxPause_(on) { try { document.querySelectorAll('svg').forEach(e => { if (e.pauseAnimations) on ? e.pauseAnimations() : e.unpauseAnimations(); }); document.documentElement.classList.toggle('fxpause', !!on); } catch (e) {} }
+stopEmbers() {""",1)
+_st="</style>"
+s=s.replace(_st,".fxpause .floatcase, .fxpause .podf, .fxpause .pods, .fxpause .podg { animation-play-state: paused !important; }\n</style>",1)
 _toast='role="status" style="position: absolute; left: 40px; right: 40px; top: 690px;'
 assert s.count(_toast)==1
 s=s.replace(_toast,'role="status" style="position: absolute; left: 40px; right: 40px; bottom: 108px;',1)  # toast stays above the nav on short phones
