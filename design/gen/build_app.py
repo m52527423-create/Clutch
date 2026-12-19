@@ -166,6 +166,12 @@ s=s.replace(_dk,"top: 178px; bottom: {{deckB}}; transition: bottom .35s ease; pe
 _dv="toForm: this.toForm,"
 assert s.count(_dv)==1
 s=s.replace(_dv,"toForm: this.toForm, deckB: last ? '156px' : '104px',",1)
+_sx="transform: translateX({{stripX}}); transition: transform 0.6s cubic-bezier(.77,0,.18,1)\""
+assert s.count(_sx)==1
+s=s.replace(_sx,"transform: translateX({{stripX}}); transition: transform 0.6s cubic-bezier(.77,0,.18,1); will-change: transform\"",1)
+_ec="if (this.state.opening || this.state.spinning || document.hidden)"
+assert s.count(_ec)==1
+s=s.replace(_ec,"if (this.state.opening || this.state.spinning || document.hidden || document.documentElement.classList.contains('fxpause'))",1)
 _toast='role="status" style="position: absolute; left: 40px; right: 40px; top: 690px;'
 assert s.count(_toast)==1
 s=s.replace(_toast,'role="status" style="position: absolute; left: 40px; right: 40px; bottom: 108px;',1)  # toast stays above the nav on short phones

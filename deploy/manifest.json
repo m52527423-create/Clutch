@@ -11,17 +11,17 @@
    "binary": false
   },
   {
-   "path": "/app-e65c08c592.js",
-   "src": "public/app-e65c08c592.js",
-   "hash": "08843f34c87f76e6b47cf97b3f7ef740",
-   "size": 11707,
+   "path": "/app-6ae8421e1a.js",
+   "src": "public/app-6ae8421e1a.js",
+   "hash": "3509e03efe5a11328301ae7c5fd65d2c",
+   "size": 13029,
    "type": "application/javascript",
    "binary": false
   },
   {
    "path": "/index.html",
    "src": "public/index.html",
-   "hash": "84e3f6d1a03b9d73e4cd1031923cdad8",
+   "hash": "16f0ef3367aaad60cbabbd31092b50ec",
    "size": 1458,
    "type": "text/html",
    "binary": false
@@ -35,25 +35,25 @@
    "binary": false
   },
   {
-   "path": "/screen-d2c306abf2.html",
-   "src": "public/screen-d2c306abf2.html",
-   "hash": "b4703ac493274fbaabc8bcf4fe485618",
-   "size": 1222296,
+   "path": "/screen-43701c217e.html",
+   "src": "public/screen-43701c217e.html",
+   "hash": "66e32a08ddd27781b47e78494600811f",
+   "size": 1222378,
    "type": "text/html",
    "binary": false
   },
   {
-   "path": "/style-b00a7bde07.css",
-   "src": "public/style-b00a7bde07.css",
-   "hash": "1332fdfb85cc8c79f8a79f9b71fc7986",
-   "size": 1815,
+   "path": "/style-e5fe736ba1.css",
+   "src": "public/style-e5fe736ba1.css",
+   "hash": "d6cd581b3dbb3a136898c23d48adb7d5",
+   "size": 2174,
    "type": "text/css",
    "binary": false
   },
   {
    "path": "/version.json",
    "src": "public/version.json",
-   "hash": "090089de80fb2b73b554e1565abd3006",
+   "hash": "8aa8257fff24cff10aebd52980091138",
    "size": 24,
    "type": "application/json",
    "binary": false

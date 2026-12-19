@@ -68,3 +68,9 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 #err span { flex: 1; }
 #err button { background: none; border: 0; color: #FFD9DB; font-size: 20px; line-height: 1; padding: 0 2px; }
 #err[hidden] { display: none; }
+
+/* Phones: frosted-glass blur is the most expensive effect while screens slide.
+   Over the dark background the panels look almost the same without it. */
+#app * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* While a screen slides in, looping animations wait. */
+.fxall #app * { animation-play-state: paused !important; }

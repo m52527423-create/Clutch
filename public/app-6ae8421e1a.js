@@ -134,6 +134,28 @@
 
   var BOOT = { profile: null, progress: null, subs: null };
 
+  // State keys whose change slides a whole screen (tabs, Play, shop pages, friends, profile).
+  var SLIDE_KEYS = ['tab', 'pl', 'plv', 'cs', 'fs', 'bs', 'fr', 'pf', 'co', 'free', 'pa'];
+  var fxTimer = 0, fxOn = false;
+  // Pause looping CSS/SVG animations and the sparks for the length of a slide, so the phone only moves the screen.
+  function pauseFx(ms) {
+    var root = document.documentElement;
+    if (!fxOn) {
+      fxOn = true;
+      root.classList.add('fxall');
+      if (!root.classList.contains('fxpause')) { root.classList.add('fxpause'); root.dataset.fxmine = '1'; }
+      try { appEl.querySelectorAll('svg').forEach(function (e) { if (e.pauseAnimations) e.pauseAnimations(); }); } catch (e) {}
+    }
+    clearTimeout(fxTimer);
+    fxTimer = setTimeout(function () {
+      fxOn = false;
+      root.classList.remove('fxall');
+      if (root.dataset.fxmine) { delete root.dataset.fxmine; root.classList.remove('fxpause'); }
+      if (window.__clutch && window.__clutch.comp && window.__clutch.comp.state.opening) return;
+      try { appEl.querySelectorAll('svg').forEach(function (e) { if (e.unpauseAnimations) e.unpauseAnimations(); }); } catch (e) {}
+    }, ms);
+  }
+
   function extend(Base) {
     return class App extends Base {
       constructor(props) {
@@ -167,7 +189,9 @@
         if (o && o.av) api('avatar', { av: o.av }).then(function (r) { if (!r.ok) showError('avatar: ' + r.error); });
       }
       setState(u, cb) {
+        var prev = this.state;
         super.setState(u, cb);
+        if (prev && SLIDE_KEYS.some(function (k) { return prev[k] !== this.state[k]; }, this)) pauseFx(700);
         if (!online) return;
         var cur = JSON.stringify(pick(this.state));
         if (cur === this.savedProg_) return;
