@@ -359,9 +359,7 @@ var E = {
 };
 var em = /* @__PURE__ */ __name((k) => `<tg-emoji emoji-id="${E[k][0]}">${E[k][1]}</tg-emoji>`, "em");
 function welcomeText(name, profile) {
-  const head = `<blockquote><b>CLUTCH FACEIT</b>
-<i>\u0427\u0435\u0441\u0442\u043D\u0430\u044F \u0438\u0433\u0440\u0430 \u2014 \u0435\u0434\u0438\u043D\u0441\u0442\u0432\u0435\u043D\u043D\u044B\u0439 \u043F\u0443\u0442\u044C \u043A \u0432\u0435\u0440\u0448\u0438\u043D\u0435</i></blockquote>
-
+  const head = `<blockquote><b>CLUTCH FACEIT</b></blockquote>
 `;
   if (!profile) {
     return {

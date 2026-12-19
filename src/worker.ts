@@ -113,7 +113,7 @@ const E = {
 const em = (k: keyof typeof E) => `<tg-emoji emoji-id="${E[k][0]}">${E[k][1]}</tg-emoji>`;
 
 export function welcomeText(name: string, profile: { nick: string } | null): { text: string; button: string } {
-  const head = `<blockquote><b>CLUTCH FACEIT</b>\n<i>Честная игра — единственный путь к вершине</i></blockquote>\n\n`;
+  const head = `<blockquote><b>CLUTCH FACEIT</b></blockquote>\n`;
   if (!profile) {
     return {
       text: head +
