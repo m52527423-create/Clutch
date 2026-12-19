@@ -56,9 +56,15 @@ def _uri(svg):
     return "data:image/svg+xml;charset=utf-8," + _sq.quote(svg, safe="=:/,;")
 
 # [name, rarity, picture, case key]
+import base64 as _b64, os as _os
+_SKIN_DIR = '/home/claude/clutch/design/assets'
+def _img(name):
+    return 'data:image/webp;base64,' + _b64.b64encode(open(_os.path.join(_SKIN_DIR, name), 'rb').read()).decode()
+
+# Real Standoff 2 skin pictures from the owner, cut out onto transparency (400x200).
 SKINS = [
-    ["Butterfly «Legacy»", "legend", _uri(_butterfly()), "jack"],
-    ["M4A1 «Bubblegum»", "epic", _uri(_rifle("#FFB3DA", "#FF5FB0", "#3FC6FF", "#7FE7FF", pid="m")), "jack"],
-    ["Karambit «Scratch»", "legend", _uri(_karambit()), "wtfbob"],
-    ["AKR «Necromancer»", "epic", _uri(_rifle("#7CFFB2", "#2E8B5A", "#3B1F5E", "#B57CFF", ak=True, pid="a")), "wtfbob"],
+    ["Butterfly «Legacy»", "legend", _img("butterfly.webp"), "jack"],
+    ["M4A1 «Bubblegum»", "epic", _img("m4.webp"), "jack"],
+    ["Karambit «Scratch»", "legend", _img("karambit.webp"), "wtfbob"],
+    ["AKR «Necromancer»", "epic", _img("akr.webp"), "wtfbob"],
 ]
