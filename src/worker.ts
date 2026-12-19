@@ -12,6 +12,22 @@ export interface Env {
 
 const MAX_BODY = 300_000;
 
+// Players must be in the project's channel and chat. The bot is an admin in both.
+const SUB_CHATS = ['@clutchfaceit', '@chatclutchfaceit'];
+
+async function subsOf(env: Env, userId: number): Promise<boolean[]> {
+  return Promise.all(SUB_CHATS.map(async (chat) => {
+    const r = await botApi<{ status: string; is_member?: boolean }>(env.BOT_TOKEN!, 'getChatMember', { chat_id: chat, user_id: userId });
+    if (!r.ok) {
+      // Telegram refused (bot not admin yet, chat renamed): do not lock players out.
+      console.warn('getChatMember failed', chat, r.description);
+      return true;
+    }
+    const st = r.result!.status;
+    return st === 'creator' || st === 'administrator' || st === 'member' || (st === 'restricted' && !!r.result!.is_member);
+  }));
+}
+
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
@@ -49,14 +65,21 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
   if (!user) return json({ ok: false, error: 'auth' }, 401);
 
   const h = hub(env);
-  if (route === 'me' && req.method === 'GET') return json(await h.me(user));
+  if (route === 'me' && req.method === 'GET') {
+    const [me, subs] = await Promise.all([h.me(user), subsOf(env, user.id)]);
+    return json({ ...me, subs });
+  }
+  if (route === 'subs' && req.method === 'GET') return json({ ok: true, subs: await subsOf(env, user.id) });
 
   if (req.method !== 'POST') return json({ ok: false, error: 'not_found' }, 404);
   const body = await readJson(req);
   if (!body) return json({ ok: false, error: 'bad_body' }, 400);
   switch (route) {
-    case 'register':
+    case 'register': {
+      const subs = await subsOf(env, user.id);
+      if (!subs[0] || !subs[1]) return json({ ok: false, error: 'not_subscribed', subs });
       return json(await h.register(user, body));
+    }
     case 'avatar':
       return json(await h.setAvatar(user, body.av));
     case 'progress':

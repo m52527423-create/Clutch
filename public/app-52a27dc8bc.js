@@ -92,6 +92,7 @@
     bad_gid: 'ID: от 4 до 16 букв или цифр',
     bad_device: 'Выбери устройство',
     auth: 'Открой приложение заново через бота',
+    not_subscribed: 'Сначала подпишись на канал и чат Clutch',
     network: 'Нет связи с сервером, попробуй ещё раз'
   };
 
@@ -127,7 +128,7 @@
     return out;
   }
 
-  var BOOT = { profile: null, progress: null };
+  var BOOT = { profile: null, progress: null, subs: null };
 
   function extend(Base) {
     return class App extends Base {
@@ -178,10 +179,35 @@
         fetch('/api/progress', { method: 'POST', keepalive: !!keep, headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData }, body: body }).catch(function () {});
       }
       click() { haptic('light'); return super.click(); }
+      sbFetch_() {
+        if (!online) return super.sbFetch_();
+        return api('subs').then(function (r) { if (!r.ok) throw new Error(r.error); return r.subs; });
+      }
+      sbLink_(i) {
+        if (!online) return super.sbLink_(i);
+        var url = this.SBL[i];
+        if (tg && tg.openTelegramLink) tgCall(function () { tg.openTelegramLink(url); });
+        else window.open(url, '_blank');
+      }
+      sbApply_(r, silent) {
+        var before = this.state.sbS;
+        super.sbApply_(r, silent);
+        if (r[0] && r[1] && !(before[0] && before[1])) haptic('ok');
+        else if (!silent && !(r[0] && r[1])) haptic('error');
+      }
       componentDidMount() {
         super.componentDidMount();
         var self = this;
-        document.addEventListener('visibilitychange', function () { if (document.hidden) self.flushProg_(true); });
+        document.addEventListener('visibilitychange', function () {
+          if (document.hidden) self.flushProg_(true);
+          else if (self.state.sb) self.sbCheck(true);
+        });
+        if (tg) tgCall(function () { tg.onEvent('activated', function () { if (self.state.sb) self.sbCheck(true); }); });
+        if (online && BOOT.subs) {
+          var both = BOOT.subs[0] && BOOT.subs[1];
+          if (both) this.setState({ sbS: BOOT.subs.slice(), sbOk: true });
+          else if (BOOT.profile) setTimeout(function () { self.sbOpen(''); }, 2600); // left the channel or chat: ask again
+        }
         if (!online) setTimeout(function () { self.showToast('Открыто вне Telegram — демо-режим'); }, 1200);
       }
     };
@@ -207,6 +233,7 @@
     }
     BOOT.profile = me.profile || null;
     BOOT.progress = me.progress || null;
+    BOOT.subs = me.subs || null;
     var screen = window.DCRuntime.load(res[0]);
     window.__clutch = window.DCRuntime.mount(appEl, screen, { extend: extend, onError: showError });
     bootEl.classList.add('gone');
