@@ -76,22 +76,54 @@ function appUrl(url: URL): string {
   return 'https://' + url.host + '/';
 }
 
-async function sendWelcome(env: Env, url: URL, chatId: number): Promise<void> {
+// Premium (animated) emoji ids; the character inside is what shows if Telegram can't animate it.
+const E = {
+  logo: ['5251232538864668189', '⚡'],
+  wave: ['5472055112702629499', '👋'],
+  down: ['5470177992950946662', '👇'],
+  target: ['5310278924616356636', '🎯'],
+  game: ['5309950797704865693', '🎮'],
+  shield: ['5017108172138087141', '🛡'],
+  rocket: ['5837194806798848080', '🚀'],
+  trophy: ['5312315739842026755', '🏆'],
+} as const;
+const em = (k: keyof typeof E) => `<tg-emoji emoji-id="${E[k][0]}">${E[k][1]}</tg-emoji>`;
+
+export function welcomeText(name: string, profile: { nick: string } | null): { text: string; button: string } {
+  const head = `<blockquote>${em('logo')} <b>CLUTCH FACEIT</b>\n<i>Честная игра — единственный путь к вершине</i></blockquote>\n\n`;
+  if (!profile) {
+    return {
+      text: head +
+        `${em('wave')} Приветствую тебя, <b>${esc(name)}</b>!\n\n` +
+        `${em('shield')} Для начала тебе нужно пройти регистрацию: прочитать правила и привязать свой WalkerX ID.\n\n` +
+        `Жми кнопку ниже ${em('down')}`,
+      button: '🚀 Пройти регистрацию',
+    };
+  }
+  return {
+    text: head +
+      `${em('wave')} С возвращением, <b>${esc(profile.nick)}</b>!\n\n` +
+      `${em('target')} Калибровка: <b>0/10</b> — сыграй 10 матчей, чтобы получить уровень и ELO.\n` +
+      `${em('trophy')} Лобби уже собираются.\n\n` +
+      `${em('game')} Жми ниже, чтобы найти матч ${em('down')}`,
+    button: '🎮 Играть',
+  };
+}
+
+async function sendWelcome(env: Env, url: URL, chatId: number, from: TgUser): Promise<void> {
   const token = env.BOT_TOKEN!;
-  const caption =
-    '<b>CLUTCH FACEIT</b>\n' +
-    '<i>Честная игра — единственный путь к вершине</i>\n\n' +
-    'Матчи 5×5 на WalkerX (Standoff 2 0.28.0): лобби, пати, капитаны, бан карт и рейтинг ELO.\n\n' +
-    'Жми «Играть», чтобы открыть приложение.';
-  const reply_markup = { inline_keyboard: [[{ text: 'Играть', web_app: { url: appUrl(url) } }]] };
-  const r = await botApi(token, 'sendPhoto', {
-    chat_id: chatId,
-    photo: 'https://' + url.host + '/img/bot-logo.jpg',
-    caption,
-    parse_mode: 'HTML',
-    reply_markup,
-  });
-  if (!r.ok) await botApi(token, 'sendMessage', { chat_id: chatId, text: caption, parse_mode: 'HTML', reply_markup });
+  const me = await hub(env).me(from);
+  const profile = me.ok && 'profile' in me ? (me.profile as { nick: string } | null) : null;
+  const name = from.first_name || from.username || 'игрок';
+  const { text, button } = welcomeText(name, profile);
+  const reply_markup = { inline_keyboard: [[{ text: button, web_app: { url: appUrl(url) } }]] };
+  const body = { chat_id: chatId, text, parse_mode: 'HTML', reply_markup, link_preview_options: { is_disabled: true } };
+  const r = await botApi(token, 'sendMessage', body);
+  if (!r.ok) {
+    // If Telegram refuses the animated emoji, send the same text with plain emoji.
+    const plain = text.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, '$1');
+    await botApi(token, 'sendMessage', { ...body, text: plain });
+  }
 }
 
 async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionContext): Promise<Response> {
@@ -106,7 +138,7 @@ async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionCon
       await hub(env).botSeen(from);
       const text = (msg.text || '').trim();
       if (text.startsWith('/start') || text.startsWith('/play') || text.startsWith('/help') || !text.startsWith('/'))
-        await sendWelcome(env, url, msg.chat.id);
+        await sendWelcome(env, url, msg.chat.id, from);
     })());
   }
   return new Response('ok');

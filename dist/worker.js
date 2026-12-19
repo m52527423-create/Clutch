@@ -327,18 +327,56 @@ function appUrl(url) {
   return "https://" + url.host + "/";
 }
 __name(appUrl, "appUrl");
-async function sendWelcome(env, url, chatId) {
+var E = {
+  logo: ["5251232538864668189", "\u26A1"],
+  wave: ["5472055112702629499", "\u{1F44B}"],
+  down: ["5470177992950946662", "\u{1F447}"],
+  target: ["5310278924616356636", "\u{1F3AF}"],
+  game: ["5309950797704865693", "\u{1F3AE}"],
+  shield: ["5017108172138087141", "\u{1F6E1}"],
+  rocket: ["5837194806798848080", "\u{1F680}"],
+  trophy: ["5312315739842026755", "\u{1F3C6}"]
+};
+var em = /* @__PURE__ */ __name((k) => `<tg-emoji emoji-id="${E[k][0]}">${E[k][1]}</tg-emoji>`, "em");
+function welcomeText(name, profile) {
+  const head = `<blockquote>${em("logo")} <b>CLUTCH FACEIT</b>
+<i>\u0427\u0435\u0441\u0442\u043D\u0430\u044F \u0438\u0433\u0440\u0430 \u2014 \u0435\u0434\u0438\u043D\u0441\u0442\u0432\u0435\u043D\u043D\u044B\u0439 \u043F\u0443\u0442\u044C \u043A \u0432\u0435\u0440\u0448\u0438\u043D\u0435</i></blockquote>
+
+`;
+  if (!profile) {
+    return {
+      text: head + `${em("wave")} \u041F\u0440\u0438\u0432\u0435\u0442\u0441\u0442\u0432\u0443\u044E \u0442\u0435\u0431\u044F, <b>${esc(name)}</b>!
+
+${em("shield")} \u0414\u043B\u044F \u043D\u0430\u0447\u0430\u043B\u0430 \u0442\u0435\u0431\u0435 \u043D\u0443\u0436\u043D\u043E \u043F\u0440\u043E\u0439\u0442\u0438 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E: \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u043F\u0440\u0430\u0432\u0438\u043B\u0430 \u0438 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u0442\u044C \u0441\u0432\u043E\u0439 WalkerX ID.
+
+\u0416\u043C\u0438 \u043A\u043D\u043E\u043F\u043A\u0443 \u043D\u0438\u0436\u0435 ${em("down")}`,
+      button: "\u{1F680} \u041F\u0440\u043E\u0439\u0442\u0438 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E"
+    };
+  }
+  return {
+    text: head + `${em("wave")} \u0421 \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0435\u043D\u0438\u0435\u043C, <b>${esc(profile.nick)}</b>!
+
+${em("target")} \u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430: <b>0/10</b> \u2014 \u0441\u044B\u0433\u0440\u0430\u0439 10 \u043C\u0430\u0442\u0447\u0435\u0439, \u0447\u0442\u043E\u0431\u044B \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u0443\u0440\u043E\u0432\u0435\u043D\u044C \u0438 ELO.
+${em("trophy")} \u041B\u043E\u0431\u0431\u0438 \u0443\u0436\u0435 \u0441\u043E\u0431\u0438\u0440\u0430\u044E\u0442\u0441\u044F.
+
+${em("game")} \u0416\u043C\u0438 \u043D\u0438\u0436\u0435, \u0447\u0442\u043E\u0431\u044B \u043D\u0430\u0439\u0442\u0438 \u043C\u0430\u0442\u0447 ${em("down")}`,
+    button: "\u{1F3AE} \u0418\u0433\u0440\u0430\u0442\u044C"
+  };
+}
+__name(welcomeText, "welcomeText");
+async function sendWelcome(env, url, chatId, from) {
   const token = env.BOT_TOKEN;
-  const caption = "<b>CLUTCH FACEIT</b>\n<i>\u0427\u0435\u0441\u0442\u043D\u0430\u044F \u0438\u0433\u0440\u0430 \u2014 \u0435\u0434\u0438\u043D\u0441\u0442\u0432\u0435\u043D\u043D\u044B\u0439 \u043F\u0443\u0442\u044C \u043A \u0432\u0435\u0440\u0448\u0438\u043D\u0435</i>\n\n\u041C\u0430\u0442\u0447\u0438 5\xD75 \u043D\u0430 WalkerX (Standoff 2 0.28.0): \u043B\u043E\u0431\u0431\u0438, \u043F\u0430\u0442\u0438, \u043A\u0430\u043F\u0438\u0442\u0430\u043D\u044B, \u0431\u0430\u043D \u043A\u0430\u0440\u0442 \u0438 \u0440\u0435\u0439\u0442\u0438\u043D\u0433 ELO.\n\n\u0416\u043C\u0438 \xAB\u0418\u0433\u0440\u0430\u0442\u044C\xBB, \u0447\u0442\u043E\u0431\u044B \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435.";
-  const reply_markup = { inline_keyboard: [[{ text: "\u0418\u0433\u0440\u0430\u0442\u044C", web_app: { url: appUrl(url) } }]] };
-  const r = await botApi(token, "sendPhoto", {
-    chat_id: chatId,
-    photo: "https://" + url.host + "/img/bot-logo.jpg",
-    caption,
-    parse_mode: "HTML",
-    reply_markup
-  });
-  if (!r.ok) await botApi(token, "sendMessage", { chat_id: chatId, text: caption, parse_mode: "HTML", reply_markup });
+  const me = await hub(env).me(from);
+  const profile = me.ok && "profile" in me ? me.profile : null;
+  const name = from.first_name || from.username || "\u0438\u0433\u0440\u043E\u043A";
+  const { text, button } = welcomeText(name, profile);
+  const reply_markup = { inline_keyboard: [[{ text: button, web_app: { url: appUrl(url) } }]] };
+  const body = { chat_id: chatId, text, parse_mode: "HTML", reply_markup, link_preview_options: { is_disabled: true } };
+  const r = await botApi(token, "sendMessage", body);
+  if (!r.ok) {
+    const plain = text.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, "$1");
+    await botApi(token, "sendMessage", { ...body, text: plain });
+  }
 }
 __name(sendWelcome, "sendWelcome");
 async function handleWebhook(req, env, url, ctx) {
@@ -353,7 +391,7 @@ async function handleWebhook(req, env, url, ctx) {
       await hub(env).botSeen(from);
       const text = (msg.text || "").trim();
       if (text.startsWith("/start") || text.startsWith("/play") || text.startsWith("/help") || !text.startsWith("/"))
-        await sendWelcome(env, url, msg.chat.id);
+        await sendWelcome(env, url, msg.chat.id, from);
     })());
   }
   return new Response("ok");
@@ -413,6 +451,7 @@ var worker_default = {
 };
 export {
   Hub,
-  worker_default as default
+  worker_default as default,
+  welcomeText
 };
 //# sourceMappingURL=worker.js.map
