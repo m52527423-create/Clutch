@@ -45,6 +45,7 @@ NAV=f'''<nav aria-label="Главное меню" style="position: absolute; lef
 s=s[:na]+RATE+'\n'+SHOP+'\n</div>\n'+PZ['OVERLAYS']+'\n'+NAV+'\n'+PZ['TOPLAYER']+s[nb:]
 s=PZ['ME_PATCH'](s)
 s=PZ['RATE_PATCH'](s)
+s=PZ['MORE_PATCH'](s)
 # profile banner & frame
 _logo_img='<img src="/_blob/dadc7e09f421ca78c354b6ee3d7a2775" alt="" style="position: absolute; right: -24px; top: -30px; width: 170px; height: 170px; mix-blend-mode: screen; opacity: 0.13">'
 assert _logo_img in s
@@ -86,8 +87,8 @@ s=s.replace("  const hShow = (n) => phase === 5 && s.hstep >= n;",
   const T = s.tab, live = phase === 5;
   const COL = [0, 1, 3];
   const navv = {};
-  const plOn = !!s.pl; navv.indOp = plOn ? 0 : 1; navv.plLc = plOn ? '#FF5500' : '#A8A8AE'; navv.plLsh = plOn ? '0 0 12px rgba(255,85,0,0.7)' : 'none'; navv.plBs = plOn ? '0 0 0 2px rgba(255,122,51,0.9), 0 0 34px rgba(255,85,0,0.85)' : '0 0 26px rgba(255,85,0,0.55)'; navv.plBsc = plOn ? 1.06 : 1;
-  [0, 1, 2].forEach(i => { const a = T === i && !plOn; navv['goT' + i] = this['goT' + i]; navv['ac' + i] = a ? 'page' : 'false'; navv['tc' + i] = a ? '#FF5500' : '#6E6E78'; navv['tsc' + i] = s.bump === i ? 1.28 : (a ? 1.08 : 1); navv['ty' + i] = s.bump === i ? '-5px' : '0px'; navv['tf' + i] = a ? 'drop-shadow(0 0 6px rgba(255,85,0,0.6))' : 'none'; navv['tsh' + i] = a ? '0 0 12px rgba(255,85,0,0.7)' : 'none'; });""",1)
+  const plOn = !!s.pl; navv.indOp = plOn || s.more ? 0 : 1; navv.plLc = plOn ? '#FF5500' : '#A8A8AE'; navv.plLsh = plOn ? '0 0 12px rgba(255,85,0,0.7)' : 'none'; navv.plBs = plOn ? '0 0 0 2px rgba(255,122,51,0.9), 0 0 34px rgba(255,85,0,0.85)' : '0 0 26px rgba(255,85,0,0.55)'; navv.plBsc = plOn ? 1.06 : 1;
+  [0, 1, 2].forEach(i => { const a = T === i && !plOn && !s.more; navv['goT' + i] = this['goT' + i]; navv['ac' + i] = a ? 'page' : 'false'; navv['tc' + i] = a ? '#FF5500' : '#6E6E78'; navv['tsc' + i] = s.bump === i ? 1.28 : (a ? 1.08 : 1); navv['ty' + i] = s.bump === i ? '-5px' : '0px'; navv['tf' + i] = a ? 'drop-shadow(0 0 6px rgba(255,85,0,0.6))' : 'none'; navv['tsh' + i] = a ? '0 0 12px rgba(255,85,0,0.7)' : 'none'; });""",1)
 s=s.replace("hIcOp: on(hShow(1)), hIcTf: slide(hShow(1), false), h1Op: on(hShow(2)), h1Tf: slide(hShow(2), false), h2Op: on(hShow(3)), h2Tf: slide(hShow(3), false), h3Op: on(hShow(4)), h3Tf: slide(hShow(4), false),",
 """hIcOp: on(hShow(1)), hIcTf: hShow(1) ? 'translateY(0px)' : 'translateY(-60px)', h1Op: on(hShow(2)), h1Tf: deal(hShow(2), 0), h2Op: on(hShow(3)), h2Tf: deal(hShow(3), 1), h3Op: on(hShow(4)), h3Tf: deal(hShow(4), 2),
     """+PZ["RENDER_ADD"]+"""

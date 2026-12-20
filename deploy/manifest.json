@@ -1,6 +1,6 @@
 {
  "worker": "dist/worker.js",
- "worker_sha": "5024b83cbfd56ebe",
+ "worker_sha": "05c7f1f9f94b7c1b",
  "files": [
   {
    "path": "/_headers",
@@ -11,17 +11,17 @@
    "binary": false
   },
   {
-   "path": "/app-1ecd2592a4.js",
-   "src": "public/app-1ecd2592a4.js",
-   "hash": "fa1b09d66d83a9e9bace816e5f09ff46",
-   "size": 22030,
+   "path": "/app-56b5d73b1d.js",
+   "src": "public/app-56b5d73b1d.js",
+   "hash": "7fd72375c31a5caa5087c34e71e3e1f5",
+   "size": 24724,
    "type": "application/javascript",
    "binary": false
   },
   {
    "path": "/index.html",
    "src": "public/index.html",
-   "hash": "f4e3488bcf7a13ed6e4a05681a6764a4",
+   "hash": "a10ab67d77fdb9cf89dcd095ba8e85e1",
    "size": 1458,
    "type": "text/html",
    "binary": false
@@ -35,10 +35,10 @@
    "binary": false
   },
   {
-   "path": "/screen-72621496b4.html",
-   "src": "public/screen-72621496b4.html",
-   "hash": "1d68b09b8dcbd187f7527292d92be7a7",
-   "size": 1343459,
+   "path": "/screen-f207569fd9.html",
+   "src": "public/screen-f207569fd9.html",
+   "hash": "e8e689fb73cb0d1356cfe6f8ccb02fbc",
+   "size": 1500555,
    "type": "text/html",
    "binary": false
   },
@@ -53,7 +53,7 @@
   {
    "path": "/version.json",
    "src": "public/version.json",
-   "hash": "89a33e9f62aecf5d98744ca8a7593e5d",
+   "hash": "8935615341527e1cc1d5a345072d94bb",
    "size": 24,
    "type": "application/json",
    "binary": false
@@ -207,6 +207,22 @@
    "src": "public/img/logo-dadc7e09f421.webp",
    "hash": "7692a4412245ba81afe5c548df30bcf2",
    "size": 9718,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/maps/breeze-s.webp",
+   "src": "public/maps/breeze-s.webp",
+   "hash": "b749275865174e195b24033be785547d",
+   "size": 12230,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/maps/breeze.webp",
+   "src": "public/maps/breeze.webp",
+   "hash": "c4085b42c0a18df8db6b24bdf5aa3e56",
+   "size": 63690,
    "type": "image/webp",
    "binary": true
   },

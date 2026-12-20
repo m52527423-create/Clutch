@@ -16,7 +16,10 @@ Owner writes in Russian from a phone. Reply in Russian, short.
 - `src/hub.ts` — Durable Object `Hub` (single instance `main`, SQLite): players, bot_users, client_errors.
 - `src/telegram.ts` — initData HMAC check, webhook secret, Bot API calls.
 - `src/matchreg.ts` — match registration in the registrars' group (Беру → Зарегистрировать → screenshot read by Workers AI → K A D template → side → ELO preview → confirm/undo).
+- `src/admin.ts` — roles (owner = creator of the bound registrars' group; admin, game_reg, anticheat, support), admin panel API, punishments with notices, tickets, broadcast. Local testing: `DEV_OWNER=<tg id>` in `.dev.vars`.
+- `src/botui.ts` — premium emoji ids, `dm()` private messages with an app button, МСК time.
 - `src/elo.ts` — ELO, levels 1–10, calibration (10 matches, cap 1530 = level 7). Rules in project doc claude/elo.md.
+- Generator `more_ui.py` (+ `rules_src.md`): «Ещё» menu, rules, support, settings, invite, notifications, ban screen, admin panel. Server calls via `srv_(path, body)` (demo data in the canvas, real API in app.js).
 - `design/assets/maps/` — map pictures (served as /maps/*.webp).
 - `web/src/runtime.js` — renders `.dc.html` screens (holes `{{x}}`, `<sc-if>`, `<sc-for>`, `onX` props, `ref`) without the design canvas.
 - `web/src/app.js` — Telegram setup, scaling the 390px design to the phone, server hooks (registration, avatar, progress).

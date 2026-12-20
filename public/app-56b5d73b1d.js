@@ -51,6 +51,8 @@
   }
   function haptic(kind) {
     if (!tg || !tg.HapticFeedback) return;
+    var c = window.__clutch && window.__clutch.comp;
+    if (c && c.state.prefs && c.state.prefs.vibro === false) return;
     tgCall(function () {
       if (kind === 'ok' || kind === 'error' || kind === 'warning') tg.HapticFeedback.notificationOccurred(kind === 'ok' ? 'success' : kind);
       else tg.HapticFeedback.impactOccurred(kind || 'light');
@@ -97,7 +99,8 @@
     bad_device: 'Выбери устройство',
     auth: 'Открой приложение заново через бота',
     not_subscribed: 'Сначала подпишись на канал и чат Clutch',
-    network: 'Нет связи с сервером, попробуй ещё раз'
+    network: 'Нет связи с сервером, попробуй ещё раз',
+    banned: 'Аккаунт заблокирован'
   };
 
   // Progress kept between visits until the shop moves fully to the server.
@@ -132,7 +135,19 @@
     return out;
   }
 
-  var BOOT = { profile: null, progress: null, subs: null };
+  var BOOT = { profile: null, progress: null, subs: null, me: null };
+  // Role, notices, settings and punishments from /api/me, in the screen's state names.
+  function meState(m) {
+    if (!m) return {};
+    var o = { role: m.role || null, perms: m.perms || [], unread: m.unread || 0 };
+    if (m.prefs) o.prefs = m.prefs;
+    var p = m.punish || {};
+    o.ban = p.ban || null;
+    o.mm = p.mm || null;
+    if (m.daily && m.daily === mskDay()) o.claimed = true;
+    return o;
+  }
+  function mskDay() { return new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10); }
   var MATCH_KEY = 'clutch.match.v1';
   var MATCH_KEYS = ['mLive', 'M', 'tA', 'tB', 'caps', 'mMap', 'mId', 'mHost', 'mSid', 'cnV', 'cnMy', 'mCan', 'chat'];
 
@@ -165,8 +180,23 @@
         if (online && BOOT.progress) this.state = Object.assign({}, this.state, fitProgress(BOOT.progress, this.state));
         // Real accounts: friends come from the server, not from the demo list.
         this.RU = {};
-        if (online) this.state = Object.assign({}, this.state, { frL: [], rin: [], rout: [], rq: [], meR: BOOT.profile || null });
+        if (online) this.state = Object.assign({}, this.state, { frL: [], rin: [], rout: [], rq: [], meR: BOOT.profile || null }, meState(BOOT.me));
         this.savedProg_ = JSON.stringify(pick(this.state));
+        // Daily reward: once per day, checked by the server (it used to come back after every restart).
+        var origClaim = this.claim;
+        if (online && typeof origClaim === 'function') {
+          var me0 = this;
+          this.claim = function () {
+            if (me0.state.claimed || me0.claimBusy_) return;
+            me0.claimBusy_ = true;
+            api('daily/claim', {}).then(function (r) {
+              me0.claimBusy_ = false;
+              if (r.ok) { origClaim(); return; }
+              if (r.error === 'already') { me0.setState({ claimed: true }); me0.showToast('Награда дня уже забрана — приходи завтра'); return; }
+              me0.showToast(ERR_TEXT[r.error] || 'Не получилось, попробуй ещё раз');
+            });
+          };
+        }
         var origToProfile = this.toProfile;
         var self = this;
         if (online && typeof origToProfile === 'function') {
@@ -197,6 +227,11 @@
         var prev = this.state;
         super.setState(u, cb);
         if (prev && SLIDE_KEYS.some(function (k) { return prev[k] !== this.state[k]; }, this)) pauseFx(700);
+        if (online && prev && !prev.acc && this.state.acc) api('notify/match', { phase: 'found' });
+        if (online && prev && prev.plv !== 'match' && this.state.plv === 'match' && this.state.mLive && !this.restoring_) {
+          var t = this.state, host = t.M && t.M[t.mHost], mp = this.PLM && this.PLM[t.mMap];
+          api('notify/match', { phase: 'ready', id: t.mId, map: mp ? mp[0] : '', host: host ? host[0] : '', sid: t.mSid });
+        }
         if (prev && (prev.mLive !== this.state.mLive || prev.mCan !== this.state.mCan || prev.cnV !== this.state.cnV || prev.plv !== this.state.plv)) {
           this.saveMatch_();
           var locked = !!this.state.mLive && !this.state.mCan;
@@ -219,6 +254,17 @@
       }
       click() { haptic('light'); return super.click(); }
 
+      srv_(path, body) {
+        if (!online) return super.srv_(path, body);
+        return api(path, body).then(function (r) {
+          if (!r.ok && r.error === 'banned') { var c = window.__clutch && window.__clutch.comp; if (c) c.loadMe_(); }
+          return r;
+        });
+      }
+      openLink_(u) {
+        if (tg && tg.openTelegramLink && /^https:\/\/t\.me\//.test(u)) tgCall(function () { tg.openTelegramLink(u); });
+        else window.open(u, '_blank');
+      }
       plCapStart_() {
         super.plCapStart_();
         if (!online) return;
@@ -258,7 +304,13 @@
       loadMe_() {
         if (!online || !BOOT.profile) return;
         var self = this;
-        api('me?lite=1').then(function (r) { if (r.ok && r.profile) { BOOT.profile = r.profile; self.setState({ meR: r.profile }); } });
+        api('me?lite=1').then(function (r) {
+          if (!r.ok || !r.profile) return;
+          BOOT.profile = r.profile;
+          var st = meState(r);
+          if (self.state.claimed) delete st.claimed;
+          self.setState(Object.assign({ meR: r.profile }, st));
+        });
       }
       /* ---------- the current match survives closing the app ---------- */
       saveMatch_() {
@@ -280,7 +332,9 @@
         MATCH_KEYS.forEach(function (k) { if (o[k] !== undefined) up[k] = o[k]; });
         up.mT = Math.max(0, Math.round((o.mEnd - Date.now()) / 1000));
         if (!this.state.lobs || !this.state.lobs.length) up.lobs = this.plMkLobs_();
+        this.restoring_ = true;
         this.setState(up);
+        this.restoring_ = false;
         var self = this;
         this.plIv_('mt', function () { var t = self.state; if (!t.mLive) { self.plStop_('mt'); return; } self.setState({ mT: Math.max(0, t.mT - 1) }); }, 1000);
         if (o.mCan) setTimeout(function () { if (self.state.mCan) self.plClose_('Матч закрыт · ELO не меняется'); }, 1500);
@@ -424,6 +478,7 @@
     BOOT.profile = me.profile || null;
     BOOT.progress = me.progress || null;
     BOOT.subs = me.subs || null;
+    BOOT.me = me;
     var screen = window.DCRuntime.load(res[0]);
     window.__clutch = window.DCRuntime.mount(appEl, screen, { extend: extend, onError: showError });
     bootEl.classList.add('gone');

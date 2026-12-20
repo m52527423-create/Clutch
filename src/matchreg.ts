@@ -10,6 +10,7 @@ import type { Env } from './worker';
 import type { Hub, MatchRow, RosterPlayer } from './hub';
 import { botApi, type TgUser } from './telegram';
 import { CALIB_MATCHES, levelOf, matchChanges, nextLevelAt, START_ELO, type EloChange } from './elo';
+import { roleFor } from './admin';
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -81,6 +82,9 @@ export async function onCallback(env: Env, h: HubStub, cb: CbQuery): Promise<voi
   if (!m) { await answer('Это старый тестовый матч — отправь результат заново из мини-аппа.', true); return; }
 
   if (act === 'take') {
+    // Only staff with the Game Reg role (or admins and the owner) take matches.
+    const role = await roleFor(env, h, cb.from.id);
+    if (!role || !['game_reg', 'admin', 'owner'].includes(role)) { await answer('Регистрировать матчи может только Game Reg. Роль выдаёт админ в админ-панели.', true); return; }
     const t = await h.matchUpdate(id, ['new'], { status: 'taken', taker: cb.from.id, takerName: nameOf(cb.from) });
     if (!t) { await answer(`Игру уже взял ${m.takerName}`, true); return; }
     await answer('Игра твоя. Жми «Зарегистрировать».');
@@ -357,6 +361,9 @@ async function notifyPlayers(env: Env, h: HubStub, m: MatchRow, changes: EloChan
       const next = nextLevelAt(c.after);
       tail = `⭐ Уровень <b>${levelOf(c.after)}</b>` + (next ? ` · до следующего ${next - c.after} ELO` : '');
     }
+    await h.notify(Number(c.key), 'match', `${c.win ? 'Победа' : 'Поражение'} · матч #${m.id}${m.map ? ' · ' + m.map : ''}`,
+      `K/A/D ${s.join('/')} · ELO ${c.delta > 0 ? '+' : ''}${c.delta}`);
+    if (!(await h.prefsOf(Number(c.key))).ntfResult) continue;
     await botApi(token, 'sendMessage', {
       chat_id: Number(c.key), parse_mode: 'HTML',
       text: `${c.win ? '🏆 <b>Победа</b>' : '💀 <b>Поражение</b>'} · матч #${m.id}${m.map ? ' · ' + esc(m.map) : ''}\n` +

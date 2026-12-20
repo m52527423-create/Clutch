@@ -168,7 +168,7 @@ STATE_ADD="sOwn: [0, 0, 0, 0], free: false, ptab: 0, claimed: false, bal: 5853, 
 JS_ADD=JS_DATA+r"""
 fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
 swipe() { const ac = this.audio(); if (!ac) return; try { const t = ac.currentTime, len = Math.floor(ac.sampleRate * 0.26), buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / len); const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = buf; f.type = 'bandpass'; f.Q.value = 1.4; f.frequency.setValueAtTime(2600, t); f.frequency.exponentialRampToValueAtTime(500, t + 0.24); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.26); src.connect(f); f.connect(g); g.connect(ac.destination); src.start(t); } catch (e) {} }
-closeAll() { return { free: false, fs: false, bs: false, cs: false, co: false, pl: false, inv: false, fr: false, frQ: '', pf: '' }; }
+closeAll() { return { free: false, fs: false, bs: false, cs: false, co: false, pl: false, inv: false, fr: false, frQ: '', pf: '', more: false, mv: '', nt: false, ap: false }; }
 openFree = () => { if (this.state.phase !== 5) return; this.click(); this.swipe(); this.setState({ free: true }); };
 closeFree = () => { this.click(); this.swipe(); this.setState({ free: false }); };
 pt0 = () => { if (this.state.ptab === 0) return; this.swipe(); this.setState({ ptab: 0 }); };

@@ -1,0 +1,190 @@
+// Staff side: roles, admin panel API, punishments with notices, support tickets, broadcast.
+import type { Env } from './worker';
+import type { Hub } from './hub';
+import { botApi, type TgUser } from './telegram';
+import { dm, em, esc, PUNISH_NAME, termText } from './botui';
+
+type HubStub = DurableObjectStub<Hub>;
+
+export const ROLE_NAME: Record<string, string> = {
+  owner: 'Владелец',
+  admin: 'Admin',
+  game_reg: 'Game Reg',
+  anticheat: 'Anti-Cheat',
+  support: 'Game Support',
+};
+export const ROLES = ['admin', 'game_reg', 'anticheat', 'support'];
+
+const CAN: Record<string, string[]> = {
+  view: ['owner', 'admin', 'anticheat', 'support', 'game_reg'],
+  punish: ['owner', 'admin', 'anticheat'],
+  roles: ['owner', 'admin'],
+  elo: ['owner', 'admin'],
+  tickets: ['owner', 'admin', 'support'],
+  matches: ['owner', 'admin', 'game_reg'],
+  log: ['owner', 'admin'],
+  broadcast: ['owner'],
+};
+
+export function can(role: string | null, what: string): boolean {
+  return !!role && (CAN[what] || []).includes(role);
+}
+
+/**
+ * The owner is the creator of the bound game-registrars' group (asked once, then remembered).
+ * Everyone else gets the role from the roles table.
+ */
+export async function roleFor(env: Env, h: HubStub, userId: number): Promise<string | null> {
+  if (env.DEV_OWNER && Number(env.DEV_OWNER) === userId) return 'owner';
+  const owner = await h.getSetting('owner_id');
+  if (owner && Number(owner) === userId) return 'owner';
+  if (!owner) {
+    const chat = await h.getSetting('games_chat');
+    if (chat && env.BOT_TOKEN) {
+      const r = await botApi<{ status: string }>(env.BOT_TOKEN, 'getChatMember', { chat_id: chat, user_id: userId });
+      if (r.ok && r.result!.status === 'creator') { await h.setSetting('owner_id', String(userId)); return 'owner'; }
+    }
+  }
+  return h.roleOf(userId);
+}
+
+export function perms(role: string | null): string[] {
+  return Object.keys(CAN).filter((k) => can(role, k));
+}
+
+function json(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
+}
+
+const DUR: Record<string, number | null> = { '1h': 3600_000, '1d': 86_400_000, '3d': 3 * 86_400_000, '7d': 7 * 86_400_000, '30d': 30 * 86_400_000, 'forever': null };
+
+/** Notice to a punished player: in the app and in a private message. */
+async function punishNotice(env: Env, h: HubStub, host: string, tg: number, type: string, until: number | null, reason: string): Promise<void> {
+  const name = PUNISH_NAME[type] || type;
+  const term = termText(until, type);
+  await h.notify(tg, 'punish', name, `Причина: ${reason}\nСрок: ${term}`);
+  const extra = type === 'mm' ? 'Пока бан действует, искать матчи нельзя.' : type === 'ban' ? 'Пока блокировка действует, приложение закрыто.' : 'Предупреждения копятся — за повторные нарушения будет бан.';
+  await dm(env.BOT_TOKEN!, host, tg,
+    `<blockquote>${em('warn')} <b>${esc(name.toUpperCase())}</b></blockquote>\n` +
+    `${em('no')} Причина: <b>${esc(reason)}</b>\n` +
+    `${em('hourglass')} Срок: <b>${esc(term)}</b>\n\n` +
+    `${extra}\nНе согласен — напиши в поддержку: «Ещё» → «Поддержка».`,
+    { text: 'Открыть Clutch', icon: 'game' });
+}
+
+export async function handleAdmin(req: Request, env: Env, url: URL, ctx: ExecutionContext, h: HubStub, user: TgUser, route: string, body: Record<string, unknown> | null): Promise<Response> {
+  const role = await roleFor(env, h, user.id);
+  if (!can(role, 'view')) return json({ ok: false, error: 'forbidden' }, 403);
+  const me = await h.reporter(user);
+  const myNick = me ? me.nick : String(user.id);
+  const deny = () => json({ ok: false, error: 'forbidden' }, 403);
+  const id = (v: unknown) => { const n = Number(v); return Number.isSafeInteger(n) && n > 0 ? n : 0; };
+
+  switch (route) {
+    case 'admin/overview':
+      return json({ ok: true, role, perms: perms(role), stats: await h.overview() });
+    case 'admin/find':
+      return json({ ok: true, players: await h.adminFind(url.searchParams.get('q') || '') });
+    case 'admin/player': {
+      const r = await h.adminPlayer(id(url.searchParams.get('id')));
+      if (!r.ok) return json(r);
+      const ownerId = Number((await h.getSetting('owner_id')) || 0);
+      return json({ ...r, isOwner: r.player.id === ownerId });
+    }
+    case 'admin/staff': {
+      const ownerId = Number((await h.getSetting('owner_id')) || 0);
+      return json({ ok: true, ownerId, staff: await h.staff() });
+    }
+    case 'admin/bans':
+      return json({ ok: true, bans: await h.activeBans() });
+    case 'admin/role': {
+      if (!can(role, 'roles') || !body) return deny();
+      const target = id(body.id), newRole = body.role === null || body.role === '' ? null : String(body.role);
+      if (!target || (newRole && !ROLES.includes(newRole))) return json({ ok: false, error: 'bad_role' });
+      if (target === Number((await h.getSetting('owner_id')) || 0)) return json({ ok: false, error: 'owner' });
+      const cur = await h.roleOf(target);
+      // Only the owner hands out or takes away the admin role.
+      if ((newRole === 'admin' || cur === 'admin') && role !== 'owner') return deny();
+      const r = await h.setRole(user.id, myNick, target, newRole);
+      if (r.ok) {
+        const text = newRole ? `Тебе выдана роль ${ROLE_NAME[newRole]}` : 'Твоя роль в команде проекта снята';
+        await h.notify(target, 'role', text, newRole ? 'Админ-панель — в разделе «Ещё».' : '');
+        ctx.waitUntil(dm(env.BOT_TOKEN!, url.host, target, newRole
+          ? `<blockquote>${em('shield')} <b>НОВАЯ РОЛЬ</b></blockquote>\nТебе выдана роль <b>${esc(ROLE_NAME[newRole])}</b> в Clutch Faceit.\n\n${em('right')} Админ-панель — в разделе «Ещё».`
+          : `<blockquote>${em('shield')} <b>РОЛЬ СНЯТА</b></blockquote>\nТвоя роль в команде Clutch Faceit снята.`, { text: 'Открыть Clutch', icon: 'game' }));
+      }
+      return json(r);
+    }
+    case 'admin/punish': {
+      if (!can(role, 'punish') || !body) return deny();
+      const target = id(body.id), type = String(body.type || ''), reason = String(body.reason || '').trim().slice(0, 200);
+      if (!target || !PUNISH_NAME[type]) return json({ ok: false, error: 'bad_type' });
+      if (reason.length < 3) return json({ ok: false, error: 'bad_reason' });
+      const dur = type === 'warn' ? null : DUR[String(body.dur || '')];
+      if (type !== 'warn' && dur === undefined) return json({ ok: false, error: 'bad_dur' });
+      if (target === user.id) return json({ ok: false, error: 'self' });
+      const ownerId = Number((await h.getSetting('owner_id')) || 0);
+      const targetRole = await h.roleOf(target);
+      if (target === ownerId || (targetRole === 'admin' && role !== 'owner')) return deny();
+      const until = type === 'warn' || dur === null ? null : Date.now() + dur!;
+      const r = await h.punish(user.id, myNick, target, type, until, reason);
+      if (r.ok) ctx.waitUntil(punishNotice(env, h, url.host, target, type, until, reason));
+      return json(r);
+    }
+    case 'admin/unpunish': {
+      if (!can(role, 'punish') || !body) return deny();
+      const r = await h.unpunish(user.id, myNick, id(body.pid));
+      if (r.ok && r.p.type !== 'warn') {
+        await h.notify(r.p.tg, 'punish', `${PUNISH_NAME[r.p.type]} снят`, 'Наказание снято досрочно.');
+        ctx.waitUntil(dm(env.BOT_TOKEN!, url.host, r.p.tg, `<blockquote>${em('yes')} <b>НАКАЗАНИЕ СНЯТО</b></blockquote>\n${esc(PUNISH_NAME[r.p.type])} снят досрочно. Удачной игры!`, { text: 'Открыть Clutch', icon: 'game' }));
+      }
+      return json(r);
+    }
+    case 'admin/elo': {
+      if (!can(role, 'elo') || !body) return deny();
+      const target = id(body.id), elo = Math.round(Number(body.elo)), reason = String(body.reason || '').trim().slice(0, 200);
+      if (!target || !Number.isFinite(elo) || elo < 100 || elo > 5000) return json({ ok: false, error: 'bad_elo' });
+      if (reason.length < 3) return json({ ok: false, error: 'bad_reason' });
+      const r = await h.setElo(user.id, myNick, target, elo, reason);
+      if (r.ok) await h.notify(target, 'elo', `ELO изменён: ${r.before} → ${elo}`, `Причина: ${reason}`);
+      return json(r);
+    }
+    case 'admin/tickets':
+      if (!can(role, 'tickets')) return deny();
+      return json({ ok: true, tickets: await h.staffTickets(url.searchParams.get('status') || 'open') });
+    case 'admin/ticket': {
+      if (!can(role, 'tickets') || !body) return deny();
+      const text = String(body.text || '').trim().slice(0, 1000), close = !!body.close;
+      if (!text && !close) return json({ ok: false, error: 'empty' });
+      const r = await h.ticketReply(user.id, myNick, id(body.id), text, close);
+      if (r.ok) {
+        const t = `Обращение #${id(body.id)}`;
+        await h.notify(r.owner, 'ticket', text ? `Ответ поддержки · ${t}` : `${t} закрыто`, text || 'Если вопрос остался — создай новое обращение.');
+        if (text) ctx.waitUntil(dm(env.BOT_TOKEN!, url.host, r.owner,
+          `<blockquote>${em('support')} <b>ОТВЕТ ПОДДЕРЖКИ</b></blockquote>\n${esc(t)}\n\n${esc(text)}`, { text: 'Открыть обращения', icon: 'support' }));
+      }
+      return json(r);
+    }
+    case 'admin/matches':
+      if (!can(role, 'matches')) return deny();
+      return json({ ok: true, matches: await h.recentMatches() });
+    case 'admin/log':
+      if (!can(role, 'log')) return deny();
+      return json({ ok: true, log: await h.logs() });
+    case 'admin/broadcast': {
+      if (!can(role, 'broadcast') || !body) return deny();
+      const text = String(body.text || '').trim().slice(0, 2000);
+      if (text.length < 5) return json({ ok: false, error: 'empty' });
+      const ids = await h.botUserIds();
+      await h.logAction(user.id, myNick, 'broadcast', null, `${ids.length} получателей · ${text.slice(0, 120)}`);
+      ctx.waitUntil((async () => {
+        for (let i = 0; i < ids.length; i++) {
+          await dm(env.BOT_TOKEN!, url.host, ids[i], `<blockquote>${em('rocket')} <b>CLUTCH FACEIT</b></blockquote>\n${esc(text)}`, { text: 'Открыть Clutch', icon: 'game' });
+          if (i % 20 === 19) await new Promise((r) => setTimeout(r, 1100)); // stay under Telegram's ~30 messages a second
+        }
+      })());
+      return json({ ok: true, count: ids.length });
+    }
+  }
+  return json({ ok: false, error: 'not_found' }, 404);
+}

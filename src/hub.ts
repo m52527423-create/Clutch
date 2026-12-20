@@ -4,6 +4,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { Env } from './worker';
 import type { TgUser } from './telegram';
+import { msk, PUNISH_NAME } from './botui';
 
 export interface Profile {
   nick: string;
@@ -176,6 +177,24 @@ export class Hub extends DurableObject<Env> {
       updated_at INTEGER NOT NULL
     )`);
     this.sql.exec('CREATE INDEX IF NOT EXISTS matches_topic ON matches (chat, topic)');
+    for (const [c, def] of [['prefs', 'TEXT'], ['ref_by', 'INTEGER'], ['daily_at', 'TEXT']])
+      if (!cols.has(c)) this.sql.exec(`ALTER TABLE players ADD COLUMN ${c} ${def}`);
+    const bcols = new Set(this.sql.exec('PRAGMA table_info(bot_users)').toArray().map((c) => String(c.name)));
+    if (!bcols.has('ref')) this.sql.exec('ALTER TABLE bot_users ADD COLUMN ref INTEGER');
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS roles (tg_id INTEGER PRIMARY KEY, role TEXT NOT NULL, by INTEGER, at INTEGER NOT NULL)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS punishments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER NOT NULL, type TEXT NOT NULL, reason TEXT NOT NULL,
+      until INTEGER, by INTEGER, by_nick TEXT, at INTEGER NOT NULL, lifted_at INTEGER, lifted_by TEXT)`);
+    this.sql.exec('CREATE INDEX IF NOT EXISTS punish_tg ON punishments (tg_id)');
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS notifs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, body TEXT, at INTEGER NOT NULL, read INTEGER NOT NULL DEFAULT 0)`);
+    this.sql.exec('CREATE INDEX IF NOT EXISTS notifs_tg ON notifs (tg_id, id)');
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS tickets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER NOT NULL, topic TEXT NOT NULL, match_id INTEGER, status TEXT NOT NULL, at INTEGER NOT NULL, updated INTEGER NOT NULL)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS ticket_msgs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, ticket_id INTEGER NOT NULL, tg_id INTEGER NOT NULL, staff INTEGER NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS admin_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, by INTEGER NOT NULL, by_nick TEXT, action TEXT NOT NULL, target INTEGER, details TEXT, at INTEGER NOT NULL)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS elo_log (
       match_id INTEGER NOT NULL,
       tg_id INTEGER NOT NULL,
@@ -226,14 +245,14 @@ export class Hub extends DurableObject<Env> {
       .map((x) => ({ id: Number(x.match_id), map: String(x.map ?? ''), win: !!Number(x.win), k: Number(x.k), a: Number(x.a), d: Number(x.d), before: Number(x.before), after: Number(x.after), at: Number(x.created_at) }));
   }
 
-  async me(user: TgUser): Promise<Res<{ profile: Profile | null; progress: Record<string, unknown> | null }>> {
+  async me(user: TgUser): Promise<Res<{ profile: Profile | null; progress: Record<string, unknown> | null; unread?: number; prefs?: Prefs; daily?: string; punish?: { ban: Punishment | null; mm: Punishment | null; warns: number }; role?: string | null }>> {
     const r = this.row(user.id);
     if (!r) return { ok: true, profile: null, progress: null };
     this.sql.exec('UPDATE players SET seen_at = ?, tg_username = ?, tg_name = ? WHERE tg_id = ?',
       Date.now(), user.username ?? null, tgName(user), user.id);
     let progress: Record<string, unknown> | null = null;
     try { progress = r.progress ? JSON.parse(String(r.progress)) : null; } catch { progress = null; }
-    return { ok: true, profile: this.profileOf(r), progress };
+    return { ok: true, profile: this.profileOf(r), progress, unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ''), punish: await this.activePunish(user.id), role: await this.roleOf(user.id) };
   }
 
   async register(user: TgUser, body: { nick?: unknown; gid?: unknown; device?: unknown }): Promise<Res<{ profile: Profile }>> {
@@ -256,6 +275,9 @@ export class Hub extends DurableObject<Env> {
          gid_key = excluded.gid_key, device = excluded.device, tg_username = excluded.tg_username,
          tg_name = excluded.tg_name, updated_at = excluded.updated_at, seen_at = excluded.seen_at`,
       user.id, nick, nk, gid, gk, device, user.username ?? null, tgName(user), now, now, now);
+    const ref = this.sql.exec('SELECT ref FROM bot_users WHERE tg_id = ?', user.id).toArray()[0];
+    if (ref && ref.ref != null && Number(ref.ref) !== user.id && this.row(Number(ref.ref)))
+      this.sql.exec('UPDATE players SET ref_by = COALESCE(ref_by, ?) WHERE tg_id = ?', Number(ref.ref), user.id);
     return { ok: true, profile: this.profileOf(this.row(user.id)!) };
   }
 
@@ -534,6 +556,233 @@ export class Hub extends DurableObject<Env> {
     return out;
   }
 
+  /* ---------- roles, punishments, notifications, tickets ---------- */
+
+  async roleOf(tgId: number): Promise<string | null> {
+    const r = this.sql.exec('SELECT role FROM roles WHERE tg_id = ?', tgId).toArray()[0];
+    return r ? String(r.role) : null;
+  }
+
+  async setRole(by: number, byNick: string, target: number, role: string | null): Promise<Res> {
+    if (!this.row(target)) return { ok: false, error: 'no_player' };
+    if (role === null) this.sql.exec('DELETE FROM roles WHERE tg_id = ?', target);
+    else this.sql.exec('INSERT INTO roles (tg_id, role, by, at) VALUES (?, ?, ?, ?) ON CONFLICT(tg_id) DO UPDATE SET role = excluded.role, by = excluded.by, at = excluded.at', target, role, by, Date.now());
+    this.logAction(by, byNick, role ? 'role' : 'unrole', target, role ?? '');
+    return { ok: true };
+  }
+
+  async staff(): Promise<{ id: number; nick: string; role: string; at: number }[]> {
+    return this.sql.exec('SELECT r.tg_id, r.role, r.at, p.nick FROM roles r LEFT JOIN players p ON p.tg_id = r.tg_id ORDER BY r.at DESC').toArray()
+      .map((r) => ({ id: Number(r.tg_id), nick: String(r.nick ?? r.tg_id), role: String(r.role), at: Number(r.at) }));
+  }
+
+  private punRow(r: Record<string, SqlStorageValue>): Punishment {
+    return { id: Number(r.id), tg: Number(r.tg_id), type: String(r.type), reason: String(r.reason), until: r.until == null ? null : Number(r.until),
+      by: String(r.by_nick ?? ''), at: Number(r.at), lifted: r.lifted_at != null, liftedBy: String(r.lifted_by ?? '') };
+  }
+
+  async punish(by: number, byNick: string, target: number, type: string, until: number | null, reason: string): Promise<Res<{ p: Punishment; nick: string }>> {
+    const t = this.row(target);
+    if (!t) return { ok: false, error: 'no_player' };
+    const now = Date.now();
+    this.sql.exec('INSERT INTO punishments (tg_id, type, reason, until, by, by_nick, at) VALUES (?, ?, ?, ?, ?, ?, ?)', target, type, reason, until, by, byNick, now);
+    const id = Number(this.sql.exec('SELECT last_insert_rowid() AS id').one().id);
+    this.logAction(by, byNick, 'punish', target, `${PUNISH_NAME[type] || type} · ${until ? 'до ' + msk(until) : type === 'warn' ? 'warn' : 'навсегда'} · ${reason}`);
+    return { ok: true, p: this.punRow(this.sql.exec('SELECT * FROM punishments WHERE id = ?', id).one()), nick: String(t.nick) };
+  }
+
+  async unpunish(by: number, byNick: string, id: number): Promise<Res<{ p: Punishment }>> {
+    const r = this.sql.exec('SELECT * FROM punishments WHERE id = ?', id).toArray()[0];
+    if (!r || r.lifted_at != null) return { ok: false, error: 'no_punishment' };
+    this.sql.exec('UPDATE punishments SET lifted_at = ?, lifted_by = ? WHERE id = ?', Date.now(), byNick, id);
+    this.logAction(by, byNick, 'unpunish', Number(r.tg_id), `${r.type} #${id}`);
+    return { ok: true, p: this.punRow(this.sql.exec('SELECT * FROM punishments WHERE id = ?', id).one()) };
+  }
+
+  /** Punishments that still act now (warns always count, they have no end). */
+  async activePunish(tgId: number): Promise<{ ban: Punishment | null; mm: Punishment | null; warns: number }> {
+    const now = Date.now();
+    const act = this.sql.exec('SELECT * FROM punishments WHERE tg_id = ? AND lifted_at IS NULL AND (until IS NULL OR until > ?) ORDER BY id DESC', tgId, now).toArray().map((r) => this.punRow(r));
+    return { ban: act.find((p) => p.type === 'ban') ?? null, mm: act.find((p) => p.type === 'mm') ?? null, warns: act.filter((p) => p.type === 'warn').length };
+  }
+
+  async punishList(tgId: number): Promise<Punishment[]> {
+    return this.sql.exec('SELECT * FROM punishments WHERE tg_id = ? ORDER BY id DESC LIMIT 30', tgId).toArray().map((r) => this.punRow(r));
+  }
+
+  async activeBans(): Promise<(Punishment & { nick: string })[]> {
+    return this.sql.exec(`SELECT p.*, pl.nick FROM punishments p LEFT JOIN players pl ON pl.tg_id = p.tg_id
+      WHERE p.lifted_at IS NULL AND p.type != 'warn' AND (p.until IS NULL OR p.until > ?) ORDER BY p.id DESC LIMIT 50`, Date.now()).toArray()
+      .map((r) => ({ ...this.punRow(r), nick: String(r.nick ?? r.tg_id) }));
+  }
+
+  async notify(tgId: number, kind: string, title: string, body: string): Promise<void> {
+    this.sql.exec('INSERT INTO notifs (tg_id, kind, title, body, at) VALUES (?, ?, ?, ?, ?)', tgId, kind, title.slice(0, 120), body.slice(0, 600), Date.now());
+    this.sql.exec('DELETE FROM notifs WHERE tg_id = ? AND id <= (SELECT MAX(id) - 60 FROM notifs WHERE tg_id = ?)', tgId, tgId);
+  }
+
+  async notifs(tgId: number): Promise<{ id: number; kind: string; title: string; body: string; at: number; read: boolean }[]> {
+    return this.sql.exec('SELECT * FROM notifs WHERE tg_id = ? ORDER BY id DESC LIMIT 40', tgId).toArray()
+      .map((r) => ({ id: Number(r.id), kind: String(r.kind), title: String(r.title), body: String(r.body ?? ''), at: Number(r.at), read: !!Number(r.read) }));
+  }
+
+  async notifsRead(tgId: number): Promise<void> {
+    this.sql.exec('UPDATE notifs SET read = 1 WHERE tg_id = ? AND read = 0', tgId);
+  }
+
+  private unread(tgId: number): number {
+    return Number(this.sql.exec('SELECT COUNT(*) AS n FROM notifs WHERE tg_id = ? AND read = 0', tgId).one().n);
+  }
+
+  async ticketCreate(tgId: number, topic: string, matchId: number | null, text: string): Promise<Res<{ id: number }>> {
+    if (!this.row(tgId)) return { ok: false, error: 'not_registered' };
+    const open = Number(this.sql.exec("SELECT COUNT(*) AS n FROM tickets WHERE tg_id = ? AND status != 'closed'", tgId).one().n);
+    if (open >= 3) return { ok: false, error: 'too_many_tickets' };
+    const now = Date.now();
+    this.sql.exec("INSERT INTO tickets (tg_id, topic, match_id, status, at, updated) VALUES (?, ?, ?, 'open', ?, ?)", tgId, topic, matchId, now, now);
+    const id = Number(this.sql.exec('SELECT last_insert_rowid() AS id').one().id);
+    this.sql.exec('INSERT INTO ticket_msgs (ticket_id, tg_id, staff, text, at) VALUES (?, ?, 0, ?, ?)', id, tgId, text, now);
+    return { ok: true, id };
+  }
+
+  private ticketOut(r: Record<string, SqlStorageValue>): Ticket {
+    const msgs = this.sql.exec('SELECT m.*, p.nick FROM ticket_msgs m LEFT JOIN players p ON p.tg_id = m.tg_id WHERE ticket_id = ? ORDER BY m.id', Number(r.id)).toArray()
+      .map((m) => ({ staff: !!Number(m.staff), nick: String(m.nick ?? ''), text: String(m.text), at: Number(m.at) }));
+    return { id: Number(r.id), tg: Number(r.tg_id), nick: String(r.nick ?? ''), topic: String(r.topic), match: r.match_id == null ? null : Number(r.match_id), status: String(r.status), at: Number(r.at), updated: Number(r.updated), msgs };
+  }
+
+  async myTickets(tgId: number): Promise<Ticket[]> {
+    return this.sql.exec('SELECT t.*, p.nick FROM tickets t LEFT JOIN players p ON p.tg_id = t.tg_id WHERE t.tg_id = ? ORDER BY t.updated DESC LIMIT 20', tgId).toArray().map((r) => this.ticketOut(r));
+  }
+
+  async staffTickets(status: string): Promise<Ticket[]> {
+    const q = status === 'all' ? '' : status === 'closed' ? "WHERE t.status = 'closed'" : "WHERE t.status != 'closed'";
+    return this.sql.exec(`SELECT t.*, p.nick FROM tickets t LEFT JOIN players p ON p.tg_id = t.tg_id ${q} ORDER BY t.updated DESC LIMIT 40`).toArray().map((r) => this.ticketOut(r));
+  }
+
+  async ticketReply(staffId: number, staffNick: string, id: number, text: string, close: boolean): Promise<Res<{ owner: number }>> {
+    const t = this.sql.exec('SELECT * FROM tickets WHERE id = ?', id).toArray()[0];
+    if (!t) return { ok: false, error: 'no_ticket' };
+    const now = Date.now();
+    if (text) this.sql.exec('INSERT INTO ticket_msgs (ticket_id, tg_id, staff, text, at) VALUES (?, ?, 1, ?, ?)', id, staffId, text, now);
+    this.sql.exec('UPDATE tickets SET status = ?, updated = ? WHERE id = ?', close ? 'closed' : text ? 'answered' : String(t.status), now, id);
+    this.logAction(staffId, staffNick, close ? 'ticket_close' : 'ticket_reply', Number(t.tg_id), `#${id}`);
+    return { ok: true, owner: Number(t.tg_id) };
+  }
+
+  logAction(by: number, byNick: string, action: string, target: number | null, details: string): void {
+    this.sql.exec('INSERT INTO admin_log (by, by_nick, action, target, details, at) VALUES (?, ?, ?, ?, ?, ?)', by, byNick, action, target, details.slice(0, 300), Date.now());
+  }
+
+  async logs(): Promise<{ by: string; action: string; target: string; details: string; at: number }[]> {
+    return this.sql.exec('SELECT l.*, p.nick FROM admin_log l LEFT JOIN players p ON p.tg_id = l.target ORDER BY l.id DESC LIMIT 60').toArray()
+      .map((r) => ({ by: String(r.by_nick ?? r.by), action: String(r.action), target: r.target == null ? '' : String(r.nick ?? r.target), details: String(r.details ?? ''), at: Number(r.at) }));
+  }
+
+  async adminFind(raw: string): Promise<AdminRow[]> {
+    const q = String(raw || '').normalize('NFKC').trim().replace(/^[#@]/, '').toLowerCase().slice(0, 32);
+    const like = q.replace(/[\\%_]/g, (c) => '\\' + c);
+    const rows = q
+      ? this.sql.exec(`SELECT p.*, r.role FROM players p LEFT JOIN roles r ON r.tg_id = p.tg_id
+          WHERE CAST(p.tg_id AS TEXT) = ? OR p.gid_key LIKE ? ESCAPE '\\' OR p.nick_key LIKE ? ESCAPE '\\' OR LOWER(COALESCE(p.tg_username, '')) LIKE ? ESCAPE '\\'
+          ORDER BY p.seen_at DESC LIMIT 30`, q, like + '%', '%' + like + '%', like + '%').toArray()
+      : this.sql.exec('SELECT p.*, r.role FROM players p LEFT JOIN roles r ON r.tg_id = p.tg_id ORDER BY p.seen_at DESC LIMIT 30').toArray();
+    const now = Date.now();
+    return rows.map((r) => {
+      const act = this.sql.exec("SELECT type FROM punishments WHERE tg_id = ? AND lifted_at IS NULL AND type != 'warn' AND (until IS NULL OR until > ?)", Number(r.tg_id), now).toArray().map((x) => String(x.type));
+      return { id: Number(r.tg_id), nick: String(r.nick), gid: String(r.gid), user: String(r.tg_username ?? ''), elo: Number(r.elo), played: Number(r.played),
+        role: r.role == null ? '' : String(r.role), banned: act.includes('ban'), mmBan: act.includes('mm'), online: now - Number(r.seen_at) < ONLINE_MS, av: !!r.avatar };
+    });
+  }
+
+  async adminPlayer(id: number): Promise<Res<{ player: AdminRow & { name: string; device: string; created: number; seen: number; wins: number; kills: number; deaths: number; refBy: number | null; invited: number }; punishments: Punishment[]; hist: MatchHist[] }>> {
+    const r = this.row(id);
+    if (!r) return { ok: false, error: 'no_player' };
+    const [row] = await this.adminFind(String(id));
+    return {
+      ok: true,
+      player: { ...row, name: String(r.tg_name ?? ''), device: String(r.device), created: Number(r.created_at), seen: Number(r.seen_at), wins: Number(r.wins), kills: Number(r.kills), deaths: Number(r.deaths),
+        refBy: r.ref_by == null ? null : Number(r.ref_by), invited: Number(this.sql.exec('SELECT COUNT(*) AS n FROM players WHERE ref_by = ?', id).one().n) },
+      punishments: await this.punishList(id),
+      hist: this.hist(id),
+    };
+  }
+
+  async setElo(by: number, byNick: string, id: number, elo: number, reason: string): Promise<Res<{ before: number }>> {
+    const r = this.row(id);
+    if (!r) return { ok: false, error: 'no_player' };
+    this.sql.exec('UPDATE players SET elo = ? WHERE tg_id = ?', elo, id);
+    this.logAction(by, byNick, 'elo', id, `${r.elo} → ${elo} · ${reason}`);
+    return { ok: true, before: Number(r.elo) };
+  }
+
+  async recentMatches(): Promise<{ id: number; status: string; taker: string; map: string; at: number; players: number; real: number }[]> {
+    return this.sql.exec('SELECT * FROM matches ORDER BY created_at DESC LIMIT 40').toArray().map((r) => {
+      const roster = JSON.parse(String(r.roster)) as RosterPlayer[];
+      return { id: Number(r.id), status: String(r.status), taker: String(r.taker_name ?? ''), map: String(r.map ?? ''), at: Number(r.created_at), players: roster.length, real: roster.filter((p) => p.tg).length };
+    });
+  }
+
+  async overview(): Promise<Record<string, number>> {
+    const one = (q: string, ...a: SqlStorageValue[]) => Number(this.sql.exec(q, ...a).one().n);
+    const day = Date.now() - 86_400_000;
+    return {
+      players: one('SELECT COUNT(*) AS n FROM players'),
+      online: one('SELECT COUNT(*) AS n FROM players WHERE seen_at > ?', Date.now() - ONLINE_MS),
+      newDay: one('SELECT COUNT(*) AS n FROM players WHERE created_at > ?', day),
+      botUsers: one('SELECT COUNT(*) AS n FROM bot_users'),
+      matches: one('SELECT COUNT(*) AS n FROM matches'),
+      matchesWait: one("SELECT COUNT(*) AS n FROM matches WHERE status != 'done'"),
+      tickets: one("SELECT COUNT(*) AS n FROM tickets WHERE status = 'open'"),
+      bans: one("SELECT COUNT(*) AS n FROM punishments WHERE lifted_at IS NULL AND type != 'warn' AND (until IS NULL OR until > ?)", Date.now()),
+    };
+  }
+
+  /** Everyone who wrote to the bot, except players who switched off «Новости проекта». */
+  async botUserIds(): Promise<number[]> {
+    return this.sql.exec(`SELECT b.tg_id, p.prefs FROM bot_users b LEFT JOIN players p ON p.tg_id = b.tg_id`).toArray()
+      .filter((r) => { try { return !r.prefs || JSON.parse(String(r.prefs)).ntfNews !== false; } catch { return true; } })
+      .map((r) => Number(r.tg_id));
+  }
+
+  /* ---------- settings, referrals, daily reward ---------- */
+
+  async setPrefs(tgId: number, raw: unknown): Promise<Res<{ prefs: Prefs }>> {
+    if (!this.row(tgId)) return { ok: false, error: 'not_registered' };
+    const p = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+    const prefs: Prefs = { ...DEFAULT_PREFS };
+    for (const k of Object.keys(DEFAULT_PREFS) as (keyof Prefs)[]) if (typeof p[k] === 'boolean') prefs[k] = p[k] as boolean;
+    this.sql.exec('UPDATE players SET prefs = ? WHERE tg_id = ?', JSON.stringify(prefs), tgId);
+    return { ok: true, prefs };
+  }
+
+  async prefsOf(tgId: number): Promise<Prefs> {
+    const r = this.row(tgId);
+    let p: Partial<Prefs> = {};
+    try { p = r && r.prefs ? JSON.parse(String(r.prefs)) : {}; } catch { p = {}; }
+    return { ...DEFAULT_PREFS, ...p };
+  }
+
+  /** /start ref_<id>: remember who invited this Telegram user (only before registration). */
+  async botRef(tgId: number, ref: number): Promise<void> {
+    if (ref === tgId || this.row(tgId)) return;
+    this.sql.exec('UPDATE bot_users SET ref = COALESCE(ref, ?) WHERE tg_id = ?', ref, tgId);
+  }
+
+  async refInfo(tgId: number): Promise<{ invited: { nick: string; played: number; at: number }[] }> {
+    return { invited: this.sql.exec('SELECT nick, played, created_at FROM players WHERE ref_by = ? ORDER BY created_at DESC LIMIT 50', tgId).toArray()
+      .map((r) => ({ nick: String(r.nick), played: Number(r.played), at: Number(r.created_at) })) };
+  }
+
+  /** One daily reward per calendar day (Moscow time). */
+  async dailyClaim(tgId: number, today: string): Promise<Res> {
+    const r = this.row(tgId);
+    if (!r) return { ok: false, error: 'not_registered' };
+    if (String(r.daily_at ?? '') === today) return { ok: false, error: 'already' };
+    this.sql.exec('UPDATE players SET daily_at = ? WHERE tg_id = ?', today, tgId);
+    return { ok: true };
+  }
+
   async stats(): Promise<{ players: number; botUsers: number; errors: number }> {
     const one = (q: string) => Number(this.sql.exec(q).one().n);
     return {
@@ -543,6 +792,12 @@ export class Hub extends DurableObject<Env> {
     };
   }
 }
+
+export interface Punishment { id: number; tg: number; type: string; reason: string; until: number | null; by: string; at: number; lifted: boolean; liftedBy: string }
+export interface Ticket { id: number; tg: number; nick: string; topic: string; match: number | null; status: string; at: number; updated: number; msgs: { staff: boolean; nick: string; text: string; at: number }[] }
+export interface AdminRow { id: number; nick: string; gid: string; user: string; elo: number; played: number; role: string; banned: boolean; mmBan: boolean; online: boolean; av: boolean }
+export interface Prefs { ntfMatch: boolean; ntfResult: boolean; ntfFriends: boolean; ntfNews: boolean; sound: boolean; vibro: boolean }
+export const DEFAULT_PREFS: Prefs = { ntfMatch: true, ntfResult: true, ntfFriends: true, ntfNews: true, sound: true, vibro: true };
 
 export type MatchStatus = 'new' | 'taken' | 'reg' | 'side' | 'confirm' | 'done';
 

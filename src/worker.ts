@@ -4,6 +4,8 @@ import { botApi, botApiForm, checkInitData, webhookSecret, type TgUser } from '.
 import { firstButtons, onCallback, onGroupText, type CbQuery, type GroupMsg } from './matchreg';
 import type { RosterPlayer } from './hub';
 import { CALIB_MATCHES, levelOf } from './elo';
+import { E, em, esc, dm } from './botui';
+import { handleAdmin, perms, roleFor } from './admin';
 
 export { Hub };
 
@@ -12,6 +14,7 @@ export interface Env {
   ASSETS: Fetcher;
   BOT_TOKEN?: string;
   AI?: Ai;
+  DEV_OWNER?: string; // local testing only (.dev.vars): this Telegram id acts as the owner
 }
 
 const MAX_BODY = 300_000;
@@ -77,15 +80,29 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
 
   const h = hub(env);
   if (route === 'me' && req.method === 'GET') {
-    if (url.searchParams.get('lite')) return json(await h.me(user));
+    const role = await roleFor(env, h, user.id);
+    const extra = { role, perms: perms(role) };
+    if (url.searchParams.get('lite')) return json({ ...(await h.me(user)), ...extra });
     const [me, subs] = await Promise.all([h.me(user), subsOf(env, user.id)]);
-    return json({ ...me, subs });
+    return json({ ...me, ...extra, subs });
+  }
+  if (route.startsWith('admin/')) {
+    const b = req.method === 'POST' ? await readJson(req) : null;
+    return handleAdmin(req, env, url, ctx, h, user, route, b);
+  }
+  if (route === 'notifs' && req.method === 'GET') return json({ ok: true, list: await h.notifs(user.id) });
+  if (route === 'tickets' && req.method === 'GET') return json({ ok: true, tickets: await h.myTickets(user.id) });
+  if (route === 'ref' && req.method === 'GET') {
+    const bot = await botName(env);
+    return json({ ok: true, link: bot ? `https://t.me/${bot}?start=ref_${user.id}` : '', ...(await h.refInfo(user.id)) });
   }
   if (route === 'subs' && req.method === 'GET') return json({ ok: true, subs: await subsOf(env, user.id) });
   if (route === 'friends' && req.method === 'GET') return json(await h.friends(user));
   if (route === 'search' && req.method === 'GET') return json(await h.search(user, url.searchParams.get('q') || ''));
 
   if (req.method !== 'POST') return json({ ok: false, error: 'not_found' }, 404);
+  const pun = await h.activePunish(user.id);
+  if (pun.ban && !['ticket', 'notifs/read', 'prefs'].includes(route)) return json({ ok: false, error: 'banned' }, 403);
   if (route === 'match/result') {
     const b = await readJson(req, 4_000_000);
     if (!b) return json({ ok: false, error: 'bad_body' }, 400);
@@ -106,12 +123,12 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
       return json({ ok: true });
     case 'friends/add': {
       const r = await h.friendAdd(user, body.key);
-      if (r.ok && r.notify) ctx.waitUntil(notifyFriend(env, url, r.notify.tgId, `👋 <b>${esc(r.notify.nick)}</b> хочет добавить тебя в друзья`, 'Открыть заявки'));
+      if (r.ok && r.notify) ctx.waitUntil(friendNotice(env, url, h, r.notify.tgId, `${r.notify.nick} хочет добавить тебя в друзья`, `${em('wave')} <b>${esc(r.notify.nick)}</b> хочет добавить тебя в друзья`, 'Открыть заявки'));
       return json(r);
     }
     case 'friends/accept': {
       const r = await h.friendAccept(user, body.key);
-      if (r.ok && r.notify) ctx.waitUntil(notifyFriend(env, url, r.notify.tgId, `🤝 <b>${esc(r.notify.nick)}</b> принял твою заявку в друзья`, 'Открыть Clutch'));
+      if (r.ok && r.notify) ctx.waitUntil(friendNotice(env, url, h, r.notify.tgId, `${r.notify.nick} принял твою заявку в друзья`, `${em('yes')} <b>${esc(r.notify.nick)}</b> принял твою заявку в друзья`, 'Открыть Clutch'));
       return json(r);
     }
     case 'friends/decline':
@@ -121,7 +138,30 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
     case 'friends/remove':
       return json(await h.friendRemove(user, body.key));
     case 'match/new':
+      if (pun.mm) return json({ ok: false, error: 'mm_ban', until: pun.mm.until, reason: pun.mm.reason });
       return json({ ok: true, id: await h.nextMatchNo() });
+    case 'notifs/read':
+      await h.notifsRead(user.id);
+      return json({ ok: true });
+    case 'prefs':
+      return json(await h.setPrefs(user.id, body.prefs));
+    case 'ticket': {
+      const topic = ['player', 'match', 'bug', 'other'].includes(String(body.topic)) ? String(body.topic) : '';
+      const text = String(body.text || '').trim().slice(0, 1000);
+      const mid = Math.floor(Number(body.match)) || null;
+      if (!topic) return json({ ok: false, error: 'bad_topic' });
+      if (text.length < 10) return json({ ok: false, error: 'short_text' });
+      const r = await h.ticketCreate(user.id, topic, mid && mid > 0 ? mid : null, text);
+      if (r.ok) ctx.waitUntil(supportAlert(env, h, r.id, topic, text, user));
+      return json(r);
+    }
+    case 'daily/claim': {
+      const today = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10); // Moscow day
+      return json(await h.dailyClaim(user.id, today));
+    }
+    case 'notify/match':
+      ctx.waitUntil(matchNotice(env, url, h, user, body));
+      return json({ ok: true });
     case 'progress':
       return json(await h.setProgress(user, body.progress));
   }
@@ -206,11 +246,57 @@ async function sendMatchResult(env: Env, url: URL, user: TgUser, b: Record<strin
 
 /* ---------------- bot ---------------- */
 
-async function notifyFriend(env: Env, url: URL, tgId: number, text: string, button: string): Promise<void> {
-  await botApi(env.BOT_TOKEN!, 'sendMessage', {
-    chat_id: tgId, text, parse_mode: 'HTML',
-    reply_markup: { inline_keyboard: [[{ text: button, web_app: { url: appUrl(url) } }]] },
-  });
+async function friendNotice(env: Env, url: URL, h: ReturnType<typeof hub>, tgId: number, title: string, html: string, button: string): Promise<void> {
+  await h.notify(tgId, 'friend', title, '');
+  if ((await h.prefsOf(tgId)).ntfFriends) await dm(env.BOT_TOKEN!, url.host, tgId, html, { text: button, icon: 'user' });
+}
+
+let botUser = '';
+async function botName(env: Env): Promise<string> {
+  if (!botUser && env.BOT_TOKEN) { const r = await botApi<{ username: string }>(env.BOT_TOKEN, 'getMe', {}); if (r.ok) botUser = r.result!.username; }
+  return botUser;
+}
+
+// The bot calls the player into the match: the app may be minimised while the search runs.
+const lastNotice = new Map<string, number>();
+async function matchNotice(env: Env, url: URL, h: ReturnType<typeof hub>, user: TgUser, b: Record<string, unknown>): Promise<void> {
+  const phase = String(b.phase || '');
+  const key = user.id + ':' + phase;
+  if (Date.now() - (lastNotice.get(key) || 0) < 20_000) return;
+  lastNotice.set(key, Date.now());
+  if (!(await h.prefsOf(user.id)).ntfMatch) return;
+  const id = Math.floor(Number(b.id)) || 0;
+  const t = (v: unknown, n = 24) => esc(String(v ?? '').slice(0, n));
+  if (phase === 'found') {
+    await dm(env.BOT_TOKEN!, url.host, user.id,
+      `<blockquote>${em('game')} <b>МАТЧ НАЙДЕН</b></blockquote>
+` +
+      `${em('timer')} У тебя <b>15 секунд</b>, чтобы принять матч — иначе место уйдёт другому.
+
+` +
+      `${em('right')} Жми «Принять матч»`, { text: 'Принять матч', icon: 'yes' });
+  } else if (phase === 'ready') {
+    await dm(env.BOT_TOKEN!, url.host, user.id,
+      `<blockquote>${em('swords')} <b>МАТЧ${id ? ' #' + id : ''} · ГОТОВ К ИГРЕ</b></blockquote>
+` +
+      `🗺 Карта: <b>${t(b.map)}</b>
+` +
+      `${em('user')} Хост: <b>${t(b.host)}</b> · Standoff 2 ID <code>${t(b.sid, 16)}</code>
+` +
+      `${em('hourglass')} Зайди в лобби за <b>5 минут</b>
+
+` +
+      `После игры отправь скрин результата в приложении ${em('down')}`, { text: 'Открыть матч', icon: 'game' });
+  }
+}
+
+async function supportAlert(env: Env, h: ReturnType<typeof hub>, id: number, topic: string, text: string, user: TgUser): Promise<void> {
+  // New ticket: every support/admin gets an in-app notice.
+  const staff = (await h.staff()).filter((s) => ['admin', 'support'].includes(s.role));
+  const owner = Number((await h.getSetting('owner_id')) || 0);
+  const ids = new Set(staff.map((s) => s.id)); if (owner) ids.add(owner);
+  const me = await h.reporter(user);
+  for (const sid of ids) await h.notify(sid, 'ticket', `Новое обращение #${id}`, `${me ? me.nick : user.id}: ${text.slice(0, 140)}`);
 }
 
 interface TgUpdate {
@@ -223,18 +309,6 @@ function appUrl(url: URL): string {
   return 'https://' + url.host + '/';
 }
 
-// Premium (animated) emoji ids; the character inside is what shows if Telegram can't animate it.
-const E = {
-  logo: ['5251232538864668189', '⚡'],
-  wave: ['5472055112702629499', '👋'],
-  down: ['5470177992950946662', '👇'],
-  target: ['5310278924616356636', '🎯'],
-  game: ['5309950797704865693', '🎮'],
-  shield: ['5017108172138087141', '🛡'],
-  rocket: ['5837194806798848080', '🚀'],
-  trophy: ['5312315739842026755', '🏆'],
-} as const;
-const em = (k: keyof typeof E) => `<tg-emoji emoji-id="${E[k][0]}">${E[k][1]}</tg-emoji>`;
 
 export function welcomeText(name: string, profile: { nick: string; elo?: number; played?: number } | null): { text: string; button: string; icon: string } {
   // Quote at the top: animated wave + the player's name (Telegram name before registration, nick after).
@@ -302,6 +376,8 @@ async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionCon
     ctx.waitUntil((async () => {
       await hub(env).botSeen(from);
       const text = (msg.text || '').trim();
+      const ref = /^\/start\s+ref_(\d+)/.exec(text);
+      if (ref) await hub(env).botRef(from.id, Number(ref[1]));
       if (text.startsWith('/start') || text.startsWith('/play') || text.startsWith('/help') || !text.startsWith('/'))
         await sendWelcome(env, url, msg.chat.id, from);
     })());
@@ -339,7 +415,6 @@ function page(title: string, body: string): Response {
   );
 }
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 // Opened once by the owner after deploy: points the bot at this Worker.
 async function handleSetup(env: Env, url: URL): Promise<Response> {

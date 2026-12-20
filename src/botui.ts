@@ -1,0 +1,71 @@
+// Shared bot helpers: animated (premium) emoji, HTML escaping, private messages with an app button.
+import { botApi } from './telegram';
+
+export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+// Premium emoji ids from the owner's list; the character inside shows if Telegram can't animate it.
+export const E = {
+  logo: ['5251232538864668189', '⚡'],
+  wave: ['5472055112702629499', '👋'],
+  down: ['5470177992950946662', '👇'],
+  right: ['5471978009449731768', '👉'],
+  target: ['5310278924616356636', '🎯'],
+  game: ['5309950797704865693', '🎮'],
+  shield: ['5017108172138087141', '🛡'],
+  rocket: ['5837194806798848080', '🚀'],
+  trophy: ['5312315739842026755', '🏆'],
+  swords: ['5408935401442267103', '⚔️'],
+  timer: ['5458640241915084025', '⏱️'],
+  hourglass: ['5451732530048802485', '⏳'],
+  warn: ['5447644880824181073', '⚠️'],
+  no: ['5467587238613252216', '❌'],
+  yes: ['5206607081334906820', '✅'],
+  user: ['5373012449597335010', '👤'],
+  support: ['5201662526005195587', '🎧'],
+  chart: ['5231200819986047254', '📊'],
+  calendar: ['5274055917766202507', '🗓'],
+  link: ['5271604874419647061', '🔗'],
+  vote: ['5350387571199319521', '🗳'],
+} as const;
+export type EmojiKey = keyof typeof E;
+export const em = (k: EmojiKey) => `<tg-emoji emoji-id="${E[k][0]}">${E[k][1]}</tg-emoji>`;
+const plain = (html: string) => html.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, '$1');
+
+export function appUrl(host: string): string {
+  return 'https://' + host + '/';
+}
+
+/** "21.12 18:00 МСК" — players are mostly in Moscow time. */
+export function msk(ts: number): string {
+  const d = new Date(ts + 3 * 3600_000);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${p(d.getUTCDate())}.${p(d.getUTCMonth() + 1)} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())} МСК`;
+}
+
+/** Private message with an "open the app" button. Falls back to plain emoji if Telegram refuses the animated ones. */
+export async function dm(token: string, host: string, chatId: number, html: string, button?: { text: string; icon?: EmojiKey }): Promise<boolean> {
+  const kb = (withIcon: boolean) => button
+    ? { inline_keyboard: [[{ text: button.text, web_app: { url: appUrl(host) }, ...(withIcon && button.icon ? { icon_custom_emoji_id: E[button.icon][0] } : {}) }]] }
+    : undefined;
+  const body = { chat_id: chatId, text: html, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, reply_markup: kb(true) };
+  const r = await botApi(token, 'sendMessage', body);
+  if (r.ok) return true;
+  if (/blocked|deactivated|chat not found/i.test(r.description || '')) return false;
+  const r2 = await botApi(token, 'sendMessage', { ...body, text: plain(html), reply_markup: kb(false) });
+  return !!r2.ok;
+}
+
+export const PUNISH_NAME: Record<string, string> = {
+  warn: 'Предупреждение',
+  mm: 'Бан поиска матчей',
+  ban: 'Блокировка аккаунта',
+};
+
+export function termText(until: number | null, type: string): string {
+  if (type === 'warn') return 'бессрочно (остаётся в истории)';
+  if (!until) return 'навсегда';
+  const left = until - Date.now();
+  const h = Math.round(left / 3600_000);
+  const span = h < 24 ? `${Math.max(1, h)} ч` : `${Math.round(h / 24)} д`;
+  return `до ${msk(until)} (${span})`;
+}
