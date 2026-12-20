@@ -77,6 +77,7 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
 
   const h = hub(env);
   if (route === 'me' && req.method === 'GET') {
+    if (url.searchParams.get('lite')) return json(await h.me(user));
     const [me, subs] = await Promise.all([h.me(user), subsOf(env, user.id)]);
     return json({ ...me, subs });
   }
@@ -146,7 +147,7 @@ async function sendMatchResult(env: Env, url: URL, user: TgUser, b: Record<strin
 
   // Test matches are simulated in each player's app, so two players can send the same number.
   const clash = await h.matchGet(id);
-  if (clash && !clash.roster.some((p) => p.tg === user.id)) id = await h.nextMatchNo();
+  if (clash && !clash.roster.some((p) => p.tg === user.id)) { await h.reportUndo(id, user.id); id = await h.nextMatchNo(); await h.reportOnce(id, user.id); }
   const side = (v: unknown) => (Array.isArray(v) ? (v as Side[]).slice(0, 5) : []);
   const roster: RosterPlayer[] = [];
   let demo = 0;
@@ -283,7 +284,7 @@ async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionCon
   const cb = upd?.callback_query;
   if (cb) {
     // Awaited, not waitUntil: reading a screenshot can take longer than waitUntil allows.
-    await onCallback(env, hub(env), cb as CbQuery);
+    try { await onCallback(env, hub(env), cb as CbQuery); } catch (e) { console.error('callback failed', cb.data, e); }
     return new Response('ok');
   }
   const gm = upd?.message;
@@ -292,7 +293,7 @@ async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionCon
     return new Response('ok');
   }
   if (gm && gm.chat.type === 'supergroup' && gm.message_thread_id && gm.text) {
-    await onGroupText(env, hub(env), gm as GroupMsg);
+    try { await onGroupText(env, hub(env), gm as GroupMsg); } catch (e) { console.error('group text failed', e); }
     return new Response('ok');
   }
   const msg = upd?.message;

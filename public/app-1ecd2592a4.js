@@ -258,7 +258,7 @@
       loadMe_() {
         if (!online || !BOOT.profile) return;
         var self = this;
-        api('me').then(function (r) { if (r.ok && r.profile) { BOOT.profile = r.profile; self.setState({ meR: r.profile }); } });
+        api('me?lite=1').then(function (r) { if (r.ok && r.profile) { BOOT.profile = r.profile; self.setState({ meR: r.profile }); } });
       }
       /* ---------- the current match survives closing the app ---------- */
       saveMatch_() {

@@ -71,6 +71,27 @@ def ME_PATCH(s):
     return s
 
 
+def RATE_PATCH(s):
+    # «Твоё место» card on the rating tab: real place, ELO and level (it was a fixed demo #128 / 1650).
+    i = s.index('ТВОЁ МЕСТО')
+    a = s.rindex('<div style="position: relative; overflow: hidden; border-radius: 24px', 0, i)
+    card = s[a:s.index('за неделю</span></div></div>', i) + len('за неделю</span></div></div>')]
+    c = card
+    c = c.replace('line-height: 1">128</span>', f'line-height: 1">{H("mrBg")}</span>', 1)
+    c = c.replace('line-height: 0.9; color: #FFFFFF">#128</span>', f'line-height: 0.9; color: #FFFFFF">{H("mrPos")}</span>', 1)
+    c = c.replace('line-height: 1; color: #FFFFFF">1650</span>', f'line-height: 1; color: #FFFFFF">{H("mrElo")}</span>', 1)
+    h0 = c.index('<div style="margin-left: auto">') + len('<div style="margin-left: auto">')
+    h1 = c.index('</div></div></div>\n<div style="position: relative; height: 6px', h0) + len('</div>')  # keep the closings of the slot and the row
+    lvl = fu_level("mrh", 56).replace("fuhb", "mrhb")
+    c = c[:h0] + (f'<div style="display: {H("mrLvD")}">{lvl}</div>'
+                  f'<div style="display: {H("mrCalD")}; flex-direction: column; align-items: center">{calhex(56, "mrc")}'
+                  f'<span style="margin-top: -8px; position: relative; padding: 1px 7px; border-radius: 7px; background: #141416; border: 1px solid rgba(255,85,0,0.55); {FC}; font-size: 11px; font-weight: 700; color: #FF7A33">{H("mrCalN")}</span></div>') + c[h1:]
+    c = c.replace('<div style="width: 72%; height: 100%;', f'<div style="width: {H("mrBarW")}; height: 100%;', 1)
+    c = c.replace('<span>до <b style="color: #FFFFFF">#127</b> осталось <b style="color: #FF9A5C">6 ELO</b></span><span style="color: #2BD46A; font-weight: 700">▲ 3 за неделю</span>',
+                  f'<span>{H("mrTa")}<b style="color: #FFFFFF">{H("mrTb")}</b>{H("mrTc")}<b style="color: #FF9A5C">{H("mrTd")}</b></span><span style="color: {H("mrRC")}; font-weight: 700">{H("mrR")}</span>', 1)
+    assert c.count('{{mr') >= 10, c.count('{{mr')
+    return s[:a] + c + s[a + len(card):]
+
 STATE_ADD = STATE_ADD + " meR: null,"
 JS_ADD = JS_ADD + "\nLVF = " + _fj.dumps(ME_LVF) + ";\n" + r"""
 lvOf_(e) { let l = 1; for (let i = 0; i < this.LVF.length; i++) if (e >= this.LVF[i]) l = i + 1; return l; }
@@ -88,6 +109,14 @@ meVals(s) {
   v.meLast = last ? (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d) + ' за последний' : ''; v.meLastC = d > 0 ? '#2BD46A' : d < 0 ? '#FF3B45' : '#8E8E95';
   v.meMt = String(pl); v.meWn = String(R.wins || 0); v.meWr = pl ? Math.round((R.wins || 0) / pl * 100) + '%' : '—';
   v.meKd = (R.kills || R.deaths) ? ((R.kills || 0) / Math.max(1, R.deaths || 0)).toFixed(2) : '—';
+  // rating tab card
+  v.mrCalD = cal ? 'flex' : 'none'; v.mrLvD = cal ? 'none' : 'block'; v.mrCalN = Math.min(pl, 10) + '/10';
+  v.mrhLt = SH[0]; v.mrhMd = SH[1]; v.mrhDk = SH[2]; v.mrhGl = SH[1] + '66'; v.mrhN = String(L);
+  if (cal) { v.mrPos = '—'; v.mrBg = ''; v.mrElo = '—'; v.mrBarW = Math.round(Math.min(pl, 10) * 10) + '%'; v.mrTa = 'Калибровка '; v.mrTb = Math.min(pl, 10) + '/10'; v.mrTc = ' — место после '; v.mrTd = '10 матчей'; }
+  else { const rk = R.rank || 0; v.mrPos = rk ? '#' + rk : '—'; v.mrBg = rk ? String(rk) : ''; v.mrElo = String(e);
+    if (rk > 1 && R.toNext != null) { v.mrTa = 'до '; v.mrTb = '#' + (rk - 1); v.mrTc = ' осталось '; v.mrTd = R.toNext + ' ELO'; v.mrBarW = Math.max(6, Math.min(96, 100 - R.toNext)) + '%'; }
+    else { v.mrTa = ''; v.mrTb = rk === 1 ? 'Ты первый' : ''; v.mrTc = rk === 1 ? ' в рейтинге' : ''; v.mrTd = ''; v.mrBarW = '100%'; } }
+  v.mrR = last ? (d > 0 ? '▲ ' : d < 0 ? '▼ ' : '') + Math.abs(d) + ' за матч' : ''; v.mrRC = d >= 0 ? '#2BD46A' : '#FF3B45';
   v.meEmD = H.length ? 'none' : 'flex'; v.meMD = H.length ? 'flex' : 'none';
   for (let j = 0; j < 5; j++) { const m = H[j], p = 'mm' + j; v[p + 'D'] = m ? 'flex' : 'none'; if (!m) continue; const dd = m.after - m.before;
     v[p + 'R'] = m.win ? 'W' : 'L'; v[p + 'RC'] = m.win ? '#2BD46A' : '#FF3B45'; v[p + 'RB'] = m.win ? 'rgba(43,212,106,0.12)' : 'rgba(255,59,69,0.12)';

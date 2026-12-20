@@ -44,6 +44,7 @@ NAV=f'''<nav aria-label="Главное меню" style="position: absolute; lef
 </nav>'''
 s=s[:na]+RATE+'\n'+SHOP+'\n</div>\n'+PZ['OVERLAYS']+'\n'+NAV+'\n'+PZ['TOPLAYER']+s[nb:]
 s=PZ['ME_PATCH'](s)
+s=PZ['RATE_PATCH'](s)
 # profile banner & frame
 _logo_img='<img src="/_blob/dadc7e09f421ca78c354b6ee3d7a2775" alt="" style="position: absolute; right: -24px; top: -30px; width: 170px; height: 170px; mix-blend-mode: screen; opacity: 0.13">'
 assert _logo_img in s

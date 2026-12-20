@@ -18,6 +18,9 @@ export interface Profile {
   deaths: number;
   assists: number;
   hist: MatchHist[]; // last registered matches, newest first
+  rank: number | null; // place among calibrated players (null while calibrating)
+  ranked: number; // calibrated players in total
+  toNext: number | null; // ELO to the next place up
 }
 
 export interface MatchHist { id: number; map: string; win: boolean; k: number; a: number; d: number; before: number; after: number; at: number }
@@ -206,7 +209,15 @@ export class Hub extends DurableObject<Env> {
       deaths: Number(r.deaths ?? 0),
       assists: Number(r.assists ?? 0),
       hist: this.hist(Number(r.tg_id)),
+      ...this.rankOf(Number(r.elo ?? 1000), Number(r.played ?? 0)),
     };
+  }
+
+  private rankOf(elo: number, played: number): { rank: number | null; ranked: number; toNext: number | null } {
+    const ranked = Number(this.sql.exec('SELECT COUNT(*) AS n FROM players WHERE played >= 10').one().n);
+    if (played < 10) return { rank: null, ranked, toNext: null };
+    const above = this.sql.exec('SELECT COUNT(*) AS n, MIN(elo) AS next FROM players WHERE played >= 10 AND elo > ?', elo).one();
+    return { rank: Number(above.n) + 1, ranked, toNext: above.next == null ? null : Number(above.next) - elo };
   }
 
   private hist(tgId: number): MatchHist[] {
@@ -305,7 +316,7 @@ export class Hub extends DurableObject<Env> {
 
   private players(ids: number[]): PublicPlayer[] {
     if (!ids.length) return [];
-    const rows = this.sql.exec(`SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at FROM players WHERE tg_id IN (${ids.map(() => '?').join(',')})`, ...ids).toArray();
+    const rows = this.sql.exec(`SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths FROM players WHERE tg_id IN (${ids.map(() => '?').join(',')})`, ...ids).toArray();
     return rows.map((r) => this.pub(r));
   }
 
@@ -330,7 +341,7 @@ export class Hub extends DurableObject<Env> {
     if (q.length < 2) return { ok: true, players: [] };
     const like = q.replace(/[\\%_]/g, (c) => '\\' + c);
     const rows = this.sql.exec(
-      `SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at FROM players
+      `SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths FROM players
        WHERE tg_id != ? AND (gid_key = ? OR gid_key LIKE ? ESCAPE '\\' OR nick_key LIKE ? ESCAPE '\\')
        ORDER BY (gid_key = ?) DESC, (nick_key = ?) DESC, (nick_key LIKE ? ESCAPE '\\') DESC, seen_at DESC LIMIT 8`,
       user.id, q, like + '%', '%' + like + '%', q, q, like + '%').toArray();

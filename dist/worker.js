@@ -163,8 +163,15 @@ var Hub = class extends DurableObject {
       kills: Number(r.kills ?? 0),
       deaths: Number(r.deaths ?? 0),
       assists: Number(r.assists ?? 0),
-      hist: this.hist(Number(r.tg_id))
+      hist: this.hist(Number(r.tg_id)),
+      ...this.rankOf(Number(r.elo ?? 1e3), Number(r.played ?? 0))
     };
+  }
+  rankOf(elo, played) {
+    const ranked = Number(this.sql.exec("SELECT COUNT(*) AS n FROM players WHERE played >= 10").one().n);
+    if (played < 10) return { rank: null, ranked, toNext: null };
+    const above = this.sql.exec("SELECT COUNT(*) AS n, MIN(elo) AS next FROM players WHERE played >= 10 AND elo > ?", elo).one();
+    return { rank: Number(above.n) + 1, ranked, toNext: above.next == null ? null : Number(above.next) - elo };
   }
   hist(tgId) {
     return this.sql.exec(`SELECT l.match_id, l.win, l.k, l.a, l.d, l.before, l.after, l.created_at, m.map
@@ -287,7 +294,7 @@ var Hub = class extends DurableObject {
   }
   players(ids) {
     if (!ids.length) return [];
-    const rows = this.sql.exec(`SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at FROM players WHERE tg_id IN (${ids.map(() => "?").join(",")})`, ...ids).toArray();
+    const rows = this.sql.exec(`SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths FROM players WHERE tg_id IN (${ids.map(() => "?").join(",")})`, ...ids).toArray();
     return rows.map((r) => this.pub(r));
   }
   async ping(user) {
@@ -309,7 +316,7 @@ var Hub = class extends DurableObject {
     if (q.length < 2) return { ok: true, players: [] };
     const like = q.replace(/[\\%_]/g, (c) => "\\" + c);
     const rows = this.sql.exec(
-      `SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at FROM players
+      `SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths FROM players
        WHERE tg_id != ? AND (gid_key = ? OR gid_key LIKE ? ESCAPE '\\' OR nick_key LIKE ? ESCAPE '\\')
        ORDER BY (gid_key = ?) DESC, (nick_key = ?) DESC, (nick_key LIKE ? ESCAPE '\\') DESC, seen_at DESC LIMIT 8`,
       user.id,
@@ -1112,6 +1119,7 @@ async function handleApi(req, env, url, ctx) {
   if (!user) return json({ ok: false, error: "auth" }, 401);
   const h = hub(env);
   if (route === "me" && req.method === "GET") {
+    if (url.searchParams.get("lite")) return json(await h.me(user));
     const [me, subs] = await Promise.all([h.me(user), subsOf(env, user.id)]);
     return json({ ...me, subs });
   }
@@ -1173,7 +1181,11 @@ async function sendMatchResult(env, url, user, b) {
   if (!m || m[2].length > 35e5) return { ok: false, error: "bad_image", text: "\u0421\u043A\u0440\u0438\u043D\u0448\u043E\u0442 \u043D\u0435 \u043F\u043E\u0434\u043E\u0448\u0451\u043B, \u0432\u044B\u0431\u0435\u0440\u0438 \u0434\u0440\u0443\u0433\u043E\u0439" };
   for (let i = 0; i < 5 && !await h.reportOnce(id, user.id); i++) id = await h.nextMatchNo();
   const clash = await h.matchGet(id);
-  if (clash && !clash.roster.some((p) => p.tg === user.id)) id = await h.nextMatchNo();
+  if (clash && !clash.roster.some((p) => p.tg === user.id)) {
+    await h.reportUndo(id, user.id);
+    id = await h.nextMatchNo();
+    await h.reportOnce(id, user.id);
+  }
   const side = /* @__PURE__ */ __name((v) => Array.isArray(v) ? v.slice(0, 5) : [], "side");
   const roster = [];
   let demo = 0;
@@ -1310,7 +1322,11 @@ async function handleWebhook(req, env, url, ctx) {
   const upd = await readJson(req);
   const cb = upd?.callback_query;
   if (cb) {
-    await onCallback(env, hub(env), cb);
+    try {
+      await onCallback(env, hub(env), cb);
+    } catch (e) {
+      console.error("callback failed", cb.data, e);
+    }
     return new Response("ok");
   }
   const gm = upd?.message;
@@ -1319,7 +1335,11 @@ async function handleWebhook(req, env, url, ctx) {
     return new Response("ok");
   }
   if (gm && gm.chat.type === "supergroup" && gm.message_thread_id && gm.text) {
-    await onGroupText(env, hub(env), gm);
+    try {
+      await onGroupText(env, hub(env), gm);
+    } catch (e) {
+      console.error("group text failed", e);
+    }
     return new Response("ok");
   }
   const msg = upd?.message;
