@@ -963,6 +963,8 @@ var START_ELO = 1e3;
 var CALIB_MATCHES = 10;
 var CALIB_CAP = 1530;
 var MIN_ELO = 100;
+var MAX_GAIN = 30;
+var MAX_LOSS = 25;
 var LEVEL_FROM = [0, 501, 751, 901, 1051, 1201, 1351, 1531, 1751, 2001];
 function levelOf(elo) {
   let lv = 1;
@@ -994,6 +996,7 @@ function matchChanges(players, winner) {
     let delta = Math.round(base + bonus);
     if (win) delta = Math.max(delta, 5);
     else delta = Math.min(delta, -5);
+    if (!calib) delta = clamp(delta, -MAX_LOSS, MAX_GAIN);
     let after = Math.max(MIN_ELO, p.elo + delta);
     if (calib) after = Math.min(after, CALIB_CAP);
     return { key: p.key, win, calib, before: p.elo, after, delta: after - p.elo, bonus };

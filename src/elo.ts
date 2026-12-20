@@ -7,11 +7,14 @@
 //   less for beating a weaker one (Elo expectation by team average ELO).
 // - A small personal bonus from (kills - deaths): up to ±5 (±10 in calibration).
 //   A win always gives at least +5, a loss always takes at least -5.
+// - After calibration one match changes ELO by at most +30 / -25 (owner's rule, 20.12).
 
 export const START_ELO = 1000;
 export const CALIB_MATCHES = 10;
 export const CALIB_CAP = 1530; // top of level 7
 export const MIN_ELO = 100;
+export const MAX_GAIN = 30; // after calibration: a match gives at most +30
+export const MAX_LOSS = 25; // and takes at most -25
 
 // Lower bound of each level (level 1 is everything below 501).
 const LEVEL_FROM = [0, 501, 751, 901, 1051, 1201, 1351, 1531, 1751, 2001];
@@ -70,6 +73,7 @@ export function matchChanges(players: EloPlayer[], winner: 'ct' | 't'): EloChang
     let delta = Math.round(base + bonus);
     if (win) delta = Math.max(delta, 5);
     else delta = Math.min(delta, -5);
+    if (!calib) delta = clamp(delta, -MAX_LOSS, MAX_GAIN);
     let after = Math.max(MIN_ELO, p.elo + delta);
     if (calib) after = Math.min(after, CALIB_CAP);
     return { key: p.key, win, calib, before: p.elo, after, delta: after - p.elo, bonus };
