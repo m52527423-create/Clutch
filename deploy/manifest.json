@@ -1,15 +1,8 @@
 {
  "worker": "dist/worker.js",
  "worker_sha": "1ae960d998332a7c",
+ "headers": "public/_headers",
  "files": [
-  {
-   "path": "/_headers",
-   "src": "public/_headers",
-   "hash": "72a3fa911a7d84f8973c27362a5ea6c5",
-   "size": 376,
-   "type": "text/plain",
-   "binary": false
-  },
   {
    "path": "/app-cf87201e76.js",
    "src": "public/app-cf87201e76.js",
@@ -376,7 +369,7 @@
    "hash": "05e9eac1095d75d3461d12518950b2c8",
    "size": 9968,
    "type": "font/woff2",
-   "binary": false
+   "binary": true
   },
   {
    "path": "/card/fonts/chakra-petch-latin-700-italic.woff2",
@@ -384,7 +377,7 @@
    "hash": "aa326672faf1cfbd8c65f76d2177c30d",
    "size": 10656,
    "type": "font/woff2",
-   "binary": false
+   "binary": true
   },
   {
    "path": "/card/fonts/chakra-petch-latin-700-normal.woff2",
@@ -392,7 +385,7 @@
    "hash": "7ea7a6d87947f0e29553ae1fe657ba78",
    "size": 9900,
    "type": "font/woff2",
-   "binary": false
+   "binary": true
   },
   {
    "path": "/card/fonts/exo-2-cyrillic-500-normal.woff2",
@@ -400,7 +393,7 @@
    "hash": "e30755b0fef2d5240b81f322dbc39ea5",
    "size": 8000,
    "type": "font/woff2",
-   "binary": false
+   "binary": true
   },
   {
    "path": "/card/fonts/exo-2-cyrillic-600-normal.woff2",
@@ -408,7 +401,7 @@
    "hash": "4c8ff9f0f821026da1303afdee58cadc",
    "size": 7972,
    "type": "font/woff2",
-   "binary": false
+   "binary": true
   },
   {
    "path": "/card/fonts/exo-2-cyrillic-700-italic.woff2",
@@ -416,7 +409,7 @@
    "hash": "217fe39260fe2736c2aa6a3eb34aa8a2",
    "size": 9468,
    "type": "font/woff2",
-   "binary": false
+   "binary": true
   },
   {
    "path": "/card/fonts/exo-2-cyrillic-700-normal.woff2",
@@ -424,7 +417,7 @@
    "hash": "2ad3db5c54cce8960f9be4ba2d3a2ea6",
    "size": 8012,
    "type": "font/woff2",
-   "binary": false
+   "binary": true
   },
   {
    "path": "/card/fonts/exo-2-cyrillic-800-italic.woff2",
@@ -432,7 +425,7 @@
    "hash": "83685a8f1e212b6e09c155c58133fc2d",
    "size": 9480,
    "type": "font/woff2",
-   "binary": false
+   "binary": true
   },
   {
    "path": "/card/fonts/exo-2-cyrillic-900-italic.woff2",
@@ -440,7 +433,7 @@
    "hash": "eed1fe341f2336d70405046999a07134",
    "size": 9348,
    "type": "font/woff2",
-   "binary": false
+   "binary": true
   },
   {
    "path": "/card/fonts/exo-2-latin-500-normal.woff2",
@@ -448,7 +441,7 @@
    "hash": "7e040ed67afbc90d2f6d043789433cd0",
    "size": 17192,
    "type": "font/woff2",
-   "binary": false
+   "binary": true
   },
   {
    "path": "/card/fonts/exo-2-latin-600-normal.woff2",
@@ -456,7 +449,7 @@
    "hash": "15d44d73a8ceed9facc01ba5ec7411db",
    "size": 17264,
    "type": "font/woff2",
-   "binary": false
+   "binary": true
   },
   {
    "path": "/card/fonts/exo-2-latin-700-italic.woff2",
@@ -464,7 +457,7 @@
    "hash": "d9abdeb2f579287b65b5a473a3783beb",
    "size": 18192,
    "type": "font/woff2",
-   "binary": false
+   "binary": true
   },
   {
    "path": "/card/fonts/exo-2-latin-700-normal.woff2",
@@ -472,7 +465,7 @@
    "hash": "73326d2924167dd0300fcb4eefd5a16d",
    "size": 17220,
    "type": "font/woff2",
-   "binary": false
+   "binary": true
   },
   {
    "path": "/card/fonts/exo-2-latin-800-italic.woff2",
@@ -480,7 +473,7 @@
    "hash": "be4617cb1cb5ca5b94f531e8aaca89d4",
    "size": 18256,
    "type": "font/woff2",
-   "binary": false
+   "binary": true
   },
   {
    "path": "/card/fonts/exo-2-latin-900-italic.woff2",
@@ -488,7 +481,7 @@
    "hash": "3046b5f54b60ae2d13f71eab4504a492",
    "size": 17596,
    "type": "font/woff2",
-   "binary": false
+   "binary": true
   },
   {
    "path": "/maps/breeze-s.webp",
