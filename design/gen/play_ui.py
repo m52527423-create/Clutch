@@ -83,7 +83,7 @@ PL_CSS="@keyframes plspin{to{transform:rotate(360deg)}}"
 exec(open("/home/claude/gen/play_stages.py").read())
 OVERLAYS=OVERLAYS+"\n"+PL_HOME+"\n"+LOBBY+"\n"+CAPS+"\n"+DRAFT+"\n"+BAN+"\n"+TEAMS+"\n"+LOAD+"\n"+MATCH
 TOPLAYER=SHEET+"\n"+ACC+"\n"+TOPLAYER
-STATE_ADD=STATE_ADD+" pl: false, plv: 'home', party: [], invd: [], inv: false, lobs: [], feed: [], nextId: 1058, myLob: -1, lbId: 0, lobP: [], acc: false, accT: 15, accN: 0, iAcc: false, M: [], caps: [-1, -1], caPh: 0, caRot: 0, caDur: 0, tA: [], tB: [], dI: 0, dT: 20, bans: [], bT: 20, mLive: false, mMap: 5, mId: 21420, plOn: 312, mHost: 0, mSid: '', mT: 300, voice: false, chat: [], chIn: '', mSel: -1, accO: [], lbSec: 0, picks: [], dLast: '', dLastOn: false, bnDate: '',"
+STATE_ADD=STATE_ADD+" pl: false, plv: 'home', party: [], invd: [], inv: false, lobs: [], feed: [], nextId: 6, myLob: -1, lbId: 0, lobP: [], acc: false, accT: 15, accN: 0, iAcc: false, M: [], caps: [-1, -1], caPh: 0, caRot: 0, caDur: 0, tA: [], tB: [], dI: 0, dT: 20, bans: [], bT: 20, mLive: false, mMap: 5, mId: 1, plOn: 312, mHost: 0, mSid: '', mT: 300, voice: false, chat: [], chIn: '', mSel: -1, accO: [], lbSec: 0, picks: [], dLast: '', dLastOn: false, bnDate: '',"
 JS_ADD=JS_ADD+"\nTAGC = "+_pj.dumps(TAGC)+";\nPLP = "+_pj.dumps(PL_POOL,ensure_ascii=False)+";\nPLF = "+_pj.dumps(PL_FR,ensure_ascii=False)+";\nPLM = "+_pj.dumps(PL_MAPS,ensure_ascii=False)+";\nPLMI = "+_pj.dumps(PL_MAPI)+";\n"+r"""
 plIv_(k, fn, ms) { clearInterval(this.ivs[k]); this.ivs[k] = setInterval(fn, ms); }
 plStop_(k) { clearInterval(this.ivs[k]); delete this.ivs[k]; }
@@ -92,7 +92,7 @@ lvl_(e) { return this.lvOf_(e); }
 plLbInv = () => { if (this.state.plv !== 'lobby') return; this.click(); this.setState({ inv: true }); };
 plFree_(L, extra) { const used = new Set(extra || []); L.forEach(o => o.p.forEach(i => used.add(i))); return this.PLP.map((_, i) => i).filter(i => !used.has(i)); }
 plShuf_(a) { return a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(p => p[1]); }
-plMkLobs_() { const L = []; [3, 7, 5, 8, 2].forEach((n, l) => { const fr = this.plFree_(L); L.push({ id: 1042 + l * 3, p: this.plShuf_(fr).slice(0, n), st: 0 }); }); return L; }
+plMkLobs_() { const L = []; [3, 7, 5, 8, 2].forEach((n, l) => { const fr = this.plFree_(L); L.push({ id: l + 1, p: this.plShuf_(fr).slice(0, n), st: 0 }); }); return L; }
 plOpen() { if (this.state.phase !== 5 || this.state.hstep < 5) return; this.click(); this.swipe(); const up = Object.assign(this.closeAll(), { pl: true }); if (this.state.mLive) up.plv = 'match'; if (!this.state.lobs.length) up.lobs = this.plMkLobs_(); this.setState(up); this.plTick_(); }
 plClose = () => { this.click(); if (this.plLocked_ && this.plLocked_()) { this.showToast('Выйти можно после отправки скрина или отмены игры'); return; } this.swipe(); this.plStop_('pl'); this.setState({ pl: false, inv: false, fr: false, frQ: '', pf: '' }); };
 plTick_() { this.plIv_('pl', () => { const s = this.state; if (!s.pl) return; const L = s.lobs.map(o => ({ id: o.id, p: o.p.slice(), st: o.st })); const l = Math.floor(Math.random() * L.length); if (l === s.myLob && s.plv !== 'home') return; const o = L[l]; let msg = '', nid = s.nextId;

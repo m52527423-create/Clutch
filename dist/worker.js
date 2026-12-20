@@ -405,6 +405,15 @@ var Hub = class extends DurableObject {
     const r = this.sql.exec("SELECT * FROM matches WHERE id = ?", id).toArray()[0];
     return r ? toMatch(r) : null;
   }
+  /** Next match number: 1, 2, 3… for the whole project. */
+  async nextMatchNo() {
+    let n = Number(await this.getSetting("match_seq") || 0);
+    do
+      n++;
+    while (this.sql.exec("SELECT 1 FROM matches WHERE id = ?", n).toArray().length || this.sql.exec("SELECT 1 FROM match_reports WHERE match_id = ?", n).toArray().length);
+    await this.setSetting("match_seq", String(n));
+    return n;
+  }
   /** A free match number (test matches are numbered by each player's own app, so they collide). */
   async matchFreeId(want) {
     const max = Number(this.sql.exec("SELECT COALESCE(MAX(id), 0) AS n FROM matches").one().n);
@@ -1144,6 +1153,8 @@ async function handleApi(req, env, url, ctx) {
       return json(await h.friendCancel(user, body.key));
     case "friends/remove":
       return json(await h.friendRemove(user, body.key));
+    case "match/new":
+      return json({ ok: true, id: await h.nextMatchNo() });
     case "progress":
       return json(await h.setProgress(user, body.progress));
   }
@@ -1160,9 +1171,9 @@ async function sendMatchResult(env, url, user, b) {
   if (!Number.isSafeInteger(id) || id <= 0) return { ok: false, error: "bad_match" };
   const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(b.img || ""));
   if (!m || m[2].length > 35e5) return { ok: false, error: "bad_image", text: "\u0421\u043A\u0440\u0438\u043D\u0448\u043E\u0442 \u043D\u0435 \u043F\u043E\u0434\u043E\u0448\u0451\u043B, \u0432\u044B\u0431\u0435\u0440\u0438 \u0434\u0440\u0443\u0433\u043E\u0439" };
-  for (let i = 0; i < 5 && !await h.reportOnce(id, user.id); i++) id = await h.matchFreeId(id + 1);
+  for (let i = 0; i < 5 && !await h.reportOnce(id, user.id); i++) id = await h.nextMatchNo();
   const clash = await h.matchGet(id);
-  if (clash && !clash.roster.some((p) => p.tg === user.id)) id = await h.matchFreeId(id);
+  if (clash && !clash.roster.some((p) => p.tg === user.id)) id = await h.nextMatchNo();
   const side = /* @__PURE__ */ __name((v) => Array.isArray(v) ? v.slice(0, 5) : [], "side");
   const roster = [];
   let demo = 0;

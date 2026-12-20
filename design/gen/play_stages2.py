@@ -149,6 +149,7 @@ plAccStart_() { this.plFound_(); const n = Math.min(10, 1 + this.state.party.len
   this.plIv_('acc', () => { const s = this.state; const t = s.accT - 1; let n = s.accN; if (n < 9 && Math.random() < 0.75) n++; if (s.iAcc && n >= 9) { this.plStop_('acc'); this.setState({ accN: 9, accT: t }); this.later_(() => this.plCapStart_(), 800); return; }
   if (t <= 0) { this.plStop_('acc'); this.setState({ acc: false, plv: 'home', myLob: -1 }); this.showToast('Матч отменён — не все приняли'); return; } this.setState({ accT: t, accN: n }); }, 1000); }
 plAccept = () => { if (this.state.iAcc) return; this.click(); this.plSnd_(880, 0.25, 0.05, 'triangle', 0, 3000); this.setState({ iAcc: true }); };
+mNo_() { this.mSeq_ = (this.mSeq_ || 0) + 1; return this.mSeq_; }
 plCapStart_() { const s = this.state; const meAv = -1; const me = this.meSt_(); const M = [[s.nick || 'player', '', '#FF5500', me.elo, me.kd, me.avg, me.wr, 0, s.party.length ? 1 : 0, -1, (s.bEq >= 0 ? s.bEq : -1), me.played, (s.fEq >= 0 ? s.fEq : -1)]];
   s.party.forEach(i => { const f = this.PLF[i]; M.push([f[0], f[1], f[2], f[3], '1.' + (10 + i * 7), (15 + i).toFixed(1), 52 + i, 1, 1, (i * 3) % 8, f[6], 120 + i * 37, f[5]]); });
   s.lobP.slice(0, 10 - M.length).forEach((i, n) => { const p = this.PLP[i]; M.push([p[0], p[1], p[2], p[3], p[4], p[5], p[6], 2, 0, i % 8, i % 4 === 0 ? -1 : (i * 5) % 6, 60 + (i * 53) % 340, i % 3 === 1 ? -1 : (i * 7) % 10]); });
@@ -157,7 +158,7 @@ plCapStart_() { const s = this.state; const meAv = -1; const me = this.meSt_(); 
     for (let g = 0; g < np; g++) { const sz = Math.random() < 0.6 ? 2 : 3; if (at + sz > sh.length - 2) break; for (let q = 0; q < sz; q++) M[sh[at + q]][8] = 2 + g; at += sz; }
     const cp = this.plShuf_(oth), c0 = cp[0], c1 = cp.find(k => k !== c0 && (!M[k][8] || M[k][8] !== M[c0][8])); if (c1 !== undefined && this.plSplitOk_(M, c0, c1)) caps = [c0, c1]; }
   if (!caps) { oth.forEach(k => { M[k][8] = 0; }); caps = [oth[0], oth[1]]; }
-  this.swipe(); this.setState({ acc: false, plv: 'cap', M, mId: 10000 + Math.floor(Math.random() * 89999), caps: [-1, -1], caPh: 0, caRot: 0, caDur: 0, tA: [], tB: [], bans: [], chat: [], chIn: '', voice: false, mSel: -1, dLast: '', dLastOn: false });
+  this.swipe(); this.setState({ acc: false, plv: 'cap', M, mId: this.mNo_(), caps: [-1, -1], caPh: 0, caRot: 0, caDur: 0, tA: [], tB: [], bans: [], chat: [], chIn: '', voice: false, mSel: -1, dLast: '', dLastOn: false });
   const spin = (k, ph, at) => { this.later_(() => { const cur = this.state.caRot; const target = cur - (cur % 360) + 1080 + k * 36; this.plSpinTicks_(cur, target, 2.8); this.setState({ caDur: 2.8, caRot: target, caPh: ph }); }, at); };
   spin(caps[0], 0, 700); this.later_(() => { this.plLock_(); this.setState({ caps: [caps[0], -1], caPh: 1 }); }, 3550);
   spin(caps[1], 1, 4500); this.later_(() => { this.plLock_(); this.setState({ caps: [caps[0], caps[1]], caPh: 2 }); }, 7350);

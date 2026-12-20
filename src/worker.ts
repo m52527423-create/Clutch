@@ -119,6 +119,8 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
       return json(await h.friendCancel(user, body.key));
     case 'friends/remove':
       return json(await h.friendRemove(user, body.key));
+    case 'match/new':
+      return json({ ok: true, id: await h.nextMatchNo() });
     case 'progress':
       return json(await h.setProgress(user, body.progress));
   }
@@ -140,11 +142,11 @@ async function sendMatchResult(env: Env, url: URL, user: TgUser, b: Record<strin
   const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(b.img || ''));
   if (!m || m[2].length > 3_500_000) return { ok: false, error: 'bad_image', text: 'Скриншот не подошёл, выбери другой' };
   // Test matches are numbered by the player's app, so the same number comes again: give it a fresh one.
-  for (let i = 0; i < 5 && !(await h.reportOnce(id, user.id)); i++) id = await h.matchFreeId(id + 1);
+  for (let i = 0; i < 5 && !(await h.reportOnce(id, user.id)); i++) id = await h.nextMatchNo();
 
   // Test matches are simulated in each player's app, so two players can send the same number.
   const clash = await h.matchGet(id);
-  if (clash && !clash.roster.some((p) => p.tg === user.id)) id = await h.matchFreeId(id);
+  if (clash && !clash.roster.some((p) => p.tg === user.id)) id = await h.nextMatchNo();
   const side = (v: unknown) => (Array.isArray(v) ? (v as Side[]).slice(0, 5) : []);
   const roster: RosterPlayer[] = [];
   let demo = 0;

@@ -219,6 +219,13 @@
       }
       click() { haptic('light'); return super.click(); }
 
+      plCapStart_() {
+        super.plCapStart_();
+        if (!online) return;
+        var self = this;
+        // Match numbers come from the server: 1, 2, 3… for everyone.
+        api('match/new', {}).then(function (r) { if (r.ok && r.id) self.setState({ mId: r.id }); });
+      }
       resSend_(p) {
         if (!online) return super.resSend_(p);
         return api('match/result', p).then(function (r) {

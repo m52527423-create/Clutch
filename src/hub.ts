@@ -436,6 +436,14 @@ export class Hub extends DurableObject<Env> {
     return r ? toMatch(r) : null;
   }
 
+  /** Next match number: 1, 2, 3… for the whole project. */
+  async nextMatchNo(): Promise<number> {
+    let n = Number((await this.getSetting('match_seq')) || 0);
+    do n++; while (this.sql.exec('SELECT 1 FROM matches WHERE id = ?', n).toArray().length || this.sql.exec('SELECT 1 FROM match_reports WHERE match_id = ?', n).toArray().length);
+    await this.setSetting('match_seq', String(n));
+    return n;
+  }
+
   /** A free match number (test matches are numbered by each player's own app, so they collide). */
   async matchFreeId(want: number): Promise<number> {
     const max = Number(this.sql.exec('SELECT COALESCE(MAX(id), 0) AS n FROM matches').one().n);
