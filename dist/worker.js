@@ -1160,7 +1160,7 @@ async function sendMatchResult(env, url, user, b) {
   if (!Number.isSafeInteger(id) || id <= 0) return { ok: false, error: "bad_match" };
   const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(b.img || ""));
   if (!m || m[2].length > 35e5) return { ok: false, error: "bad_image", text: "\u0421\u043A\u0440\u0438\u043D\u0448\u043E\u0442 \u043D\u0435 \u043F\u043E\u0434\u043E\u0448\u0451\u043B, \u0432\u044B\u0431\u0435\u0440\u0438 \u0434\u0440\u0443\u0433\u043E\u0439" };
-  if (!await h.reportOnce(id, user.id)) return { ok: false, error: "already", text: "\u0422\u044B \u0443\u0436\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u043B \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442 \u044D\u0442\u043E\u0433\u043E \u043C\u0430\u0442\u0447\u0430" };
+  for (let i = 0; i < 5 && !await h.reportOnce(id, user.id); i++) id = await h.matchFreeId(id + 1);
   const clash = await h.matchGet(id);
   if (clash && !clash.roster.some((p) => p.tg === user.id)) id = await h.matchFreeId(id);
   const side = /* @__PURE__ */ __name((v) => Array.isArray(v) ? v.slice(0, 5) : [], "side");

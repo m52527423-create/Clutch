@@ -139,7 +139,8 @@ async function sendMatchResult(env: Env, url: URL, user: TgUser, b: Record<strin
   if (!Number.isSafeInteger(id) || id <= 0) return { ok: false, error: 'bad_match' };
   const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(b.img || ''));
   if (!m || m[2].length > 3_500_000) return { ok: false, error: 'bad_image', text: 'Скриншот не подошёл, выбери другой' };
-  if (!(await h.reportOnce(id, user.id))) return { ok: false, error: 'already', text: 'Ты уже отправил результат этого матча' };
+  // Test matches are numbered by the player's app, so the same number comes again: give it a fresh one.
+  for (let i = 0; i < 5 && !(await h.reportOnce(id, user.id)); i++) id = await h.matchFreeId(id + 1);
 
   // Test matches are simulated in each player's app, so two players can send the same number.
   const clash = await h.matchGet(id);

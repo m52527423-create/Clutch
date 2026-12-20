@@ -157,7 +157,7 @@ plCapStart_() { const s = this.state; const meAv = -1; const me = this.meSt_(); 
     for (let g = 0; g < np; g++) { const sz = Math.random() < 0.6 ? 2 : 3; if (at + sz > sh.length - 2) break; for (let q = 0; q < sz; q++) M[sh[at + q]][8] = 2 + g; at += sz; }
     const cp = this.plShuf_(oth), c0 = cp[0], c1 = cp.find(k => k !== c0 && (!M[k][8] || M[k][8] !== M[c0][8])); if (c1 !== undefined && this.plSplitOk_(M, c0, c1)) caps = [c0, c1]; }
   if (!caps) { oth.forEach(k => { M[k][8] = 0; }); caps = [oth[0], oth[1]]; }
-  this.swipe(); this.setState({ acc: false, plv: 'cap', M, caps: [-1, -1], caPh: 0, caRot: 0, caDur: 0, tA: [], tB: [], bans: [], chat: [], chIn: '', voice: false, mSel: -1, dLast: '', dLastOn: false });
+  this.swipe(); this.setState({ acc: false, plv: 'cap', M, mId: 10000 + Math.floor(Math.random() * 89999), caps: [-1, -1], caPh: 0, caRot: 0, caDur: 0, tA: [], tB: [], bans: [], chat: [], chIn: '', voice: false, mSel: -1, dLast: '', dLastOn: false });
   const spin = (k, ph, at) => { this.later_(() => { const cur = this.state.caRot; const target = cur - (cur % 360) + 1080 + k * 36; this.plSpinTicks_(cur, target, 2.8); this.setState({ caDur: 2.8, caRot: target, caPh: ph }); }, at); };
   spin(caps[0], 0, 700); this.later_(() => { this.plLock_(); this.setState({ caps: [caps[0], -1], caPh: 1 }); }, 3550);
   spin(caps[1], 1, 4500); this.later_(() => { this.plLock_(); this.setState({ caps: [caps[0], caps[1]], caPh: 2 }); }, 7350);

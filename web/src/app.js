@@ -222,6 +222,7 @@
       resSend_(p) {
         if (!online) return super.resSend_(p);
         return api('match/result', p).then(function (r) {
+          if (!r.ok && r.error === 'already') return { ok: true }; // already with the registrars: just close the match
           if (!r.ok && !r.text) r.text = { network: 'Нет связи с сервером', not_registered: 'Сначала пройди регистрацию' }[r.error] || 'Не отправилось, попробуй ещё раз';
           return r;
         });
