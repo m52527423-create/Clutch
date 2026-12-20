@@ -12,6 +12,12 @@ PL_POOL=[("Halcyon","","#3C8CFF",1725,"1.18","17.2",55),("Feelz","","#2BC8C8",17
 # friends: nick, tag, colour, elo, status, frame, banner
 PL_FR=[("Re1n","SN","#3C8CFF",1702,"online",8,0),("Feel","","#2BC8C8",1688,"online",-1,2),("mysa","ICE","#9B5CFF",1610,"online",3,-1),("Kenpachi","WX","#FFC53D",1656,"ingame",7,4),("ave","","#9B5CFF",1648,"offline",-1,-1)]
 PL_MAPS=[("Sandstone","#D4A962","#5A3F1C"),("Rust","#B5562E","#3E1A0D"),("Province","#C98A55","#4F2E17"),("Zone 7","#7C98B4","#1A2633"),("Dune","#E0A441","#5B3A10"),("Breeze","#3FA7C9","#123A4A"),("Sakura","#E87CA6","#4A1430")]  # WalkerX 0.28.0 map pool
+import json as _mj, os as _mos
+_MH=_mj.load(open("/home/claude/clutch/design/assets/maps/hashes.json"))
+def _mimg(n,sfx=""):
+    k=n.lower().replace(" ","")+sfx
+    return f"maps/{k}.webp?v={_MH[k]}" if k in _MH else ""
+PL_MAPI=[[_mimg(m[0]),_mimg(m[0],"-s")] for m in PL_MAPS]
 LOBN=5
 def sq(sz,bg,txt,col,extra=""):
     return f'<span style="width: {sz}px; height: {sz}px; border-radius: {round(sz*0.24)}px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; {SA}; font-size: {round(sz*0.46)}px; background: {bg}; color: {col}; {extra}">{txt}</span>'
@@ -78,7 +84,7 @@ exec(open("/home/claude/gen/play_stages.py").read())
 OVERLAYS=OVERLAYS+"\n"+PL_HOME+"\n"+LOBBY+"\n"+CAPS+"\n"+DRAFT+"\n"+BAN+"\n"+TEAMS+"\n"+LOAD+"\n"+MATCH
 TOPLAYER=SHEET+"\n"+ACC+"\n"+TOPLAYER
 STATE_ADD=STATE_ADD+" pl: false, plv: 'home', party: [], invd: [], inv: false, lobs: [], feed: [], nextId: 1058, myLob: -1, lbId: 0, lobP: [], acc: false, accT: 15, accN: 0, iAcc: false, M: [], caps: [-1, -1], caPh: 0, caRot: 0, caDur: 0, tA: [], tB: [], dI: 0, dT: 20, bans: [], bT: 20, mLive: false, mMap: 5, mId: 21420, plOn: 312, mHost: 0, mSid: '', mT: 300, voice: false, chat: [], chIn: '', mSel: -1, accO: [], lbSec: 0, picks: [], dLast: '', dLastOn: false, bnDate: '',"
-JS_ADD=JS_ADD+"\nTAGC = "+_pj.dumps(TAGC)+";\nPLP = "+_pj.dumps(PL_POOL,ensure_ascii=False)+";\nPLF = "+_pj.dumps(PL_FR,ensure_ascii=False)+";\nPLM = "+_pj.dumps(PL_MAPS,ensure_ascii=False)+";\n"+r"""
+JS_ADD=JS_ADD+"\nTAGC = "+_pj.dumps(TAGC)+";\nPLP = "+_pj.dumps(PL_POOL,ensure_ascii=False)+";\nPLF = "+_pj.dumps(PL_FR,ensure_ascii=False)+";\nPLM = "+_pj.dumps(PL_MAPS,ensure_ascii=False)+";\nPLMI = "+_pj.dumps(PL_MAPI)+";\n"+r"""
 plIv_(k, fn, ms) { clearInterval(this.ivs[k]); this.ivs[k] = setInterval(fn, ms); }
 plStop_(k) { clearInterval(this.ivs[k]); delete this.ivs[k]; }
 plStopAll_() { ['pl', 'lb', 'lt', 'acc', 'dr', 'dt', 'bn'].forEach(k => this.plStop_(k)); }

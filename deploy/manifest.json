@@ -5,8 +5,8 @@
   {
    "path": "/_headers",
    "src": "public/_headers",
-   "hash": "38de391a71a8955a759a4ef31d9c7af4",
-   "size": 248,
+   "hash": "4be51476f1677da590c563675419339a",
+   "size": 296,
    "type": "text/plain",
    "binary": false
   },
@@ -21,7 +21,7 @@
   {
    "path": "/index.html",
    "src": "public/index.html",
-   "hash": "76087dfd8a913767f8d9c92db83fb659",
+   "hash": "f62399db2242519c70d0191823aca51d",
    "size": 1458,
    "type": "text/html",
    "binary": false
@@ -35,10 +35,10 @@
    "binary": false
   },
   {
-   "path": "/screen-b6cab60e1a.html",
-   "src": "public/screen-b6cab60e1a.html",
-   "hash": "cef340d9082cb52acff368a86a1d5527",
-   "size": 1275412,
+   "path": "/screen-6fe7024b73.html",
+   "src": "public/screen-6fe7024b73.html",
+   "hash": "7edeaa8ab568eaab02da804c6e16ad29",
+   "size": 1277711,
    "type": "text/html",
    "binary": false
   },
@@ -53,7 +53,7 @@
   {
    "path": "/version.json",
    "src": "public/version.json",
-   "hash": "899724e15e5cde5755ffa0e9093942db",
+   "hash": "27a418f55325b5ad4eafb8e166eb8814",
    "size": 24,
    "type": "application/json",
    "binary": false
@@ -207,6 +207,102 @@
    "src": "public/img/logo-dadc7e09f421.webp",
    "hash": "7692a4412245ba81afe5c548df30bcf2",
    "size": 9718,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/maps/dune-s.webp",
+   "src": "public/maps/dune-s.webp",
+   "hash": "13ea79c3e6068ca21127830e054b4376",
+   "size": 8620,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/maps/dune.webp",
+   "src": "public/maps/dune.webp",
+   "hash": "800f5dc49155f97606ff784e8d5fca79",
+   "size": 40352,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/maps/province-s.webp",
+   "src": "public/maps/province-s.webp",
+   "hash": "c488b4309ed1fb348811e6029f1834e9",
+   "size": 17666,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/maps/province.webp",
+   "src": "public/maps/province.webp",
+   "hash": "8e28c6e42183c2906e0943f192869e97",
+   "size": 114238,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/maps/rust-s.webp",
+   "src": "public/maps/rust-s.webp",
+   "hash": "7ae7bb94c6a8e3f36379153ce22ea54d",
+   "size": 12618,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/maps/rust.webp",
+   "src": "public/maps/rust.webp",
+   "hash": "0b86b4fce8b0e37311488b985b387574",
+   "size": 59354,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/maps/sakura-s.webp",
+   "src": "public/maps/sakura-s.webp",
+   "hash": "d95e43ba9733897ddccbac532aad4e9e",
+   "size": 27042,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/maps/sakura.webp",
+   "src": "public/maps/sakura.webp",
+   "hash": "e711ac1e90d999efd0a81dd8d4fd5c2f",
+   "size": 158638,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/maps/sandstone-s.webp",
+   "src": "public/maps/sandstone-s.webp",
+   "hash": "a6f5105179bcea5fdec0bdd1d17a10ab",
+   "size": 11446,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/maps/sandstone.webp",
+   "src": "public/maps/sandstone.webp",
+   "hash": "cb6bfdb179a848407d334381ec6944fa",
+   "size": 64848,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/maps/zone7-s.webp",
+   "src": "public/maps/zone7-s.webp",
+   "hash": "9eef94016e7c2ae07c6e4c9bb5db7f3d",
+   "size": 7700,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/maps/zone7.webp",
+   "src": "public/maps/zone7.webp",
+   "hash": "311e2bb5b9f68257082a1d034250de0c",
+   "size": 32204,
    "type": "image/webp",
    "binary": true
   }

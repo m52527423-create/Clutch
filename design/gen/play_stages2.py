@@ -91,14 +91,8 @@ DRAFT=stage_fx("drOp","drPe",f'''<div style="display: flex; align-items: center;
 STEPS=["Найден","Вето","Лобби","Игра","Результат"]
 def stepdot(i):
     return f'<div style="position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 60px"><span style="width: 18px; height: 18px; border-radius: 50%; box-sizing: border-box; background: {H(f"st{i}B")}; border: 2px solid {H(f"st{i}D")}; display: flex; align-items: center; justify-content: center; color: #0B0B0C; font-size: 11px; font-weight: 700">{H(f"st{i}I")}</span><span style="font-size: 10.5px; font-weight: 600; color: {H(f"st{i}C")}">{STEPS[i]}</span></div>'
-import os as _mo, base64 as _mb
 def map_img(name):
-    # Map picture, if supplied: /home/claude/clutch/design/assets/maps/<sandstone|rust|province|zone7|dune|breeze|sakura>.webp (or .jpg)
-    slug=name.lower().replace(' ','')
-    for ext in ('webp','jpg','png'):
-        f=f'/home/claude/clutch/design/assets/maps/{slug}.{ext}'
-        if _mo.path.exists(f): return f'data:image/{"jpeg" if ext=="jpg" else ext};base64,'+_mb.b64encode(open(f,'rb').read()).decode()
-    return ''
+    return PL_MAPI[[m[0] for m in PL_MAPS].index(name)][1]
 def mtile(i,wide=False):
     n,c1,c2=PL_MAPS[i]
     img=map_img(n)
@@ -139,9 +133,10 @@ TEAMS=stage("tmOp","tmPe",f'''<div style="display: flex; flex-direction: column;
 <span style="text-align: center; font-size: 11px; color: rgba(255,255,255,0.4)">Шанс победы по среднему ELO</span>''')
 # ================= map chosen =================
 LOAD=f'''<div style="position: absolute; inset: 0; z-index: 56; overflow: hidden; background: radial-gradient(120% 80% at 50% 30%, {H("ldC1")}55, {H("ldC2")}99 50%, #070708), #070708; opacity: {H("ldOp")}; pointer-events: {H("ldPe")}; transition: opacity 0.4s ease">
-<div aria-hidden="true" style="position: absolute; inset: 0; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); background: rgba(7,7,8,0.55)"></div>
+<img src="{H("ldImg")}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: {H("ldImgD")}; transform: scale({H("ldImgS")}); transition: transform 6s ease-out, opacity 0.6s ease; opacity: {H("ldOp")}">
+<div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(7,7,8,0.35) 0%, rgba(7,7,8,0.55) 40%, rgba(7,7,8,0.92) 85%, #070708)"></div>
 <div style="position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding-top: 230px"><span style="{FC}; font-size: 10.5px; font-weight: 700; letter-spacing: 2.5px; color: #2BD46A">БАН ЗАВЕРШЁН</span>
-<div style="width: 116px; height: 116px; border-radius: 50%; background: radial-gradient(circle at 50% 35%, {H("ldC1")}, {H("ldC2")}); border: 2px solid rgba(255,255,255,0.15); display: flex; align-items: center; justify-content: center; box-shadow: 0 18px 40px rgba(0,0,0,0.6)"><span style="{TT_}; font-size: 17px; color: #FFFFFF; text-shadow: 0 2px 6px rgba(0,0,0,0.6)">{H("mMapU")}</span></div>
+<div style="position: relative; overflow: hidden; width: 116px; height: 116px; border-radius: 50%; background: radial-gradient(circle at 50% 35%, {H("ldC1")}, {H("ldC2")}); border: 2px solid rgba(255,255,255,0.15); display: flex; align-items: center; justify-content: center; box-shadow: 0 18px 40px rgba(0,0,0,0.6)"><img src="{H("ldImgS2")}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: {H("ldImgD")}"><span aria-hidden="true" style="position: absolute; inset: 0; background: rgba(0,0,0,0.35)"></span><span style="position: relative; {TT_}; font-size: 17px; color: #FFFFFF; text-shadow: 0 2px 6px rgba(0,0,0,0.6)">{H("mMapU")}</span></div>
 <span style="{FC}; font-size: 28px; font-weight: 700; color: #FFFFFF">Карта: {H("mMap")}</span><span style="font-size: 12.5px; color: rgba(255,255,255,0.55)">RU · Default · BO1 · 5v5</span>
 <span style="display: inline-flex; align-items: center; gap: 9px; margin-top: 8px; padding: 9px 16px; border-radius: 999px; background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.08); font-size: 13px; color: rgba(255,255,255,0.8)"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="3"></circle><path d="M12 3a9 9 0 0 1 9 9" fill="none" stroke="{ACC_}" stroke-width="3" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="0.8s" repeatCount="indefinite"></animateTransform></path></svg>Открываем лобби…</span></div></div>'''
 PS2_JS="\nAVS = [];\n"+r"""

@@ -90,6 +90,12 @@ def main():
         shutil.rmtree(OUT)
     os.makedirs(OUT)
     urls = build_images()
+    # Map pictures: served as /maps/<slug>.webp (the screen adds ?v=<hash>).
+    mdir = os.path.join(ROOT, 'design', 'assets', 'maps')
+    os.makedirs(os.path.join(OUT, 'maps'))
+    for f in sorted(os.listdir(mdir)):
+        if f.endswith('.webp'):
+            shutil.copy(os.path.join(mdir, f), os.path.join(OUT, 'maps', f))
     screen = build_screen(urls)
     v_screen = short_hash(screen)
     write(os.path.join(OUT, 'screen-%s.html' % v_screen), screen)
@@ -116,7 +122,8 @@ def main():
           '/index.html\n  Cache-Control: no-cache\n'
           '/*.js\n  Cache-Control: public, max-age=31536000, immutable\n'
           '/*.css\n  Cache-Control: public, max-age=31536000, immutable\n'
-          '/screen-*\n  Cache-Control: public, max-age=31536000, immutable\n')
+          '/screen-*\n  Cache-Control: public, max-age=31536000, immutable\n'
+          '/maps/*\n  Cache-Control: public, max-age=604800\n')
     write(os.path.join(OUT, 'version.json'), json.dumps({'build': build_id}) + '\n')
     print('built', build_id, 'screen', len(screen), 'bytes')
 
