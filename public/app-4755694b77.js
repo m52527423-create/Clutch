@@ -133,6 +133,8 @@
   }
 
   var BOOT = { profile: null, progress: null, subs: null };
+  var MATCH_KEY = 'clutch.match.v1';
+  var MATCH_KEYS = ['mLive', 'M', 'tA', 'tB', 'caps', 'mMap', 'mId', 'mHost', 'mSid', 'cnV', 'cnMy', 'mCan', 'chat'];
 
   // State keys whose change slides a whole screen (tabs, Play, shop pages, friends, profile).
   var SLIDE_KEYS = ['tab', 'pl', 'plv', 'cs', 'fs', 'bs', 'fr', 'pf', 'co', 'free', 'pa'];
@@ -163,7 +165,7 @@
         if (online && BOOT.progress) this.state = Object.assign({}, this.state, fitProgress(BOOT.progress, this.state));
         // Real accounts: friends come from the server, not from the demo list.
         this.RU = {};
-        if (online) this.state = Object.assign({}, this.state, { frL: [], rin: [], rout: [], rq: [] });
+        if (online) this.state = Object.assign({}, this.state, { frL: [], rin: [], rout: [], rq: [], meR: BOOT.profile || null });
         this.savedProg_ = JSON.stringify(pick(this.state));
         var origToProfile = this.toProfile;
         var self = this;
@@ -175,7 +177,7 @@
             self.regBusy_ = true;
             api('register', { nick: s.nick.trim(), gid: s.gid, device: s.device }).then(function (r) {
               self.regBusy_ = false;
-              if (r && r.ok) { BOOT.profile = r.profile; haptic('ok'); origToProfile(); return; }
+              if (r && r.ok) { BOOT.profile = r.profile; self.setState({ meR: r.profile }); haptic('ok'); origToProfile(); return; }
               haptic('error');
               self.showToast(ERR_TEXT[r && r.error] || 'Не получилось сохранить');
             });
@@ -195,6 +197,12 @@
         var prev = this.state;
         super.setState(u, cb);
         if (prev && SLIDE_KEYS.some(function (k) { return prev[k] !== this.state[k]; }, this)) pauseFx(700);
+        if (prev && (prev.mLive !== this.state.mLive || prev.mCan !== this.state.mCan || prev.cnV !== this.state.cnV || prev.plv !== this.state.plv)) {
+          this.saveMatch_();
+          var locked = !!this.state.mLive && !this.state.mCan;
+          if (tg && locked !== this.closeLock_) { this.closeLock_ = locked; tgCall(function () { if (locked) tg.enableClosingConfirmation(); else tg.disableClosingConfirmation(); }); }
+          if (prev.mLive && !this.state.mLive) { var me = this; setTimeout(function () { me.loadMe_(); }, 1500); }
+        }
         if (!online) return;
         var cur = JSON.stringify(pick(this.state));
         if (cur === this.savedProg_) return;
@@ -238,6 +246,37 @@
           if (ch.rin.length > before && self.mountedOnce_) { haptic('ok'); self.beep(660, 990, 0.15, 0.05, 'triangle'); }
           self.mountedOnce_ = true;
         });
+      }
+      loadMe_() {
+        if (!online || !BOOT.profile) return;
+        var self = this;
+        api('me').then(function (r) { if (r.ok && r.profile) { BOOT.profile = r.profile; self.setState({ meR: r.profile }); } });
+      }
+      /* ---------- the current match survives closing the app ---------- */
+      saveMatch_() {
+        var s = this.state;
+        try {
+          if (!s.mLive) { localStorage.removeItem(MATCH_KEY); return; }
+          var o = {};
+          MATCH_KEYS.forEach(function (k) { o[k] = s[k]; });
+          o.mEnd = Date.now() + (s.mT || 0) * 1000;
+          o.savedAt = Date.now();
+          localStorage.setItem(MATCH_KEY, JSON.stringify(o));
+        } catch (e) {}
+      }
+      restoreMatch_() {
+        var o = null;
+        try { o = JSON.parse(localStorage.getItem(MATCH_KEY) || 'null'); } catch (e) { o = null; }
+        if (!o || !o.mLive || Date.now() - o.savedAt > 6 * 3600 * 1000) return false;
+        var up = Object.assign(this.closeAll(), { pl: true, plv: 'match' });
+        MATCH_KEYS.forEach(function (k) { if (o[k] !== undefined) up[k] = o[k]; });
+        up.mT = Math.max(0, Math.round((o.mEnd - Date.now()) / 1000));
+        if (!this.state.lobs || !this.state.lobs.length) up.lobs = this.plMkLobs_();
+        this.setState(up);
+        var self = this;
+        this.plIv_('mt', function () { var t = self.state; if (!t.mLive) { self.plStop_('mt'); return; } self.setState({ mT: Math.max(0, t.mT - 1) }); }, 1000);
+        if (o.mCan) setTimeout(function () { if (self.state.mCan) self.plClose_('Матч закрыт · ELO не меняется'); }, 1500);
+        return true;
       }
       frSearch_(q, s) {
         if (!online) return super.frSearch_(q, s);
@@ -329,11 +368,12 @@
           this.loadFriends_();
           // Friends list, requests and "online" status refresh every 25 s while the app is open.
           setInterval(function () { if (!document.hidden) self.loadFriends_(); }, 25000);
+          setInterval(function () { if (!document.hidden) self.loadMe_(); }, 30000);
           this.forceUpdate();
         }
         document.addEventListener('visibilitychange', function () {
           if (document.hidden) self.flushProg_(true);
-          else { if (self.state.sb) self.sbCheck(true); self.loadFriends_(); }
+          else { if (self.state.sb) self.sbCheck(true); self.loadFriends_(); self.loadMe_(); }
         });
         if (tg) tgCall(function () { tg.onEvent('activated', function () { if (self.state.sb) self.sbCheck(true); }); });
         if (online && BOOT.subs) {
@@ -342,6 +382,15 @@
           else if (BOOT.profile) setTimeout(function () { self.sbOpen(''); }, 2600); // left the channel or chat: ask again
         }
         if (!online) setTimeout(function () { self.showToast('Открыто вне Telegram — демо-режим'); }, 1200);
+        // Unfinished match: open it again as soon as the main screen is ready.
+        var tries = 0;
+        var waitMain = setInterval(function () {
+          var st = self.state;
+          if (++tries > 40) { clearInterval(waitMain); return; }
+          if (st.phase !== 5 || st.hstep < 5) return;
+          clearInterval(waitMain);
+          if (!st.mLive && self.restoreMatch_()) self.showToast('Матч ещё идёт — отправь скрин или отмените игру');
+        }, 500);
       }
     };
   }

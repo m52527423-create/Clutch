@@ -93,7 +93,7 @@ PROFILE = overlay("pfX", "pfPe", 58, f'''<div style="display: flex; align-items:
 <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">{fu_tile("pfMt","Матчи")}{fu_tile("pfWn","Победы")}{fu_tile("pfWr","Винрейт")}{fu_tile("pfKd","K/D")}</div>
 <div style="display: flex; align-items: center; justify-content: space-between"><span style="{FC}; font-size: 16px; font-weight: 700; color: #FFFFFF">Последние матчи</span><span style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: rgba(255,255,255,0.45)">{FU_TARGET}AVG {H("pfAvg")}</span></div>
 <div style="{FU_GL}; padding: 2px 0; display: {H("pfMD")}; flex-direction: column">{"".join(fu_match(j) for j in range(5))}</div>
-<div style="{FU_GL}; display: {H("pfNoMD")}; flex-direction: column; align-items: center; gap: 6px; padding: 22px 16px; text-align: center">{FU_TARGET}<span style="{FC}; font-size: 15px; font-weight: 700; color: rgba(255,255,255,0.7)">Матчей пока нет</span><span style="font-size: 12.5px; color: rgba(255,255,255,0.42)">Игрок проходит калибровку</span></div>''')
+<div style="{FU_GL}; display: {H("pfNoMD")}; flex-direction: column; align-items: center; gap: 6px; padding: 22px 16px; text-align: center">{FU_TARGET}<span style="{FC}; font-size: 15px; font-weight: 700; color: rgba(255,255,255,0.7)">{H("pfNoMT")}</span><span style="font-size: 12.5px; color: rgba(255,255,255,0.42)">{H("pfNoMS")}</span></div>''')
 
 OVERLAYS = OVERLAYS + "\n" + FRIENDS + "\n" + PROFILE
 STATE_ADD = STATE_ADD + " fr: false, frQ: '', frL: ['f0', 'f1', 'f2', 'f3', 'f4'], pf: '', rin: ['p2', 'p6'], rout: [], rq: [],"
@@ -103,7 +103,7 @@ JS_ADD = JS_ADD + "\nFUSH = " + _fj.dumps({str(k): v for k, v in _FU_SH.items()}
 frId_(n) { let h = 7; for (const ch of n) h = (h * 131 + ch.charCodeAt(0)) >>> 0; return String(100000000 + h % 900000000); }
 frP_(r) { return String(r)[0] === 'u' ? this.frU_(r) : this.frPd_(r); }
 frU_(r) { const u = (this.RU || {})[r] || { nick: 'Игрок', gid: '—', online: false, seen: 0, fEq: -1, bEq: -1, av: false }; const ok = (x, L) => typeof x === 'number' && x >= 0 && x < L.length ? x : -1;
-  return { r, k: 'u', i: -1, nick: u.nick, tag: '', elo: 0, st: u.online ? 'online' : 'off', fr: ok(u.fEq, this.FR), bn: ok(u.bEq, this.BN), kd: '—', avg: '—', wr: 0, mt: 0, id: u.gid, av: u.av ? '/api/av/' + r : '', seen: u.seen || 0, cal: true }; }
+  const pl = u.played || 0; return { r, k: 'u', i: -1, nick: u.nick, tag: '', elo: u.elo || 1000, st: u.online ? 'online' : 'off', fr: ok(u.fEq, this.FR), bn: ok(u.bEq, this.BN), kd: u.kd || '—', avg: '—', wr: pl ? Math.round((u.wins || 0) / pl * 100) : 0, mt: pl, id: u.gid, av: u.av ? '/api/av/' + r : '', seen: u.seen || 0, cal: pl < 10 }; }
 frAgo_(t) { const m = Math.max(1, Math.round((Date.now() - t) / 60000)); if (!t) return 'давно'; if (m < 60) return m + ' мин назад'; const h = Math.round(m / 60); if (h < 24) return h + ' ч назад'; const d = Math.round(h / 24); return d === 1 ? 'вчера' : d + ' дн. назад'; }
 frSearch_(q, s) { const pool = []; this.PLF.forEach((_, i) => { if (!s.frL.includes('f' + i)) pool.push('f' + i); }); this.PLP.forEach((_, i) => { if (!s.frL.includes('p' + i)) pool.push('p' + i); }); return pool.map(r => this.frP_(r)).filter(P => P.nick.toLowerCase().includes(q) || P.id.includes(q)).slice(0, 8); }
 plFrAcc(r) { const s = this.state; this.click(); this.beep(660, 990, 0.15, 0.05, 'triangle'); this.setState({ rin: s.rin.filter(x => x !== r), frL: s.frL.includes(r) ? s.frL : s.frL.concat([r]) }); this.showToast(this.frP_(r).nick + ' теперь в друзьях'); }
@@ -163,12 +163,12 @@ plVals4(s) {
   v.pfN = P.nick; v.pfT = P.tag; v.pfTD = P.tag ? 'inline' : 'none'; v.pfTC = TC[P.tag] || '#FF7A33'; v.pfId = P.id; v.pfSt = t[0]; v.pfStC = t[2] ? t[1] : '#8E8E95'; v.pfDot = t[2] ? t[1] : '#55555C';
   const fr = P.fr, g = this.fg(fr >= 0 ? fr : 0, 88); v.pfFr = this.FR[fr >= 0 ? fr : 0][0]; v.pfFrOp = fr >= 0 ? 1 : 0; v.pfFrL = g[0]; v.pfFrT = g[1]; v.pfFrW = g[2]; v.pfPL = fr >= 0 ? '34px' : '16px'; v.pfGap = fr >= 0 ? '30px' : '14px';
   const bn = P.bn; v.pfBan = this.BN[bn >= 0 ? bn : 0][0]; v.pfBanOp = bn >= 0 ? 1 : 0; v.pfBanPos = this.BFOC[bn >= 0 ? bn : 0] + '%';
-  const e = P.elo, L = e > 2000 ? 10 : e > 1850 ? 9 : e > 1700 ? 8 : e > 1550 ? 7 : e > 1400 ? 6 : 5, SH = this.FUSH[String(L)], LB = { 5: 1250, 6: 1401, 7: 1551, 8: 1701, 9: 1851, 10: 2001 };
+  const e = P.elo, L = P.k === 'u' ? this.lvOf_(e) : e > 2000 ? 10 : e > 1850 ? 9 : e > 1700 ? 8 : e > 1550 ? 7 : e > 1400 ? 6 : 5, SH = this.FUSH[String(L)], LB = P.k === 'u' ? Object.fromEntries(this.LVF.map((x, i) => [i + 1, x])) : { 5: 1250, 6: 1401, 7: 1551, 8: 1701, 9: 1851, 10: 2001 };
   v.pfhLt = SH[0]; v.pfhMd = SH[1]; v.pfhDk = SH[2]; v.pfhGl = SH[1] + '66'; v.pfhN = String(L); v.pfLvA = 'Уровень ' + L; v.pfLvL = 'УРОВЕНЬ'; v.pfLvT = 'Уровень ' + L;
   v.pfElo = String(e); if (L < 10) { const lo = LB[L], hi = LB[L + 1]; v.pfBarW = Math.max(4, Math.min(100, Math.round((e - lo) / (hi - lo) * 100))) + '%'; v.pfBarT = 'До ' + (L + 1) + ' уровня — ' + (hi - e) + ' ELO'; } else { v.pfBarW = '100%'; v.pfBarT = 'Максимальный уровень'; }
-  v.pfAv = P.av || ''; v.pfAvD = P.av ? 'block' : 'none'; v.pfMD = P.cal ? 'none' : 'flex'; v.pfNoMD = P.cal ? 'flex' : 'none';
+  v.pfAv = P.av || ''; v.pfAvD = P.av ? 'block' : 'none'; v.pfMD = P.cal || P.k === 'u' ? 'none' : 'flex'; v.pfNoMD = P.cal || P.k === 'u' ? 'flex' : 'none'; v.pfNoMT = P.cal ? 'Матчей пока нет' : 'Сыграно матчей: ' + P.mt; v.pfNoMS = P.cal ? 'Игрок проходит калибровку · ' + Math.min(P.mt, 10) + '/10' : 'История матчей игрока появится позже';
   v.pfMt = String(P.mt); v.pfWn = String(Math.round(P.mt * P.wr / 100)); v.pfWr = P.wr + '%'; v.pfKd = P.kd; v.pfAvg = P.avg;
-  if (P.cal) { const C = this.FUSH['1']; v.pfhLt = C[0]; v.pfhMd = C[1]; v.pfhDk = C[2]; v.pfhGl = 'rgba(0,0,0,0)'; v.pfhN = '?'; v.pfLvA = 'Калибровка'; v.pfLvL = 'КАЛИБРОВКА'; v.pfLvT = 'Калибровка'; v.pfElo = '—'; v.pfBarW = '0%'; v.pfBarT = 'Калибровка: 0/10 матчей'; v.pfWn = '0'; v.pfWr = '—'; }
+  if (P.cal) { const C = this.FUSH['1']; v.pfhLt = C[0]; v.pfhMd = C[1]; v.pfhDk = C[2]; v.pfhGl = 'rgba(0,0,0,0)'; v.pfhN = '?'; v.pfLvA = 'Калибровка'; v.pfLvL = 'КАЛИБРОВКА'; v.pfLvT = 'Калибровка'; v.pfElo = '—'; v.pfBarW = '0%'; v.pfBarT = 'Калибровка: ' + Math.min(P.mt, 10) + '/10 матчей'; v.pfWn = String(Math.round(P.mt * P.wr / 100)); v.pfWr = P.mt ? P.wr + '%' : '—'; }
   let x = (+String(P.id).replace(/\D/g, '').slice(-6)) || 7; const rnd = () => (x = (x * 9301 + 49297) % 233280) / 233280; const ago = ['сегодня', 'сегодня', 'вчера', 'вчера', '2 дн. назад'];
   for (let j = 0; j < 5; j++) { const w = rnd() < P.wr / 100, os = 4 + Math.floor(rnd() * 9), m = this.PLM[Math.floor(rnd() * this.PLM.length)], d = 16 + Math.floor(rnd() * 12), kd = (w ? 1.0 + rnd() * 0.8 : 0.55 + rnd() * 0.6).toFixed(2), pre = 'pm' + j;
     v[pre + 'R'] = w ? 'W' : 'L'; v[pre + 'RC'] = w ? '#2BD46A' : '#FF3B45'; v[pre + 'RB'] = w ? 'rgba(43,212,106,0.12)' : 'rgba(255,59,69,0.12)'; v[pre + 'Map'] = m[0]; v[pre + 'Kd'] = 'K/D ' + kd; v[pre + 'T'] = ago[j]; v[pre + 'Sc'] = w ? '13 : ' + os : os + ' : 13'; v[pre + 'E'] = (w ? '+' : '−') + d; v[pre + 'EC'] = w ? '#2BD46A' : '#FF3B45'; }
@@ -193,3 +193,4 @@ plVals4(s) {
 RENDER_ADD = RENDER_ADD + " ...this.plVals4(s),"
 exec(open('/home/claude/gen/subs_ui.py').read())
 exec(open('/home/claude/gen/match_actions.py').read())
+exec(open('/home/claude/gen/me_profile.py').read())

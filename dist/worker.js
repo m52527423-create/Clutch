@@ -159,8 +159,16 @@ var Hub = class extends DurableObject {
       createdAt: Number(r.created_at),
       elo: Number(r.elo ?? 1e3),
       played: Number(r.played ?? 0),
-      wins: Number(r.wins ?? 0)
+      wins: Number(r.wins ?? 0),
+      kills: Number(r.kills ?? 0),
+      deaths: Number(r.deaths ?? 0),
+      assists: Number(r.assists ?? 0),
+      hist: this.hist(Number(r.tg_id))
     };
+  }
+  hist(tgId) {
+    return this.sql.exec(`SELECT l.match_id, l.win, l.k, l.a, l.d, l.before, l.after, l.created_at, m.map
+      FROM elo_log l LEFT JOIN matches m ON m.id = l.match_id WHERE l.tg_id = ? ORDER BY l.created_at DESC LIMIT 10`, tgId).toArray().map((x) => ({ id: Number(x.match_id), map: String(x.map ?? ""), win: !!Number(x.win), k: Number(x.k), a: Number(x.a), d: Number(x.d), before: Number(x.before), after: Number(x.after), at: Number(x.created_at) }));
   }
   async me(user) {
     const r = this.row(user.id);
@@ -270,7 +278,11 @@ var Hub = class extends DurableObject {
       fEq: typeof prog.fEq === "number" ? prog.fEq : -1,
       bEq: typeof prog.bEq === "number" ? prog.bEq : -1,
       online: Date.now() - seen < ONLINE_MS,
-      seen
+      seen,
+      elo: Number(r.elo ?? 1e3),
+      played: Number(r.played ?? 0),
+      wins: Number(r.wins ?? 0),
+      kd: kdOf(Number(r.kills ?? 0), Number(r.deaths ?? 0))
     };
   }
   players(ids) {
@@ -529,6 +541,11 @@ function toMatch(r) {
   };
 }
 __name(toMatch, "toMatch");
+function kdOf(k, d) {
+  if (!k && !d) return "\u2014";
+  return (k / Math.max(1, d)).toFixed(2);
+}
+__name(kdOf, "kdOf");
 function tgName(u) {
   return [u.first_name, u.last_name].filter(Boolean).join(" ").slice(0, 64);
 }

@@ -55,7 +55,8 @@ plResSend = () => { const s = this.state; this.click(); if (s.rsBusy) return; if
   this.setState({ rsBusy: true });
   this.resSend_({ id: s.mId, map: (this.PLM[s.mMap] || this.PLM[5])[0], ct: side(s.tA, 0), t: side(s.tB, 1), img: s.rsImg }).then(r => {
     if (!r || !r.ok) { this.setState({ rsBusy: false }); this.showToast((r && r.text) || 'Не отправилось, попробуй ещё раз'); return; }
-    this.beep(523, 1046, 0.3, 0.06, 'triangle'); this.setState({ rsBusy: false, rs: false, mRes: 'sent', mResImg: s.rsImg, rsImg: '' }); this.showToast('Результат отправлен модераторам'); }); };
+    this.beep(523, 1046, 0.3, 0.06, 'triangle'); this.setState({ rsBusy: false, rs: false, rsImg: '' }); this.plClose_('Результат отправлен модераторам — матч закрыт'); }); };
+plClose_(msg) { this.plStop_('mt'); this.swipe(); this.setState({ mLive: false, plv: 'home', mId: this.state.mId + 1, mRes: '', mResImg: '', rs: false, cn: false, cnV: 0, cnMy: -1, mCan: false }); if (msg) this.showToast(msg); }
 plRepHint = () => { this.click(); this.showToast('Нажми флажок рядом с игроком в составе ниже'); };
 plCanOpen = () => { const s = this.state; this.click(); if (s.mCan) return; this.swipe(); this.setState({ cn: true }); };
 plCanClose = () => { this.click(); this.setState({ cn: false }); };
@@ -64,7 +65,7 @@ plCanVote(i) { const s = this.state; if (s.cnMy >= 0) { this.click(); this.showT
 plCanUn = () => { const s = this.state; if (s.cnMy < 0) return; this.click(); this.setState({ cnMy: -1, cnV: Math.max(0, s.cnV - 1) }); this.showToast('Голос за отмену забран'); };
 canSync_(i) { // demo: other players join the vote one by one
   const step = () => { const t = this.state; if (!t.mLive || t.mCan || t.cnMy < 0) return; const n = t.cnV + 1; this.tick(); this.setState({ cnV: n });
-    if (n >= 7) { this.beep(330, 165, 0.4, 0.06, 'sawtooth'); this.setState({ mCan: true, cn: false }); this.plStop_('mt'); this.showToast('Игра отменена'); } else this.later_(step, 900 + Math.random() * 1300); };
+    if (n >= 7) { this.beep(330, 165, 0.4, 0.06, 'sawtooth'); this.setState({ mCan: true, cn: false }); this.plStop_('mt'); this.showToast('Игра отменена'); this.later_(() => { if (this.state.mCan) this.plClose_('Матч закрыт · ELO не меняется'); }, 2600); } else this.later_(step, 900 + Math.random() * 1300); };
   this.later_(step, 1200); }
 """
 RENDER_FN = RENDER_FN + r"""
@@ -76,8 +77,8 @@ maVals(s) {
   v.maResT = RS[0]; v.maResS = RS[1]; v.maResC = RS[2]; v.maResBd = RS[3]; v.maResBg = RS[4];
   v.cnV = s.cnV; const mine = s.cnMy >= 0;
   for (let i = 0; i < 7; i++) v['maCd' + i] = i < s.cnV ? (s.cnV >= 7 ? '#FF3B45' : '#FF5A5A') : 'rgba(255,255,255,0.12)';
-  v.maCanL = mine ? 'ГОЛОС УЧТЁН' : 'ОТМЕНИТЬ ИГРУ'; v.maCanNC = s.cnV ? '#FF7A7A' : 'rgba(255,255,255,0.45)';
-  v.maCanBd = mine ? 'rgba(255,90,90,0.55)' : 'rgba(255,255,255,0.12)'; v.maCanBg = mine ? 'rgba(255,59,69,0.10)' : '#121215';
+  v.maCanL = 'ОТМЕНА'; v.maCanNC = s.cnV ? '#FF7A7A' : 'rgba(255,255,255,0.55)'; v.maCanRc = mine ? '#FF5A5A' : '#FF7A7A'; v.maCanRp = Math.round(Math.min(7, s.cnV) / 7 * 100) + '%';
+  v.maCanBd = mine ? 'rgba(255,90,90,0.55)' : 'rgba(255,255,255,0.12)'; v.maCanBg = mine ? 'rgba(255,59,69,0.10)' : '#121215'; v.maCanIn = mine ? '#1E1214' : '#121215';
   v.plResOpen = this.plResOpen; v.plResClose = this.plResClose; v.plResFile = this.plResFile; v.plResSend = this.plResSend; v.plRepHint = this.plRepHint; v.plCanOpen = this.plCanOpen; v.plCanClose = this.plCanClose; v.plCanUn = this.plCanUn;
   v.rsPe = s.rs ? 'auto' : 'none'; v.rsOp = s.rs ? 1 : 0; v.rsY = s.rs ? '0%' : '105%'; v.rsImg = s.rsImg || ''; v.rsImgD = s.rsImg ? 'block' : 'none'; v.rsPhD = s.rsImg ? 'none' : 'flex'; v.rsBd = s.rsImg ? 'rgba(255,122,51,0.6)' : 'rgba(255,255,255,0.16)';
   v.rsBtnBg = s.rsImg ? 'linear-gradient(180deg, #FF7A33, #FF5500)' : 'rgba(255,255,255,0.08)'; v.rsBtnFg = s.rsImg ? '#0B0B0C' : 'rgba(255,255,255,0.45)'; v.rsBtnL = s.rsBusy ? 'ОТПРАВЛЯЕМ…' : 'ОТПРАВИТЬ МОДЕРАТОРАМ'; v.rsSpD = s.rsBusy ? 'block' : 'none';

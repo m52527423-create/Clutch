@@ -43,6 +43,7 @@ NAV=f'''<nav aria-label="Главное меню" style="position: absolute; lef
 <button type="button" onClick="{{{{tabClick}}}}" style="position: relative; flex: 1; height: 72px; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; color: #6E6E78; padding: 0"><svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true">{ICON["more"]}</svg><span style="font-family: 'Chakra Petch', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 1px">ЕЩЁ</span></button>
 </nav>'''
 s=s[:na]+RATE+'\n'+SHOP+'\n</div>\n'+PZ['OVERLAYS']+'\n'+NAV+'\n'+PZ['TOPLAYER']+s[nb:]
+s=PZ['ME_PATCH'](s)
 # profile banner & frame
 _logo_img='<img src="/_blob/dadc7e09f421ca78c354b6ee3d7a2775" alt="" style="position: absolute; right: -24px; top: -30px; width: 170px; height: 170px; mix-blend-mode: screen; opacity: 0.13">'
 assert _logo_img in s

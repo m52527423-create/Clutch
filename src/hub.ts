@@ -14,7 +14,13 @@ export interface Profile {
   elo: number;
   played: number; // registered matches; calibration while < 10
   wins: number;
+  kills: number;
+  deaths: number;
+  assists: number;
+  hist: MatchHist[]; // last registered matches, newest first
 }
+
+export interface MatchHist { id: number; map: string; win: boolean; k: number; a: number; d: number; before: number; after: number; at: number }
 
 type Res<T = Record<string, unknown>> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -33,6 +39,10 @@ export interface PublicPlayer {
   bEq: number;
   online: boolean;
   seen: number;
+  elo: number;
+  played: number;
+  wins: number;
+  kd: string;
 }
 
 function nickKey(n: string): string {
@@ -192,7 +202,17 @@ export class Hub extends DurableObject<Env> {
       elo: Number(r.elo ?? 1000),
       played: Number(r.played ?? 0),
       wins: Number(r.wins ?? 0),
+      kills: Number(r.kills ?? 0),
+      deaths: Number(r.deaths ?? 0),
+      assists: Number(r.assists ?? 0),
+      hist: this.hist(Number(r.tg_id)),
     };
+  }
+
+  private hist(tgId: number): MatchHist[] {
+    return this.sql.exec(`SELECT l.match_id, l.win, l.k, l.a, l.d, l.before, l.after, l.created_at, m.map
+      FROM elo_log l LEFT JOIN matches m ON m.id = l.match_id WHERE l.tg_id = ? ORDER BY l.created_at DESC LIMIT 10`, tgId).toArray()
+      .map((x) => ({ id: Number(x.match_id), map: String(x.map ?? ''), win: !!Number(x.win), k: Number(x.k), a: Number(x.a), d: Number(x.d), before: Number(x.before), after: Number(x.after), at: Number(x.created_at) }));
   }
 
   async me(user: TgUser): Promise<Res<{ profile: Profile | null; progress: Record<string, unknown> | null }>> {
@@ -276,6 +296,10 @@ export class Hub extends DurableObject<Env> {
       bEq: typeof prog.bEq === 'number' ? prog.bEq : -1,
       online: Date.now() - seen < ONLINE_MS,
       seen,
+      elo: Number(r.elo ?? 1000),
+      played: Number(r.played ?? 0),
+      wins: Number(r.wins ?? 0),
+      kd: kdOf(Number(r.kills ?? 0), Number(r.deaths ?? 0)),
     };
   }
 
@@ -536,6 +560,11 @@ function toMatch(r: Record<string, SqlStorageValue>): MatchRow {
     tmplMsg: r.tmpl_msg == null ? null : Number(r.tmpl_msg), stats: r.stats ? JSON.parse(String(r.stats)) : null,
     winner: (r.winner as 'ct' | 't' | null) ?? null,
   };
+}
+
+function kdOf(k: number, d: number): string {
+  if (!k && !d) return '—';
+  return (k / Math.max(1, d)).toFixed(2);
 }
 
 function tgName(u: TgUser): string {
