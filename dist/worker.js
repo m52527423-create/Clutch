@@ -1254,27 +1254,25 @@ var E = {
 };
 var em = /* @__PURE__ */ __name((k) => `<tg-emoji emoji-id="${E[k][0]}">${E[k][1]}</tg-emoji>`, "em");
 function welcomeText(name, profile) {
-  const head = `<blockquote><b>CLUTCH FACEIT</b></blockquote>
-`;
+  const head = /* @__PURE__ */ __name((n) => `<blockquote>${em("wave")} \u041F\u0440\u0438\u0432\u0435\u0442, <b>${esc2(n)}</b></blockquote>
+`, "head");
   if (!profile) {
     return {
-      text: head + `${em("wave")} \u041F\u0440\u0438\u0432\u0435\u0442\u0441\u0442\u0432\u0443\u044E \u0442\u0435\u0431\u044F, <b>${esc2(name)}</b>!
-
-\u0414\u043B\u044F \u043D\u0430\u0447\u0430\u043B\u0430 \u0442\u0435\u0431\u0435 \u043D\u0443\u0436\u043D\u043E \u043F\u0440\u043E\u0439\u0442\u0438 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E: \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u043F\u0440\u0430\u0432\u0438\u043B\u0430 \u0438 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u0442\u044C \u0441\u0432\u043E\u0439 WalkerX ID.
+      text: head(name) + `\u0414\u043B\u044F \u043D\u0430\u0447\u0430\u043B\u0430 \u0442\u0435\u0431\u0435 \u043D\u0443\u0436\u043D\u043E \u043F\u0440\u043E\u0439\u0442\u0438 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E: \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u043F\u0440\u0430\u0432\u0438\u043B\u0430 \u0438 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u0442\u044C \u0441\u0432\u043E\u0439 WalkerX ID.
 
 \u0416\u043C\u0438 \u043A\u043D\u043E\u043F\u043A\u0443 \u043D\u0438\u0436\u0435 ${em("down")}`,
-      button: "\u041F\u0440\u043E\u0439\u0442\u0438 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E"
+      button: "\u041F\u0440\u043E\u0439\u0442\u0438 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E",
+      icon: E.shield[0]
     };
   }
   return {
-    text: head + `${em("wave")} \u0421 \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0435\u043D\u0438\u0435\u043C, <b>${esc2(profile.nick)}</b>!
-
-` + ((profile.played ?? 0) < CALIB_MATCHES ? `${em("target")} \u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430 <b>${profile.played ?? 0}/${CALIB_MATCHES}</b> \u2014 \u0441\u044B\u0433\u0440\u0430\u0439 ${CALIB_MATCHES} \u043C\u0430\u0442\u0447\u0435\u0439, \u0447\u0442\u043E\u0431\u044B \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u0443\u0440\u043E\u0432\u0435\u043D\u044C \u0438 ELO.
+    text: head(profile.nick) + ((profile.played ?? 0) < CALIB_MATCHES ? `${em("target")} \u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430 <b>${profile.played ?? 0}/${CALIB_MATCHES}</b> \u2014 \u0441\u044B\u0433\u0440\u0430\u0439 ${CALIB_MATCHES} \u043C\u0430\u0442\u0447\u0435\u0439, \u0447\u0442\u043E\u0431\u044B \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u0443\u0440\u043E\u0432\u0435\u043D\u044C \u0438 ELO.
 
 ` : `${em("trophy")} \u0423\u0440\u043E\u0432\u0435\u043D\u044C <b>${levelOf(profile.elo ?? 1e3)}</b> \xB7 <b>${profile.elo}</b> ELO
 
 `) + `\u0416\u043C\u0438 \xAB\u0418\u0433\u0440\u0430\u0442\u044C\xBB, \u0447\u0442\u043E\u0431\u044B \u043D\u0430\u0439\u0442\u0438 \u043C\u0430\u0442\u0447 ${em("down")}`,
-    button: "\u0418\u0433\u0440\u0430\u0442\u044C"
+    button: "\u0418\u0433\u0440\u0430\u0442\u044C",
+    icon: E.game[0]
   };
 }
 __name(welcomeText, "welcomeText");
@@ -1283,13 +1281,14 @@ async function sendWelcome(env, url, chatId, from) {
   const me = await hub(env).me(from);
   const profile = me.ok && "profile" in me ? me.profile : null;
   const name = from.first_name || from.username || "\u0438\u0433\u0440\u043E\u043A";
-  const { text, button } = welcomeText(name, profile);
-  const reply_markup = { inline_keyboard: [[{ text: button, web_app: { url: appUrl(url) } }]] };
+  const { text, button, icon } = welcomeText(name, profile);
+  const reply_markup = { inline_keyboard: [[{ text: button, web_app: { url: appUrl(url) }, icon_custom_emoji_id: icon }]] };
   const body = { chat_id: chatId, text, parse_mode: "HTML", reply_markup, link_preview_options: { is_disabled: true } };
   const r = await botApi(token, "sendMessage", body);
   if (!r.ok) {
+    console.warn("welcome with animated emoji refused", r.description);
     const plain = text.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, "$1");
-    await botApi(token, "sendMessage", { ...body, text: plain });
+    await botApi(token, "sendMessage", { ...body, text: plain, reply_markup: { inline_keyboard: [[{ text: button, web_app: { url: appUrl(url) } }]] } });
   }
 }
 __name(sendWelcome, "sendWelcome");

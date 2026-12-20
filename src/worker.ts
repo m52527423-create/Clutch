@@ -232,25 +232,26 @@ const E = {
 } as const;
 const em = (k: keyof typeof E) => `<tg-emoji emoji-id="${E[k][0]}">${E[k][1]}</tg-emoji>`;
 
-export function welcomeText(name: string, profile: { nick: string; elo?: number; played?: number } | null): { text: string; button: string } {
-  const head = `<blockquote><b>CLUTCH FACEIT</b></blockquote>\n`;
+export function welcomeText(name: string, profile: { nick: string; elo?: number; played?: number } | null): { text: string; button: string; icon: string } {
+  // Quote at the top: animated wave + the player's name (Telegram name before registration, nick after).
+  const head = (n: string) => `<blockquote>${em('wave')} Привет, <b>${esc(n)}</b></blockquote>\n`;
   if (!profile) {
     return {
-      text: head +
-        `${em('wave')} Приветствую тебя, <b>${esc(name)}</b>!\n\n` +
+      text: head(name) +
         `Для начала тебе нужно пройти регистрацию: прочитать правила и привязать свой WalkerX ID.\n\n` +
         `Жми кнопку ниже ${em('down')}`,
       button: 'Пройти регистрацию',
+      icon: E.shield[0],
     };
   }
   return {
-    text: head +
-      `${em('wave')} С возвращением, <b>${esc(profile.nick)}</b>!\n\n` +
+    text: head(profile.nick) +
       ((profile.played ?? 0) < CALIB_MATCHES
         ? `${em('target')} Калибровка <b>${profile.played ?? 0}/${CALIB_MATCHES}</b> — сыграй ${CALIB_MATCHES} матчей, чтобы получить уровень и ELO.\n\n`
         : `${em('trophy')} Уровень <b>${levelOf(profile.elo ?? 1000)}</b> · <b>${profile.elo}</b> ELO\n\n`) +
       `Жми «Играть», чтобы найти матч ${em('down')}`,
     button: 'Играть',
+    icon: E.game[0],
   };
 }
 
@@ -259,14 +260,15 @@ async function sendWelcome(env: Env, url: URL, chatId: number, from: TgUser): Pr
   const me = await hub(env).me(from);
   const profile = me.ok && 'profile' in me ? (me.profile as { nick: string; elo: number; played: number } | null) : null;
   const name = from.first_name || from.username || 'игрок';
-  const { text, button } = welcomeText(name, profile);
-  const reply_markup = { inline_keyboard: [[{ text: button, web_app: { url: appUrl(url) } }]] };
+  const { text, button, icon } = welcomeText(name, profile);
+  const reply_markup = { inline_keyboard: [[{ text: button, web_app: { url: appUrl(url) }, icon_custom_emoji_id: icon }]] };
   const body = { chat_id: chatId, text, parse_mode: 'HTML', reply_markup, link_preview_options: { is_disabled: true } };
   const r = await botApi(token, 'sendMessage', body);
   if (!r.ok) {
-    // If Telegram refuses the animated emoji, send the same text with plain emoji.
+    // If Telegram refuses the animated emoji, send the same text with plain emoji and a plain button.
+    console.warn('welcome with animated emoji refused', r.description);
     const plain = text.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, '$1');
-    await botApi(token, 'sendMessage', { ...body, text: plain });
+    await botApi(token, 'sendMessage', { ...body, text: plain, reply_markup: { inline_keyboard: [[{ text: button, web_app: { url: appUrl(url) } }]] } });
   }
 }
 
