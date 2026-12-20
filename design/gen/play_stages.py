@@ -80,10 +80,10 @@ plReport(k) { this.click(); const t = this.state; this.showToast(t.mT > 0 ? 'Ж�
 PS_RENDER=r"""
 plVals2(s) {
   const v = {}, M = s.M, LC = n => n >= 10 ? '#FF3B45' : n >= 8 ? '#FF7A33' : n >= 4 ? '#FFC53D' : n >= 2 ? '#2BD46A' : '#B4B4BC';
-  const lvl = e => e > 2000 ? 10 : e > 1850 ? 9 : e > 1700 ? 8 : e > 1550 ? 7 : e > 1400 ? 6 : 5;
+  const lvl = e => this.lvOf_(e), meCal = this.meSt_().cal;
   const mN = k => { const m = M[k]; return m ? (m[1] ? m[1] + ' ' : '') + m[0] : '—'; }, mI = k => M[k] ? M[k][0][0].toUpperCase() : '';
   const av = (p, k, bd) => { const m = M[k]; v[p + 'I'] = m ? mI(k) : ''; v[p + 'Img'] = m && m[7] === 0 ? 1 : 0; v[p + 'Bd'] = bd || '1px solid rgba(255,255,255,0.10)'; };
-  const lv = (p, k) => { const m = M[k], n = m ? lvl(m[3]) : 1; v[p + 'LN'] = m ? n : ''; v[p + 'LC'] = m ? LC(n) : 'transparent'; };
+  const lv = (p, k) => { const m = M[k], cal = k === 0 && meCal, n = m ? (cal ? '?' : lvl(m[3])) : 1; v[p + 'LN'] = m ? n : ''; v[p + 'LC'] = m ? (cal ? '#B4B4BC' : LC(n)) : 'transparent'; };
   const on = x => s.pl && s.plv === x;
   // accept
   v.acOp = s.acc ? 1 : 0; v.acPe = s.acc ? 'auto' : 'none'; v.acY = s.acc ? '0px' : '20px'; v.acT = String(s.accT).padStart(2, '0'); v.acTC = s.accT <= 5 ? '#FF3B45' : '#FFFFFF'; v.acW = (s.accT / 15 * 100).toFixed(1) + '%';

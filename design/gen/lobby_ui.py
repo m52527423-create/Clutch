@@ -65,12 +65,12 @@ LB_RENDER_STAGE = r"""
   const inLobby = s.plv === 'lobby'; v.lbOp = s.pl && inLobby ? 1 : 0; v.lbPe = s.pl && inLobby ? 'auto' : 'none'; v.plLeave = this.plLeave; v.plLbInv = this.plLbInv; v.lbId = s.lbId;
   const LV = [['me']].concat(s.party.map(i => ['f', i])).concat(s.lobP.map(i => ['p', i])); const cnt = Math.min(10, LV.length);
   const sec = s.lbSec || 0; v.lbMM = String(Math.floor(sec / 60)).padStart(2, '0'); v.lbSS = String(sec % 60).padStart(2, '0');
-  const elos = LV.slice(0, 10).map(e => e[0] === 'me' ? 1650 : e[0] === 'f' ? F[e[1]][3] : P[e[1]][3]); v.lbAvg = f(Math.round(elos.reduce((a, b) => a + b, 0) / elos.length));
+  const elos = LV.slice(0, 10).map(e => e[0] === 'me' ? this.meSt_().elo : e[0] === 'f' ? F[e[1]][3] : P[e[1]][3]); v.lbAvg = f(Math.round(elos.reduce((a, b) => a + b, 0) / elos.length));
   v.lbN = cnt; v.lbPct = cnt * 10 + '%'; const left = 10 - cnt;
   v.lbEta = left > 0 ? '≈ ' + Math.max(1, Math.round(left * 2.7)) + ' мин до матча' : 'Лобби заполнено'; v.lbHint = left > 0 ? 'ищем ещё ' + left + ' — матч стартует, как только лобби заполнится' : 'все на месте — сейчас начнётся подтверждение матча';
   for (let j = 0; j < 10; j++) { const e = LV[j], k = 'lv' + j;
-    if (e) { let nk, el, mine = e[0] === 'me', pty = e[0] === 'f'; if (mine) { nk = meNick; el = 1650; } else if (pty) { nk = F[e[1]][0]; el = F[e[1]][3]; } else { nk = P[e[1]][0]; el = P[e[1]][3]; } const c = LVC(el);
-      v[k + 'FD'] = 'block'; v[k + 'ED'] = 'none'; v[k + 'K'] = 1; v[k + 'N'] = nk; v[k + 'E'] = f(el); v[k + 'LC'] = c[1]; v[k + 'LN'] = String(c[0]); v[k + 'Img'] = mine && s.avUrl ? 1 : 0;
+    if (e) { let nk, el, mine = e[0] === 'me', pty = e[0] === 'f'; if (mine) { nk = meNick; el = this.meSt_().elo; } else if (pty) { nk = F[e[1]][0]; el = F[e[1]][3]; } else { nk = P[e[1]][0]; el = P[e[1]][3]; } const c = mine && this.meSt_().cal ? ['?', '#B4B4BC'] : LVC(el);
+      v[k + 'FD'] = 'block'; v[k + 'ED'] = 'none'; v[k + 'K'] = 1; v[k + 'N'] = nk; v[k + 'E'] = mine && this.meSt_().cal ? 'калибровка' : f(el); v[k + 'LC'] = c[1]; v[k + 'LN'] = String(c[0]); v[k + 'Img'] = mine && s.avUrl ? 1 : 0;
       v[k + 'B'] = mine ? 'linear-gradient(180deg, rgba(255,85,0,0.14), #121215)' : '#121215'; v[k + 'Bd'] = mine ? '2px solid #FF5500' : (pty ? '1px solid rgba(255,122,51,0.45)' : '1px solid rgba(255,255,255,0.08)'); v[k + 'Sh'] = mine ? '0 0 18px rgba(255,85,0,0.35)' : 'none';
       v[k + 'NC'] = '#FFFFFF'; v[k + 'EC'] = mine ? '#FF9A5C' : 'rgba(255,255,255,0.85)'; }
     else { v[k + 'FD'] = 'none'; v[k + 'ED'] = 'flex'; v[k + 'K'] = 0.6; v[k + 'N'] = 'ждём…'; v[k + 'E'] = ' '; v[k + 'LC'] = '#B4B4BC'; v[k + 'LN'] = ''; v[k + 'Img'] = 0; v[k + 'B'] = 'rgba(255,255,255,0.015)'; v[k + 'Bd'] = '1px solid rgba(255,255,255,0.06)'; v[k + 'Sh'] = 'none'; v[k + 'NC'] = 'rgba(255,255,255,0.3)'; v[k + 'EC'] = 'rgba(255,255,255,0.3)'; } }

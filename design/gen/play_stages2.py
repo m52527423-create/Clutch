@@ -149,7 +149,7 @@ plAccStart_() { this.plFound_(); const n = Math.min(10, 1 + this.state.party.len
   this.plIv_('acc', () => { const s = this.state; const t = s.accT - 1; let n = s.accN; if (n < 9 && Math.random() < 0.75) n++; if (s.iAcc && n >= 9) { this.plStop_('acc'); this.setState({ accN: 9, accT: t }); this.later_(() => this.plCapStart_(), 800); return; }
   if (t <= 0) { this.plStop_('acc'); this.setState({ acc: false, plv: 'home', myLob: -1 }); this.showToast('Матч отменён — не все приняли'); return; } this.setState({ accT: t, accN: n }); }, 1000); }
 plAccept = () => { if (this.state.iAcc) return; this.click(); this.plSnd_(880, 0.25, 0.05, 'triangle', 0, 3000); this.setState({ iAcc: true }); };
-plCapStart_() { const s = this.state; const meAv = -1; const M = [[s.nick || 'player', '', '#FF5500', 1650, '1.24', '18.6', 56, 0, s.party.length ? 1 : 0, -1, (s.bEq >= 0 ? s.bEq : -1), 248, (s.fEq >= 0 ? s.fEq : -1)]];
+plCapStart_() { const s = this.state; const meAv = -1; const me = this.meSt_(); const M = [[s.nick || 'player', '', '#FF5500', me.elo, me.kd, me.avg, me.wr, 0, s.party.length ? 1 : 0, -1, (s.bEq >= 0 ? s.bEq : -1), me.played, (s.fEq >= 0 ? s.fEq : -1)]];
   s.party.forEach(i => { const f = this.PLF[i]; M.push([f[0], f[1], f[2], f[3], '1.' + (10 + i * 7), (15 + i).toFixed(1), 52 + i, 1, 1, (i * 3) % 8, f[6], 120 + i * 37, f[5]]); });
   s.lobP.slice(0, 10 - M.length).forEach((i, n) => { const p = this.PLP[i]; M.push([p[0], p[1], p[2], p[3], p[4], p[5], p[6], 2, 0, i % 8, i % 4 === 0 ? -1 : (i * 5) % 6, 60 + (i * 53) % 340, i % 3 === 1 ? -1 : (i * 7) % 10]); });
   const oth = M.map((m, k) => k).filter(k => M[k][7] === 2); let caps = null;
