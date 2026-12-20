@@ -519,7 +519,8 @@ export class Hub extends DurableObject<Env> {
 
   /** Queues a card. A key makes it once-only (ranked:12, history:12). */
   async postAdd(kind: PostKind, data: unknown, key: string | null): Promise<boolean> {
-    if (!(await this.getSetting('hub_chat'))) return false;
+    const dms = (data as { dms?: unknown[] } | null)?.dms;
+    if (!(await this.getSetting('hub_chat')) && !(Array.isArray(dms) && dms.length)) return false;
     if (key) {
       if (this.sql.exec('SELECT 1 FROM hub_posts WHERE key = ?', key).toArray().length) return false;
       this.sql.exec('INSERT INTO hub_posts (key, at) VALUES (?, ?)', key, Date.now());
@@ -563,10 +564,10 @@ export class Hub extends DurableObject<Env> {
     try {
       // After two failed screenshots the card goes out as text.
       const sent = await runPost(this.env, this, String(job.kind) as PostKind, JSON.parse(String(job.data)), Number(job.tries) >= 2);
-      if (sent && key) this.sql.exec('UPDATE hub_posts SET chat = ?, msg = ? WHERE key = ?', sent.chat, sent.msg, key);
-      const link = sent ? tgLink(sent.chat, sent.msg) : null;
-      console.log('group card', job.kind, key, sent ? 'posted ' + link : 'dropped: group or topic not set');
-      this.postLog(String(job.kind), !!sent, sent ? (sent.text ? 'текстом' : '') : 'тема не привязана', link);
+      if (sent && !sent.dmOnly && key) this.sql.exec('UPDATE hub_posts SET chat = ?, msg = ? WHERE key = ?', sent.chat, sent.msg, key);
+      const link = sent && !sent.dmOnly ? tgLink(sent.chat, sent.msg) : null;
+      console.log('group card', job.kind, key, link ? 'posted ' + link : sent ? 'private messages only' : 'dropped: group or topic not set');
+      this.postLog(String(job.kind), !!sent, sent ? (sent.dmOnly ? 'только в личку (тема не привязана)' : sent.text ? 'текстом' : '') : 'тема не привязана', link);
       done = true;
     } catch (e) {
       console.error('group card failed', job.kind, key, String(e));

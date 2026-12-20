@@ -1,5 +1,5 @@
 // Shared bot helpers: animated (premium) emoji, HTML escaping, private messages with an app button.
-import { botApi } from './telegram';
+import { botApi, botApiForm } from './telegram';
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -53,6 +53,25 @@ export async function dm(token: string, host: string, chatId: number, html: stri
   if (/blocked|deactivated|chat not found/i.test(r.description || '')) return false;
   const r2 = await botApi(token, 'sendMessage', { ...body, text: plain(html), reply_markup: kb(false) });
   return !!r2.ok;
+}
+
+/** Private message with a picture: a Telegram file_id (already uploaded) or the image bytes. Same fallbacks as dm(). */
+export async function dmPhoto(token: string, host: string, chatId: number, photo: string | Uint8Array, html: string, button?: { text: string; icon?: EmojiKey }): Promise<{ ok: boolean; fileId?: string }> {
+  const kb = (withIcon: boolean) => button
+    ? JSON.stringify({ inline_keyboard: [[{ text: button.text, web_app: { url: appUrl(host) }, ...(withIcon && button.icon ? { icon_custom_emoji_id: E[button.icon][0] } : {}) }]] })
+    : '';
+  type Sent = { photo?: { file_id: string; width: number }[] };
+  const send = (caption: string, withIcon: boolean) => {
+    const fields: Record<string, string> = { chat_id: String(chatId), caption, parse_mode: 'HTML' };
+    const k = kb(withIcon); if (k) fields.reply_markup = k;
+    if (typeof photo === 'string') return botApiForm<Sent>(token, 'sendPhoto', { ...fields, photo });
+    return botApiForm<Sent>(token, 'sendPhoto', fields, { field: 'photo', name: 'card.jpg', type: 'image/jpeg', data: photo });
+  };
+  let r = await send(html, true);
+  if (!r.ok && !/blocked|deactivated|chat not found/i.test(r.description || '')) r = await send(plain(html), false);
+  if (!r.ok) return { ok: false };
+  const big = (r.result?.photo || []).reduce<{ file_id: string; width: number } | null>((x, ph) => (!x || ph.width > x.width ? ph : x), null);
+  return { ok: true, fileId: big?.file_id };
 }
 
 export const PUNISH_NAME: Record<string, string> = {

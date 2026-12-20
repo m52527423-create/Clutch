@@ -7,7 +7,7 @@
 import type { Env } from './worker';
 import type { Hub, RosterPlayer, MatchRow } from './hub';
 import { botApi, botApiForm, type TgUser } from './telegram';
-import { em, esc } from './botui';
+import { em, esc, dm, dmPhoto, type EmojiKey } from './botui';
 import type { EloChange } from './elo';
 import {
   rankedCard, resultCard, winCard, ratingOf, mapSlug, MAPS, RANKED_SIZE, RESULT_SIZE, WIN_SIZE, RARITY,
@@ -26,6 +26,25 @@ export const POST_GAP_MS = 11_000; // Browser Run Free: one quick action every 1
 const DAILY_RENDERS = 110; // ≈ 10 minutes of browser time; after that cards go out as text
 
 type HubLike = Pick<Hub, 'getSetting' | 'setSetting'>;
+
+/** A private message that goes out with a card (the same picture, the player's own caption). */
+export interface DmTarget { tg: number; text: string; button?: { text: string; icon?: EmojiKey } }
+/** What is queued: the card's data, the private messages, the app's host for links and pictures. */
+export interface PostJob { card: unknown; dms?: DmTarget[]; host?: string }
+
+export async function appHost(h: Pick<Hub, 'getSetting'>): Promise<string> {
+  return (await h.getSetting('app_host')) || 'app.clutchfaceit.com';
+}
+
+/** The bot's «match ready» message: map, host and how long to join. */
+export function readyText(id: number, map: string, host: string, sid: string): string {
+  const t = (v: string, n = 24) => esc(String(v || '').slice(0, n));
+  return `<blockquote>${em('swords')} <b>МАТЧ #${id} · ГОТОВ К ИГРЕ</b></blockquote>\n` +
+    `🗺 Карта: <b>${t(map)}</b>\n` +
+    `${em('user')} Хост: <b>${t(host)}</b> · Standoff 2 ID <code>${t(sid, 16) || '—'}</code>\n` +
+    `${em('hourglass')} Зайди в лобби за <b>5 минут</b>\n\n` +
+    `После игры отправь скрин результата в приложении ${em('down')}`;
+}
 
 /** Link to a topic or a message in a supergroup. */
 export const tgLink = (chat: string, id: string | number) => `https://t.me/c/${String(chat).replace(/^-100/, '')}/${id}`;
@@ -242,12 +261,15 @@ const plain = (html: string) => html.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\
 /* ---------------- posting (runs in the Hub's alarm) ---------------- */
 
 /** Posts one card. Returns the message id, or throws to be retried. */
-export async function runPost(env: Env, h: HubLike, kind: PostKind, data: unknown, textOnly = false): Promise<{ chat: string; msg: number; text?: boolean } | null> {
+export async function runPost(env: Env, h: HubLike, kind: PostKind, raw: unknown, textOnly = false): Promise<{ chat: string; msg: number; text?: boolean; dmOnly?: boolean } | null> {
+  const job: PostJob = raw && typeof raw === 'object' && 'card' in raw ? raw as PostJob : { card: raw };
+  const data = job.card;
+  const dms = job.dms || [];
   const token = env.BOT_TOKEN;
   const chat = await h.getSetting('hub_chat');
-  const topic = await h.getSetting('hub_' + kind);
-  const host = await h.getSetting('app_host');
-  if (!token || !chat || !topic || !host) return null; // group not set up yet: drop the card
+  const topic = chat ? await h.getSetting('hub_' + kind) : null;
+  const host = (await h.getSetting('app_host')) || job.host || 'app.clutchfaceit.com';
+  if (!token || ((!chat || !topic) && !dms.length)) return null; // no group topic and nobody to message
   const caption = captionOf(kind, data);
   const where = { chat_id: chat, message_thread_id: topic, parse_mode: 'HTML' };
 
@@ -268,16 +290,34 @@ export async function runPost(env: Env, h: HubLike, kind: PostKind, data: unknow
     if (!res.ok) throw new Error(`screenshot ${res.status}: ${(await res.text()).slice(0, 300)}`);
     img = new Uint8Array(await res.arrayBuffer());
   }
-  if (img) {
-    const send = (cap: string) => botApiForm<{ message_id: number }>(token, 'sendPhoto', { ...where, caption: cap } as Record<string, string>,
-      { field: 'photo', name: kind + '.jpg', type: 'image/jpeg', data: img! });
-    let r = await send(caption);
-    if (!r.ok && /emoji|entit/i.test(r.description || '')) r = await send(plain(caption));
-    if (r.ok) return { chat, msg: r.result!.message_id };
-    throw new Error('sendPhoto: ' + r.description);
+  // 1) the group topic
+  let posted: { chat: string; msg: number; text?: boolean; dmOnly?: boolean } | null = null;
+  let fileId: string | null = null;
+  if (chat && topic) {
+    if (img) {
+      type Sent = { message_id: number; photo?: { file_id: string; width: number }[] };
+      const send = (cap: string) => botApiForm<Sent>(token, 'sendPhoto', { ...where, caption: cap } as Record<string, string>,
+        { field: 'photo', name: kind + '.jpg', type: 'image/jpeg', data: img! });
+      let r = await send(caption);
+      if (!r.ok && /emoji|entit/i.test(r.description || '')) r = await send(plain(caption));
+      if (!r.ok) throw new Error('sendPhoto: ' + r.description);
+      posted = { chat, msg: r.result!.message_id };
+      const big = (r.result!.photo || []).reduce<{ file_id: string; width: number } | null>((x, p) => (!x || p.width > x.width ? p : x), null);
+      fileId = big ? big.file_id : null;
+    } else {
+      let r = await botApi<{ message_id: number }>(token, 'sendMessage', { ...where, text: caption });
+      if (!r.ok) r = await botApi<{ message_id: number }>(token, 'sendMessage', { ...where, text: plain(caption) });
+      if (!r.ok) throw new Error('sendMessage: ' + r.description);
+      posted = { chat, msg: r.result!.message_id, text: true };
+    }
   }
-  let r = await botApi<{ message_id: number }>(token, 'sendMessage', { ...where, text: caption });
-  if (!r.ok) r = await botApi<{ message_id: number }>(token, 'sendMessage', { ...where, text: plain(caption) });
-  if (r.ok) return { chat, msg: r.result!.message_id, text: true };
-  throw new Error('sendMessage: ' + r.description);
+  // 2) the players' private chats: the same picture (sent once, then by file_id) with their own caption
+  for (const d of dms) {
+    if (img) {
+      const r = await dmPhoto(token, host, d.tg, fileId || img, d.text, d.button);
+      if (r.ok) { if (!fileId && r.fileId) fileId = r.fileId; continue; }
+    }
+    await dm(token, host, d.tg, d.text, d.button);
+  }
+  return posted || (dms.length ? { chat: '', msg: 0, dmOnly: true } : null);
 }

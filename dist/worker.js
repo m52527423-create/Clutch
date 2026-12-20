@@ -132,6 +132,22 @@ async function dm(token, host, chatId, html, button) {
   return !!r2.ok;
 }
 __name(dm, "dm");
+async function dmPhoto(token, host, chatId, photo, html, button) {
+  const kb = /* @__PURE__ */ __name((withIcon) => button ? JSON.stringify({ inline_keyboard: [[{ text: button.text, web_app: { url: appUrl(host) }, ...withIcon && button.icon ? { icon_custom_emoji_id: E[button.icon][0] } : {} }]] }) : "", "kb");
+  const send = /* @__PURE__ */ __name((caption, withIcon) => {
+    const fields = { chat_id: String(chatId), caption, parse_mode: "HTML" };
+    const k = kb(withIcon);
+    if (k) fields.reply_markup = k;
+    if (typeof photo === "string") return botApiForm(token, "sendPhoto", { ...fields, photo });
+    return botApiForm(token, "sendPhoto", fields, { field: "photo", name: "card.jpg", type: "image/jpeg", data: photo });
+  }, "send");
+  let r = await send(html, true);
+  if (!r.ok && !/blocked|deactivated|chat not found/i.test(r.description || "")) r = await send(plain(html), false);
+  if (!r.ok) return { ok: false };
+  const big = (r.result?.photo || []).reduce((x, ph) => !x || ph.width > x.width ? ph : x, null);
+  return { ok: true, fileId: big?.file_id };
+}
+__name(dmPhoto, "dmPhoto");
 var PUNISH_NAME = {
   warn: "\u041F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u0435",
   mm: "\u0411\u0430\u043D \u043F\u043E\u0438\u0441\u043A\u0430 \u043C\u0430\u0442\u0447\u0435\u0439",
@@ -432,6 +448,20 @@ var TOPICS = [
 var KIND_ARG = { ranked: "ranked", history: "history", \u0438\u0441\u0442\u043E\u0440\u0438\u044F: "history", wins: "wins", \u0432\u044B\u0438\u0433\u0440\u044B\u0448\u0438: "wins" };
 var POST_GAP_MS = 11e3;
 var DAILY_RENDERS = 110;
+async function appHost(h) {
+  return await h.getSetting("app_host") || "app.clutchfaceit.com";
+}
+__name(appHost, "appHost");
+function readyText(id, map, host, sid) {
+  const t = /* @__PURE__ */ __name((v, n = 24) => esc(String(v || "").slice(0, n)), "t");
+  return `<blockquote>${em("swords")} <b>\u041C\u0410\u0422\u0427 #${id} \xB7 \u0413\u041E\u0422\u041E\u0412 \u041A \u0418\u0413\u0420\u0415</b></blockquote>
+\u{1F5FA} \u041A\u0430\u0440\u0442\u0430: <b>${t(map)}</b>
+${em("user")} \u0425\u043E\u0441\u0442: <b>${t(host)}</b> \xB7 Standoff 2 ID <code>${t(sid, 16) || "\u2014"}</code>
+${em("hourglass")} \u0417\u0430\u0439\u0434\u0438 \u0432 \u043B\u043E\u0431\u0431\u0438 \u0437\u0430 <b>5 \u043C\u0438\u043D\u0443\u0442</b>
+
+\u041F\u043E\u0441\u043B\u0435 \u0438\u0433\u0440\u044B \u043E\u0442\u043F\u0440\u0430\u0432\u044C \u0441\u043A\u0440\u0438\u043D \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u0430 \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 ${em("down")}`;
+}
+__name(readyText, "readyText");
 var tgLink = /* @__PURE__ */ __name((chat, id) => `https://t.me/c/${String(chat).replace(/^-100/, "")}/${id}`, "tgLink");
 function kindByName(name) {
   const n = name.toLowerCase();
@@ -691,12 +721,15 @@ function cardOf(kind, base, d) {
 }
 __name(cardOf, "cardOf");
 var plain2 = /* @__PURE__ */ __name((html) => html.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, "$1"), "plain");
-async function runPost(env, h, kind, data, textOnly = false) {
+async function runPost(env, h, kind, raw, textOnly = false) {
+  const job = raw && typeof raw === "object" && "card" in raw ? raw : { card: raw };
+  const data = job.card;
+  const dms = job.dms || [];
   const token = env.BOT_TOKEN;
   const chat = await h.getSetting("hub_chat");
-  const topic = await h.getSetting("hub_" + kind);
-  const host = await h.getSetting("app_host");
-  if (!token || !chat || !topic || !host) return null;
+  const topic = chat ? await h.getSetting("hub_" + kind) : null;
+  const host = await h.getSetting("app_host") || job.host || "app.clutchfaceit.com";
+  if (!token || (!chat || !topic) && !dms.length) return null;
   const caption = captionOf(kind, data);
   const where = { chat_id: chat, message_thread_id: topic, parse_mode: "HTML" };
   const day = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);
@@ -715,22 +748,40 @@ async function runPost(env, h, kind, data, textOnly = false) {
     if (!res.ok) throw new Error(`screenshot ${res.status}: ${(await res.text()).slice(0, 300)}`);
     img = new Uint8Array(await res.arrayBuffer());
   }
-  if (img) {
-    const send = /* @__PURE__ */ __name((cap) => botApiForm(
-      token,
-      "sendPhoto",
-      { ...where, caption: cap },
-      { field: "photo", name: kind + ".jpg", type: "image/jpeg", data: img }
-    ), "send");
-    let r2 = await send(caption);
-    if (!r2.ok && /emoji|entit/i.test(r2.description || "")) r2 = await send(plain2(caption));
-    if (r2.ok) return { chat, msg: r2.result.message_id };
-    throw new Error("sendPhoto: " + r2.description);
+  let posted = null;
+  let fileId = null;
+  if (chat && topic) {
+    if (img) {
+      const send = /* @__PURE__ */ __name((cap) => botApiForm(
+        token,
+        "sendPhoto",
+        { ...where, caption: cap },
+        { field: "photo", name: kind + ".jpg", type: "image/jpeg", data: img }
+      ), "send");
+      let r = await send(caption);
+      if (!r.ok && /emoji|entit/i.test(r.description || "")) r = await send(plain2(caption));
+      if (!r.ok) throw new Error("sendPhoto: " + r.description);
+      posted = { chat, msg: r.result.message_id };
+      const big = (r.result.photo || []).reduce((x, p) => !x || p.width > x.width ? p : x, null);
+      fileId = big ? big.file_id : null;
+    } else {
+      let r = await botApi(token, "sendMessage", { ...where, text: caption });
+      if (!r.ok) r = await botApi(token, "sendMessage", { ...where, text: plain2(caption) });
+      if (!r.ok) throw new Error("sendMessage: " + r.description);
+      posted = { chat, msg: r.result.message_id, text: true };
+    }
   }
-  let r = await botApi(token, "sendMessage", { ...where, text: caption });
-  if (!r.ok) r = await botApi(token, "sendMessage", { ...where, text: plain2(caption) });
-  if (r.ok) return { chat, msg: r.result.message_id, text: true };
-  throw new Error("sendMessage: " + r.description);
+  for (const d of dms) {
+    if (img) {
+      const r = await dmPhoto(token, host, d.tg, fileId || img, d.text, d.button);
+      if (r.ok) {
+        if (!fileId && r.fileId) fileId = r.fileId;
+        continue;
+      }
+    }
+    await dm(token, host, d.tg, d.text, d.button);
+  }
+  return posted || (dms.length ? { chat: "", msg: 0, dmOnly: true } : null);
 }
 __name(runPost, "runPost");
 
@@ -1210,7 +1261,8 @@ var Hub = class extends DurableObject {
   }
   /** Queues a card. A key makes it once-only (ranked:12, history:12). */
   async postAdd(kind, data, key) {
-    if (!await this.getSetting("hub_chat")) return false;
+    const dms = data?.dms;
+    if (!await this.getSetting("hub_chat") && !(Array.isArray(dms) && dms.length)) return false;
     if (key) {
       if (this.sql.exec("SELECT 1 FROM hub_posts WHERE key = ?", key).toArray().length) return false;
       this.sql.exec("INSERT INTO hub_posts (key, at) VALUES (?, ?)", key, Date.now());
@@ -1248,10 +1300,10 @@ var Hub = class extends DurableObject {
     let done = false;
     try {
       const sent = await runPost(this.env, this, String(job.kind), JSON.parse(String(job.data)), Number(job.tries) >= 2);
-      if (sent && key) this.sql.exec("UPDATE hub_posts SET chat = ?, msg = ? WHERE key = ?", sent.chat, sent.msg, key);
-      const link = sent ? tgLink(sent.chat, sent.msg) : null;
-      console.log("group card", job.kind, key, sent ? "posted " + link : "dropped: group or topic not set");
-      this.postLog(String(job.kind), !!sent, sent ? sent.text ? "\u0442\u0435\u043A\u0441\u0442\u043E\u043C" : "" : "\u0442\u0435\u043C\u0430 \u043D\u0435 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D\u0430", link);
+      if (sent && !sent.dmOnly && key) this.sql.exec("UPDATE hub_posts SET chat = ?, msg = ? WHERE key = ?", sent.chat, sent.msg, key);
+      const link = sent && !sent.dmOnly ? tgLink(sent.chat, sent.msg) : null;
+      console.log("group card", job.kind, key, link ? "posted " + link : sent ? "private messages only" : "dropped: group or topic not set");
+      this.postLog(String(job.kind), !!sent, sent ? sent.dmOnly ? "\u0442\u043E\u043B\u044C\u043A\u043E \u0432 \u043B\u0438\u0447\u043A\u0443 (\u0442\u0435\u043C\u0430 \u043D\u0435 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D\u0430)" : sent.text ? "\u0442\u0435\u043A\u0441\u0442\u043E\u043C" : "" : "\u0442\u0435\u043C\u0430 \u043D\u0435 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D\u0430", link);
       done = true;
     } catch (e) {
       console.error("group card failed", job.kind, key, String(e));
@@ -2034,8 +2086,9 @@ async function onCallback(env, h, cb) {
     await botApi(token, "editMessageText", { chat_id: m.chat, message_id: cb.message?.message_id, parse_mode: "HTML", text: doneText(done, changes) });
     await refreshPhoto(token, done);
     await botApi(token, "editForumTopic", { chat_id: m.chat, message_thread_id: m.topic, name: `\u2705 \u041C\u0430\u0442\u0447 #${id}` });
-    await notifyPlayers(env, h, done, changes);
-    await h.postAdd("history", buildResult(done, changes), "history:" + id);
+    const dms = await notifyPlayers(h, done, changes);
+    const queued = await h.postAdd("history", { card: buildResult(done, changes), dms, host: await appHost(h) }, "history:" + id);
+    if (!queued) for (const d of dms) await botApi(token, "sendMessage", { chat_id: d.tg, parse_mode: "HTML", text: d.text });
     return;
   }
   if (act === "undo") {
@@ -2248,8 +2301,8 @@ function doneText(m, changes) {
 ${changeLines(m, changes)}`;
 }
 __name(doneText, "doneText");
-async function notifyPlayers(env, h, m, changes) {
-  const token = env.BOT_TOKEN;
+async function notifyPlayers(h, m, changes) {
+  const dms = [];
   const ids = changes.map((c) => Number(c.key));
   const rating = await h.ratingOf(ids);
   for (const c of changes) {
@@ -2266,19 +2319,18 @@ async function notifyPlayers(env, h, m, changes) {
       Number(c.key),
       "match",
       `${c.win ? "\u041F\u043E\u0431\u0435\u0434\u0430" : "\u041F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0435"} \xB7 \u043C\u0430\u0442\u0447 #${m.id}${m.map ? " \xB7 " + m.map : ""}`,
-      `K/A/D ${s.join("/")} \xB7 ELO ${c.delta > 0 ? "+" : ""}${c.delta}`
+      `K/A/D ${s.join("/")}` + (c.calib ? "" : ` \xB7 ELO ${c.delta > 0 ? "+" : ""}${c.delta}`)
     );
     if (!(await h.prefsOf(Number(c.key))).ntfResult) continue;
-    await botApi(token, "sendMessage", {
-      chat_id: Number(c.key),
-      parse_mode: "HTML",
+    dms.push({
+      tg: Number(c.key),
       text: `${c.win ? "\u{1F3C6} <b>\u041F\u043E\u0431\u0435\u0434\u0430</b>" : "\u{1F480} <b>\u041F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0435</b>"} \xB7 \u043C\u0430\u0442\u0447 #${m.id}${m.map ? " \xB7 " + esc3(m.map) : ""}
 K/A/D: <b>${s.join("/")}</b>
-` + (c.calib ? `ELO: ${sign(c.delta)} (\u0441\u043A\u0440\u044B\u0442 \u0434\u043E \u043A\u043E\u043D\u0446\u0430 \u043A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0438)
-` : `ELO: ${c.before} \u2192 <b>${c.after}</b> (${sign(c.delta)})
+` + (c.calib ? "" : `ELO: ${c.before} \u2192 <b>${c.after}</b> (${sign(c.delta)})
 `) + tail
     });
   }
+  return dms;
 }
 __name(notifyPlayers, "notifyPlayers");
 
@@ -2411,7 +2463,10 @@ async function handleApi(req, env, url, ctx) {
       const me = await h.cardStats(user.id);
       const card = me && buildRanked(url.host, user, me, body);
       if (!card) return json2({ ok: false, error: "bad_match" });
-      return json2({ ok: true, queued: await h.postAdd("ranked", card, "ranked:" + id) });
+      const dms = (await h.prefsOf(user.id)).ntfMatch ? [{ tg: user.id, text: readyText(id, card.map, card.host.nick, String(body.sid ?? "")), button: { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u043C\u0430\u0442\u0447", icon: "game" } }] : [];
+      const queued = await h.postAdd("ranked", { card, dms, host: url.host }, "ranked:" + id);
+      if (!queued && dms.length) ctx.waitUntil(dm(env.BOT_TOKEN, url.host, user.id, dms[0].text, dms[0].button));
+      return json2({ ok: true, queued });
     }
     case "win": {
       const me = await h.cardStats(user.id);

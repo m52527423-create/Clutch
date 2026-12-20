@@ -230,10 +230,9 @@
         if (online && prev && !prev.acc && this.state.acc) api('notify/match', { phase: 'found' });
         if (online && prev && prev.plv !== 'match' && this.state.plv === 'match' && this.state.mLive && !this.restoring_) {
           var t = this.state, host = t.M && t.M[t.mHost], mp = this.PLM && this.PLM[t.mMap];
-          api('notify/match', { phase: 'ready', id: t.mId, map: mp ? mp[0] : '', host: host ? host[0] : '', sid: t.mSid });
-          // Ranked card for the public group: teams, map and host.
+          // Ranked card for the public group and the «match ready» message with the same picture.
           var row = function (k, q) { var p = t.M[k] || []; return { nick: p[0], me: k === 0, cap: t.caps[q] === k, elo: p[3], kd: p[4], avg: p[5], wr: p[6] }; };
-          api('match/start', { id: t.mId, map: mp ? mp[0] : '', host: host ? host[0] : '',
+          api('match/start', { id: t.mId, map: mp ? mp[0] : '', host: host ? host[0] : '', sid: t.mSid,
             ct: (t.tA || []).map(function (k) { return row(k, 0); }), t: (t.tB || []).map(function (k) { return row(k, 1); }) });
         }
         if (prev && (prev.mLive !== this.state.mLive || prev.mCan !== this.state.mCan || prev.cnV !== this.state.cnV || prev.plv !== this.state.plv)) {

@@ -11,7 +11,7 @@ import type { Hub, MatchRow, RosterPlayer } from './hub';
 import { botApi, type TgUser } from './telegram';
 import { CALIB_MATCHES, levelOf, matchChanges, nextLevelAt, START_ELO, type EloChange } from './elo';
 import { roleFor } from './admin';
-import { buildResult } from './hubposts';
+import { buildResult, appHost, type DmTarget } from './hubposts';
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -152,8 +152,10 @@ export async function onCallback(env: Env, h: HubStub, cb: CbQuery): Promise<voi
     await botApi(token, 'editMessageText', { chat_id: m.chat, message_id: cb.message?.message_id, parse_mode: 'HTML', text: doneText(done, changes) });
     await refreshPhoto(token, done);
     await botApi(token, 'editForumTopic', { chat_id: m.chat, message_thread_id: m.topic, name: `✅ Матч #${id}` });
-    await notifyPlayers(env, h, done, changes);
-    await h.postAdd('history', buildResult(done, changes), 'history:' + id); // card for «История игр»
+    // The result card goes to «История игр» and, with each player's own caption, to their private chat.
+    const dms = await notifyPlayers(h, done, changes);
+    const queued = await h.postAdd('history', { card: buildResult(done, changes), dms, host: await appHost(h) }, 'history:' + id);
+    if (!queued) for (const d of dms) await botApi(token, 'sendMessage', { chat_id: d.tg, parse_mode: 'HTML', text: d.text });
     return;
   }
 
@@ -361,8 +363,9 @@ function doneText(m: MatchRow, changes: EloChange[]): string {
   return `✅ <b>Матч #${m.id} зарегистрирован</b> · ${esc(m.takerName)}\n\n${changeLines(m, changes)}`;
 }
 
-async function notifyPlayers(env: Env, h: HubStub, m: MatchRow, changes: EloChange[]): Promise<void> {
-  const token = env.BOT_TOKEN!;
+/** In-app notices for every player; returns the private messages to send (with the result card). */
+async function notifyPlayers(h: HubStub, m: MatchRow, changes: EloChange[]): Promise<DmTarget[]> {
+  const dms: DmTarget[] = [];
   const ids = changes.map((c) => Number(c.key));
   const rating = await h.ratingOf(ids);
   for (const c of changes) {
@@ -375,15 +378,17 @@ async function notifyPlayers(env: Env, h: HubStub, m: MatchRow, changes: EloChan
       const next = nextLevelAt(c.after);
       tail = `⭐ Уровень <b>${levelOf(c.after)}</b>` + (next ? ` · до следующего ${next - c.after} ELO` : '');
     }
+    // During calibration ELO is hidden, so the messages don't mention it at all.
     await h.notify(Number(c.key), 'match', `${c.win ? 'Победа' : 'Поражение'} · матч #${m.id}${m.map ? ' · ' + m.map : ''}`,
-      `K/A/D ${s.join('/')} · ELO ${c.delta > 0 ? '+' : ''}${c.delta}`);
+      `K/A/D ${s.join('/')}` + (c.calib ? '' : ` · ELO ${c.delta > 0 ? '+' : ''}${c.delta}`));
     if (!(await h.prefsOf(Number(c.key))).ntfResult) continue;
-    await botApi(token, 'sendMessage', {
-      chat_id: Number(c.key), parse_mode: 'HTML',
+    dms.push({
+      tg: Number(c.key),
       text: `${c.win ? '🏆 <b>Победа</b>' : '💀 <b>Поражение</b>'} · матч #${m.id}${m.map ? ' · ' + esc(m.map) : ''}\n` +
         `K/A/D: <b>${s.join('/')}</b>\n` +
-        (c.calib ? `ELO: ${sign(c.delta)} (скрыт до конца калибровки)\n` : `ELO: ${c.before} → <b>${c.after}</b> (${sign(c.delta)})\n`) +
+        (c.calib ? '' : `ELO: ${c.before} → <b>${c.after}</b> (${sign(c.delta)})\n`) +
         tail,
     });
   }
+  return dms;
 }

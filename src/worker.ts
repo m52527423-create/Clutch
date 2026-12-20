@@ -5,7 +5,7 @@ import { firstButtons, onCallback, onGroupText, type CbQuery, type GroupMsg } fr
 import type { RosterPlayer } from './hub';
 import { CALIB_MATCHES, levelOf } from './elo';
 import { E, em, esc, dm } from './botui';
-import { buildRanked, buildWin, hubCommand } from './hubposts';
+import { buildRanked, buildWin, hubCommand, readyText, type DmTarget } from './hubposts';
 import { handleAdmin, perms, roleFor } from './admin';
 
 export { Hub };
@@ -157,7 +157,12 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
       const me = await h.cardStats(user.id);
       const card = me && buildRanked(url.host, user, me, body);
       if (!card) return json({ ok: false, error: 'bad_match' });
-      return json({ ok: true, queued: await h.postAdd('ranked', card, 'ranked:' + id) });
+      // «Match ready» goes to the player's private chat with the same Ranked picture.
+      const dms: DmTarget[] = (await h.prefsOf(user.id)).ntfMatch
+        ? [{ tg: user.id, text: readyText(id, card.map, card.host.nick, String(body.sid ?? '')), button: { text: 'Открыть матч', icon: 'game' } }] : [];
+      const queued = await h.postAdd('ranked', { card, dms, host: url.host }, 'ranked:' + id);
+      if (!queued && dms.length) ctx.waitUntil(dm(env.BOT_TOKEN!, url.host, user.id, dms[0].text, dms[0].button));
+      return json({ ok: true, queued });
     }
     case 'win': {
       // Case drop card for «Выигрыши».
