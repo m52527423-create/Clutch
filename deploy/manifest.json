@@ -1,27 +1,27 @@
 {
  "worker": "dist/worker.js",
- "worker_sha": "059c30e8296bac91",
+ "worker_sha": "1ae960d998332a7c",
  "files": [
   {
    "path": "/_headers",
    "src": "public/_headers",
-   "hash": "4be51476f1677da590c563675419339a",
-   "size": 296,
+   "hash": "72a3fa911a7d84f8973c27362a5ea6c5",
+   "size": 376,
    "type": "text/plain",
    "binary": false
   },
   {
-   "path": "/app-56b5d73b1d.js",
-   "src": "public/app-56b5d73b1d.js",
-   "hash": "7fd72375c31a5caa5087c34e71e3e1f5",
-   "size": 24724,
+   "path": "/app-cf87201e76.js",
+   "src": "public/app-cf87201e76.js",
+   "hash": "9289fb915e118032aa09959a32ffea4a",
+   "size": 25667,
    "type": "application/javascript",
    "binary": false
   },
   {
    "path": "/index.html",
    "src": "public/index.html",
-   "hash": "115560e634d7d485976456e4a95d7f88",
+   "hash": "0842394fe44776af3cd66a6e044f4079",
    "size": 1458,
    "type": "text/html",
    "binary": false
@@ -35,10 +35,10 @@
    "binary": false
   },
   {
-   "path": "/screen-8bfda56e3e.html",
-   "src": "public/screen-8bfda56e3e.html",
-   "hash": "a3314607805648e12174846a02d261b0",
-   "size": 1501777,
+   "path": "/screen-0659280a0a.html",
+   "src": "public/screen-0659280a0a.html",
+   "hash": "0256ffd48e1b5bcaae84f27539d0e64b",
+   "size": 1501787,
    "type": "text/html",
    "binary": false
   },
@@ -53,7 +53,7 @@
   {
    "path": "/version.json",
    "src": "public/version.json",
-   "hash": "a746836e50106835cf53fe354dcbf107",
+   "hash": "d96907aeb8086ab32bd57421ad767549",
    "size": 24,
    "type": "application/json",
    "binary": false
@@ -209,6 +209,286 @@
    "size": 9718,
    "type": "image/webp",
    "binary": true
+  },
+  {
+   "path": "/card/akr.webp",
+   "src": "public/card/akr.webp",
+   "hash": "ec14bea0ed66039f21ec4d946e481d16",
+   "size": 13124,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/card/butterfly.webp",
+   "src": "public/card/butterfly.webp",
+   "hash": "49d12db7711ccc708d8e6e6dd3a580fa",
+   "size": 9876,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/card/coins.png",
+   "src": "public/card/coins.png",
+   "hash": "f28f8f6e98e65de7a65229c768b05200",
+   "size": 89919,
+   "type": "image/png",
+   "binary": true
+  },
+  {
+   "path": "/card/karambit.webp",
+   "src": "public/card/karambit.webp",
+   "hash": "6ed74b7a749148c797ae169ef0aaa38f",
+   "size": 5268,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/card/league-default.png",
+   "src": "public/card/league-default.png",
+   "hash": "ecb5b08c8b11fb9d9d204a95d78d8ae4",
+   "size": 36450,
+   "type": "image/png",
+   "binary": true
+  },
+  {
+   "path": "/card/league-fpl.png",
+   "src": "public/card/league-fpl.png",
+   "hash": "de68b09ad4ffea0b9ed9845c35433421",
+   "size": 31732,
+   "type": "image/png",
+   "binary": true
+  },
+  {
+   "path": "/card/league-qual.png",
+   "src": "public/card/league-qual.png",
+   "hash": "4d4c2e1d7cca3fab4f8e2bdbfe480647",
+   "size": 32768,
+   "type": "image/png",
+   "binary": true
+  },
+  {
+   "path": "/card/logo-w.png",
+   "src": "public/card/logo-w.png",
+   "hash": "d9a60c6014166948b7ebfae319972155",
+   "size": 20369,
+   "type": "image/png",
+   "binary": true
+  },
+  {
+   "path": "/card/lvl-cal.png",
+   "src": "public/card/lvl-cal.png",
+   "hash": "290d876c35935c34257b0686d46d7fae",
+   "size": 22610,
+   "type": "image/png",
+   "binary": true
+  },
+  {
+   "path": "/card/lvl1.png",
+   "src": "public/card/lvl1.png",
+   "hash": "df96ae6c9a335e558b67f321b544c494",
+   "size": 30566,
+   "type": "image/png",
+   "binary": true
+  },
+  {
+   "path": "/card/lvl10.png",
+   "src": "public/card/lvl10.png",
+   "hash": "e5c42311bb4bb2e0aa60f9995359850f",
+   "size": 26330,
+   "type": "image/png",
+   "binary": true
+  },
+  {
+   "path": "/card/lvl2.png",
+   "src": "public/card/lvl2.png",
+   "hash": "b1c07e316c0aa58f9160430d7482defb",
+   "size": 32745,
+   "type": "image/png",
+   "binary": true
+  },
+  {
+   "path": "/card/lvl3.png",
+   "src": "public/card/lvl3.png",
+   "hash": "0f82551cee218ec63e98aeb65c94093c",
+   "size": 32672,
+   "type": "image/png",
+   "binary": true
+  },
+  {
+   "path": "/card/lvl4.png",
+   "src": "public/card/lvl4.png",
+   "hash": "a957cb4c9a687c598b364492ea5293a3",
+   "size": 29365,
+   "type": "image/png",
+   "binary": true
+  },
+  {
+   "path": "/card/lvl5.png",
+   "src": "public/card/lvl5.png",
+   "hash": "b5d5d282cfd1ee279a72d708f82757dc",
+   "size": 29440,
+   "type": "image/png",
+   "binary": true
+  },
+  {
+   "path": "/card/lvl6.png",
+   "src": "public/card/lvl6.png",
+   "hash": "0c3dd8b922c0aef31b452de315bf2d59",
+   "size": 29614,
+   "type": "image/png",
+   "binary": true
+  },
+  {
+   "path": "/card/lvl7.png",
+   "src": "public/card/lvl7.png",
+   "hash": "f95b6bf6890983c1a79589038dad23cb",
+   "size": 29098,
+   "type": "image/png",
+   "binary": true
+  },
+  {
+   "path": "/card/lvl8.png",
+   "src": "public/card/lvl8.png",
+   "hash": "0ab87b61f60841170e5b5da4f3f84688",
+   "size": 27607,
+   "type": "image/png",
+   "binary": true
+  },
+  {
+   "path": "/card/lvl9.png",
+   "src": "public/card/lvl9.png",
+   "hash": "503a8942c1f81dbb1c8e8ef6bb5932d3",
+   "size": 27562,
+   "type": "image/png",
+   "binary": true
+  },
+  {
+   "path": "/card/m4.webp",
+   "src": "public/card/m4.webp",
+   "hash": "46a8a2c15a26c9d8ebc6e8e80597cb3f",
+   "size": 13364,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/card/fonts/chakra-petch-latin-600-normal.woff2",
+   "src": "public/card/fonts/chakra-petch-latin-600-normal.woff2",
+   "hash": "05e9eac1095d75d3461d12518950b2c8",
+   "size": 9968,
+   "type": "font/woff2",
+   "binary": false
+  },
+  {
+   "path": "/card/fonts/chakra-petch-latin-700-italic.woff2",
+   "src": "public/card/fonts/chakra-petch-latin-700-italic.woff2",
+   "hash": "aa326672faf1cfbd8c65f76d2177c30d",
+   "size": 10656,
+   "type": "font/woff2",
+   "binary": false
+  },
+  {
+   "path": "/card/fonts/chakra-petch-latin-700-normal.woff2",
+   "src": "public/card/fonts/chakra-petch-latin-700-normal.woff2",
+   "hash": "7ea7a6d87947f0e29553ae1fe657ba78",
+   "size": 9900,
+   "type": "font/woff2",
+   "binary": false
+  },
+  {
+   "path": "/card/fonts/exo-2-cyrillic-500-normal.woff2",
+   "src": "public/card/fonts/exo-2-cyrillic-500-normal.woff2",
+   "hash": "e30755b0fef2d5240b81f322dbc39ea5",
+   "size": 8000,
+   "type": "font/woff2",
+   "binary": false
+  },
+  {
+   "path": "/card/fonts/exo-2-cyrillic-600-normal.woff2",
+   "src": "public/card/fonts/exo-2-cyrillic-600-normal.woff2",
+   "hash": "4c8ff9f0f821026da1303afdee58cadc",
+   "size": 7972,
+   "type": "font/woff2",
+   "binary": false
+  },
+  {
+   "path": "/card/fonts/exo-2-cyrillic-700-italic.woff2",
+   "src": "public/card/fonts/exo-2-cyrillic-700-italic.woff2",
+   "hash": "217fe39260fe2736c2aa6a3eb34aa8a2",
+   "size": 9468,
+   "type": "font/woff2",
+   "binary": false
+  },
+  {
+   "path": "/card/fonts/exo-2-cyrillic-700-normal.woff2",
+   "src": "public/card/fonts/exo-2-cyrillic-700-normal.woff2",
+   "hash": "2ad3db5c54cce8960f9be4ba2d3a2ea6",
+   "size": 8012,
+   "type": "font/woff2",
+   "binary": false
+  },
+  {
+   "path": "/card/fonts/exo-2-cyrillic-800-italic.woff2",
+   "src": "public/card/fonts/exo-2-cyrillic-800-italic.woff2",
+   "hash": "83685a8f1e212b6e09c155c58133fc2d",
+   "size": 9480,
+   "type": "font/woff2",
+   "binary": false
+  },
+  {
+   "path": "/card/fonts/exo-2-cyrillic-900-italic.woff2",
+   "src": "public/card/fonts/exo-2-cyrillic-900-italic.woff2",
+   "hash": "eed1fe341f2336d70405046999a07134",
+   "size": 9348,
+   "type": "font/woff2",
+   "binary": false
+  },
+  {
+   "path": "/card/fonts/exo-2-latin-500-normal.woff2",
+   "src": "public/card/fonts/exo-2-latin-500-normal.woff2",
+   "hash": "7e040ed67afbc90d2f6d043789433cd0",
+   "size": 17192,
+   "type": "font/woff2",
+   "binary": false
+  },
+  {
+   "path": "/card/fonts/exo-2-latin-600-normal.woff2",
+   "src": "public/card/fonts/exo-2-latin-600-normal.woff2",
+   "hash": "15d44d73a8ceed9facc01ba5ec7411db",
+   "size": 17264,
+   "type": "font/woff2",
+   "binary": false
+  },
+  {
+   "path": "/card/fonts/exo-2-latin-700-italic.woff2",
+   "src": "public/card/fonts/exo-2-latin-700-italic.woff2",
+   "hash": "d9abdeb2f579287b65b5a473a3783beb",
+   "size": 18192,
+   "type": "font/woff2",
+   "binary": false
+  },
+  {
+   "path": "/card/fonts/exo-2-latin-700-normal.woff2",
+   "src": "public/card/fonts/exo-2-latin-700-normal.woff2",
+   "hash": "73326d2924167dd0300fcb4eefd5a16d",
+   "size": 17220,
+   "type": "font/woff2",
+   "binary": false
+  },
+  {
+   "path": "/card/fonts/exo-2-latin-800-italic.woff2",
+   "src": "public/card/fonts/exo-2-latin-800-italic.woff2",
+   "hash": "be4617cb1cb5ca5b94f531e8aaca89d4",
+   "size": 18256,
+   "type": "font/woff2",
+   "binary": false
+  },
+  {
+   "path": "/card/fonts/exo-2-latin-900-italic.woff2",
+   "src": "public/card/fonts/exo-2-latin-900-italic.woff2",
+   "hash": "3046b5f54b60ae2d13f71eab4504a492",
+   "size": 17596,
+   "type": "font/woff2",
+   "binary": false
   },
   {
    "path": "/maps/breeze-s.webp",

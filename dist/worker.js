@@ -147,6 +147,556 @@ function termText(until, type) {
 }
 __name(termText, "termText");
 
+// src/cards.ts
+var esc2 = /* @__PURE__ */ __name((s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]), "esc");
+var MAPS = { sandstone: "Sandstone", rust: "Rust", province: "Province", zone7: "Zone 7", dune: "Dune", breeze: "Breeze", sakura: "Sakura" };
+var mapSlug = /* @__PURE__ */ __name((name) => {
+  const k = String(name || "").toLowerCase().replace(/\s+/g, "");
+  return MAPS[k] ? k : "";
+}, "mapSlug");
+var LVL_FROM = [0, 501, 751, 901, 1051, 1201, 1351, 1531, 1751, 2001];
+var levelOf = /* @__PURE__ */ __name((elo) => LVL_FROM.reduce((lv, from, i) => elo >= from ? i + 1 : lv, 1), "levelOf");
+function fonts(base) {
+  const f = /* @__PURE__ */ __name((fam, file, w, style) => `@font-face{font-family:'${fam}';src:url(${base}card/fonts/${file}.woff2) format('woff2');font-weight:${w};font-style:${style};font-display:block}`, "f");
+  const exo = ["500-normal", "600-normal", "700-normal", "700-italic", "800-italic", "900-italic"].map((x) => {
+    const [w, st] = x.split("-");
+    return f("ExoL", `exo-2-latin-${x}`, Number(w), st) + f("ExoC", `exo-2-cyrillic-${x}`, Number(w), st);
+  }).join("");
+  return exo + f("Chakra", "chakra-petch-latin-600-normal", 600, "normal") + f("Chakra", "chakra-petch-latin-700-normal", 700, "normal") + f("Chakra", "chakra-petch-latin-700-italic", 700, "italic");
+}
+__name(fonts, "fonts");
+var ORANGE = "#FF7A33";
+var ORANGE2 = "#FF5500";
+var CT = "#6FA2FF";
+var TT = "#FF9A4A";
+function page(base, size, css, body) {
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${fonts(base)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:${size.width}px;height:${size.height}px;overflow:hidden;background:#09090B}
+body{font-family:'ExoL','ExoC',sans-serif;color:#fff;-webkit-font-smoothing:antialiased;position:relative}
+.bg{position:absolute;inset:0;background:radial-gradient(ellipse 55% 70% at 100% 0%,rgba(255,85,0,.30),rgba(255,85,0,0) 70%),radial-gradient(ellipse 40% 50% at 0% 100%,rgba(255,85,0,.08),rgba(255,85,0,0) 70%),linear-gradient(160deg,#121216 0%,#0A0A0C 55%,#08080A 100%)}
+.bg:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(135deg,rgba(255,255,255,.012) 0 2px,rgba(255,255,255,0) 2px 9px)}
+.wrap{position:absolute;inset:0;display:flex;flex-direction:column}
+.lab{font-family:'Chakra','ExoL','ExoC',sans-serif;font-weight:600;text-transform:uppercase;letter-spacing:.22em}
+.nick{font-weight:800;font-style:italic;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.panel{background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.08);border-radius:14px}
+.brand{text-align:right;line-height:1}
+.brand b{display:block;font-family:'Chakra',sans-serif;font-weight:700;font-style:italic;font-size:22px;letter-spacing:.04em}
+.brand i{display:block;font-family:'Chakra',sans-serif;font-style:normal;font-weight:700;font-size:10px;letter-spacing:.42em;color:${ORANGE};margin-top:5px}
+.foot{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:rgba(255,255,255,.38);letter-spacing:.04em}
+.foot b{font-family:'Chakra',sans-serif;font-weight:700;font-style:italic;color:rgba(255,255,255,.75);letter-spacing:.06em}
+${css}</style></head><body><div class="bg"></div><div class="wrap">${body}</div></body></html>`;
+}
+__name(page, "page");
+var BRAND = `<div class="brand"><b>CLUTCH</b><i>FACEIT</i></div>`;
+var FOOT_BRAND = `<b>PLAY FAIR / CLUTCH FACEIT</b>`;
+function lvlImg(base, elo, calib, size) {
+  const f = calib ? "lvl-cal" : "lvl" + levelOf(elo);
+  return `<img src="${base}card/${f}.png" style="width:${size}px;height:${size}px;flex-shrink:0;margin:-${Math.round(size * 0.12)}px" alt="">`;
+}
+__name(lvlImg, "lvlImg");
+function avatar(base, url, size) {
+  const r = Math.round(size * 0.22);
+  if (url) return `<img src="${esc2(url)}" style="width:${size}px;height:${size}px;border-radius:${r}px;object-fit:cover;flex-shrink:0;border:1.5px solid rgba(255,122,51,.7)" alt="">`;
+  return `<div style="position:relative;width:${size}px;height:${size}px;border-radius:${r}px;background:#0B0B0C;flex-shrink:0;display:flex;align-items:center;justify-content:center;overflow:hidden;border:1.5px solid rgba(255,122,51,.7)"><img src="${base}card/logo-w.png" style="position:absolute;width:84%;height:84%;opacity:.35" alt=""><span style="position:relative;font-family:'Chakra',sans-serif;font-weight:700;font-size:${Math.round(size * 0.5)}px;color:#8E8E95">?</span></div>`;
+}
+__name(avatar, "avatar");
+var ICON = {
+  swords: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l11 11M15 19l4-4M17 17l3 3M20 4L9 15M5 15l4 4M7 17l-3 3"/></svg>',
+  clock: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>'
+};
+var RANKED_SIZE = { width: 1280, height: 720, scale: 1.5 };
+function rankedCard(base, d) {
+  const avg = /* @__PURE__ */ __name((l) => l.length ? Math.round(l.reduce((n, p) => n + p.elo, 0) / l.length) : 0, "avg");
+  const aCt = avg(d.ct), aT = avg(d.t);
+  const slug = mapSlug(d.map);
+  const team = /* @__PURE__ */ __name((side, list, wr, av) => {
+    const col = side === "ct" ? CT : TT;
+    const rows = list.map((p) => `
+      <div class="pc">
+        ${p.banner ? `<div class="pban" style="background-image:url(${esc2(p.banner)})"></div>` : ""}
+        <div class="pt">${lvlImg(base, p.elo, p.calib, 38)}<span class="nick pn">${esc2(p.nick)}</span>${p.cap ? `<span class="cap" style="color:${col};border-color:${col}55">CAP</span>` : ""}
+          <span class="pe"><small class="lab">ELO</small>${p.calib ? '<em class="cal">\u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430</em>' : `<em>${p.elo}</em>`}</span></div>
+        <div class="ps"><div><small class="lab">\u041C\u0430\u0442\u0447\u0438</small><b>${p.played}</b></div><div><small class="lab">K/D</small><b>${esc2(p.kd)}</b></div><div><small class="lab">AVG</small><b>${esc2(p.avg)}</b></div></div>
+      </div>`).join("");
+    return `<div class="team panel">
+      <div class="th"><div><div class="tn"><span class="chip" style="color:${col};border-color:${col}66">${side.toUpperCase()}</span><span style="color:${col}">${side === "ct" ? "Counter-Terrorists" : "Terrorists"}</span></div>
+        <div class="tw">${wr}% \u043F\u043E\u0431\u0435\u0434 \u0432 \u0441\u044B\u0433\u0440\u0430\u043D\u043D\u044B\u0445 \u043C\u0430\u0442\u0447\u0430\u0445</div></div>
+        <div class="ta"><small class="lab">\u0421\u0440\u0435\u0434\u043D\u0438\u0439 ELO</small><em>${av}</em></div></div>
+      ${rows}</div>`;
+  }, "team");
+  const sum = aCt + aT || 1;
+  const css = `
+.head{display:flex;justify-content:space-between;align-items:flex-start;padding:26px 30px 0}
+.kick{font-size:11px;color:${ORANGE};letter-spacing:.3em}
+.title{font-weight:900;font-style:italic;font-size:38px;line-height:1.05;margin-top:6px;letter-spacing:-.01em}
+.title span{color:rgba(255,255,255,.35)}
+.grid{flex:1;display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:14px;padding:16px 30px 0;min-height:0}
+.team{padding:12px 12px 10px;display:flex;flex-direction:column;gap:7px}
+.th{display:flex;justify-content:space-between;align-items:flex-start;padding:2px 4px 4px}
+.tn{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600}
+.chip{font-family:'Chakra',sans-serif;font-weight:700;font-size:10px;border:1px solid;border-radius:6px;padding:2px 6px;letter-spacing:.06em}
+.tw{font-size:10px;color:rgba(255,255,255,.4);margin-top:5px}
+.ta{text-align:right}.ta small{display:block;font-size:8.5px;color:rgba(255,255,255,.55);letter-spacing:.12em}
+.ta em{font-weight:900;font-style:italic;font-size:24px;line-height:1.1}
+.pc{position:relative;flex:1;border-radius:11px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);overflow:hidden;display:flex;flex-direction:column}
+.pban{position:absolute;right:0;top:0;width:58%;height:54%;background-size:cover;background-position:center;opacity:.55;-webkit-mask-image:linear-gradient(90deg,transparent,#000 60%);mask-image:linear-gradient(90deg,transparent,#000 60%)}
+.pt{position:relative;display:flex;align-items:center;gap:9px;padding:6px 10px 0 9px;height:48%}
+.pn{font-size:16px;flex:1;min-width:0}
+.cap{font-family:'Chakra',sans-serif;font-weight:700;font-size:8.5px;border:1px solid;border-radius:5px;padding:1px 4px;letter-spacing:.06em}
+.pe{text-align:right;line-height:1}.pe small{display:block;font-size:7.5px;color:rgba(255,255,255,.45);letter-spacing:.1em;margin-bottom:2px}
+.pe em{font-weight:900;font-style:italic;font-size:16px;color:${ORANGE}}.pe em.cal{font-size:10.5px}
+.ps{position:relative;display:grid;grid-template-columns:1fr 1fr 1fr;flex:1;margin-top:4px;background:rgba(0,0,0,.28);border-top:1px solid rgba(255,255,255,.05)}
+.ps div{padding:5px 10px 0;border-left:1px solid rgba(255,255,255,.06);line-height:1.15}.ps div:first-child{border-left:0}
+.ps small{display:block;font-size:7.5px;color:rgba(255,255,255,.4);letter-spacing:.1em}.ps b{font-weight:600;font-size:13px}
+.mid{display:flex;flex-direction:column;gap:10px;min-height:0}
+.chips{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.ch{display:flex;align-items:center;gap:9px;padding:9px 11px}
+.ch small{display:block;font-size:8.5px;color:rgba(255,255,255,.45)}.ch b{font-weight:600;font-size:13px}
+.mthumb{width:22px;height:22px;border-radius:5px;object-fit:cover}
+.bar3{display:grid;grid-template-columns:1fr 1fr 1fr;padding:9px 0;font-size:12px;font-weight:600}
+.bar3 div{display:flex;align-items:center;justify-content:center;gap:7px;border-left:1px solid rgba(255,255,255,.08)}.bar3 div:first-child{border-left:0}
+.host{display:flex;align-items:center;gap:12px;padding:10px 14px}
+.host small{display:block;font-size:9.5px;color:rgba(255,255,255,.45)}.host .nick{font-size:18px}
+.host .hn{flex:1;min-width:0}.host .hr{font-size:9.5px;color:rgba(255,255,255,.45);text-align:right;line-height:1.35}
+.elo{padding:10px 14px 9px}
+.er{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;font-weight:600}
+.er span{font-weight:800;font-style:italic;font-size:12px;letter-spacing:.04em}
+.eb{display:flex;height:6px;border-radius:3px;overflow:hidden;margin-top:7px;background:rgba(255,255,255,.06)}
+.ec{font-size:8.5px;color:rgba(255,255,255,.4);text-align:center;margin-top:6px}
+.map{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;min-height:0;position:relative;overflow:hidden}
+.map .lab{font-size:9.5px;color:rgba(255,255,255,.5);letter-spacing:.32em}
+.mimg{width:72%;flex:1;min-height:0;max-height:150px;margin:10px 0 8px;border-radius:12px;background-size:cover;background-position:center;border:1px solid rgba(255,255,255,.12);box-shadow:0 12px 30px rgba(0,0,0,.55)}
+.mname{font-weight:900;font-style:italic;font-size:28px;line-height:1}
+.msub{font-size:10.5px;color:rgba(255,255,255,.45);margin-top:5px}
+.foot{padding:12px 30px 16px}`;
+  const body = `
+<div class="head"><div><div class="lab kick">Ranked match</div><div class="title">${esc2(d.league)} <span>#${d.id}</span></div></div>${BRAND}</div>
+<div class="grid">
+  ${team("ct", d.ct, d.ctWr, aCt)}
+  <div class="mid">
+    <div class="chips">
+      <div class="ch panel">${ICON.swords}<div><small>\u0424\u043E\u0440\u043C\u0430\u0442</small><b>5 \xD7 5</b></div></div>
+      <div class="ch panel">${slug ? `<img class="mthumb" src="${base}maps/${slug}-s.webp" alt="">` : ""}<div><small>\u041A\u0430\u0440\u0442\u0430</small><b>${esc2(d.map || "\u2014")}</b></div></div>
+      <div class="ch panel">${ICON.clock}<div><small>\u041D\u0430 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435</small><b>5 \u043C\u0438\u043D\u0443\u0442</b></div></div>
+    </div>
+    <div class="bar3 panel"><div><img src="${base}card/league-default.png" style="width:22px;height:22px;margin:-3px" alt="">${esc2(d.league)}</div><div>BO1</div><div>5 \xD7 5</div></div>
+    <div class="host panel">${avatar(base, d.host.avatar, 42)}<div class="hn"><small>\u0425\u043E\u0441\u0442 \u043C\u0430\u0442\u0447\u0430</small><div class="nick">${esc2(d.host.nick)}</div></div><div class="hr">\u0425\u043E\u0441\u0442 \u0441\u043E\u0437\u0434\u0430\u0451\u0442<br>\u043B\u043E\u0431\u0431\u0438 \u0432 \u0438\u0433\u0440\u0435</div></div>
+    <div class="elo panel"><div class="er"><b>${aCt}</b><span>TEAM ELO</span><b>${aT}</b></div>
+      <div class="eb"><div style="width:${aCt / sum * 100}%;background:linear-gradient(90deg,#3F6FE0,${CT})"></div><div style="width:2px;background:#09090B"></div><div style="flex:1;background:linear-gradient(90deg,${TT},${ORANGE2})"></div></div>
+      <div class="ec">\u0421\u0440\u0435\u0434\u043D\u0438\u0439 \u0440\u0435\u0439\u0442\u0438\u043D\u0433 \u043A\u043E\u043C\u0430\u043D\u0434</div></div>
+    <div class="map panel"><div class="lab">Selected map</div>
+      ${slug ? `<div class="mimg" style="background-image:url(${base}maps/${slug}.webp)"></div>` : '<div style="flex:1"></div>'}
+      <div class="mname">${esc2(d.map || "\u2014")}</div><div class="msub">\u0418\u0433\u0440\u0430 \u0434\u043E 13 \u0440\u0430\u0443\u043D\u0434\u043E\u0432 \xB7 BO1</div></div>
+  </div>
+  ${team("t", d.t, d.tWr, aT)}
+</div>
+<div class="foot"><span>\u0421\u0442\u0430\u0440\u0442\u043E\u0432\u044B\u0435 \u0441\u0442\u043E\u0440\u043E\u043D\u044B \xB7 \u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0430\u0439\u0442\u0435\u0441\u044C \u043A \u043B\u043E\u0431\u0431\u0438 \u0445\u043E\u0441\u0442\u0430</span>${FOOT_BRAND}</div>`;
+  return page(base, RANKED_SIZE, css, body);
+}
+__name(rankedCard, "rankedCard");
+var RESULT_SIZE = { width: 1280, height: 720, scale: 1.5 };
+function ratingOf(k, a, d, rounds) {
+  const r = Math.max(1, rounds);
+  const v = k / r / 0.68 * 0.6 + a / r / 0.2 * 0.1 + Math.max(0, r - d) / r / 0.32 * 0.3;
+  return Math.round(v * 100) / 100;
+}
+__name(ratingOf, "ratingOf");
+function resultCard(base, d) {
+  const half2 = /* @__PURE__ */ __name((p) => p.side === "ct" ? "t" : "ct", "half2");
+  const winH2 = d.winner === "ct" ? "t" : "ct";
+  const sc = d.score;
+  const ctScore = sc ? winH2 === "ct" ? sc[0] : sc[1] : null;
+  const tScore = sc ? winH2 === "t" ? sc[0] : sc[1] : null;
+  const mvp = d.players.find((p) => p.mvp);
+  const slug = mapSlug(d.map);
+  const sub = /* @__PURE__ */ __name((p) => p.delta == null ? '<span class="dm">\u0414\u0435\u043C\u043E-\u0438\u0433\u0440\u043E\u043A</span>' : p.calib ? '<span class="dm">\u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430</span>' : `<span style="color:${p.delta >= 0 ? "#3BD27A" : "#FF5A6A"}">${p.delta >= 0 ? "+" : "\u2212"}${Math.abs(p.delta)} ELO</span>`, "sub");
+  const table = /* @__PURE__ */ __name((h2) => {
+    const list = d.players.filter((p) => half2(p) === h2);
+    const tint = h2 === "ct" ? "rgba(111,162,255,.10)" : "rgba(255,154,74,.09)";
+    return `<div class="tb"><div class="tr hd"><div class="pl lab">Player</div><div>K</div><div>A</div><div>D</div><div>K/D</div><div>Rating</div></div>
+      ${list.map((p) => `<div class="tr row${p.mvp ? " mv" : ""}"><div class="pl">${lvlImg(base, p.elo, p.calib || p.delta == null, 40)}<div class="pn"><div class="nick">${esc2(p.nick)}${p.mvp ? ' <i class="st">\u2605</i>' : ""}</div><div class="ps">${sub(p)}</div></div></div>
+        <div class="nums" style="background:${tint}"><div style="color:#9DBBFF">${p.k}</div><div>${p.a}</div><div style="color:#FF7F8E">${p.d}</div><div>${(p.k / Math.max(1, p.d)).toFixed(2)}</div><div>${p.rating.toFixed(2)}</div></div></div>`).join("")}</div>`;
+  }, "table");
+  const css = `
+.head{display:flex;justify-content:space-between;align-items:flex-start;padding:24px 30px 0}
+.kick{font-size:11px;color:${ORANGE};letter-spacing:.3em}
+.title{font-weight:900;font-style:italic;font-size:38px;line-height:1.05;margin-top:6px}
+.title span{color:rgba(255,255,255,.35)}
+.chips{display:flex;gap:10px;margin-top:4px}
+.ch{display:flex;align-items:center;gap:9px;padding:8px 14px 8px 11px;min-width:118px}
+.ch small{display:block;font-size:8.5px;color:rgba(255,255,255,.45)}.ch b{font-weight:600;font-size:13.5px}
+.mthumb{width:22px;height:22px;border-radius:5px;object-fit:cover}
+.line{height:1px;background:rgba(255,255,255,.07);margin:16px 30px 0}
+.score{margin:14px 30px 0;height:72px;border-radius:14px;display:grid;grid-template-columns:1fr 210px 1fr;overflow:hidden;border:1px solid rgba(255,255,255,.08)}
+.sc{display:flex;align-items:center;gap:12px;padding:0 20px}
+.sc.l{background:linear-gradient(90deg,rgba(111,162,255,.20),rgba(111,162,255,.04))}
+.sc.r{justify-content:flex-end;text-align:right;background:linear-gradient(270deg,rgba(255,154,74,.20),rgba(255,154,74,.04))}
+.chip{font-family:'Chakra',sans-serif;font-weight:700;font-size:11px;border:1px solid rgba(255,255,255,.25);border-radius:7px;padding:4px 7px;letter-spacing:.06em;background:rgba(0,0,0,.25)}
+.tn{font-weight:900;font-style:italic;font-size:20px;letter-spacing:.01em}
+.ts{font-family:'Chakra','ExoL','ExoC',sans-serif;font-weight:600;font-size:9.5px;letter-spacing:.18em;margin-top:4px}
+.mid{display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,.35)}
+.mid small{font-size:8.5px;color:rgba(255,255,255,.5);letter-spacing:.3em}
+.mid b{font-weight:900;font-style:italic;font-size:40px;line-height:1;margin-top:3px}
+.mid b i{font-style:italic;color:rgba(255,255,255,.4);margin:0 2px}
+.tabs{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:12px 30px 0}
+.tb{display:flex;flex-direction:column;gap:7px;min-height:0}
+.tr{display:grid;grid-template-columns:1fr 290px;align-items:center}
+.tr.hd{font-size:9.5px;color:rgba(255,255,255,.5);padding:0 0 1px 10px;text-transform:uppercase;letter-spacing:.06em}
+.tr.hd{grid-template-columns:1fr repeat(5,58px)}.tr.hd>div:not(.pl){text-align:center}
+.tr.hd .pl{font-size:9.5px;letter-spacing:.06em}
+.row{flex:1;min-height:0;border-radius:11px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07);overflow:hidden}
+.row.mv{border-color:rgba(255,122,51,.55);box-shadow:inset 0 0 0 1px rgba(255,122,51,.15)}
+.pl{display:flex;align-items:center;gap:10px;padding-left:10px;min-width:0}
+.pn{min-width:0}.pn .nick{font-size:16px}.st{color:#FFC53D;font-style:normal;font-size:12px}
+.ps{font-size:10px;margin-top:2px;font-weight:600}.dm{color:rgba(255,255,255,.45);font-weight:500}
+.nums{display:grid;grid-template-columns:repeat(5,58px);height:100%;align-items:center;text-align:center;font-weight:600;font-size:15px}
+.bot{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:12px 30px 0}
+.bp{height:96px;display:flex;align-items:center;padding:0 20px;gap:16px;position:relative;overflow:hidden}
+.bp .mi{width:110px;height:62px;border-radius:9px;background-size:cover;background-position:center;border:1px solid rgba(255,255,255,.12)}
+.bp small{font-size:9px;color:rgba(255,255,255,.5);letter-spacing:.24em}
+.bp .big{font-weight:900;font-style:italic;font-size:26px;line-height:1.05}
+.bp .rt{margin-left:auto;text-align:right;font-size:11px;color:rgba(255,255,255,.55);line-height:1.5}
+.mvs{margin-left:auto;display:flex;gap:0}
+.mvs div{padding:0 14px;border-left:1px solid rgba(255,255,255,.08);text-align:center}.mvs div:first-child{border-left:0}
+.mvs small{display:block;font-size:8px;letter-spacing:.14em}.mvs b{font-weight:900;font-style:italic;font-size:21px}
+.foot{padding:14px 30px 16px}`;
+  const ctTeam = d.players.find((p) => half2(p) === "ct");
+  const sideLine = /* @__PURE__ */ __name((h2) => {
+    const won = winH2 === h2;
+    const start = h2 === "ct" ? "T" : "CT";
+    return `<div class="ts" style="color:${h2 === "ct" ? CT : TT}">${won ? "WINNER \xB7 \u041F\u041E\u0411\u0415\u0414\u0410" : "\u041F\u041E\u0420\u0410\u0416\u0415\u041D\u0418\u0415"} \xB7 \u0421\u0422\u0410\u0420\u0422 ${start}</div>`;
+  }, "sideLine");
+  void ctTeam;
+  const body = `
+<div class="head"><div><div class="lab kick">Match results</div><div class="title">${esc2(d.league)} <span>#${d.id}</span></div></div>
+  <div class="chips"><div class="ch panel">${ICON.swords}<div><small>\u0424\u043E\u0440\u043C\u0430\u0442</small><b>5 \xD7 5</b></div></div>
+    <div class="ch panel">${slug ? `<img class="mthumb" src="${base}maps/${slug}-s.webp" alt="">` : ""}<div><small>\u041A\u0430\u0440\u0442\u0430</small><b>${esc2(d.map || "\u2014")}</b></div></div>
+    <div class="ch panel"><img src="${base}card/league-default.png" style="width:24px;height:24px;margin:-3px" alt=""><div><small>\u041B\u0438\u0433\u0430</small><b>${esc2(d.league)}</b></div></div></div>
+  ${BRAND}</div>
+<div class="line"></div>
+<div class="score">
+  <div class="sc l"><span class="chip">CT</span><div><div class="tn">COUNTER TERRORISTS</div>${sideLine("ct")}</div></div>
+  <div class="mid"><small>FINAL SCORE \xB7 CT : T</small><b>${ctScore ?? "\u2014"}<i>:</i>${tScore ?? "\u2014"}</b></div>
+  <div class="sc r"><div><div class="tn">TERRORISTS</div>${sideLine("t")}</div><span class="chip">T</span></div>
+</div>
+<div class="tabs">${table("ct")}${table("t")}</div>
+<div class="bot">
+  <div class="bp panel">${slug ? `<div class="mi" style="background-image:url(${base}maps/${slug}.webp)"></div>` : ""}<div><small class="lab">Played map</small><div class="big">${esc2(d.map || "\u2014")}</div></div><div class="rt">${esc2(d.league)}<br>5 \xD7 5 \xB7 BO1</div></div>
+  <div class="bp panel">${mvp ? `${lvlImg(base, mvp.elo, mvp.calib || mvp.delta == null, 64)}<div style="min-width:0"><small class="lab" style="color:#FFC53D">\u2605 Match MVP</small><div class="big nick" style="max-width:190px">${esc2(mvp.nick)}</div></div>
+    <div class="mvs"><div><small class="lab">Rating</small><b>${mvp.rating.toFixed(2)}</b></div><div><small class="lab">K/D</small><b>${(mvp.k / Math.max(1, mvp.d)).toFixed(2)}</b></div><div><small class="lab">K / A / D</small><b>${mvp.k}/${mvp.a}/${mvp.d}</b></div></div>` : ""}</div>
+</div>
+<div class="foot"><span>\u0421\u0442\u043E\u0440\u043E\u043D\u044B \u0432\u0442\u043E\u0440\u043E\u0439 \u043F\u043E\u043B\u043E\u0432\u0438\u043D\u044B \xB7 K / A / D \xB7 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0435 ELO</span>${FOOT_BRAND}</div>`;
+  return page(base, RESULT_SIZE, css, body);
+}
+__name(resultCard, "resultCard");
+var WIN_SIZE = { width: 900, height: 750, scale: 4 / 3 };
+var RARITY = {
+  common: ["\u041E\u0411\u042B\u0427\u041D\u0410\u042F", "#A8B0C0"],
+  rare: ["\u0420\u0415\u0414\u041A\u0410\u042F", "#4A8CFF"],
+  epic: ["\u042D\u041F\u0418\u0427\u0415\u0421\u041A\u0410\u042F", "#A35CFF"],
+  legend: ["\u041B\u0415\u0413\u0415\u041D\u0414\u0410\u0420\u041D\u0410\u042F", "#FFB020"]
+};
+function winCard(base, d) {
+  const [rn, rc] = RARITY[d.rarity] || RARITY.common;
+  const imgCss = d.kind === "banner" ? "width:330px;height:150px;border-radius:14px;object-fit:cover;border:1px solid rgba(255,255,255,.14);box-shadow:0 16px 40px rgba(0,0,0,.6)" : d.kind === "frame" ? "width:170px;height:170px;object-fit:contain" : d.kind === "skin" ? "width:330px;height:170px;object-fit:contain;filter:drop-shadow(0 14px 26px rgba(0,0,0,.6))" : "width:236px;height:196px;object-fit:contain";
+  const css = `
+.head{display:flex;justify-content:space-between;align-items:flex-start;padding:40px 42px 0}
+.kick{font-size:11px;color:${ORANGE};letter-spacing:.32em;opacity:.85}
+.title{font-weight:900;font-style:italic;font-size:46px;line-height:1.05;margin-top:10px}
+.line{height:1px;background:rgba(255,255,255,.07);margin:22px 42px 0}
+.card{margin:22px 42px 0;height:400px;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;overflow:hidden;
+  background:radial-gradient(ellipse 60% 55% at 50% 38%,${rc}26,rgba(0,0,0,0) 70%),linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.015));border:1px solid rgba(255,255,255,.16)}
+.card:before{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,transparent,${rc},transparent);opacity:.9}
+.rar{font-size:11px;letter-spacing:.34em;color:${rc};font-family:'Chakra','ExoL','ExoC',sans-serif;font-weight:700}
+.im{height:200px;display:flex;align-items:center;justify-content:center;margin:14px 0 10px}
+.nm{font-weight:800;font-style:italic;font-size:32px;text-align:center;padding:0 30px}
+.sb{font-size:14px;color:rgba(255,255,255,.55);margin-top:14px}
+.fw{padding:0 42px 34px;margin-top:auto}.fw .foot{font-size:12px}
+.fw .hr{height:1px;background:rgba(255,255,255,.07);margin-bottom:16px}`;
+  const body = `
+<div class="head"><div><div class="lab kick">Play \xB7 Earn \xB7 Collect</div><div class="title">\u0422\u0412\u041E\u042F \u041D\u0410\u0413\u0420\u0410\u0414\u0410</div></div>${BRAND}</div>
+<div class="line"></div>
+<div class="card"><div class="rar">${rn}</div><div class="im"><img src="${esc2(d.img)}" style="${imgCss}" alt=""></div><div class="nm">${esc2(d.title)}</div><div class="sb">${esc2(d.sub)}</div></div>
+<div class="fw"><div class="hr"></div><div class="foot"><span>\u041D\u0430\u0433\u0440\u0430\u0434\u044B \u0430\u043A\u0442\u0438\u0432\u0438\u0440\u0443\u044E\u0442\u0441\u044F \u0447\u0435\u0440\u0435\u0437 \u0438\u043D\u0432\u0435\u043D\u0442\u0430\u0440\u044C</span>${FOOT_BRAND}</div></div>`;
+  return page(base, WIN_SIZE, css, body);
+}
+__name(winCard, "winCard");
+
+// src/hubposts.ts
+var TOPICS = [
+  { kind: "ranked", name: "Ranked", icons: ["\u26A1", "\u26A1\uFE0F", "\u{1F525}"] },
+  { kind: "history", name: "\u0418\u0441\u0442\u043E\u0440\u0438\u044F \u0438\u0433\u0440", icons: ["\u{1F310}", "\u{1F3C6}", "\u{1F4CA}", "\u{1F4C8}"] },
+  { kind: "wins", name: "\u0412\u044B\u0438\u0433\u0440\u044B\u0448\u0438", icons: ["\u{1F389}", "\u{1F381}", "\u{1F48E}"] }
+];
+var KIND_ARG = { ranked: "ranked", history: "history", \u0438\u0441\u0442\u043E\u0440\u0438\u044F: "history", wins: "wins", \u0432\u044B\u0438\u0433\u0440\u044B\u0448\u0438: "wins" };
+var POST_GAP_MS = 11e3;
+var DAILY_RENDERS = 110;
+async function hubCommand(env, h, host, m) {
+  const token = env.BOT_TOKEN, chat = m.chat.id;
+  const reply = /* @__PURE__ */ __name((text) => botApi(token, "sendMessage", {
+    chat_id: chat,
+    text,
+    parse_mode: "HTML",
+    message_thread_id: m.message_thread_id,
+    reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true }
+  }), "reply");
+  const who = await botApi(token, "getChatMember", { chat_id: chat, user_id: m.from.id });
+  if (!who.ok || !["creator", "administrator"].includes(who.result.status)) {
+    await reply("\u041D\u0430\u0441\u0442\u0440\u043E\u0438\u0442\u044C \u0433\u0440\u0443\u043F\u043F\u0443 \u043C\u043E\u0436\u0435\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0430\u0434\u043C\u0438\u043D.");
+    return;
+  }
+  const arg = ((m.text || "").trim().split(/\s+/)[1] || "").toLowerCase();
+  if (arg === "off") {
+    for (const k of ["hub_chat", ...TOPICS.map((t) => "hub_" + t.kind)]) await h.setSetting(k, null);
+    await reply("\u0413\u0440\u0443\u043F\u043F\u0430 \u043E\u0442\u0432\u044F\u0437\u0430\u043D\u0430: \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0438 \u043C\u0430\u0442\u0447\u0435\u0439 \u0441\u044E\u0434\u0430 \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435 \u043F\u0440\u0438\u0445\u043E\u0434\u044F\u0442.");
+    return;
+  }
+  if (!m.chat.is_forum) {
+    await reply("\u0412\u043A\u043B\u044E\u0447\u0438 \u0432 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445 \u0433\u0440\u0443\u043F\u043F\u044B \xAB\u0422\u0435\u043C\u044B\xBB (Topics), \u043F\u043E\u0442\u043E\u043C \u0441\u043D\u043E\u0432\u0430 \u043D\u0430\u043F\u0438\u0448\u0438 /hub.");
+    return;
+  }
+  const me = await botApi(token, "getMe", {});
+  const rights = me.ok ? await botApi(token, "getChatMember", { chat_id: chat, user_id: me.result.id }) : null;
+  if (!rights || !rights.ok || rights.result.status !== "administrator" || !rights.result.can_manage_topics) {
+    await reply("\u0421\u0434\u0435\u043B\u0430\u0439 \u0431\u043E\u0442\u0430 \u0430\u0434\u043C\u0438\u043D\u043E\u043C \u0441 \u043F\u0440\u0430\u0432\u043E\u043C \xAB\u0423\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435 \u0442\u0435\u043C\u0430\u043C\u0438\xBB, \u043F\u043E\u0442\u043E\u043C \u0441\u043D\u043E\u0432\u0430 \u043D\u0430\u043F\u0438\u0448\u0438 /hub.");
+    return;
+  }
+  await h.setSetting("app_host", host);
+  const prevChat = await h.getSetting("hub_chat");
+  if (prevChat !== String(chat)) for (const t of TOPICS) await h.setSetting("hub_" + t.kind, null);
+  await h.setSetting("hub_chat", String(chat));
+  const kind = KIND_ARG[arg];
+  if (kind) {
+    if (!m.message_thread_id) {
+      await reply("\u041D\u0430\u043F\u0438\u0448\u0438 \u044D\u0442\u0443 \u043A\u043E\u043C\u0430\u043D\u0434\u0443 \u0432\u043D\u0443\u0442\u0440\u0438 \u043D\u0443\u0436\u043D\u043E\u0439 \u0442\u0435\u043C\u044B.");
+      return;
+    }
+    await h.setSetting("hub_" + kind, String(m.message_thread_id));
+    await reply(`\u2705 \u0421\u044E\u0434\u0430 \u0431\u0443\u0434\u0443\u0442 \u043F\u0440\u0438\u0445\u043E\u0434\u0438\u0442\u044C \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0438 \xAB${TOPICS.find((t) => t.kind === kind).name}\xBB.`);
+    return;
+  }
+  const icons = await botApi(token, "getForumTopicIconStickers", {});
+  const pick = /* @__PURE__ */ __name((want) => {
+    for (const w of want) {
+      const s = (icons.result || []).find((x) => x.emoji && x.emoji.replace(/\uFE0F/g, "") === w.replace(/\uFE0F/g, ""));
+      if (s && s.custom_emoji_id) return s.custom_emoji_id;
+    }
+    return void 0;
+  }, "pick");
+  const lines = [];
+  for (const t of TOPICS) {
+    if (await h.getSetting("hub_" + t.kind)) {
+      lines.push(`\u2022 ${t.name} \u2014 \u0443\u0436\u0435 \u0435\u0441\u0442\u044C`);
+      continue;
+    }
+    const made = await botApi(token, "createForumTopic", { chat_id: chat, name: t.name, icon_custom_emoji_id: pick(t.icons) });
+    if (!made.ok) {
+      lines.push(`\u2022 ${t.name} \u2014 \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C: ${esc(made.description || "?")}`);
+      continue;
+    }
+    await h.setSetting("hub_" + t.kind, String(made.result.message_thread_id));
+    await botApi(token, "closeForumTopic", { chat_id: chat, message_thread_id: made.result.message_thread_id });
+    lines.push(`\u2022 ${t.name} \u2014 \u0441\u043E\u0437\u0434\u0430\u043D\u0430`);
+  }
+  await reply(`\u2705 \u0413\u0440\u0443\u043F\u043F\u0430 <b>${esc(m.chat.title || "")}</b> \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0430.
+${lines.join("\n")}
+
+\u0422\u0435\u043C\u044B \u0437\u0430\u043A\u0440\u044B\u0442\u044B: \u043F\u0438\u0441\u0430\u0442\u044C \u0432 \u043D\u0438\u0445 \u043C\u043E\u0433\u0443\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0430\u0434\u043C\u0438\u043D\u044B \u0438 \u0431\u043E\u0442.`);
+}
+__name(hubCommand, "hubCommand");
+var clampInt = /* @__PURE__ */ __name((v, lo, hi, def) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : def;
+}, "clampInt");
+var cleanNick = /* @__PURE__ */ __name((v) => String(v ?? "").replace(/[\u0000-\u001f<>[\]]/g, "").trim().slice(0, 24) || "\u2014", "cleanNick");
+var numStr = /* @__PURE__ */ __name((v, re) => {
+  const s = String(v ?? "").trim();
+  return re.test(s) ? s : "\u2014";
+}, "numStr");
+var hashOf = /* @__PURE__ */ __name((s) => {
+  let x = 7;
+  for (const c of s) x = x * 31 + c.charCodeAt(0) >>> 0;
+  return x;
+}, "hashOf");
+function buildRanked(host, user, me, b) {
+  const id = Math.floor(Number(b.id));
+  if (!Number.isSafeInteger(id) || id <= 0) return null;
+  const map = MAPS[mapSlug(String(b.map || ""))] || "";
+  let wrSum = { ct: 0, t: 0 };
+  const side = /* @__PURE__ */ __name((s) => (Array.isArray(b[s]) ? b[s].slice(0, 5) : []).map((p) => {
+    if (p && p.me) {
+      wrSum[s] += me.played ? Math.round(me.wins / me.played * 100) : 0;
+      return {
+        nick: me.nick,
+        elo: me.elo,
+        calib: me.played < 10,
+        played: me.played,
+        kd: me.kills || me.deaths ? (me.kills / Math.max(1, me.deaths)).toFixed(2) : "\u2014",
+        avg: me.played ? (me.kills / me.played).toFixed(1) : "\u2014",
+        banner: me.banner >= 0 && me.banner < 6 ? `https://${host}/img/banner${me.banner}.webp` : null,
+        cap: !!p.cap
+      };
+    }
+    const nick = cleanNick(p?.nick);
+    wrSum[s] += clampInt(p?.wr, 0, 100, 50);
+    return {
+      nick,
+      elo: clampInt(p?.elo, 100, 5e3, 1e3),
+      calib: false,
+      played: 20 + hashOf(nick) % 140,
+      kd: numStr(p?.kd, /^\d{1,2}\.\d{1,2}$/),
+      avg: numStr(p?.avg, /^\d{1,3}(\.\d)?$/),
+      banner: null,
+      cap: !!p?.cap
+    };
+  }), "side");
+  const ct = side("ct"), t = side("t");
+  if (!ct.length || !t.length) return null;
+  const hostNick = cleanNick(b.host);
+  const hostIsMe = Array.isArray(b.ct) && Array.isArray(b.t) && [...b.ct, ...b.t].some((p) => p && p.me && cleanNick(p.nick) === hostNick);
+  void user;
+  return {
+    id,
+    league: "Default",
+    map,
+    ct,
+    t,
+    ctWr: Math.round(wrSum.ct / ct.length),
+    tWr: Math.round(wrSum.t / t.length),
+    host: { nick: hostIsMe ? me.nick : hostNick, avatar: hostIsMe && me.avatar ? `https://${host}/api/av/u${user.id}` : null }
+  };
+}
+__name(buildRanked, "buildRanked");
+function buildResult(m, changes) {
+  const byKey = new Map(changes.map((c) => [c.key, c]));
+  const stats = m.stats || {};
+  const sc = m.score && m.score.length === 2 ? [m.score[0], m.score[1]] : null;
+  const rounds = sc ? sc[0] + sc[1] : 24;
+  const winner = m.winner || "ct";
+  const players = m.roster.map((p) => {
+    const s = stats[p.key] || [0, 0, 0];
+    const c = byKey.get(p.key);
+    return {
+      nick: p.nick,
+      side: p.side,
+      k: s[0],
+      a: s[1],
+      d: s[2],
+      rating: ratingOf(s[0], s[1], s[2], rounds),
+      elo: c ? c.after : 1e3,
+      calib: c ? c.calib : false,
+      delta: c ? c.delta : null,
+      mvp: false
+    };
+  });
+  const best = players.filter((p) => p.side === winner).sort((x, y) => y.rating - x.rating || y.k - x.k)[0];
+  if (best) best.mvp = true;
+  return { id: m.id, league: "Default", map: MAPS[mapSlug(m.map)] || m.map || "", winner, score: sc, players };
+}
+__name(buildResult, "buildResult");
+var FRAMES = [["\u041B\u0435\u0434\u044F\u043D\u043E\u0439 \u043A\u0440\u0438\u0441\u0442\u0430\u043B\u043B", "epic"], ["\u0410\u043C\u0435\u0442\u0438\u0441\u0442", "rare"], ["\u0420\u0443\u0431\u0438\u043D\u043E\u0432\u043E\u0435 \u0437\u043E\u043B\u043E\u0442\u043E", "legend"], ["\u0418\u043D\u0435\u0439", "rare"], ["\u041D\u0435\u043A\u0440\u043E\u043C\u0430\u043D\u0442", "legend"], ["\u041F\u043B\u0430\u043C\u044F", "common"], ["\xD3\u043D\u0438", "legend"], ["\u0421\u0438\u043D\u0435\u0435 \u043F\u043B\u0430\u043C\u044F", "epic"], ["\u041B\u0430\u0437\u0443\u0440\u044C", "epic"], ["\u041D\u0435\u043E\u043D", "rare"]];
+var BANNERS = [["\u0413\u043B\u0443\u0431\u0438\u043D\u0430", "rare"], ["\u041A\u0438\u0446\u0443\u043D\u044D", "epic"], ["\u041F\u043E\u0437\u044B\u0432\u043D\u043E\u0439", "epic"], ["\u0412\u0437\u0433\u043B\u044F\u0434", "rare"], ["\u0421\u0430\u043C\u043E\u0446\u0432\u0435\u0442", "legend"], ["\u0421\u043A\u0443\u043B\u044C\u043F\u0442\u043E\u0440", "common"]];
+var SKINS = [["Butterfly \xABLegacy\xBB", "legend", "butterfly"], ["M4A1 \xABBubblegum\xBB", "epic", "m4"], ["Karambit \xABScratch\xBB", "legend", "karambit"], ["AKR \xABNecromancer\xBB", "epic", "akr"]];
+var CASE_NAMES = ["Crimson", "Emerald", "Cobalt", "Violet", "Onyx", "Ember", "Gold", "Jack", "WTFBOB"];
+function buildWin(user, nick, b) {
+  const kind = String(b.kind);
+  const idx = Math.floor(Number(b.idx));
+  const caseName = CASE_NAMES[Math.floor(Number(b.ci))];
+  if (!caseName) return null;
+  const base = { nick, tg: user.id, caseName, amount: 0 };
+  if (kind === "coin") {
+    const amt = Math.floor(Number(b.amt));
+    if (!Number.isSafeInteger(amt) || amt < 1 || amt > 1e5) return null;
+    const rar = ["common", "rare", "epic", "legend"].find((r) => r === b.rar) || "common";
+    return { ...base, amount: amt, kind: "coin", rarity: rar, title: `${amt} Clutch Coins`, sub: "Coins \u0434\u043E\u0431\u0430\u0432\u043B\u0435\u043D\u044B \u043D\u0430 \u0431\u0430\u043B\u0430\u043D\u0441", img: "card/coins.png" };
+  }
+  if (kind === "frame" && FRAMES[idx]) return { ...base, kind: "frame", rarity: FRAMES[idx][1], title: `\u0420\u0430\u043C\u043A\u0430 \xAB${FRAMES[idx][0]}\xBB`, sub: "\u041D\u0430\u0433\u0440\u0430\u0434\u0430 \u0436\u0434\u0451\u0442 \u0442\u0435\u0431\u044F \u0432 \u0438\u043D\u0432\u0435\u043D\u0442\u0430\u0440\u0435", img: `img/frame${idx}.webp` };
+  if (kind === "banner" && BANNERS[idx]) return { ...base, kind: "banner", rarity: BANNERS[idx][1], title: `\u0411\u0430\u043D\u043D\u0435\u0440 \xAB${BANNERS[idx][0]}\xBB`, sub: "\u041D\u0430\u0433\u0440\u0430\u0434\u0430 \u0436\u0434\u0451\u0442 \u0442\u0435\u0431\u044F \u0432 \u0438\u043D\u0432\u0435\u043D\u0442\u0430\u0440\u0435", img: `img/banner${idx}.webp` };
+  if (kind === "skin" && SKINS[idx]) return { ...base, kind: "skin", rarity: SKINS[idx][1], title: SKINS[idx][0], sub: "\u041D\u0430\u0433\u0440\u0430\u0434\u0430 \u0436\u0434\u0451\u0442 \u0442\u0435\u0431\u044F \u0432 \u0438\u043D\u0432\u0435\u043D\u0442\u0430\u0440\u0435", img: `card/${SKINS[idx][2]}.webp` };
+  return null;
+}
+__name(buildWin, "buildWin");
+function captionOf(kind, d) {
+  if (kind === "ranked") {
+    const r = d;
+    return `${em("game")} <b>\u041C\u0430\u0442\u0447:</b> #${r.id}
+${em("shield")} <b>\u041B\u0438\u0433\u0430:</b> ${esc(r.league)}
+\u{1F5FA} <b>\u041A\u0430\u0440\u0442\u0430:</b> ${esc(r.map || "\u2014")}
+${em("user")} <b>\u0425\u043E\u0441\u0442:</b> ${esc(r.host.nick)}
+
+${em("timer")} \u0418\u0433\u0440\u0430 \u0438\u0434\u0451\u0442 \u0434\u043E 13 \u0440\u0430\u0443\u043D\u0434\u043E\u0432.`;
+  }
+  if (kind === "history") {
+    const r = d;
+    const mvp = r.players.find((p) => p.mvp);
+    const winH2 = r.winner === "ct" ? "t" : "ct";
+    const sc = r.score ? `${winH2 === "ct" ? r.score[0] : r.score[1]}:${winH2 === "t" ? r.score[0] : r.score[1]}` : "\u2014";
+    return `${em("shield")} <b>\u041B\u0438\u0433\u0430:</b> ${esc(r.league)}
+${em("game")} <b>\u041C\u0430\u0442\u0447:</b> #${r.id}
+${em("trophy")} <b>MVP:</b> ${esc(mvp ? mvp.nick : "\u2014")}
+\u{1F5FA} <b>\u041A\u0430\u0440\u0442\u0430:</b> ${esc(r.map || "\u2014")}
+${em("chart")} <b>\u0421\u0447\u0451\u0442 CT:T:</b> ${sc}
+<i>\u0421\u0442\u043E\u0440\u043E\u043D\u044B \u0432\u0442\u043E\u0440\u043E\u0439 \u043F\u043E\u043B\u043E\u0432\u0438\u043D\u044B</i>`;
+  }
+  const w = d;
+  const who = `<a href="tg://user?id=${w.tg}">${esc(w.nick)}</a>`;
+  const what = w.kind === "coin" ? `<b>${w.amount}</b> Clutch Coins` : `<b>${esc(w.title)}</b>`;
+  return `\u{1F4AB} ${who} \u0432\u044B\u0431\u0438\u043B ${what} \xB7 ${RARITY[w.rarity][0].toLowerCase()}
+\u{1F4E6} \u041A\u0435\u0439\u0441 \xAB${esc(w.caseName)}\xBB`;
+}
+__name(captionOf, "captionOf");
+function cardOf(kind, base, d) {
+  if (kind === "ranked") return { html: rankedCard(base, d), size: RANKED_SIZE };
+  if (kind === "history") return { html: resultCard(base, d), size: RESULT_SIZE };
+  const w = d;
+  return { html: winCard(base, { ...w, img: base + w.img }), size: WIN_SIZE };
+}
+__name(cardOf, "cardOf");
+var plain2 = /* @__PURE__ */ __name((html) => html.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, "$1"), "plain");
+async function runPost(env, h, kind, data, textOnly = false) {
+  const token = env.BOT_TOKEN;
+  const chat = await h.getSetting("hub_chat");
+  const topic = await h.getSetting("hub_" + kind);
+  const host = await h.getSetting("app_host");
+  if (!token || !chat || !topic || !host) return null;
+  const caption = captionOf(kind, data);
+  const where = { chat_id: chat, message_thread_id: topic, parse_mode: "HTML" };
+  const day = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);
+  let used = await h.getSetting("render_day") === day ? Number(await h.getSetting("render_n") || 0) : 0;
+  let img = null;
+  if (env.BROWSER && !textOnly && used < DAILY_RENDERS) {
+    const { html, size } = cardOf(kind, `https://${host}/`, data);
+    await h.setSetting("render_day", day);
+    await h.setSetting("render_n", String(++used));
+    const res = await env.BROWSER.quickAction("screenshot", {
+      html,
+      viewport: { width: size.width, height: size.height, deviceScaleFactor: size.scale },
+      gotoOptions: { waitUntil: "networkidle0", timeout: 25e3 },
+      screenshotOptions: { type: "jpeg", quality: 92 }
+    });
+    if (!res.ok) throw new Error(`screenshot ${res.status}: ${(await res.text()).slice(0, 300)}`);
+    img = new Uint8Array(await res.arrayBuffer());
+  }
+  if (img) {
+    const send = /* @__PURE__ */ __name((cap) => botApiForm(
+      token,
+      "sendPhoto",
+      { ...where, caption: cap },
+      { field: "photo", name: kind + ".jpg", type: "image/jpeg", data: img }
+    ), "send");
+    let r2 = await send(caption);
+    if (!r2.ok && /emoji|entit/i.test(r2.description || "")) r2 = await send(plain2(caption));
+    if (r2.ok) return { chat, msg: r2.result.message_id };
+    throw new Error("sendPhoto: " + r2.description);
+  }
+  let r = await botApi(token, "sendMessage", { ...where, text: caption });
+  if (!r.ok) r = await botApi(token, "sendMessage", { ...where, text: plain2(caption) });
+  if (r.ok) return { chat, msg: r.result.message_id };
+  throw new Error("sendMessage: " + r.description);
+}
+__name(runPost, "runPost");
+
 // src/hub.ts
 var MAX_AVATAR = 22e4;
 var MAX_PROGRESS = 4e3;
@@ -156,7 +706,7 @@ function nickKey(n) {
   return n.normalize("NFKC").toLowerCase();
 }
 __name(nickKey, "nickKey");
-function cleanNick(raw) {
+function cleanNick2(raw) {
   if (typeof raw !== "string") return null;
   const n = raw.normalize("NFKC").replace(/\s+/g, " ").trim();
   const len = [...n].length;
@@ -164,7 +714,7 @@ function cleanNick(raw) {
   if (/[\u0000-\u001f\u007f<>]/.test(n)) return null;
   return n;
 }
-__name(cleanNick, "cleanNick");
+__name(cleanNick2, "cleanNick");
 function cleanGid(raw) {
   if (typeof raw !== "string") return null;
   const g = raw.normalize("NFKC").trim();
@@ -308,6 +858,11 @@ var Hub = class extends DurableObject {
       created_at INTEGER NOT NULL,
       PRIMARY KEY (match_id, tg_id)
     )`);
+    const mcols = new Set(this.sql.exec("PRAGMA table_info(matches)").toArray().map((c) => String(c.name)));
+    if (!mcols.has("score")) this.sql.exec("ALTER TABLE matches ADD COLUMN score TEXT");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS match_issued (id INTEGER PRIMARY KEY, tg_id INTEGER NOT NULL, at INTEGER NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS post_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, data TEXT NOT NULL, key TEXT, tries INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS hub_posts (key TEXT PRIMARY KEY, chat TEXT, msg INTEGER, at INTEGER NOT NULL)");
   }
   row(tgId) {
     const rows = this.sql.exec("SELECT * FROM players WHERE tg_id = ?", tgId).toArray();
@@ -359,7 +914,7 @@ var Hub = class extends DurableObject {
     return { ok: true, profile: this.profileOf(r), progress, unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ""), punish: await this.activePunish(user.id), role: await this.roleOf(user.id) };
   }
   async register(user, body) {
-    const nick = cleanNick(body.nick);
+    const nick = cleanNick2(body.nick);
     if (!nick) return { ok: false, error: "bad_nick" };
     const gid = cleanGid(body.gid);
     if (!gid) return { ok: false, error: "bad_gid" };
@@ -587,6 +1142,74 @@ var Hub = class extends DurableObject {
     await this.setSetting("match_seq", String(n));
     return n;
   }
+  async matchIssue(id, tgId) {
+    this.sql.exec("INSERT OR REPLACE INTO match_issued (id, tg_id, at) VALUES (?, ?, ?)", id, tgId, Date.now());
+  }
+  async matchIssuedTo(id) {
+    const r = this.sql.exec("SELECT tg_id FROM match_issued WHERE id = ?", id).toArray()[0];
+    return r ? Number(r.tg_id) : null;
+  }
+  /** What a card shows about a real player. */
+  async cardStats(tgId) {
+    const r = this.row(tgId);
+    if (!r) return null;
+    let banner = -1;
+    try {
+      const p = JSON.parse(String(r.progress || "{}"));
+      if (Number.isInteger(p.bEq)) banner = p.bEq;
+    } catch {
+    }
+    return { nick: String(r.nick), elo: Number(r.elo), played: Number(r.played), wins: Number(r.wins), kills: Number(r.kills), deaths: Number(r.deaths), avatar: !!r.avatar, banner };
+  }
+  /* ---------- cards for the public group ---------- */
+  winAt = /* @__PURE__ */ new Map();
+  /** One case drop card per player every 30 seconds at most. */
+  async winAllowed(tgId) {
+    const now = Date.now();
+    if (now - (this.winAt.get(tgId) || 0) < 3e4) return false;
+    this.winAt.set(tgId, now);
+    return true;
+  }
+  /** Queues a card. A key makes it once-only (ranked:12, history:12). */
+  async postAdd(kind, data, key) {
+    if (!await this.getSetting("hub_chat")) return false;
+    if (key) {
+      if (this.sql.exec("SELECT 1 FROM hub_posts WHERE key = ?", key).toArray().length) return false;
+      this.sql.exec("INSERT INTO hub_posts (key, at) VALUES (?, ?)", key, Date.now());
+    }
+    if (Number(this.sql.exec("SELECT COUNT(*) AS n FROM post_queue").one().n) >= 200) return false;
+    this.sql.exec("INSERT INTO post_queue (kind, data, key, at) VALUES (?, ?, ?, ?)", kind, JSON.stringify(data), key, Date.now());
+    if (await this.ctx.storage.getAlarm() == null) {
+      const last = Number(await this.getSetting("post_last") || 0);
+      await this.ctx.storage.setAlarm(Math.max(Date.now() + 200, last + POST_GAP_MS));
+    }
+    return true;
+  }
+  /** Forgets a posted card (registration undone) and returns where it was, to delete it. */
+  async postForget(key) {
+    const r = this.sql.exec("SELECT chat, msg FROM hub_posts WHERE key = ?", key).toArray()[0];
+    this.sql.exec("DELETE FROM hub_posts WHERE key = ?", key);
+    this.sql.exec("DELETE FROM post_queue WHERE key = ?", key);
+    return r && r.msg != null ? { chat: String(r.chat), msg: Number(r.msg) } : null;
+  }
+  async alarm() {
+    const job = this.sql.exec("SELECT * FROM post_queue ORDER BY id LIMIT 1").toArray()[0];
+    if (!job) return;
+    const id = Number(job.id), key = job.key == null ? null : String(job.key);
+    let done = false;
+    try {
+      const sent = await runPost(this.env, this, String(job.kind), JSON.parse(String(job.data)), Number(job.tries) >= 2);
+      if (sent && key) this.sql.exec("UPDATE hub_posts SET chat = ?, msg = ? WHERE key = ?", sent.chat, sent.msg, key);
+      done = true;
+    } catch (e) {
+      console.error("group card failed", job.kind, key, String(e));
+      done = Number(job.tries) >= 3;
+      if (!done) this.sql.exec("UPDATE post_queue SET tries = tries + 1 WHERE id = ?", id);
+    }
+    if (done) this.sql.exec("DELETE FROM post_queue WHERE id = ?", id);
+    await this.setSetting("post_last", String(Date.now()));
+    if (this.sql.exec("SELECT 1 FROM post_queue LIMIT 1").toArray().length) await this.ctx.storage.setAlarm(Date.now() + POST_GAP_MS + (done ? 0 : 1e4));
+  }
   /** A free match number (test matches are numbered by each player's own app, so they collide). */
   async matchFreeId(want) {
     const max = Number(this.sql.exec("SELECT COALESCE(MAX(id), 0) AS n FROM matches").one().n);
@@ -619,11 +1242,11 @@ var Hub = class extends DurableObject {
   async matchUpdate(id, from, set) {
     const cur = await this.matchGet(id);
     if (!cur || !from.includes(cur.status)) return null;
-    const cols = { status: "status", taker: "taker", takerName: "taker_name", tmplMsg: "tmpl_msg", stats: "stats", winner: "winner" };
+    const cols = { status: "status", taker: "taker", takerName: "taker_name", tmplMsg: "tmpl_msg", stats: "stats", winner: "winner", score: "score" };
     const parts = [], vals = [];
     for (const [k, v] of Object.entries(set)) {
       parts.push(cols[k] + " = ?");
-      vals.push(k === "stats" ? v === null ? null : JSON.stringify(v) : v);
+      vals.push(k === "stats" || k === "score" ? v === null ? null : JSON.stringify(v) : v);
     }
     this.sql.exec(`UPDATE matches SET ${parts.join(", ")}, updated_at = ? WHERE id = ?`, ...vals, Date.now(), id);
     return this.matchGet(id);
@@ -944,7 +1567,8 @@ function toMatch(r) {
     takerName: String(r.taker_name ?? ""),
     tmplMsg: r.tmpl_msg == null ? null : Number(r.tmpl_msg),
     stats: r.stats ? JSON.parse(String(r.stats)) : null,
-    winner: r.winner ?? null
+    winner: r.winner ?? null,
+    score: r.score ? JSON.parse(String(r.score)) : null
   };
 }
 __name(toMatch, "toMatch");
@@ -966,14 +1590,14 @@ var MIN_ELO = 100;
 var MAX_GAIN = 30;
 var MAX_LOSS = 25;
 var LEVEL_FROM = [0, 501, 751, 901, 1051, 1201, 1351, 1531, 1751, 2001];
-function levelOf(elo) {
+function levelOf2(elo) {
   let lv = 1;
   for (let i = 0; i < LEVEL_FROM.length; i++) if (elo >= LEVEL_FROM[i]) lv = i + 1;
   return lv;
 }
-__name(levelOf, "levelOf");
+__name(levelOf2, "levelOf");
 function nextLevelAt(elo) {
-  const lv = levelOf(elo);
+  const lv = levelOf2(elo);
   return lv >= 10 ? null : LEVEL_FROM[lv];
 }
 __name(nextLevelAt, "nextLevelAt");
@@ -1205,23 +1829,23 @@ ${esc(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", icon
 __name(handleAdmin, "handleAdmin");
 
 // src/matchreg.ts
-var esc2 = /* @__PURE__ */ __name((s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]), "esc");
+var esc3 = /* @__PURE__ */ __name((s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]), "esc");
 var OCR_MODEL = "@cf/qwen/qwen3.8-27b";
 function nameOf(u) {
   return u.username ? "@" + u.username : [u.first_name, u.last_name].filter(Boolean).join(" ") || String(u.id);
 }
 __name(nameOf, "nameOf");
-function captionOf(m) {
+function captionOf2(m) {
   let tail = "";
   if (m.status === "done") tail = `
 
-\u2705 \u0417\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043B: <b>${esc2(m.takerName)}</b>`;
+\u2705 \u0417\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043B: <b>${esc3(m.takerName)}</b>`;
   else if (m.status !== "new") tail = `
 
-\u{1F64B} \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u0443\u0435\u0442: <b>${esc2(m.takerName)}</b>`;
+\u{1F64B} \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u0443\u0435\u0442: <b>${esc3(m.takerName)}</b>`;
   return m.caption + tail;
 }
-__name(captionOf, "captionOf");
+__name(captionOf2, "captionOf");
 function buttonsOf(m) {
   if (m.status === "new") return { inline_keyboard: [[{ text: "\u{1F64B} \u0411\u0435\u0440\u0443", callback_data: "take:" + m.id }]] };
   if (m.status === "done") return { inline_keyboard: [[{ text: "\u21A9\uFE0F \u041E\u0442\u043C\u0435\u043D\u0438\u0442\u044C \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E", callback_data: "undo:" + m.id }]] };
@@ -1229,7 +1853,7 @@ function buttonsOf(m) {
 }
 __name(buttonsOf, "buttonsOf");
 async function refreshPhoto(token, m) {
-  await botApi(token, "editMessageCaption", { chat_id: m.chat, message_id: m.msg, caption: captionOf(m), parse_mode: "HTML", reply_markup: buttonsOf(m) });
+  await botApi(token, "editMessageCaption", { chat_id: m.chat, message_id: m.msg, caption: captionOf2(m), parse_mode: "HTML", reply_markup: buttonsOf(m) });
 }
 __name(refreshPhoto, "refreshPhoto");
 function firstButtons(id) {
@@ -1283,7 +1907,7 @@ async function onCallback(env, h, cb) {
     return;
   }
   if (act === "rel") {
-    const t = await h.matchUpdate(id, ["taken", "reg", "side", "confirm"], { status: "new", taker: null, takerName: null, tmplMsg: null, stats: null, winner: null });
+    const t = await h.matchUpdate(id, ["taken", "reg", "side", "confirm"], { status: "new", taker: null, takerName: null, tmplMsg: null, stats: null, score: null, winner: null });
     if (!t) {
       await answer("\u0423\u0436\u0435 \u043D\u0435\u043B\u044C\u0437\u044F", true);
       return;
@@ -1358,6 +1982,7 @@ async function onCallback(env, h, cb) {
     await refreshPhoto(token, done);
     await botApi(token, "editForumTopic", { chat_id: m.chat, message_thread_id: m.topic, name: `\u2705 \u041C\u0430\u0442\u0447 #${id}` });
     await notifyPlayers(env, h, done, changes);
+    await h.postAdd("history", buildResult(done, changes), "history:" + id);
     return;
   }
   if (act === "undo") {
@@ -1367,10 +1992,12 @@ async function onCallback(env, h, cb) {
       return;
     }
     await answer("\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u0430, ELO \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0451\u043D");
+    const card = await h.postForget("history:" + id);
+    if (card) await botApi(token, "deleteMessage", { chat_id: card.chat, message_id: card.msg });
     const t = await h.matchGet(id);
     await refreshPhoto(token, t);
     await botApi(token, "editForumTopic", { chat_id: m.chat, message_thread_id: m.topic, name: `\u041C\u0430\u0442\u0447 #${id} \xB7 Default` });
-    await say(token, t, `\u21A9\uFE0F <b>${esc2(nameOf(cb.from))}</b> \u043E\u0442\u043C\u0435\u043D\u0438\u043B \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E. ELO \u0438\u0433\u0440\u043E\u043A\u0430\u043C \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0451\u043D, \u043C\u043E\u0436\u043D\u043E \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0437\u0430\u043D\u043E\u0432\u043E.`);
+    await say(token, t, `\u21A9\uFE0F <b>${esc3(nameOf(cb.from))}</b> \u043E\u0442\u043C\u0435\u043D\u0438\u043B \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E. ELO \u0438\u0433\u0440\u043E\u043A\u0430\u043C \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0451\u043D, \u043C\u043E\u0436\u043D\u043E \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0437\u0430\u043D\u043E\u0432\u043E.`);
     for (const b of back) {
       await botApi(token, "sendMessage", { chat_id: b.tg, parse_mode: "HTML", text: `\u21A9\uFE0F \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u043C\u0430\u0442\u0447\u0430 <b>#${id}</b> \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u0430 \u043C\u043E\u0434\u0435\u0440\u0430\u0442\u043E\u0440\u043E\u043C. ELO \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0451\u043D (${b.delta > 0 ? "\u2212" + b.delta : "+" + -b.delta}).` });
     }
@@ -1384,10 +2011,12 @@ async function sendTemplate(env, h, m) {
   const token = env.BOT_TOKEN;
   const wait = await say(token, m, "\u23F3 \u0427\u0438\u0442\u0430\u044E \u0441\u043A\u0440\u0438\u043D\u0448\u043E\u0442, \u044D\u0442\u043E \u0437\u0430\u0439\u043C\u0451\u0442 \u0434\u043E \u043C\u0438\u043D\u0443\u0442\u044B\u2026");
   let read = {};
+  let score = null;
   let note = "";
   try {
-    const rows = await ocrScoreboard(env, m.fileId);
+    const { rows, score: sc } = await ocrScoreboard(env, m.fileId);
     read = matchRows(m.roster, rows);
+    score = sc;
     const n = Object.keys(read).length;
     note = n === m.roster.length ? `\u{1F916} \u041F\u0440\u043E\u0447\u0438\u0442\u0430\u043B \u0441\u043E \u0441\u043A\u0440\u0438\u043D\u0430 \u0432\u0441\u0435\u0445 ${n} \u0438\u0433\u0440\u043E\u043A\u043E\u0432 \u2014 <b>\u0441\u0432\u0435\u0440\u044C \u0446\u0438\u0444\u0440\u044B \u0441\u043E \u0441\u043A\u0440\u0438\u043D\u043E\u043C</b>.` : `\u{1F916} \u041F\u0440\u043E\u0447\u0438\u0442\u0430\u043B \u0441\u043E \u0441\u043A\u0440\u0438\u043D\u0430 ${n} \u0438\u0437 ${m.roster.length} \u0438\u0433\u0440\u043E\u043A\u043E\u0432. \u0413\u0434\u0435 <code>? ? ?</code> \u2014 \u0432\u043F\u0438\u0448\u0438 \u0441\u0430\u043C \u0438 \u0441\u0432\u0435\u0440\u044C \u043E\u0441\u0442\u0430\u043B\u044C\u043D\u043E\u0435.`;
   } catch (e) {
@@ -1395,16 +2024,18 @@ async function sendTemplate(env, h, m) {
     note = "\u{1F916} \u0421\u043A\u0440\u0438\u043D \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \u2014 \u0432\u043F\u0438\u0448\u0438 \u0446\u0438\u0444\u0440\u044B \u0441\u0430\u043C.";
   }
   const lines = /* @__PURE__ */ __name((side) => m.roster.filter((p) => p.side === side).map((p) => `${p.nick} \u2014 [${p.key}] ${read[p.key] ? read[p.key].join(" ") : "? ? ?"}`).join("\n"), "lines");
-  const tmpl = `${SIDE_HEAD.ct}
+  const tmpl = `\u0421\u0447\u0451\u0442: ${score ? score.join(" ") : "? ?"}
+${SIDE_HEAD.ct}
 ${lines("ct")}
 ${SIDE_HEAD.t}
 ${lines("t")}`;
-  const text = `\u{1F4DD} <b>\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u043C\u0430\u0442\u0447\u0430 #${m.id}</b>${m.map ? " \xB7 " + esc2(m.map) : ""}
+  const text = `\u{1F4DD} <b>\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u043C\u0430\u0442\u0447\u0430 #${m.id}</b>${m.map ? " \xB7 " + esc3(m.map) : ""}
 ${note}
 
-<pre>${esc2(tmpl)}</pre>
+<pre>${esc3(tmpl)}</pre>
 
-\u0421\u043A\u043E\u043F\u0438\u0440\u0443\u0439 \u0448\u0430\u0431\u043B\u043E\u043D (\u043D\u0430\u0436\u043C\u0438 \u043D\u0430 \u043D\u0435\u0433\u043E), \u043F\u043E\u043F\u0440\u0430\u0432\u044C \u0446\u0438\u0444\u0440\u044B \u0432 \u0444\u043E\u0440\u043C\u0430\u0442\u0435 <b>K A D</b> \u2014 \u0443\u0431\u0438\u0439\u0441\u0442\u0432\u0430, \u043F\u043E\u043C\u043E\u0449\u0438, \u0441\u043C\u0435\u0440\u0442\u0438 \u2014 \u0438 \u043E\u0442\u043F\u0440\u0430\u0432\u044C \u0441\u044E\u0434\u0430 \u043E\u0442\u0432\u0435\u0442\u043E\u043C.`;
+\u0421\u043A\u043E\u043F\u0438\u0440\u0443\u0439 \u0448\u0430\u0431\u043B\u043E\u043D (\u043D\u0430\u0436\u043C\u0438 \u043D\u0430 \u043D\u0435\u0433\u043E), \u043F\u043E\u043F\u0440\u0430\u0432\u044C \u0446\u0438\u0444\u0440\u044B \u0432 \u0444\u043E\u0440\u043C\u0430\u0442\u0435 <b>K A D</b> \u2014 \u0443\u0431\u0438\u0439\u0441\u0442\u0432\u0430, \u043F\u043E\u043C\u043E\u0449\u0438, \u0441\u043C\u0435\u0440\u0442\u0438 \u2014 \u0438 \u043E\u0442\u043F\u0440\u0430\u0432\u044C \u0441\u044E\u0434\u0430 \u043E\u0442\u0432\u0435\u0442\u043E\u043C.
+<b>\u0421\u0447\u0451\u0442</b> \u2014 \u0441\u043D\u0430\u0447\u0430\u043B\u0430 \u0440\u0430\u0443\u043D\u0434\u044B \u043F\u043E\u0431\u0435\u0434\u0438\u0442\u0435\u043B\u0435\u0439, \u043F\u043E\u0442\u043E\u043C \u043F\u0440\u043E\u0438\u0433\u0440\u0430\u0432\u0448\u0438\u0445 (\u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 <code>\u0421\u0447\u0451\u0442: 13 11</code>).`;
   const sent = wait.ok ? await botApi(token, "editMessageText", { chat_id: m.chat, message_id: wait.result.message_id, text, parse_mode: "HTML" }) : await say(token, m, text);
   const msgId = wait.ok ? wait.result.message_id : sent.result?.message_id ?? null;
   await h.matchUpdate(m.id, ["reg"], { tmplMsg: msgId });
@@ -1421,7 +2052,7 @@ async function ocrScoreboard(env, fileId) {
   const bytes = new Uint8Array(await img.arrayBuffer());
   let bin = "";
   for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode(...bytes.subarray(i, i + 32768));
-  const prompt = 'This is the end-of-match scoreboard of the mobile shooter Standoff 2 (two teams, up to 5 players each). For every player row, read the nickname exactly as written and the numbers of kills (K), assists (A) and deaths (D). Ignore score/points, ping and money columns. Answer with JSON only: {"players":[{"name":"...","k":0,"a":0,"d":0}]}.';
+  const prompt = 'This is the end-of-match scoreboard of the mobile shooter Standoff 2 (two teams, up to 5 players each). For every player row, read the nickname exactly as written and the numbers of kills (K), assists (A) and deaths (D). Ignore score/points, ping and money columns. Also read the final match score: the two numbers of rounds won by the teams, shown big at the top. Answer with JSON only: {"score":[13,11],"players":[{"name":"...","k":0,"a":0,"d":0}]}.';
   const out = await env.AI.run(OCR_MODEL, {
     messages: [{ role: "user", content: [
       { type: "text", text: prompt },
@@ -1442,7 +2073,10 @@ async function ocrScoreboard(env, fileId) {
     const n = Math.round(Number(v));
     return Number.isFinite(n) && n >= 0 && n < 200 ? n : -1;
   }, "num");
-  return players.map((p) => p).map((p) => ({ name: String(p.name ?? ""), k: num(p.k), a: num(p.a), d: num(p.d) })).filter((p) => p.name && p.k >= 0 && p.a >= 0 && p.d >= 0);
+  const rows = players.map((p) => p).map((p) => ({ name: String(p.name ?? ""), k: num(p.k), a: num(p.a), d: num(p.d) })).filter((p) => p.name && p.k >= 0 && p.a >= 0 && p.d >= 0);
+  const sc = raw?.score;
+  const score = Array.isArray(sc) && sc.length === 2 ? sc.map((v) => num(v)) : null;
+  return { rows, score: score && score.every((n) => n >= 0 && n <= 40) ? [Math.max(score[0], score[1]), Math.min(score[0], score[1])] : null };
 }
 __name(ocrScoreboard, "ocrScoreboard");
 var norm = /* @__PURE__ */ __name((s) => s.toLowerCase().replace(/\[[^\]]*\]/g, "").replace(/[^\p{L}\p{N}]/gu, ""), "norm");
@@ -1473,13 +2107,20 @@ function matchRows(roster, rows) {
 __name(matchRows, "matchRows");
 function parseStats(text, roster) {
   const stats = {};
+  let score = null;
   for (const line of text.split("\n")) {
+    const sc = /^\s*сч[её]т\D*?(\d{1,2})\D+(\d{1,2})\s*$/i.exec(line);
+    if (sc) {
+      const a = Number(sc[1]), b = Number(sc[2]);
+      score = [Math.max(a, b), Math.min(a, b)];
+      continue;
+    }
     const r = /\[([^\]\s]+)\]\s*(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})\s*$/.exec(line.trim());
     if (r) stats[r[1]] = [Number(r[2]), Number(r[3]), Number(r[4])];
   }
   const missing = roster.filter((p) => !stats[p.key]).map((p) => p.nick);
   for (const k of Object.keys(stats)) if (!roster.some((p) => p.key === k)) delete stats[k];
-  return { stats, missing };
+  return { stats, missing, score };
 }
 __name(parseStats, "parseStats");
 async function onGroupText(env, h, msg) {
@@ -1496,13 +2137,13 @@ async function onGroupText(env, h, msg) {
     reply_parameters: { message_id: msg.message_id, allow_sending_without_reply: true },
     ...extra
   }), "reply");
-  const { stats, missing } = parseStats(msg.text, m.roster);
+  const { stats, missing, score } = parseStats(msg.text, m.roster);
   if (missing.length) {
-    await reply(`\u26A0\uFE0F \u041D\u0435 \u0432\u0438\u0436\u0443 \u0446\u0438\u0444\u0440 \u0443: <b>${missing.map(esc2).join(", ")}</b>.
+    await reply(`\u26A0\uFE0F \u041D\u0435 \u0432\u0438\u0436\u0443 \u0446\u0438\u0444\u0440 \u0443: <b>${missing.map(esc3).join(", ")}</b>.
 \u0423 \u043A\u0430\u0436\u0434\u043E\u0433\u043E \u0438\u0433\u0440\u043E\u043A\u0430 \u0432 \u043A\u043E\u043D\u0446\u0435 \u0441\u0442\u0440\u043E\u043A\u0438 \u0434\u043E\u043B\u0436\u043D\u043E \u0431\u044B\u0442\u044C \u0442\u0440\u0438 \u0447\u0438\u0441\u043B\u0430: <b>K A D</b>, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 <code>[123456] 12 3 8</code>.`);
     return true;
   }
-  const t = await h.matchUpdate(m.id, ["reg", "side", "confirm"], { status: "side", stats, winner: null });
+  const t = await h.matchUpdate(m.id, ["reg", "side", "confirm"], { status: "side", stats, score, winner: null });
   if (!t) return true;
   await reply(
     "\u2705 \u0421\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0430 \u043F\u0440\u0438\u043D\u044F\u0442\u0430.\n\n\u2753 <b>\u0417\u0430 \u043A\u0430\u043A\u0443\u044E \u0441\u0442\u043E\u0440\u043E\u043D\u0443 \u041D\u0410\u0427\u0418\u041D\u0410\u041B\u0410 \u0438\u0433\u0440\u0443 \u043A\u043E\u043C\u0430\u043D\u0434\u0430-\u043F\u043E\u0431\u0435\u0434\u0438\u0442\u0435\u043B\u044C?</b>\n\u0421\u043C\u043E\u0442\u0440\u0438 \u043F\u043E \u0441\u043F\u0438\u0441\u043A\u0443 \u0438\u0433\u0440\u043E\u043A\u043E\u0432 \u0432 \u043D\u0430\u0447\u0430\u043B\u0435 \u0432\u0435\u0442\u043A\u0438, \u0430 \u043D\u0435 \u043F\u043E \u0441\u043A\u0440\u0438\u043D\u0443: \u043D\u0430 \u0441\u043A\u0440\u0438\u043D\u0435 \u043F\u043E\u0431\u0435\u0434\u0438\u0442\u0435\u043B\u0438 \u043C\u043E\u0433\u0443\u0442 \u0431\u044B\u0442\u044C \u0443\u0436\u0435 \u0437\u0430 \u0434\u0440\u0443\u0433\u0443\u044E \u0441\u0442\u043E\u0440\u043E\u043D\u0443.",
@@ -1529,7 +2170,7 @@ function changeLines(m, changes) {
   const block = /* @__PURE__ */ __name((side) => m.roster.filter((p) => p.side === side).map((p) => {
     const c = byKey.get(p.key), s = stats[p.key] || [0, 0, 0];
     const tail = c ? `${c.before} \u2192 <b>${c.after}</b> (${sign(c.delta)})${c.calib ? " \xB7 \u043A\u0430\u043B\u0438\u0431\u0440." : ""}` : "\u0431\u0435\u0437 ELO (\u0434\u0435\u043C\u043E)";
-    return `${esc2(p.nick)} \xB7 ${s.join("/")} \xB7 ${tail}`;
+    return `${esc3(p.nick)} \xB7 ${s.join("/")} \xB7 ${tail}`;
   }).join("\n"), "block");
   const won = m.winner;
   return `${SIDE_HEAD.ct} ${won === "ct" ? "\u{1F3C6} \u041F\u041E\u0411\u0415\u0414\u0410" : "\u043F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0435"}
@@ -1541,6 +2182,7 @@ ${block("t")}`;
 __name(changeLines, "changeLines");
 function previewText(m, changes) {
   return `\u{1F9EE} <b>\u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0438\u0442\u043E\u0433 \u043C\u0430\u0442\u0447\u0430 #${m.id}</b> (K/A/D \xB7 ELO)
+\u0421\u0447\u0451\u0442: <b>${m.score ? m.score.join(":") : "\u043D\u0435 \u0443\u043A\u0430\u0437\u0430\u043D"}</b>
 
 ${changeLines(m, changes)}
 
@@ -1548,7 +2190,7 @@ ${changeLines(m, changes)}
 }
 __name(previewText, "previewText");
 function doneText(m, changes) {
-  return `\u2705 <b>\u041C\u0430\u0442\u0447 #${m.id} \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043D</b> \xB7 ${esc2(m.takerName)}
+  return `\u2705 <b>\u041C\u0430\u0442\u0447 #${m.id} \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043D</b> \xB7 ${esc3(m.takerName)}
 
 ${changeLines(m, changes)}`;
 }
@@ -1562,10 +2204,10 @@ async function notifyPlayers(env, h, m, changes) {
     const s = (m.stats || {})[c.key] || [0, 0, 0];
     let tail;
     if (r && r.played < CALIB_MATCHES) tail = `\u{1F3AF} \u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430 <b>${r.played}/${CALIB_MATCHES}</b>`;
-    else if (r && r.played === CALIB_MATCHES) tail = `\u{1F389} \u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0430! \u0422\u0432\u043E\u0439 \u0443\u0440\u043E\u0432\u0435\u043D\u044C: <b>${levelOf(c.after)}</b> \xB7 ${c.after} ELO`;
+    else if (r && r.played === CALIB_MATCHES) tail = `\u{1F389} \u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0430! \u0422\u0432\u043E\u0439 \u0443\u0440\u043E\u0432\u0435\u043D\u044C: <b>${levelOf2(c.after)}</b> \xB7 ${c.after} ELO`;
     else {
       const next = nextLevelAt(c.after);
-      tail = `\u2B50 \u0423\u0440\u043E\u0432\u0435\u043D\u044C <b>${levelOf(c.after)}</b>` + (next ? ` \xB7 \u0434\u043E \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u0433\u043E ${next - c.after} ELO` : "");
+      tail = `\u2B50 \u0423\u0440\u043E\u0432\u0435\u043D\u044C <b>${levelOf2(c.after)}</b>` + (next ? ` \xB7 \u0434\u043E \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u0433\u043E ${next - c.after} ELO` : "");
     }
     await h.notify(
       Number(c.key),
@@ -1577,7 +2219,7 @@ async function notifyPlayers(env, h, m, changes) {
     await botApi(token, "sendMessage", {
       chat_id: Number(c.key),
       parse_mode: "HTML",
-      text: `${c.win ? "\u{1F3C6} <b>\u041F\u043E\u0431\u0435\u0434\u0430</b>" : "\u{1F480} <b>\u041F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0435</b>"} \xB7 \u043C\u0430\u0442\u0447 #${m.id}${m.map ? " \xB7 " + esc2(m.map) : ""}
+      text: `${c.win ? "\u{1F3C6} <b>\u041F\u043E\u0431\u0435\u0434\u0430</b>" : "\u{1F480} <b>\u041F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0435</b>"} \xB7 \u043C\u0430\u0442\u0447 #${m.id}${m.map ? " \xB7 " + esc3(m.map) : ""}
 K/A/D: <b>${s.join("/")}</b>
 ` + (c.calib ? `ELO: ${sign(c.delta)} (\u0441\u043A\u0440\u044B\u0442 \u0434\u043E \u043A\u043E\u043D\u0446\u0430 \u043A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0438)
 ` : `ELO: ${c.before} \u2192 <b>${c.after}</b> (${sign(c.delta)})
@@ -1589,7 +2231,7 @@ __name(notifyPlayers, "notifyPlayers");
 
 // src/worker.ts
 var MAX_BODY = 3e5;
-var SUB_CHATS = ["@clutchfaceit", "@chatclutchfaceit"];
+var SUB_CHATS = ["@clutchfaceit", "@clutchhubwx"];
 async function subsOf(env, userId) {
   return Promise.all(SUB_CHATS.map(async (chat) => {
     const r = await botApi(env.BOT_TOKEN, "getChatMember", { chat_id: chat, user_id: userId });
@@ -1673,6 +2315,10 @@ async function handleApi(req, env, url, ctx) {
   }
   const body = await readJson(req);
   if (!body) return json2({ ok: false, error: "bad_body" }, 400);
+  if (route === "dev/setting" && env.DEV_OWNER && String(user.id) === env.DEV_OWNER) {
+    await h.setSetting(String(body.k), body.v == null ? null : String(body.v));
+    return json2({ ok: true });
+  }
   switch (route) {
     case "register": {
       const subs = await subsOf(env, user.id);
@@ -1700,9 +2346,27 @@ async function handleApi(req, env, url, ctx) {
       return json2(await h.friendCancel(user, body.key));
     case "friends/remove":
       return json2(await h.friendRemove(user, body.key));
-    case "match/new":
+    case "match/new": {
       if (pun.mm) return json2({ ok: false, error: "mm_ban", until: pun.mm.until, reason: pun.mm.reason });
-      return json2({ ok: true, id: await h.nextMatchNo() });
+      const id = await h.nextMatchNo();
+      await h.matchIssue(id, user.id);
+      return json2({ ok: true, id });
+    }
+    case "match/start": {
+      const id = Math.floor(Number(body.id));
+      if (!Number.isSafeInteger(id) || await h.matchIssuedTo(id) !== user.id) return json2({ ok: false, error: "bad_match" });
+      const me = await h.cardStats(user.id);
+      const card = me && buildRanked(url.host, user, me, body);
+      if (!card) return json2({ ok: false, error: "bad_match" });
+      return json2({ ok: true, queued: await h.postAdd("ranked", card, "ranked:" + id) });
+    }
+    case "win": {
+      const me = await h.cardStats(user.id);
+      const card = me && buildWin(user, me.nick, body);
+      if (!card) return json2({ ok: false, error: "bad_item" });
+      if (!await h.winAllowed(user.id)) return json2({ ok: true, queued: false });
+      return json2({ ok: true, queued: await h.postAdd("wins", card, null) });
+    }
     case "notifs/read":
       await h.notifsRead(user.id);
       return json2({ ok: true });
@@ -1892,7 +2556,7 @@ function welcomeText(name, profile) {
   return {
     text: head(profile.nick) + ((profile.played ?? 0) < CALIB_MATCHES ? `${em("target")} \u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430 <b>${profile.played ?? 0}/${CALIB_MATCHES}</b> \u2014 \u0441\u044B\u0433\u0440\u0430\u0439 ${CALIB_MATCHES} \u043C\u0430\u0442\u0447\u0435\u0439, \u0447\u0442\u043E\u0431\u044B \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u0443\u0440\u043E\u0432\u0435\u043D\u044C \u0438 ELO.
 
-` : `${em("trophy")} \u0423\u0440\u043E\u0432\u0435\u043D\u044C <b>${levelOf(profile.elo ?? 1e3)}</b> \xB7 <b>${profile.elo}</b> ELO
+` : `${em("trophy")} \u0423\u0440\u043E\u0432\u0435\u043D\u044C <b>${levelOf2(profile.elo ?? 1e3)}</b> \xB7 <b>${profile.elo}</b> ELO
 
 `) + `\u0416\u043C\u0438 \xAB\u0418\u0433\u0440\u0430\u0442\u044C\xBB, \u0447\u0442\u043E\u0431\u044B \u043D\u0430\u0439\u0442\u0438 \u043C\u0430\u0442\u0447 ${em("down")}`,
     button: "\u0418\u0433\u0440\u0430\u0442\u044C",
@@ -1911,8 +2575,8 @@ async function sendWelcome(env, url, chatId, from) {
   const r = await botApi(token, "sendMessage", body);
   if (!r.ok) {
     console.warn("welcome with animated emoji refused", r.description);
-    const plain2 = text.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, "$1");
-    await botApi(token, "sendMessage", { ...body, text: plain2, reply_markup: { inline_keyboard: [[{ text: button, web_app: { url: appUrl2(url) } }]] } });
+    const plain3 = text.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, "$1");
+    await botApi(token, "sendMessage", { ...body, text: plain3, reply_markup: { inline_keyboard: [[{ text: button, web_app: { url: appUrl2(url) } }]] } });
   }
 }
 __name(sendWelcome, "sendWelcome");
@@ -1931,6 +2595,10 @@ async function handleWebhook(req, env, url, ctx) {
     return new Response("ok");
   }
   const gm = upd?.message;
+  if (gm && (gm.chat.type === "supergroup" || gm.chat.type === "group") && gm.from && /^\/hub(@\w+)?(\s|$)/.test(gm.text || "")) {
+    ctx.waitUntil(hubCommand(env, hub(env), url.host, gm).catch((e) => console.error("hub command failed", e)));
+    return new Response("ok");
+  }
   if (gm && (gm.chat.type === "supergroup" || gm.chat.type === "group") && gm.from && /^\/(bind|unbind)(@\w+)?\b/.test(gm.text || "")) {
     ctx.waitUntil(groupCommand(env, gm));
     return new Response("ok");
@@ -1985,23 +2653,23 @@ async function groupCommand(env, m) {
   await reply(`\u2705 \u0411\u0435\u0441\u0435\u0434\u0430 <b>${esc(m.chat.title || "")}</b> \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D\u0430. \u0420\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u044B \u043C\u0430\u0442\u0447\u0435\u0439 \u0431\u0443\u0434\u0443\u0442 \u043F\u0440\u0438\u0445\u043E\u0434\u0438\u0442\u044C \u0441\u044E\u0434\u0430 \u043E\u0442\u0434\u0435\u043B\u044C\u043D\u044B\u043C\u0438 \u0432\u0435\u0442\u043A\u0430\u043C\u0438.`);
 }
 __name(groupCommand, "groupCommand");
-function page(title, body) {
+function page2(title, body) {
   return new Response(
     `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><body style="margin:0;padding:24px;background:#0B0B0C;color:#fff;font:16px/1.5 system-ui,sans-serif"><h2 style="color:#FF5500;margin-top:0">${title}</h2>${body}</body>`,
     { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } }
   );
 }
-__name(page, "page");
+__name(page2, "page");
 async function handleSetup(env, url) {
   if (!env.BOT_TOKEN)
-    return page("\u0422\u043E\u043A\u0435\u043D \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D", "<p>\u0414\u043E\u0431\u0430\u0432\u044C \u0441\u0435\u043A\u0440\u0435\u0442 <b>BOT_TOKEN</b> \u0432 Cloudflare: Worker \u2192 Settings \u2192 Variables and Secrets \u2192 Add \u2192 \u0442\u0438\u043F Secret. \u041F\u043E\u0442\u043E\u043C \u043E\u0442\u043A\u0440\u043E\u0439 \u044D\u0442\u0443 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0443 \u0441\u043D\u043E\u0432\u0430.</p>");
+    return page2("\u0422\u043E\u043A\u0435\u043D \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D", "<p>\u0414\u043E\u0431\u0430\u0432\u044C \u0441\u0435\u043A\u0440\u0435\u0442 <b>BOT_TOKEN</b> \u0432 Cloudflare: Worker \u2192 Settings \u2192 Variables and Secrets \u2192 Add \u2192 \u0442\u0438\u043F Secret. \u041F\u043E\u0442\u043E\u043C \u043E\u0442\u043A\u0440\u043E\u0439 \u044D\u0442\u0443 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0443 \u0441\u043D\u043E\u0432\u0430.</p>");
   const token = env.BOT_TOKEN;
   const app = appUrl2(url);
   const me = await botApi(token, "getMe", {});
   if (!me.ok) {
     if ((me.description || "").startsWith("network"))
-      return page("Telegram \u043D\u0435 \u043E\u0442\u0432\u0435\u0442\u0438\u043B", "<p>\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u0432\u044F\u0437\u0430\u0442\u044C\u0441\u044F \u0441 Telegram. \u041E\u0431\u043D\u043E\u0432\u0438 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0443 \u0447\u0435\u0440\u0435\u0437 \u043C\u0438\u043D\u0443\u0442\u0443.</p>");
-    return page("\u0422\u043E\u043A\u0435\u043D \u043D\u0435 \u043F\u043E\u0434\u043E\u0448\u0451\u043B", `<p>Telegram \u043E\u0442\u0432\u0435\u0442\u0438\u043B: ${esc(me.description || "?")}. \u041F\u0440\u043E\u0432\u0435\u0440\u044C BOT_TOKEN \u0432 Cloudflare.</p>`);
+      return page2("Telegram \u043D\u0435 \u043E\u0442\u0432\u0435\u0442\u0438\u043B", "<p>\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u0432\u044F\u0437\u0430\u0442\u044C\u0441\u044F \u0441 Telegram. \u041E\u0431\u043D\u043E\u0432\u0438 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0443 \u0447\u0435\u0440\u0435\u0437 \u043C\u0438\u043D\u0443\u0442\u0443.</p>");
+    return page2("\u0422\u043E\u043A\u0435\u043D \u043D\u0435 \u043F\u043E\u0434\u043E\u0448\u0451\u043B", `<p>Telegram \u043E\u0442\u0432\u0435\u0442\u0438\u043B: ${esc(me.description || "?")}. \u041F\u0440\u043E\u0432\u0435\u0440\u044C BOT_TOKEN \u0432 Cloudflare.</p>`);
   }
   const steps = [];
   steps.push(["Webhook", await botApi(token, "setWebhook", {
@@ -2019,7 +2687,7 @@ async function handleSetup(env, url) {
   const stats = await hub(env).stats();
   const rows = steps.map(([n, r]) => `<li>${r.ok ? "\u2705" : "\u274C"} ${n}${r.ok ? "" : " \u2014 " + esc(r.description || "?")}</li>`).join("");
   const bot = esc(me.result.username);
-  return page("\u0411\u043E\u0442 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0451\u043D", `<p>\u0411\u043E\u0442 <b>@${bot}</b> \u0442\u0435\u043F\u0435\u0440\u044C \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0447\u0435\u0440\u0435\u0437 <b>${esc(url.host)}</b>.</p><ul>${rows}</ul><p>\u041C\u0438\u043D\u0438\u0430\u043F\u043F: <a style="color:#FF7A33" href="${esc(app)}">${esc(app)}</a></p><p>\u0418\u0433\u0440\u043E\u043A\u043E\u0432: ${stats.players} \xB7 \u043F\u0438\u0441\u0430\u043B\u0438 \u0431\u043E\u0442\u0443: ${stats.botUsers}</p><p><a style="color:#FF7A33" href="https://t.me/${bot}">\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0431\u043E\u0442\u0430</a></p>`);
+  return page2("\u0411\u043E\u0442 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0451\u043D", `<p>\u0411\u043E\u0442 <b>@${bot}</b> \u0442\u0435\u043F\u0435\u0440\u044C \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0447\u0435\u0440\u0435\u0437 <b>${esc(url.host)}</b>.</p><ul>${rows}</ul><p>\u041C\u0438\u043D\u0438\u0430\u043F\u043F: <a style="color:#FF7A33" href="${esc(app)}">${esc(app)}</a></p><p>\u0418\u0433\u0440\u043E\u043A\u043E\u0432: ${stats.players} \xB7 \u043F\u0438\u0441\u0430\u043B\u0438 \u0431\u043E\u0442\u0443: ${stats.botUsers}</p><p><a style="color:#FF7A33" href="https://t.me/${bot}">\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0431\u043E\u0442\u0430</a></p>`);
 }
 __name(handleSetup, "handleSetup");
 var worker_default = {

@@ -1,0 +1,349 @@
+// Picture cards the bot posts to the public group (Ranked, История игр, Выигрыши).
+// Each card is a small HTML page; Browser Run takes a screenshot of it (see hubposts.ts).
+// Layout follows the owner's references; colours and fonts are Clutch's own.
+// Every value that comes from players is escaped before it goes into the page.
+
+export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+export const MAPS: Record<string, string> = { sandstone: 'Sandstone', rust: 'Rust', province: 'Province', zone7: 'Zone 7', dune: 'Dune', breeze: 'Breeze', sakura: 'Sakura' };
+export const mapSlug = (name: string) => {
+  const k = String(name || '').toLowerCase().replace(/\s+/g, '');
+  return MAPS[k] ? k : '';
+};
+
+const LVL_FROM = [0, 501, 751, 901, 1051, 1201, 1351, 1531, 1751, 2001];
+const levelOf = (elo: number) => LVL_FROM.reduce((lv, from, i) => (elo >= from ? i + 1 : lv), 1);
+
+export interface CardSize { width: number; height: number; scale: number }
+
+function fonts(base: string): string {
+  const f = (fam: string, file: string, w: number, style: string) =>
+    `@font-face{font-family:'${fam}';src:url(${base}card/fonts/${file}.woff2) format('woff2');font-weight:${w};font-style:${style};font-display:block}`;
+  const exo = ['500-normal', '600-normal', '700-normal', '700-italic', '800-italic', '900-italic'].map((x) => {
+    const [w, st] = x.split('-');
+    return f('ExoL', `exo-2-latin-${x}`, Number(w), st) + f('ExoC', `exo-2-cyrillic-${x}`, Number(w), st);
+  }).join('');
+  return exo + f('Chakra', 'chakra-petch-latin-600-normal', 600, 'normal') + f('Chakra', 'chakra-petch-latin-700-normal', 700, 'normal') + f('Chakra', 'chakra-petch-latin-700-italic', 700, 'italic');
+}
+
+const ORANGE = '#FF7A33', ORANGE2 = '#FF5500', CT = '#6FA2FF', TT = '#FF9A4A';
+
+function page(base: string, size: CardSize, css: string, body: string): string {
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${fonts(base)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:${size.width}px;height:${size.height}px;overflow:hidden;background:#09090B}
+body{font-family:'ExoL','ExoC',sans-serif;color:#fff;-webkit-font-smoothing:antialiased;position:relative}
+.bg{position:absolute;inset:0;background:radial-gradient(ellipse 55% 70% at 100% 0%,rgba(255,85,0,.30),rgba(255,85,0,0) 70%),radial-gradient(ellipse 40% 50% at 0% 100%,rgba(255,85,0,.08),rgba(255,85,0,0) 70%),linear-gradient(160deg,#121216 0%,#0A0A0C 55%,#08080A 100%)}
+.bg:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(135deg,rgba(255,255,255,.012) 0 2px,rgba(255,255,255,0) 2px 9px)}
+.wrap{position:absolute;inset:0;display:flex;flex-direction:column}
+.lab{font-family:'Chakra','ExoL','ExoC',sans-serif;font-weight:600;text-transform:uppercase;letter-spacing:.22em}
+.nick{font-weight:800;font-style:italic;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.panel{background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.08);border-radius:14px}
+.brand{text-align:right;line-height:1}
+.brand b{display:block;font-family:'Chakra',sans-serif;font-weight:700;font-style:italic;font-size:22px;letter-spacing:.04em}
+.brand i{display:block;font-family:'Chakra',sans-serif;font-style:normal;font-weight:700;font-size:10px;letter-spacing:.42em;color:${ORANGE};margin-top:5px}
+.foot{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:rgba(255,255,255,.38);letter-spacing:.04em}
+.foot b{font-family:'Chakra',sans-serif;font-weight:700;font-style:italic;color:rgba(255,255,255,.75);letter-spacing:.06em}
+${css}</style></head><body><div class="bg"></div><div class="wrap">${body}</div></body></html>`;
+}
+
+const BRAND = `<div class="brand"><b>CLUTCH</b><i>FACEIT</i></div>`;
+const FOOT_BRAND = `<b>PLAY FAIR / CLUTCH FACEIT</b>`;
+
+function lvlImg(base: string, elo: number, calib: boolean, size: number): string {
+  const f = calib ? 'lvl-cal' : 'lvl' + levelOf(elo);
+  return `<img src="${base}card/${f}.png" style="width:${size}px;height:${size}px;flex-shrink:0;margin:-${Math.round(size * 0.12)}px" alt="">`;
+}
+
+function avatar(base: string, url: string | null | undefined, size: number): string {
+  const r = Math.round(size * 0.22);
+  if (url) return `<img src="${esc(url)}" style="width:${size}px;height:${size}px;border-radius:${r}px;object-fit:cover;flex-shrink:0;border:1.5px solid rgba(255,122,51,.7)" alt="">`;
+  return `<div style="position:relative;width:${size}px;height:${size}px;border-radius:${r}px;background:#0B0B0C;flex-shrink:0;display:flex;align-items:center;justify-content:center;overflow:hidden;border:1.5px solid rgba(255,122,51,.7)"><img src="${base}card/logo-w.png" style="position:absolute;width:84%;height:84%;opacity:.35" alt=""><span style="position:relative;font-family:'Chakra',sans-serif;font-weight:700;font-size:${Math.round(size * 0.5)}px;color:#8E8E95">?</span></div>`;
+}
+
+const ICON = {
+  swords: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l11 11M15 19l4-4M17 17l3 3M20 4L9 15M5 15l4 4M7 17l-3 3"/></svg>',
+  clock: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+};
+
+/* ---------------- Ranked: the match has started ---------------- */
+
+export interface CardPlayer {
+  nick: string;
+  elo: number;
+  calib: boolean;
+  played: number;
+  kd: string;
+  avg: string;
+  banner?: string | null; // url of the player's banner, if any
+  cap?: boolean;
+}
+
+export interface RankedData {
+  id: number;
+  league: string;
+  map: string;
+  ct: CardPlayer[];
+  t: CardPlayer[];
+  ctWr: number; // % of wins of the team's players
+  tWr: number;
+  host: { nick: string; avatar: string | null };
+}
+
+export const RANKED_SIZE: CardSize = { width: 1280, height: 720, scale: 1.5 };
+
+export function rankedCard(base: string, d: RankedData): string {
+  const avg = (l: CardPlayer[]) => (l.length ? Math.round(l.reduce((n, p) => n + p.elo, 0) / l.length) : 0);
+  const aCt = avg(d.ct), aT = avg(d.t);
+  const slug = mapSlug(d.map);
+  const team = (side: 'ct' | 't', list: CardPlayer[], wr: number, av: number) => {
+    const col = side === 'ct' ? CT : TT;
+    const rows = list.map((p) => `
+      <div class="pc">
+        ${p.banner ? `<div class="pban" style="background-image:url(${esc(p.banner)})"></div>` : ''}
+        <div class="pt">${lvlImg(base, p.elo, p.calib, 38)}<span class="nick pn">${esc(p.nick)}</span>${p.cap ? `<span class="cap" style="color:${col};border-color:${col}55">CAP</span>` : ''}
+          <span class="pe"><small class="lab">ELO</small>${p.calib ? '<em class="cal">Калибровка</em>' : `<em>${p.elo}</em>`}</span></div>
+        <div class="ps"><div><small class="lab">Матчи</small><b>${p.played}</b></div><div><small class="lab">K/D</small><b>${esc(p.kd)}</b></div><div><small class="lab">AVG</small><b>${esc(p.avg)}</b></div></div>
+      </div>`).join('');
+    return `<div class="team panel">
+      <div class="th"><div><div class="tn"><span class="chip" style="color:${col};border-color:${col}66">${side.toUpperCase()}</span><span style="color:${col}">${side === 'ct' ? 'Counter-Terrorists' : 'Terrorists'}</span></div>
+        <div class="tw">${wr}% побед в сыгранных матчах</div></div>
+        <div class="ta"><small class="lab">Средний ELO</small><em>${av}</em></div></div>
+      ${rows}</div>`;
+  };
+  const sum = aCt + aT || 1;
+  const css = `
+.head{display:flex;justify-content:space-between;align-items:flex-start;padding:26px 30px 0}
+.kick{font-size:11px;color:${ORANGE};letter-spacing:.3em}
+.title{font-weight:900;font-style:italic;font-size:38px;line-height:1.05;margin-top:6px;letter-spacing:-.01em}
+.title span{color:rgba(255,255,255,.35)}
+.grid{flex:1;display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:14px;padding:16px 30px 0;min-height:0}
+.team{padding:12px 12px 10px;display:flex;flex-direction:column;gap:7px}
+.th{display:flex;justify-content:space-between;align-items:flex-start;padding:2px 4px 4px}
+.tn{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600}
+.chip{font-family:'Chakra',sans-serif;font-weight:700;font-size:10px;border:1px solid;border-radius:6px;padding:2px 6px;letter-spacing:.06em}
+.tw{font-size:10px;color:rgba(255,255,255,.4);margin-top:5px}
+.ta{text-align:right}.ta small{display:block;font-size:8.5px;color:rgba(255,255,255,.55);letter-spacing:.12em}
+.ta em{font-weight:900;font-style:italic;font-size:24px;line-height:1.1}
+.pc{position:relative;flex:1;border-radius:11px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);overflow:hidden;display:flex;flex-direction:column}
+.pban{position:absolute;right:0;top:0;width:58%;height:54%;background-size:cover;background-position:center;opacity:.55;-webkit-mask-image:linear-gradient(90deg,transparent,#000 60%);mask-image:linear-gradient(90deg,transparent,#000 60%)}
+.pt{position:relative;display:flex;align-items:center;gap:9px;padding:6px 10px 0 9px;height:48%}
+.pn{font-size:16px;flex:1;min-width:0}
+.cap{font-family:'Chakra',sans-serif;font-weight:700;font-size:8.5px;border:1px solid;border-radius:5px;padding:1px 4px;letter-spacing:.06em}
+.pe{text-align:right;line-height:1}.pe small{display:block;font-size:7.5px;color:rgba(255,255,255,.45);letter-spacing:.1em;margin-bottom:2px}
+.pe em{font-weight:900;font-style:italic;font-size:16px;color:${ORANGE}}.pe em.cal{font-size:10.5px}
+.ps{position:relative;display:grid;grid-template-columns:1fr 1fr 1fr;flex:1;margin-top:4px;background:rgba(0,0,0,.28);border-top:1px solid rgba(255,255,255,.05)}
+.ps div{padding:5px 10px 0;border-left:1px solid rgba(255,255,255,.06);line-height:1.15}.ps div:first-child{border-left:0}
+.ps small{display:block;font-size:7.5px;color:rgba(255,255,255,.4);letter-spacing:.1em}.ps b{font-weight:600;font-size:13px}
+.mid{display:flex;flex-direction:column;gap:10px;min-height:0}
+.chips{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.ch{display:flex;align-items:center;gap:9px;padding:9px 11px}
+.ch small{display:block;font-size:8.5px;color:rgba(255,255,255,.45)}.ch b{font-weight:600;font-size:13px}
+.mthumb{width:22px;height:22px;border-radius:5px;object-fit:cover}
+.bar3{display:grid;grid-template-columns:1fr 1fr 1fr;padding:9px 0;font-size:12px;font-weight:600}
+.bar3 div{display:flex;align-items:center;justify-content:center;gap:7px;border-left:1px solid rgba(255,255,255,.08)}.bar3 div:first-child{border-left:0}
+.host{display:flex;align-items:center;gap:12px;padding:10px 14px}
+.host small{display:block;font-size:9.5px;color:rgba(255,255,255,.45)}.host .nick{font-size:18px}
+.host .hn{flex:1;min-width:0}.host .hr{font-size:9.5px;color:rgba(255,255,255,.45);text-align:right;line-height:1.35}
+.elo{padding:10px 14px 9px}
+.er{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;font-weight:600}
+.er span{font-weight:800;font-style:italic;font-size:12px;letter-spacing:.04em}
+.eb{display:flex;height:6px;border-radius:3px;overflow:hidden;margin-top:7px;background:rgba(255,255,255,.06)}
+.ec{font-size:8.5px;color:rgba(255,255,255,.4);text-align:center;margin-top:6px}
+.map{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;min-height:0;position:relative;overflow:hidden}
+.map .lab{font-size:9.5px;color:rgba(255,255,255,.5);letter-spacing:.32em}
+.mimg{width:72%;flex:1;min-height:0;max-height:150px;margin:10px 0 8px;border-radius:12px;background-size:cover;background-position:center;border:1px solid rgba(255,255,255,.12);box-shadow:0 12px 30px rgba(0,0,0,.55)}
+.mname{font-weight:900;font-style:italic;font-size:28px;line-height:1}
+.msub{font-size:10.5px;color:rgba(255,255,255,.45);margin-top:5px}
+.foot{padding:12px 30px 16px}`;
+  const body = `
+<div class="head"><div><div class="lab kick">Ranked match</div><div class="title">${esc(d.league)} <span>#${d.id}</span></div></div>${BRAND}</div>
+<div class="grid">
+  ${team('ct', d.ct, d.ctWr, aCt)}
+  <div class="mid">
+    <div class="chips">
+      <div class="ch panel">${ICON.swords}<div><small>Формат</small><b>5 × 5</b></div></div>
+      <div class="ch panel">${slug ? `<img class="mthumb" src="${base}maps/${slug}-s.webp" alt="">` : ''}<div><small>Карта</small><b>${esc(d.map || '—')}</b></div></div>
+      <div class="ch panel">${ICON.clock}<div><small>На подключение</small><b>5 минут</b></div></div>
+    </div>
+    <div class="bar3 panel"><div><img src="${base}card/league-default.png" style="width:22px;height:22px;margin:-3px" alt="">${esc(d.league)}</div><div>BO1</div><div>5 × 5</div></div>
+    <div class="host panel">${avatar(base, d.host.avatar, 42)}<div class="hn"><small>Хост матча</small><div class="nick">${esc(d.host.nick)}</div></div><div class="hr">Хост создаёт<br>лобби в игре</div></div>
+    <div class="elo panel"><div class="er"><b>${aCt}</b><span>TEAM ELO</span><b>${aT}</b></div>
+      <div class="eb"><div style="width:${(aCt / sum) * 100}%;background:linear-gradient(90deg,#3F6FE0,${CT})"></div><div style="width:2px;background:#09090B"></div><div style="flex:1;background:linear-gradient(90deg,${TT},${ORANGE2})"></div></div>
+      <div class="ec">Средний рейтинг команд</div></div>
+    <div class="map panel"><div class="lab">Selected map</div>
+      ${slug ? `<div class="mimg" style="background-image:url(${base}maps/${slug}.webp)"></div>` : '<div style="flex:1"></div>'}
+      <div class="mname">${esc(d.map || '—')}</div><div class="msub">Игра до 13 раундов · BO1</div></div>
+  </div>
+  ${team('t', d.t, d.tWr, aT)}
+</div>
+<div class="foot"><span>Стартовые стороны · Подключайтесь к лобби хоста</span>${FOOT_BRAND}</div>`;
+  return page(base, RANKED_SIZE, css, body);
+}
+
+/* ---------------- История игр: the registered result ---------------- */
+
+export interface ResultPlayer {
+  nick: string;
+  side: 'ct' | 't'; // side the player STARTED on
+  k: number; a: number; d: number;
+  rating: number;
+  elo: number; // after the match
+  calib: boolean; // still calibrating: level and ELO hidden
+  delta: number | null; // ELO change, null for demo players
+  mvp: boolean;
+}
+
+export interface ResultData {
+  id: number;
+  league: string;
+  map: string;
+  winner: 'ct' | 't'; // side the winners STARTED on
+  score: [number, number] | null; // winners, losers
+  players: ResultPlayer[];
+}
+
+export const RESULT_SIZE: CardSize = { width: 1280, height: 720, scale: 1.5 };
+
+/** Simple rating: kills, assists and survival per round; an average player is about 1.00. */
+export function ratingOf(k: number, a: number, d: number, rounds: number): number {
+  const r = Math.max(1, rounds);
+  const v = (k / r / 0.68) * 0.6 + (a / r / 0.2) * 0.1 + (Math.max(0, r - d) / r / 0.32) * 0.3;
+  return Math.round(v * 100) / 100;
+}
+
+export function resultCard(base: string, d: ResultData): string {
+  // The table shows teams by their sides in the second half, as the in-game scoreboard does:
+  // the team that started as T plays the second half as CT, and the other way round.
+  const half2 = (p: ResultPlayer) => (p.side === 'ct' ? 't' : 'ct');
+  const winH2 = d.winner === 'ct' ? 't' : 'ct';
+  const sc = d.score;
+  const ctScore = sc ? (winH2 === 'ct' ? sc[0] : sc[1]) : null;
+  const tScore = sc ? (winH2 === 't' ? sc[0] : sc[1]) : null;
+  const mvp = d.players.find((p) => p.mvp);
+  const slug = mapSlug(d.map);
+  const sub = (p: ResultPlayer) => (p.delta == null ? '<span class="dm">Демо-игрок</span>'
+    : p.calib ? '<span class="dm">Калибровка</span>'
+      : `<span style="color:${p.delta >= 0 ? '#3BD27A' : '#FF5A6A'}">${p.delta >= 0 ? '+' : '−'}${Math.abs(p.delta)} ELO</span>`);
+  const table = (h2: 'ct' | 't') => {
+    const list = d.players.filter((p) => half2(p) === h2);
+    const tint = h2 === 'ct' ? 'rgba(111,162,255,.10)' : 'rgba(255,154,74,.09)';
+    return `<div class="tb"><div class="tr hd"><div class="pl lab">Player</div><div>K</div><div>A</div><div>D</div><div>K/D</div><div>Rating</div></div>
+      ${list.map((p) => `<div class="tr row${p.mvp ? ' mv' : ''}"><div class="pl">${lvlImg(base, p.elo, p.calib || p.delta == null, 40)}<div class="pn"><div class="nick">${esc(p.nick)}${p.mvp ? ' <i class="st">★</i>' : ''}</div><div class="ps">${sub(p)}</div></div></div>
+        <div class="nums" style="background:${tint}"><div style="color:#9DBBFF">${p.k}</div><div>${p.a}</div><div style="color:#FF7F8E">${p.d}</div><div>${(p.k / Math.max(1, p.d)).toFixed(2)}</div><div>${p.rating.toFixed(2)}</div></div></div>`).join('')}</div>`;
+  };
+  const css = `
+.head{display:flex;justify-content:space-between;align-items:flex-start;padding:24px 30px 0}
+.kick{font-size:11px;color:${ORANGE};letter-spacing:.3em}
+.title{font-weight:900;font-style:italic;font-size:38px;line-height:1.05;margin-top:6px}
+.title span{color:rgba(255,255,255,.35)}
+.chips{display:flex;gap:10px;margin-top:4px}
+.ch{display:flex;align-items:center;gap:9px;padding:8px 14px 8px 11px;min-width:118px}
+.ch small{display:block;font-size:8.5px;color:rgba(255,255,255,.45)}.ch b{font-weight:600;font-size:13.5px}
+.mthumb{width:22px;height:22px;border-radius:5px;object-fit:cover}
+.line{height:1px;background:rgba(255,255,255,.07);margin:16px 30px 0}
+.score{margin:14px 30px 0;height:72px;border-radius:14px;display:grid;grid-template-columns:1fr 210px 1fr;overflow:hidden;border:1px solid rgba(255,255,255,.08)}
+.sc{display:flex;align-items:center;gap:12px;padding:0 20px}
+.sc.l{background:linear-gradient(90deg,rgba(111,162,255,.20),rgba(111,162,255,.04))}
+.sc.r{justify-content:flex-end;text-align:right;background:linear-gradient(270deg,rgba(255,154,74,.20),rgba(255,154,74,.04))}
+.chip{font-family:'Chakra',sans-serif;font-weight:700;font-size:11px;border:1px solid rgba(255,255,255,.25);border-radius:7px;padding:4px 7px;letter-spacing:.06em;background:rgba(0,0,0,.25)}
+.tn{font-weight:900;font-style:italic;font-size:20px;letter-spacing:.01em}
+.ts{font-family:'Chakra','ExoL','ExoC',sans-serif;font-weight:600;font-size:9.5px;letter-spacing:.18em;margin-top:4px}
+.mid{display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,.35)}
+.mid small{font-size:8.5px;color:rgba(255,255,255,.5);letter-spacing:.3em}
+.mid b{font-weight:900;font-style:italic;font-size:40px;line-height:1;margin-top:3px}
+.mid b i{font-style:italic;color:rgba(255,255,255,.4);margin:0 2px}
+.tabs{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:12px 30px 0}
+.tb{display:flex;flex-direction:column;gap:7px;min-height:0}
+.tr{display:grid;grid-template-columns:1fr 290px;align-items:center}
+.tr.hd{font-size:9.5px;color:rgba(255,255,255,.5);padding:0 0 1px 10px;text-transform:uppercase;letter-spacing:.06em}
+.tr.hd{grid-template-columns:1fr repeat(5,58px)}.tr.hd>div:not(.pl){text-align:center}
+.tr.hd .pl{font-size:9.5px;letter-spacing:.06em}
+.row{flex:1;min-height:0;border-radius:11px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07);overflow:hidden}
+.row.mv{border-color:rgba(255,122,51,.55);box-shadow:inset 0 0 0 1px rgba(255,122,51,.15)}
+.pl{display:flex;align-items:center;gap:10px;padding-left:10px;min-width:0}
+.pn{min-width:0}.pn .nick{font-size:16px}.st{color:#FFC53D;font-style:normal;font-size:12px}
+.ps{font-size:10px;margin-top:2px;font-weight:600}.dm{color:rgba(255,255,255,.45);font-weight:500}
+.nums{display:grid;grid-template-columns:repeat(5,58px);height:100%;align-items:center;text-align:center;font-weight:600;font-size:15px}
+.bot{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:12px 30px 0}
+.bp{height:96px;display:flex;align-items:center;padding:0 20px;gap:16px;position:relative;overflow:hidden}
+.bp .mi{width:110px;height:62px;border-radius:9px;background-size:cover;background-position:center;border:1px solid rgba(255,255,255,.12)}
+.bp small{font-size:9px;color:rgba(255,255,255,.5);letter-spacing:.24em}
+.bp .big{font-weight:900;font-style:italic;font-size:26px;line-height:1.05}
+.bp .rt{margin-left:auto;text-align:right;font-size:11px;color:rgba(255,255,255,.55);line-height:1.5}
+.mvs{margin-left:auto;display:flex;gap:0}
+.mvs div{padding:0 14px;border-left:1px solid rgba(255,255,255,.08);text-align:center}.mvs div:first-child{border-left:0}
+.mvs small{display:block;font-size:8px;letter-spacing:.14em}.mvs b{font-weight:900;font-style:italic;font-size:21px}
+.foot{padding:14px 30px 16px}`;
+  const ctTeam = d.players.find((p) => half2(p) === 'ct');
+  const sideLine = (h2: 'ct' | 't') => {
+    const won = winH2 === h2;
+    const start = h2 === 'ct' ? 'T' : 'CT';
+    return `<div class="ts" style="color:${h2 === 'ct' ? CT : TT}">${won ? 'WINNER · ПОБЕДА' : 'ПОРАЖЕНИЕ'} · СТАРТ ${start}</div>`;
+  };
+  void ctTeam;
+  const body = `
+<div class="head"><div><div class="lab kick">Match results</div><div class="title">${esc(d.league)} <span>#${d.id}</span></div></div>
+  <div class="chips"><div class="ch panel">${ICON.swords}<div><small>Формат</small><b>5 × 5</b></div></div>
+    <div class="ch panel">${slug ? `<img class="mthumb" src="${base}maps/${slug}-s.webp" alt="">` : ''}<div><small>Карта</small><b>${esc(d.map || '—')}</b></div></div>
+    <div class="ch panel"><img src="${base}card/league-default.png" style="width:24px;height:24px;margin:-3px" alt=""><div><small>Лига</small><b>${esc(d.league)}</b></div></div></div>
+  ${BRAND}</div>
+<div class="line"></div>
+<div class="score">
+  <div class="sc l"><span class="chip">CT</span><div><div class="tn">COUNTER TERRORISTS</div>${sideLine('ct')}</div></div>
+  <div class="mid"><small>FINAL SCORE · CT : T</small><b>${ctScore ?? '—'}<i>:</i>${tScore ?? '—'}</b></div>
+  <div class="sc r"><div><div class="tn">TERRORISTS</div>${sideLine('t')}</div><span class="chip">T</span></div>
+</div>
+<div class="tabs">${table('ct')}${table('t')}</div>
+<div class="bot">
+  <div class="bp panel">${slug ? `<div class="mi" style="background-image:url(${base}maps/${slug}.webp)"></div>` : ''}<div><small class="lab">Played map</small><div class="big">${esc(d.map || '—')}</div></div><div class="rt">${esc(d.league)}<br>5 × 5 · BO1</div></div>
+  <div class="bp panel">${mvp ? `${lvlImg(base, mvp.elo, mvp.calib || mvp.delta == null, 64)}<div style="min-width:0"><small class="lab" style="color:#FFC53D">★ Match MVP</small><div class="big nick" style="max-width:190px">${esc(mvp.nick)}</div></div>
+    <div class="mvs"><div><small class="lab">Rating</small><b>${mvp.rating.toFixed(2)}</b></div><div><small class="lab">K/D</small><b>${(mvp.k / Math.max(1, mvp.d)).toFixed(2)}</b></div><div><small class="lab">K / A / D</small><b>${mvp.k}/${mvp.a}/${mvp.d}</b></div></div>` : ''}</div>
+</div>
+<div class="foot"><span>Стороны второй половины · K / A / D · изменение ELO</span>${FOOT_BRAND}</div>`;
+  return page(base, RESULT_SIZE, css, body);
+}
+
+/* ---------------- Выигрыши: a case drop ---------------- */
+
+export interface WinData {
+  rarity: 'common' | 'rare' | 'epic' | 'legend';
+  title: string;
+  sub: string;
+  img: string; // url
+  kind: 'coin' | 'frame' | 'banner' | 'skin';
+}
+
+export const WIN_SIZE: CardSize = { width: 900, height: 750, scale: 4 / 3 };
+
+export const RARITY: Record<WinData['rarity'], [string, string]> = {
+  common: ['ОБЫЧНАЯ', '#A8B0C0'], rare: ['РЕДКАЯ', '#4A8CFF'], epic: ['ЭПИЧЕСКАЯ', '#A35CFF'], legend: ['ЛЕГЕНДАРНАЯ', '#FFB020'],
+};
+
+export function winCard(base: string, d: WinData): string {
+  const [rn, rc] = RARITY[d.rarity] || RARITY.common;
+  const imgCss = d.kind === 'banner' ? 'width:330px;height:150px;border-radius:14px;object-fit:cover;border:1px solid rgba(255,255,255,.14);box-shadow:0 16px 40px rgba(0,0,0,.6)'
+    : d.kind === 'frame' ? 'width:170px;height:170px;object-fit:contain'
+      : d.kind === 'skin' ? 'width:330px;height:170px;object-fit:contain;filter:drop-shadow(0 14px 26px rgba(0,0,0,.6))'
+        : 'width:236px;height:196px;object-fit:contain';
+  const css = `
+.head{display:flex;justify-content:space-between;align-items:flex-start;padding:40px 42px 0}
+.kick{font-size:11px;color:${ORANGE};letter-spacing:.32em;opacity:.85}
+.title{font-weight:900;font-style:italic;font-size:46px;line-height:1.05;margin-top:10px}
+.line{height:1px;background:rgba(255,255,255,.07);margin:22px 42px 0}
+.card{margin:22px 42px 0;height:400px;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;overflow:hidden;
+  background:radial-gradient(ellipse 60% 55% at 50% 38%,${rc}26,rgba(0,0,0,0) 70%),linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.015));border:1px solid rgba(255,255,255,.16)}
+.card:before{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,transparent,${rc},transparent);opacity:.9}
+.rar{font-size:11px;letter-spacing:.34em;color:${rc};font-family:'Chakra','ExoL','ExoC',sans-serif;font-weight:700}
+.im{height:200px;display:flex;align-items:center;justify-content:center;margin:14px 0 10px}
+.nm{font-weight:800;font-style:italic;font-size:32px;text-align:center;padding:0 30px}
+.sb{font-size:14px;color:rgba(255,255,255,.55);margin-top:14px}
+.fw{padding:0 42px 34px;margin-top:auto}.fw .foot{font-size:12px}
+.fw .hr{height:1px;background:rgba(255,255,255,.07);margin-bottom:16px}`;
+  const body = `
+<div class="head"><div><div class="lab kick">Play · Earn · Collect</div><div class="title">ТВОЯ НАГРАДА</div></div>${BRAND}</div>
+<div class="line"></div>
+<div class="card"><div class="rar">${rn}</div><div class="im"><img src="${esc(d.img)}" style="${imgCss}" alt=""></div><div class="nm">${esc(d.title)}</div><div class="sb">${esc(d.sub)}</div></div>
+<div class="fw"><div class="hr"></div><div class="foot"><span>Награды активируются через инвентарь</span>${FOOT_BRAND}</div></div>`;
+  return page(base, WIN_SIZE, css, body);
+}

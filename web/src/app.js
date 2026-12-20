@@ -231,6 +231,10 @@
         if (online && prev && prev.plv !== 'match' && this.state.plv === 'match' && this.state.mLive && !this.restoring_) {
           var t = this.state, host = t.M && t.M[t.mHost], mp = this.PLM && this.PLM[t.mMap];
           api('notify/match', { phase: 'ready', id: t.mId, map: mp ? mp[0] : '', host: host ? host[0] : '', sid: t.mSid });
+          // Ranked card for the public group: teams, map and host.
+          var row = function (k, q) { var p = t.M[k] || []; return { nick: p[0], me: k === 0, cap: t.caps[q] === k, elo: p[3], kd: p[4], avg: p[5], wr: p[6] }; };
+          api('match/start', { id: t.mId, map: mp ? mp[0] : '', host: host ? host[0] : '',
+            ct: (t.tA || []).map(function (k) { return row(k, 0); }), t: (t.tB || []).map(function (k) { return row(k, 1); }) });
         }
         if (prev && (prev.mLive !== this.state.mLive || prev.mCan !== this.state.mCan || prev.cnV !== this.state.cnV || prev.plv !== this.state.plv)) {
           this.saveMatch_();
@@ -253,6 +257,16 @@
         fetch('/api/progress', { method: 'POST', keepalive: !!keep, headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData }, body: body }).catch(function () {});
       }
       click() { haptic('light'); return super.click(); }
+
+      // A case drop goes to «Выигрыши» in the public group.
+      grant(item, from, where) {
+        var ci = this.state.coIdx;
+        super.grant(item, from, where);
+        if (!online || (where || 'case') !== 'case' || !item) return;
+        var kind = item[0];
+        if (['coin', 'frame', 'banner', 'skin'].indexOf(kind) < 0) return;
+        api('win', { kind: kind, idx: kind === 'coin' ? 0 : item[1], amt: kind === 'coin' ? item[1] : 0, rar: item[2], ci: ci });
+      }
 
       srv_(path, body) {
         if (!online) return super.srv_(path, body);

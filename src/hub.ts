@@ -5,6 +5,7 @@ import { DurableObject } from 'cloudflare:workers';
 import type { Env } from './worker';
 import type { TgUser } from './telegram';
 import { msk, PUNISH_NAME } from './botui';
+import { runPost, POST_GAP_MS, type PostKind, type CardStats } from './hubposts';
 
 export interface Profile {
   nick: string;
@@ -207,6 +208,14 @@ export class Hub extends DurableObject<Env> {
       created_at INTEGER NOT NULL,
       PRIMARY KEY (match_id, tg_id)
     )`);
+    // Final score [winners, losers], read from the screenshot and checked by the registrar.
+    const mcols = new Set(this.sql.exec('PRAGMA table_info(matches)').toArray().map((c) => String(c.name)));
+    if (!mcols.has('score')) this.sql.exec('ALTER TABLE matches ADD COLUMN score TEXT');
+    // Match numbers handed out by match/new, so only the player who got a number can post its Ranked card.
+    this.sql.exec('CREATE TABLE IF NOT EXISTS match_issued (id INTEGER PRIMARY KEY, tg_id INTEGER NOT NULL, at INTEGER NOT NULL)');
+    // Cards for the public group: a queue worked off by the alarm, and what was posted (to delete on undo).
+    this.sql.exec('CREATE TABLE IF NOT EXISTS post_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, data TEXT NOT NULL, key TEXT, tries INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS hub_posts (key TEXT PRIMARY KEY, chat TEXT, msg INTEGER, at INTEGER NOT NULL)');
   }
 
   private row(tgId: number): Record<string, SqlStorageValue> | null {
@@ -477,6 +486,80 @@ export class Hub extends DurableObject<Env> {
     return n;
   }
 
+  async matchIssue(id: number, tgId: number): Promise<void> {
+    this.sql.exec('INSERT OR REPLACE INTO match_issued (id, tg_id, at) VALUES (?, ?, ?)', id, tgId, Date.now());
+  }
+
+  async matchIssuedTo(id: number): Promise<number | null> {
+    const r = this.sql.exec('SELECT tg_id FROM match_issued WHERE id = ?', id).toArray()[0];
+    return r ? Number(r.tg_id) : null;
+  }
+
+  /** What a card shows about a real player. */
+  async cardStats(tgId: number): Promise<CardStats | null> {
+    const r = this.row(tgId);
+    if (!r) return null;
+    let banner = -1;
+    try { const p = JSON.parse(String(r.progress || '{}')); if (Number.isInteger(p.bEq)) banner = p.bEq; } catch { /* no progress yet */ }
+    return { nick: String(r.nick), elo: Number(r.elo), played: Number(r.played), wins: Number(r.wins), kills: Number(r.kills), deaths: Number(r.deaths), avatar: !!r.avatar, banner };
+  }
+
+  /* ---------- cards for the public group ---------- */
+
+  private winAt = new Map<number, number>();
+
+  /** One case drop card per player every 30 seconds at most. */
+  async winAllowed(tgId: number): Promise<boolean> {
+    const now = Date.now();
+    if (now - (this.winAt.get(tgId) || 0) < 30_000) return false;
+    this.winAt.set(tgId, now);
+    return true;
+  }
+
+  /** Queues a card. A key makes it once-only (ranked:12, history:12). */
+  async postAdd(kind: PostKind, data: unknown, key: string | null): Promise<boolean> {
+    if (!(await this.getSetting('hub_chat'))) return false;
+    if (key) {
+      if (this.sql.exec('SELECT 1 FROM hub_posts WHERE key = ?', key).toArray().length) return false;
+      this.sql.exec('INSERT INTO hub_posts (key, at) VALUES (?, ?)', key, Date.now());
+    }
+    if (Number(this.sql.exec('SELECT COUNT(*) AS n FROM post_queue').one().n) >= 200) return false;
+    this.sql.exec('INSERT INTO post_queue (kind, data, key, at) VALUES (?, ?, ?, ?)', kind, JSON.stringify(data), key, Date.now());
+    if ((await this.ctx.storage.getAlarm()) == null) {
+      const last = Number((await this.getSetting('post_last')) || 0);
+      await this.ctx.storage.setAlarm(Math.max(Date.now() + 200, last + POST_GAP_MS));
+    }
+    return true;
+  }
+
+  /** Forgets a posted card (registration undone) and returns where it was, to delete it. */
+  async postForget(key: string): Promise<{ chat: string; msg: number } | null> {
+    const r = this.sql.exec('SELECT chat, msg FROM hub_posts WHERE key = ?', key).toArray()[0];
+    this.sql.exec('DELETE FROM hub_posts WHERE key = ?', key);
+    this.sql.exec('DELETE FROM post_queue WHERE key = ?', key);
+    return r && r.msg != null ? { chat: String(r.chat), msg: Number(r.msg) } : null;
+  }
+
+  async alarm(): Promise<void> {
+    const job = this.sql.exec('SELECT * FROM post_queue ORDER BY id LIMIT 1').toArray()[0];
+    if (!job) return;
+    const id = Number(job.id), key = job.key == null ? null : String(job.key);
+    let done = false;
+    try {
+      // After two failed screenshots the card goes out as text.
+      const sent = await runPost(this.env, this, String(job.kind) as PostKind, JSON.parse(String(job.data)), Number(job.tries) >= 2);
+      if (sent && key) this.sql.exec('UPDATE hub_posts SET chat = ?, msg = ? WHERE key = ?', sent.chat, sent.msg, key);
+      done = true;
+    } catch (e) {
+      console.error('group card failed', job.kind, key, String(e));
+      done = Number(job.tries) >= 3;
+      if (!done) this.sql.exec('UPDATE post_queue SET tries = tries + 1 WHERE id = ?', id);
+    }
+    if (done) this.sql.exec('DELETE FROM post_queue WHERE id = ?', id);
+    await this.setSetting('post_last', String(Date.now()));
+    if (this.sql.exec('SELECT 1 FROM post_queue LIMIT 1').toArray().length) await this.ctx.storage.setAlarm(Date.now() + POST_GAP_MS + (done ? 0 : 10_000));
+  }
+
   /** A free match number (test matches are numbered by each player's own app, so they collide). */
   async matchFreeId(want: number): Promise<number> {
     const max = Number(this.sql.exec('SELECT COALESCE(MAX(id), 0) AS n FROM matches').one().n);
@@ -497,14 +580,14 @@ export class Hub extends DurableObject<Env> {
   }
 
   /** Changes a match only if it is still in one of the given states (so two registrars can't race). */
-  async matchUpdate(id: number, from: MatchStatus[], set: Partial<{ status: MatchStatus; taker: number | null; takerName: string | null; tmplMsg: number | null; stats: Record<string, number[]> | null; winner: 'ct' | 't' | null }>): Promise<MatchRow | null> {
+  async matchUpdate(id: number, from: MatchStatus[], set: Partial<{ status: MatchStatus; taker: number | null; takerName: string | null; tmplMsg: number | null; stats: Record<string, number[]> | null; winner: 'ct' | 't' | null; score: number[] | null }>): Promise<MatchRow | null> {
     const cur = await this.matchGet(id);
     if (!cur || !from.includes(cur.status)) return null;
-    const cols: Record<string, string> = { status: 'status', taker: 'taker', takerName: 'taker_name', tmplMsg: 'tmpl_msg', stats: 'stats', winner: 'winner' };
+    const cols: Record<string, string> = { status: 'status', taker: 'taker', takerName: 'taker_name', tmplMsg: 'tmpl_msg', stats: 'stats', winner: 'winner', score: 'score' };
     const parts: string[] = [], vals: SqlStorageValue[] = [];
     for (const [k, v] of Object.entries(set)) {
       parts.push(cols[k] + ' = ?');
-      vals.push(k === 'stats' ? (v === null ? null : JSON.stringify(v)) : (v as SqlStorageValue));
+      vals.push(k === 'stats' || k === 'score' ? (v === null ? null : JSON.stringify(v)) : (v as SqlStorageValue));
     }
     this.sql.exec(`UPDATE matches SET ${parts.join(', ')}, updated_at = ? WHERE id = ?`, ...vals, Date.now(), id);
     return this.matchGet(id);
@@ -824,6 +907,7 @@ export interface MatchRow {
   tmplMsg: number | null;
   stats: Record<string, number[]> | null;
   winner: 'ct' | 't' | null;
+  score: number[] | null; // [winners, losers]
 }
 
 function toMatch(r: Record<string, SqlStorageValue>): MatchRow {
@@ -832,7 +916,7 @@ function toMatch(r: Record<string, SqlStorageValue>): MatchRow {
     roster: JSON.parse(String(r.roster)), map: String(r.map ?? ''), fileId: (r.file_id as string | null) ?? null,
     status: String(r.status) as MatchStatus, taker: r.taker == null ? null : Number(r.taker), takerName: String(r.taker_name ?? ''),
     tmplMsg: r.tmpl_msg == null ? null : Number(r.tmpl_msg), stats: r.stats ? JSON.parse(String(r.stats)) : null,
-    winner: (r.winner as 'ct' | 't' | null) ?? null,
+    winner: (r.winner as 'ct' | 't' | null) ?? null, score: r.score ? JSON.parse(String(r.score)) : null,
   };
 }
 

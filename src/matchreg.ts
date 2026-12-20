@@ -11,6 +11,7 @@ import type { Hub, MatchRow, RosterPlayer } from './hub';
 import { botApi, type TgUser } from './telegram';
 import { CALIB_MATCHES, levelOf, matchChanges, nextLevelAt, START_ELO, type EloChange } from './elo';
 import { roleFor } from './admin';
+import { buildResult } from './hubposts';
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -97,7 +98,7 @@ export async function onCallback(env: Env, h: HubStub, cb: CbQuery): Promise<voi
   if (!allowed) { await answer(m.taker ? `Эту игру регистрирует ${m.takerName}` : 'Сначала нажми «Беру»', true); return; }
 
   if (act === 'rel') {
-    const t = await h.matchUpdate(id, ['taken', 'reg', 'side', 'confirm'], { status: 'new', taker: null, takerName: null, tmplMsg: null, stats: null, winner: null });
+    const t = await h.matchUpdate(id, ['taken', 'reg', 'side', 'confirm'], { status: 'new', taker: null, takerName: null, tmplMsg: null, stats: null, score: null, winner: null });
     if (!t) { await answer('Уже нельзя', true); return; }
     await answer('Ты отказался от игры');
     await refreshPhoto(token, t);
@@ -152,6 +153,7 @@ export async function onCallback(env: Env, h: HubStub, cb: CbQuery): Promise<voi
     await refreshPhoto(token, done);
     await botApi(token, 'editForumTopic', { chat_id: m.chat, message_thread_id: m.topic, name: `✅ Матч #${id}` });
     await notifyPlayers(env, h, done, changes);
+    await h.postAdd('history', buildResult(done, changes), 'history:' + id); // card for «История игр»
     return;
   }
 
@@ -159,6 +161,8 @@ export async function onCallback(env: Env, h: HubStub, cb: CbQuery): Promise<voi
     const back = await h.matchUndo(id);
     if (!back) { await answer('Нечего отменять', true); return; }
     await answer('Регистрация отменена, ELO возвращён');
+    const card = await h.postForget('history:' + id); // the result card in the public group goes too
+    if (card) await botApi(token, 'deleteMessage', { chat_id: card.chat, message_id: card.msg });
     const t = (await h.matchGet(id))!;
     await refreshPhoto(token, t);
     await botApi(token, 'editForumTopic', { chat_id: m.chat, message_thread_id: m.topic, name: `Матч #${id} · Default` });
@@ -179,10 +183,12 @@ async function sendTemplate(env: Env, h: HubStub, m: MatchRow): Promise<void> {
   const token = env.BOT_TOKEN!;
   const wait = await say(token, m, '⏳ Читаю скриншот, это займёт до минуты…');
   let read: Record<string, number[]> = {};
+  let score: number[] | null = null;
   let note = '';
   try {
-    const rows = await ocrScoreboard(env, m.fileId);
+    const { rows, score: sc } = await ocrScoreboard(env, m.fileId);
     read = matchRows(m.roster, rows);
+    score = sc;
     const n = Object.keys(read).length;
     note = n === m.roster.length
       ? `🤖 Прочитал со скрина всех ${n} игроков — <b>сверь цифры со скрином</b>.`
@@ -193,11 +199,12 @@ async function sendTemplate(env: Env, h: HubStub, m: MatchRow): Promise<void> {
   }
   const lines = (side: 'ct' | 't') => m.roster.filter((p) => p.side === side)
     .map((p) => `${p.nick} — [${p.key}] ${read[p.key] ? read[p.key].join(' ') : '? ? ?'}`).join('\n');
-  const tmpl = `${SIDE_HEAD.ct}\n${lines('ct')}\n${SIDE_HEAD.t}\n${lines('t')}`;
+  const tmpl = `Счёт: ${score ? score.join(' ') : '? ?'}\n${SIDE_HEAD.ct}\n${lines('ct')}\n${SIDE_HEAD.t}\n${lines('t')}`;
   const text =
     `📝 <b>Регистрация матча #${m.id}</b>${m.map ? ' · ' + esc(m.map) : ''}\n${note}\n\n` +
     `<pre>${esc(tmpl)}</pre>\n\n` +
-    `Скопируй шаблон (нажми на него), поправь цифры в формате <b>K A D</b> — убийства, помощи, смерти — и отправь сюда ответом.`;
+    `Скопируй шаблон (нажми на него), поправь цифры в формате <b>K A D</b> — убийства, помощи, смерти — и отправь сюда ответом.\n` +
+    `<b>Счёт</b> — сначала раунды победителей, потом проигравших (например <code>Счёт: 13 11</code>).`;
   const sent = wait.ok
     ? await botApi<{ message_id: number }>(token, 'editMessageText', { chat_id: m.chat, message_id: wait.result!.message_id, text, parse_mode: 'HTML' })
     : await say(token, m, text);
@@ -207,7 +214,7 @@ async function sendTemplate(env: Env, h: HubStub, m: MatchRow): Promise<void> {
 
 interface OcrRow { name: string; k: number; a: number; d: number }
 
-async function ocrScoreboard(env: Env, fileId: string | null): Promise<OcrRow[]> {
+async function ocrScoreboard(env: Env, fileId: string | null): Promise<{ rows: OcrRow[]; score: number[] | null }> {
   if (!env.AI) throw new Error('no AI binding');
   if (!fileId) throw new Error('no screenshot');
   const token = env.BOT_TOKEN!;
@@ -221,7 +228,8 @@ async function ocrScoreboard(env: Env, fileId: string | null): Promise<OcrRow[]>
   const prompt =
     'This is the end-of-match scoreboard of the mobile shooter Standoff 2 (two teams, up to 5 players each). ' +
     'For every player row, read the nickname exactly as written and the numbers of kills (K), assists (A) and deaths (D). ' +
-    'Ignore score/points, ping and money columns. Answer with JSON only: {"players":[{"name":"...","k":0,"a":0,"d":0}]}.';
+    'Ignore score/points, ping and money columns. Also read the final match score: the two numbers of rounds won by the teams, shown big at the top. ' +
+    'Answer with JSON only: {"score":[13,11],"players":[{"name":"...","k":0,"a":0,"d":0}]}.';
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const out: any = await (env.AI as any).run(OCR_MODEL, {
     messages: [{ role: 'user', content: [
@@ -240,9 +248,12 @@ async function ocrScoreboard(env: Env, fileId: string | null): Promise<OcrRow[]>
   const players = (raw as { players?: unknown[] } | null)?.players;
   if (!Array.isArray(players)) throw new Error('no players in answer');
   const num = (v: unknown) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 && n < 200 ? n : -1; };
-  return players.map((p) => p as Record<string, unknown>)
+  const rows = players.map((p) => p as Record<string, unknown>)
     .map((p) => ({ name: String(p.name ?? ''), k: num(p.k), a: num(p.a), d: num(p.d) }))
     .filter((p) => p.name && p.k >= 0 && p.a >= 0 && p.d >= 0);
+  const sc = (raw as { score?: unknown[] } | null)?.score;
+  const score = Array.isArray(sc) && sc.length === 2 ? sc.map((v) => num(v)) : null;
+  return { rows, score: score && score.every((n) => n >= 0 && n <= 40) ? [Math.max(score[0], score[1]), Math.min(score[0], score[1])] : null };
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/\[[^\]]*\]/g, '').replace(/[^\p{L}\p{N}]/gu, '');
@@ -275,15 +286,18 @@ export function matchRows(roster: RosterPlayer[], rows: OcrRow[]): Record<string
 
 /* ---------------- registrar sends the filled template ---------------- */
 
-export function parseStats(text: string, roster: RosterPlayer[]): { stats: Record<string, number[]>; missing: string[] } {
+export function parseStats(text: string, roster: RosterPlayer[]): { stats: Record<string, number[]>; missing: string[]; score: number[] | null } {
   const stats: Record<string, number[]> = {};
+  let score: number[] | null = null;
   for (const line of text.split('\n')) {
+    const sc = /^\s*сч[её]т\D*?(\d{1,2})\D+(\d{1,2})\s*$/i.exec(line);
+    if (sc) { const a = Number(sc[1]), b = Number(sc[2]); score = [Math.max(a, b), Math.min(a, b)]; continue; }
     const r = /\[([^\]\s]+)\]\s*(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})\s*$/.exec(line.trim());
     if (r) stats[r[1]] = [Number(r[2]), Number(r[3]), Number(r[4])];
   }
   const missing = roster.filter((p) => !stats[p.key]).map((p) => p.nick);
   for (const k of Object.keys(stats)) if (!roster.some((p) => p.key === k)) delete stats[k];
-  return { stats, missing };
+  return { stats, missing, score };
 }
 
 /** A message in a match topic. Returns true if it was handled. */
@@ -297,12 +311,12 @@ export async function onGroupText(env: Env, h: HubStub, msg: GroupMsg): Promise<
     chat_id: m.chat, message_thread_id: m.topic, text, parse_mode: 'HTML',
     reply_parameters: { message_id: msg.message_id, allow_sending_without_reply: true }, ...extra,
   });
-  const { stats, missing } = parseStats(msg.text!, m.roster);
+  const { stats, missing, score } = parseStats(msg.text!, m.roster);
   if (missing.length) {
     await reply(`⚠️ Не вижу цифр у: <b>${missing.map(esc).join(', ')}</b>.\nУ каждого игрока в конце строки должно быть три числа: <b>K A D</b>, например <code>[123456] 12 3 8</code>.`);
     return true;
   }
-  const t = await h.matchUpdate(m.id, ['reg', 'side', 'confirm'], { status: 'side', stats, winner: null });
+  const t = await h.matchUpdate(m.id, ['reg', 'side', 'confirm'], { status: 'side', stats, score, winner: null });
   if (!t) return true;
   await reply(
     '✅ Статистика принята.\n\n❓ <b>За какую сторону НАЧИНАЛА игру команда-победитель?</b>\n' +
@@ -340,7 +354,7 @@ function changeLines(m: MatchRow, changes: EloChange[]): string {
 }
 
 function previewText(m: MatchRow, changes: EloChange[]): string {
-  return `🧮 <b>Проверь итог матча #${m.id}</b> (K/A/D · ELO)\n\n${changeLines(m, changes)}\n\nВсё верно — жми «Подтвердить».`;
+  return `🧮 <b>Проверь итог матча #${m.id}</b> (K/A/D · ELO)\nСчёт: <b>${m.score ? m.score.join(':') : 'не указан'}</b>\n\n${changeLines(m, changes)}\n\nВсё верно — жми «Подтвердить».`;
 }
 
 function doneText(m: MatchRow, changes: EloChange[]): string {

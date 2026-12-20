@@ -8,7 +8,7 @@ Owner writes in Russian from a phone. Reply in Russian, short.
 - Deploy (Workers Builds is NOT connected: Cloudflare could not link GitHub from the owner's phone). The repo is public, so:
   1. `npm run build:web`, `npx wrangler deploy --dry-run --outdir dist` (delete dist/*.map, dist/README.md), `python3 tools/deploy_manifest.py`, commit, push.
   2. Cloudflare connector `execute`: import the repo into Artifacts (namespace `clutch`, new repo name per deploy, e.g. `app-<short sha>`, POST .../repos/<name>/import {url: https://github.com/m52527423-create/Clutch.git, branch: main, depth: 1}).
-  3. Read deploy/manifest.json via .../raw/main/..., assets-upload-session, upload buckets (base64 FormData), PUT /workers/scripts/clutch with bindings HUB (DO class Hub) + ASSETS + AI (type ai, reads match screenshots), migrations v1 new_sqlite_classes [Hub] (only on first deploy; later omit or use old_tag), assets.config.run_worker_first [/api/*, /tg/*], keep_bindings [secret_text, secret_key].
+  3. Read deploy/manifest.json via .../raw/main/..., assets-upload-session, upload buckets (base64 FormData), PUT /workers/scripts/clutch with bindings HUB (DO class Hub) + ASSETS + AI (type ai, reads match screenshots) + BROWSER (type browser, draws group cards), migrations v1 new_sqlite_classes [Hub] (only on first deploy; later omit or use old_tag), assets.config.run_worker_first [/api/*, /tg/*], keep_bindings [secret_text, secret_key].
 - Account 3c74e31444201b5c35224d0abf5d2d3d, zone clutchfaceit.com b3754a228cd804aae5fb11fd348ebc81, custom domain app.clutchfaceit.com -> Worker clutch.
 
 ## Layout
@@ -18,6 +18,7 @@ Owner writes in Russian from a phone. Reply in Russian, short.
 - `src/matchreg.ts` — match registration in the registrars' group (Беру → Зарегистрировать → screenshot read by Workers AI → K A D template → side → ELO preview → confirm/undo).
 - `src/admin.ts` — roles (owner = creator of the bound registrars' group; admin, game_reg, anticheat, support), admin panel API, punishments with notices, tickets, broadcast. Local testing: `DEV_OWNER=<tg id>` in `.dev.vars`.
 - `src/botui.ts` — premium emoji ids, `dm()` private messages with an app button, МСК time.
+- `src/hubposts.ts` + `src/cards.ts` — public group t.me/clutchhubwx (players must join it at registration): `/hub` in the group creates closed topics Ranked / История игр / Выигрыши (`/hub ranked|history|wins` inside an existing topic binds it, `/hub off` unbinds). Cards are HTML pages screenshotted by Browser Run `env.BROWSER.quickAction('screenshot')`, queued in Hub `post_queue` and posted by the Hub alarm one every 11 s (Workers Free: 1 quick action / 10 s, 10 min a day; text after 110 a day). Card assets and fonts: `design/assets/card/` → `/card/*`. Local: `wrangler dev` can't download Chrome here, preview cards with local Chrome (see qa/cards.mts); `POST /api/dev/setting` works only with DEV_OWNER.
 - `src/elo.ts` — ELO, levels 1–10, calibration (10 matches, cap 1530 = level 7). Rules in project doc claude/elo.md.
 - Generator `more_ui.py` (+ `rules_src.md`): «Ещё» menu, rules, support, settings, invite, notifications, ban screen, admin panel. Server calls via `srv_(path, body)` (demo data in the canvas, real API in app.js).
 - `design/assets/maps/` — map pictures (served as /maps/*.webp).

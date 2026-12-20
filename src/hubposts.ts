@@ -1,0 +1,253 @@
+// Public community group (t.me/clutchhubwx): the bot posts picture cards into three closed topics.
+//   Ranked       — a match has started (teams, map, host)
+//   История игр  — a registered result (score, K/A/D, rating, ELO, MVP)
+//   Выигрыши     — a case drop
+// Cards are queued in the Hub and posted one by one by its alarm: Browser Run on the Workers Free plan
+// allows one screenshot every 10 seconds and 10 minutes of browser time a day.
+import type { Env } from './worker';
+import type { Hub, RosterPlayer, MatchRow } from './hub';
+import { botApi, botApiForm, type TgUser } from './telegram';
+import { em, esc } from './botui';
+import type { EloChange } from './elo';
+import {
+  rankedCard, resultCard, winCard, ratingOf, mapSlug, MAPS, RANKED_SIZE, RESULT_SIZE, WIN_SIZE, RARITY,
+  type RankedData, type ResultData, type ResultPlayer, type WinData, type CardPlayer, type CardSize,
+} from './cards';
+
+export type PostKind = 'ranked' | 'history' | 'wins';
+const TOPICS: { kind: PostKind; name: string; icons: string[] }[] = [
+  { kind: 'ranked', name: 'Ranked', icons: ['⚡', '⚡️', '🔥'] },
+  { kind: 'history', name: 'История игр', icons: ['🌐', '🏆', '📊', '📈'] },
+  { kind: 'wins', name: 'Выигрыши', icons: ['🎉', '🎁', '💎'] },
+];
+const KIND_ARG: Record<string, PostKind> = { ranked: 'ranked', history: 'history', история: 'history', wins: 'wins', выигрыши: 'wins' };
+
+export const POST_GAP_MS = 11_000; // Browser Run Free: one quick action every 10 s
+const DAILY_RENDERS = 110; // ≈ 10 minutes of browser time; after that cards go out as text
+
+type HubLike = Pick<Hub, 'getSetting' | 'setSetting'>;
+
+/* ---------------- /hub: bind the group and its topics ---------------- */
+
+interface GroupMessage { message_id: number; message_thread_id?: number; chat: { id: number; type: string; is_forum?: boolean; title?: string }; from: TgUser; text?: string }
+
+export async function hubCommand(env: Env, h: DurableObjectStub<Hub>, host: string, m: GroupMessage): Promise<void> {
+  const token = env.BOT_TOKEN!, chat = m.chat.id;
+  const reply = (text: string) => botApi(token, 'sendMessage', {
+    chat_id: chat, text, parse_mode: 'HTML', message_thread_id: m.message_thread_id,
+    reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true },
+  });
+  const who = await botApi<{ status: string }>(token, 'getChatMember', { chat_id: chat, user_id: m.from.id });
+  if (!who.ok || !['creator', 'administrator'].includes(who.result!.status)) { await reply('Настроить группу может только админ.'); return; }
+  const arg = ((m.text || '').trim().split(/\s+/)[1] || '').toLowerCase();
+  if (arg === 'off') {
+    for (const k of ['hub_chat', ...TOPICS.map((t) => 'hub_' + t.kind)]) await h.setSetting(k, null);
+    await reply('Группа отвязана: карточки матчей сюда больше не приходят.');
+    return;
+  }
+  if (!m.chat.is_forum) { await reply('Включи в настройках группы «Темы» (Topics), потом снова напиши /hub.'); return; }
+  const me = await botApi<{ id: number }>(token, 'getMe', {});
+  const rights = me.ok ? await botApi<{ status: string; can_manage_topics?: boolean }>(token, 'getChatMember', { chat_id: chat, user_id: me.result!.id }) : null;
+  if (!rights || !rights.ok || rights.result!.status !== 'administrator' || !rights.result!.can_manage_topics) {
+    await reply('Сделай бота админом с правом «Управление темами», потом снова напиши /hub.');
+    return;
+  }
+  await h.setSetting('app_host', host);
+  const prevChat = await h.getSetting('hub_chat');
+  if (prevChat !== String(chat)) for (const t of TOPICS) await h.setSetting('hub_' + t.kind, null);
+  await h.setSetting('hub_chat', String(chat));
+
+  // "/hub ranked" inside an existing topic: use that topic.
+  const kind = KIND_ARG[arg];
+  if (kind) {
+    if (!m.message_thread_id) { await reply('Напиши эту команду внутри нужной темы.'); return; }
+    await h.setSetting('hub_' + kind, String(m.message_thread_id));
+    await reply(`✅ Сюда будут приходить карточки «${TOPICS.find((t) => t.kind === kind)!.name}».`);
+    return;
+  }
+
+  // "/hub": create the topics that are missing, then close them so only admins and the bot write there.
+  const icons = await botApi<{ emoji?: string; custom_emoji_id?: string }[]>(token, 'getForumTopicIconStickers', {});
+  const pick = (want: string[]) => {
+    for (const w of want) {
+      const s = (icons.result || []).find((x) => x.emoji && x.emoji.replace(/\uFE0F/g, '') === w.replace(/\uFE0F/g, ''));
+      if (s && s.custom_emoji_id) return s.custom_emoji_id;
+    }
+    return undefined;
+  };
+  const lines: string[] = [];
+  for (const t of TOPICS) {
+    if (await h.getSetting('hub_' + t.kind)) { lines.push(`• ${t.name} — уже есть`); continue; }
+    const made = await botApi<{ message_thread_id: number }>(token, 'createForumTopic', { chat_id: chat, name: t.name, icon_custom_emoji_id: pick(t.icons) });
+    if (!made.ok) { lines.push(`• ${t.name} — не получилось: ${esc(made.description || '?')}`); continue; }
+    await h.setSetting('hub_' + t.kind, String(made.result!.message_thread_id));
+    await botApi(token, 'closeForumTopic', { chat_id: chat, message_thread_id: made.result!.message_thread_id });
+    lines.push(`• ${t.name} — создана`);
+  }
+  await reply(`✅ Группа <b>${esc(m.chat.title || '')}</b> подключена.\n${lines.join('\n')}\n\nТемы закрыты: писать в них могут только админы и бот.`);
+}
+
+/* ---------------- building the jobs ---------------- */
+
+const clampInt = (v: unknown, lo: number, hi: number, def: number) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : def;
+};
+const cleanNick = (v: unknown) => String(v ?? '').replace(/[\u0000-\u001f<>[\]]/g, '').trim().slice(0, 24) || '—';
+const numStr = (v: unknown, re: RegExp) => { const s = String(v ?? '').trim(); return re.test(s) ? s : '—'; };
+const hashOf = (s: string) => { let x = 7; for (const c of s) x = (x * 31 + c.charCodeAt(0)) >>> 0; return x; };
+
+export interface CardStats { nick: string; elo: number; played: number; wins: number; kills: number; deaths: number; avatar: boolean; banner: number }
+
+/** Ranked card from what the player's app knows about the match (other players are demo for now). */
+export function buildRanked(host: string, user: TgUser, me: CardStats, b: Record<string, unknown>): RankedData | null {
+  const id = Math.floor(Number(b.id));
+  if (!Number.isSafeInteger(id) || id <= 0) return null;
+  const map = MAPS[mapSlug(String(b.map || ''))] || '';
+  let wrSum = { ct: 0, t: 0 };
+  const side = (s: 'ct' | 't'): CardPlayer[] => (Array.isArray(b[s]) ? (b[s] as Record<string, unknown>[]).slice(0, 5) : []).map((p) => {
+    if (p && p.me) {
+      wrSum[s] += me.played ? Math.round((me.wins / me.played) * 100) : 0;
+      return {
+        nick: me.nick, elo: me.elo, calib: me.played < 10, played: me.played,
+        kd: me.kills || me.deaths ? (me.kills / Math.max(1, me.deaths)).toFixed(2) : '—',
+        avg: me.played ? (me.kills / me.played).toFixed(1) : '—',
+        banner: me.banner >= 0 && me.banner < 6 ? `https://${host}/img/banner${me.banner}.webp` : null, cap: !!p.cap,
+      };
+    }
+    const nick = cleanNick(p?.nick);
+    wrSum[s] += clampInt(p?.wr, 0, 100, 50);
+    return {
+      nick, elo: clampInt(p?.elo, 100, 5000, 1000), calib: false, played: 20 + (hashOf(nick) % 140),
+      kd: numStr(p?.kd, /^\d{1,2}\.\d{1,2}$/), avg: numStr(p?.avg, /^\d{1,3}(\.\d)?$/), banner: null, cap: !!p?.cap,
+    };
+  });
+  const ct = side('ct'), t = side('t');
+  if (!ct.length || !t.length) return null;
+  const hostNick = cleanNick(b.host);
+  const hostIsMe = Array.isArray(b.ct) && Array.isArray(b.t) && [...(b.ct as Record<string, unknown>[]), ...(b.t as Record<string, unknown>[])].some((p) => p && p.me && cleanNick(p.nick) === hostNick);
+  void user;
+  return {
+    id, league: 'Default', map, ct, t,
+    ctWr: Math.round(wrSum.ct / ct.length), tWr: Math.round(wrSum.t / t.length),
+    host: { nick: hostIsMe ? me.nick : hostNick, avatar: hostIsMe && me.avatar ? `https://${host}/api/av/u${user.id}` : null },
+  };
+}
+
+/** Result card from a registered match. */
+export function buildResult(m: MatchRow, changes: EloChange[]): ResultData {
+  const byKey = new Map(changes.map((c) => [c.key, c]));
+  const stats = m.stats || {};
+  const sc: [number, number] | null = m.score && m.score.length === 2 ? [m.score[0], m.score[1]] : null;
+  const rounds = sc ? sc[0] + sc[1] : 24;
+  const winner = m.winner || 'ct';
+  const players: ResultPlayer[] = m.roster.map((p: RosterPlayer) => {
+    const s = stats[p.key] || [0, 0, 0];
+    const c = byKey.get(p.key);
+    return {
+      nick: p.nick, side: p.side, k: s[0], a: s[1], d: s[2], rating: ratingOf(s[0], s[1], s[2], rounds),
+      elo: c ? c.after : 1000, calib: c ? c.calib : false, delta: c ? c.delta : null, mvp: false,
+    };
+  });
+  const best = players.filter((p) => p.side === winner).sort((x, y) => y.rating - x.rating || y.k - x.k)[0];
+  if (best) best.mvp = true;
+  return { id: m.id, league: 'Default', map: MAPS[mapSlug(m.map)] || m.map || '', winner, score: sc, players };
+}
+
+// Case items, in the same order as the app's tables (FR, BN, SK, CASES).
+const FRAMES: [string, WinData['rarity']][] = [['Ледяной кристалл', 'epic'], ['Аметист', 'rare'], ['Рубиновое золото', 'legend'], ['Иней', 'rare'], ['Некромант', 'legend'], ['Пламя', 'common'], ['Óни', 'legend'], ['Синее пламя', 'epic'], ['Лазурь', 'epic'], ['Неон', 'rare']];
+const BANNERS: [string, WinData['rarity']][] = [['Глубина', 'rare'], ['Кицунэ', 'epic'], ['Позывной', 'epic'], ['Взгляд', 'rare'], ['Самоцвет', 'legend'], ['Скульптор', 'common']];
+const SKINS: [string, WinData['rarity'], string][] = [['Butterfly «Legacy»', 'legend', 'butterfly'], ['M4A1 «Bubblegum»', 'epic', 'm4'], ['Karambit «Scratch»', 'legend', 'karambit'], ['AKR «Necromancer»', 'epic', 'akr']];
+const CASE_NAMES = ['Crimson', 'Emerald', 'Cobalt', 'Violet', 'Onyx', 'Ember', 'Gold', 'Jack', 'WTFBOB'];
+
+export interface WinJob extends WinData { nick: string; tg: number; caseName: string; amount: number }
+
+export function buildWin(user: TgUser, nick: string, b: Record<string, unknown>): WinJob | null {
+  const kind = String(b.kind);
+  const idx = Math.floor(Number(b.idx));
+  const caseName = CASE_NAMES[Math.floor(Number(b.ci))];
+  if (!caseName) return null;
+  const base = { nick, tg: user.id, caseName, amount: 0 };
+  if (kind === 'coin') {
+    const amt = Math.floor(Number(b.amt));
+    if (!Number.isSafeInteger(amt) || amt < 1 || amt > 100_000) return null;
+    const rar = (['common', 'rare', 'epic', 'legend'] as const).find((r) => r === b.rar) || 'common';
+    return { ...base, amount: amt, kind: 'coin', rarity: rar, title: `${amt} Clutch Coins`, sub: 'Coins добавлены на баланс', img: 'card/coins.png' };
+  }
+  if (kind === 'frame' && FRAMES[idx]) return { ...base, kind: 'frame', rarity: FRAMES[idx][1], title: `Рамка «${FRAMES[idx][0]}»`, sub: 'Награда ждёт тебя в инвентаре', img: `img/frame${idx}.webp` };
+  if (kind === 'banner' && BANNERS[idx]) return { ...base, kind: 'banner', rarity: BANNERS[idx][1], title: `Баннер «${BANNERS[idx][0]}»`, sub: 'Награда ждёт тебя в инвентаре', img: `img/banner${idx}.webp` };
+  if (kind === 'skin' && SKINS[idx]) return { ...base, kind: 'skin', rarity: SKINS[idx][1], title: SKINS[idx][0], sub: 'Награда ждёт тебя в инвентаре', img: `card/${SKINS[idx][2]}.webp` };
+  return null;
+}
+
+/* ---------------- captions ---------------- */
+
+function captionOf(kind: PostKind, d: unknown): string {
+  if (kind === 'ranked') {
+    const r = d as RankedData;
+    return `${em('game')} <b>Матч:</b> #${r.id}\n${em('shield')} <b>Лига:</b> ${esc(r.league)}\n🗺 <b>Карта:</b> ${esc(r.map || '—')}\n${em('user')} <b>Хост:</b> ${esc(r.host.nick)}\n\n${em('timer')} Игра идёт до 13 раундов.`;
+  }
+  if (kind === 'history') {
+    const r = d as ResultData;
+    const mvp = r.players.find((p) => p.mvp);
+    const winH2 = r.winner === 'ct' ? 't' : 'ct';
+    const sc = r.score ? `${winH2 === 'ct' ? r.score[0] : r.score[1]}:${winH2 === 't' ? r.score[0] : r.score[1]}` : '—';
+    return `${em('shield')} <b>Лига:</b> ${esc(r.league)}\n${em('game')} <b>Матч:</b> #${r.id}\n${em('trophy')} <b>MVP:</b> ${esc(mvp ? mvp.nick : '—')}\n🗺 <b>Карта:</b> ${esc(r.map || '—')}\n${em('chart')} <b>Счёт CT:T:</b> ${sc}\n<i>Стороны второй половины</i>`;
+  }
+  const w = d as WinJob;
+  const who = `<a href="tg://user?id=${w.tg}">${esc(w.nick)}</a>`;
+  const what = w.kind === 'coin' ? `<b>${w.amount}</b> Clutch Coins` : `<b>${esc(w.title)}</b>`;
+  return `💫 ${who} выбил ${what} · ${RARITY[w.rarity][0].toLowerCase()}\n📦 Кейс «${esc(w.caseName)}»`;
+}
+
+function cardOf(kind: PostKind, base: string, d: unknown): { html: string; size: CardSize } {
+  if (kind === 'ranked') return { html: rankedCard(base, d as RankedData), size: RANKED_SIZE };
+  if (kind === 'history') return { html: resultCard(base, d as ResultData), size: RESULT_SIZE };
+  const w = d as WinJob;
+  return { html: winCard(base, { ...w, img: base + w.img }), size: WIN_SIZE };
+}
+
+const plain = (html: string) => html.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, '$1');
+
+/* ---------------- posting (runs in the Hub's alarm) ---------------- */
+
+/** Posts one card. Returns the message id, or throws to be retried. */
+export async function runPost(env: Env, h: HubLike, kind: PostKind, data: unknown, textOnly = false): Promise<{ chat: string; msg: number } | null> {
+  const token = env.BOT_TOKEN;
+  const chat = await h.getSetting('hub_chat');
+  const topic = await h.getSetting('hub_' + kind);
+  const host = await h.getSetting('app_host');
+  if (!token || !chat || !topic || !host) return null; // group not set up yet: drop the card
+  const caption = captionOf(kind, data);
+  const where = { chat_id: chat, message_thread_id: topic, parse_mode: 'HTML' };
+
+  // Daily budget of screenshots (Browser Run Free: 10 minutes a day).
+  const day = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
+  let used = (await h.getSetting('render_day')) === day ? Number((await h.getSetting('render_n')) || 0) : 0;
+  let img: Uint8Array | null = null;
+  if (env.BROWSER && !textOnly && used < DAILY_RENDERS) {
+    const { html, size } = cardOf(kind, `https://${host}/`, data);
+    await h.setSetting('render_day', day);
+    await h.setSetting('render_n', String(++used));
+    const res = await env.BROWSER.quickAction('screenshot', {
+      html,
+      viewport: { width: size.width, height: size.height, deviceScaleFactor: size.scale },
+      gotoOptions: { waitUntil: 'networkidle0', timeout: 25_000 },
+      screenshotOptions: { type: 'jpeg', quality: 92 },
+    });
+    if (!res.ok) throw new Error(`screenshot ${res.status}: ${(await res.text()).slice(0, 300)}`);
+    img = new Uint8Array(await res.arrayBuffer());
+  }
+  if (img) {
+    const send = (cap: string) => botApiForm<{ message_id: number }>(token, 'sendPhoto', { ...where, caption: cap } as Record<string, string>,
+      { field: 'photo', name: kind + '.jpg', type: 'image/jpeg', data: img! });
+    let r = await send(caption);
+    if (!r.ok && /emoji|entit/i.test(r.description || '')) r = await send(plain(caption));
+    if (r.ok) return { chat, msg: r.result!.message_id };
+    throw new Error('sendPhoto: ' + r.description);
+  }
+  let r = await botApi<{ message_id: number }>(token, 'sendMessage', { ...where, text: caption });
+  if (!r.ok) r = await botApi<{ message_id: number }>(token, 'sendMessage', { ...where, text: plain(caption) });
+  if (r.ok) return { chat, msg: r.result!.message_id };
+  throw new Error('sendMessage: ' + r.description);
+}

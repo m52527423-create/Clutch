@@ -1,11 +1,11 @@
-# Subscription gate: channel @clutchfaceit + chat @chatclutchfaceit.
+# Subscription gate: channel @clutchfaceit + community group @clutchhubwx (match cards, results, wins).
 # Shown after the rules (step 2 of registration) and again on app open if the player left.
 # Canvas: tapping "Подписаться" marks it done after a moment (demo).
 # Mini app: web/src/app.js overrides sbFetch_ / sbLink_ to ask the server (getChatMember).
 
 SB_ITEMS = [
     ("Канал Clutch", "@clutchfaceit", "Новости и турниры", "https://t.me/clutchfaceit", "plane"),
-    ("Чат Clutch", "@chatclutchfaceit", "Поиск тиммейтов", "https://t.me/chatclutchfaceit", "chat"),
+    ("Clutch Hub", "@clutchhubwx", "Матчи, результаты и выигрыши", "https://t.me/clutchhubwx", "chat"),
 ]
 
 _ICON = {

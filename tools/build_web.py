@@ -96,6 +96,8 @@ def main():
     for f in sorted(os.listdir(mdir)):
         if f.endswith('.webp'):
             shutil.copy(os.path.join(mdir, f), os.path.join(OUT, 'maps', f))
+    # Pictures and fonts for the group cards (rendered by Browser Run): served as /card/*.
+    shutil.copytree(os.path.join(ROOT, 'design', 'assets', 'card'), os.path.join(OUT, 'card'))
     screen = build_screen(urls)
     v_screen = short_hash(screen)
     write(os.path.join(OUT, 'screen-%s.html' % v_screen), screen)
@@ -123,7 +125,8 @@ def main():
           '/*.js\n  Cache-Control: public, max-age=31536000, immutable\n'
           '/*.css\n  Cache-Control: public, max-age=31536000, immutable\n'
           '/screen-*\n  Cache-Control: public, max-age=31536000, immutable\n'
-          '/maps/*\n  Cache-Control: public, max-age=604800\n')
+          '/maps/*\n  Cache-Control: public, max-age=604800\n'
+          '/card/*\n  Cache-Control: public, max-age=86400\n  Access-Control-Allow-Origin: *\n')
     write(os.path.join(OUT, 'version.json'), json.dumps({'build': build_id}) + '\n')
     print('built', build_id, 'screen', len(screen), 'bytes')
 

@@ -5,6 +5,7 @@ import { firstButtons, onCallback, onGroupText, type CbQuery, type GroupMsg } fr
 import type { RosterPlayer } from './hub';
 import { CALIB_MATCHES, levelOf } from './elo';
 import { E, em, esc, dm } from './botui';
+import { buildRanked, buildWin, hubCommand } from './hubposts';
 import { handleAdmin, perms, roleFor } from './admin';
 
 export { Hub };
@@ -14,13 +15,14 @@ export interface Env {
   ASSETS: Fetcher;
   BOT_TOKEN?: string;
   AI?: Ai;
+  BROWSER?: { quickAction(action: 'screenshot', options: Record<string, unknown>): Promise<Response> }; // Browser Run: group cards
   DEV_OWNER?: string; // local testing only (.dev.vars): this Telegram id acts as the owner
 }
 
 const MAX_BODY = 300_000;
 
 // Players must be in the project's channel and chat. The bot is an admin in both.
-const SUB_CHATS = ['@clutchfaceit', '@chatclutchfaceit'];
+const SUB_CHATS = ['@clutchfaceit', '@clutchhubwx'];
 
 async function subsOf(env: Env, userId: number): Promise<boolean[]> {
   return Promise.all(SUB_CHATS.map(async (chat) => {
@@ -110,6 +112,11 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
   }
   const body = await readJson(req);
   if (!body) return json({ ok: false, error: 'bad_body' }, 400);
+  // Local testing only: DEV_OWNER exists only in .dev.vars, never in the deployed Worker.
+  if (route === 'dev/setting' && env.DEV_OWNER && String(user.id) === env.DEV_OWNER) {
+    await h.setSetting(String(body.k), body.v == null ? null : String(body.v));
+    return json({ ok: true });
+  }
   switch (route) {
     case 'register': {
       const subs = await subsOf(env, user.id);
@@ -137,9 +144,29 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
       return json(await h.friendCancel(user, body.key));
     case 'friends/remove':
       return json(await h.friendRemove(user, body.key));
-    case 'match/new':
+    case 'match/new': {
       if (pun.mm) return json({ ok: false, error: 'mm_ban', until: pun.mm.until, reason: pun.mm.reason });
-      return json({ ok: true, id: await h.nextMatchNo() });
+      const id = await h.nextMatchNo();
+      await h.matchIssue(id, user.id);
+      return json({ ok: true, id });
+    }
+    case 'match/start': {
+      // Ranked card for the public group, once per match, only from the player who got the number.
+      const id = Math.floor(Number(body.id));
+      if (!Number.isSafeInteger(id) || (await h.matchIssuedTo(id)) !== user.id) return json({ ok: false, error: 'bad_match' });
+      const me = await h.cardStats(user.id);
+      const card = me && buildRanked(url.host, user, me, body);
+      if (!card) return json({ ok: false, error: 'bad_match' });
+      return json({ ok: true, queued: await h.postAdd('ranked', card, 'ranked:' + id) });
+    }
+    case 'win': {
+      // Case drop card for «Выигрыши».
+      const me = await h.cardStats(user.id);
+      const card = me && buildWin(user, me.nick, body);
+      if (!card) return json({ ok: false, error: 'bad_item' });
+      if (!(await h.winAllowed(user.id))) return json({ ok: true, queued: false });
+      return json({ ok: true, queued: await h.postAdd('wins', card, null) });
+    }
     case 'notifs/read':
       await h.notifsRead(user.id);
       return json({ ok: true });
@@ -362,6 +389,10 @@ async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionCon
     return new Response('ok');
   }
   const gm = upd?.message;
+  if (gm && (gm.chat.type === 'supergroup' || gm.chat.type === 'group') && gm.from && /^\/hub(@\w+)?(\s|$)/.test(gm.text || '')) {
+    ctx.waitUntil(hubCommand(env, hub(env), url.host, gm as Parameters<typeof hubCommand>[3]).catch((e) => console.error('hub command failed', e)));
+    return new Response('ok');
+  }
   if (gm && (gm.chat.type === 'supergroup' || gm.chat.type === 'group') && gm.from && /^\/(bind|unbind)(@\w+)?\b/.test(gm.text || '')) {
     ctx.waitUntil(groupCommand(env, gm as Required<Pick<NonNullable<TgUpdate['message']>, 'chat' | 'from' | 'message_id'>> & NonNullable<TgUpdate['message']>));
     return new Response('ok');
