@@ -452,7 +452,16 @@ async function appHost(h) {
   return await h.getSetting("app_host") || "app.clutchfaceit.com";
 }
 __name(appHost, "appHost");
-var MAP_EMOJI = { sandstone: "", province: "", rust: "", breeze: "", sakura: "", zone7: "", dune: "" };
+var MAP_EMOJI = {
+  sandstone: "5854948646822357601",
+  province: "5854754140638421616",
+  rust: "5857458587055433968",
+  breeze: "5855196586694418823",
+  sakura: "5855076250300718717",
+  zone7: "5857139054373510335",
+  dune: "5857094244979712532"
+};
+var WIN_EMOJI = { drop: "5461151367559141950", box: "5445221832074483553" };
 function mapEm(name) {
   const id = MAP_EMOJI[mapSlug(name)];
   return id ? `<tg-emoji emoji-id="${id}">\u{1F5FA}</tg-emoji>` : "\u{1F5FA}";
@@ -715,8 +724,8 @@ ${em("chart")} <b>\u0421\u0447\u0451\u0442 CT:T:</b> ${sc}
   const w = d;
   const who = `<a href="tg://user?id=${w.tg}">${esc(w.nick)}</a>`;
   const what = w.kind === "coin" ? `<b>${w.amount}</b> Clutch Coins` : `<b>${esc(w.title)}</b>`;
-  return `\u{1F4AB} ${who} \u0432\u044B\u0431\u0438\u043B ${what} \xB7 ${RARITY[w.rarity][0].toLowerCase()}
-` + (w.src === "wheel" ? "\u{1F3A1} \u041A\u043E\u043B\u0435\u0441\u043E \u043F\u0440\u0438\u0437\u043E\u0432" : `\u{1F4E6} \u041A\u0435\u0439\u0441 \xAB${esc(w.caseName)}\xBB`);
+  return `<tg-emoji emoji-id="${WIN_EMOJI.drop}">\u{1F4AB}</tg-emoji> ${who} \u0432\u044B\u0431\u0438\u043B ${what} \xB7 ${RARITY[w.rarity][0].toLowerCase()}
+` + (w.src === "wheel" ? "\u{1F3A1} \u041A\u043E\u043B\u0435\u0441\u043E \u043F\u0440\u0438\u0437\u043E\u0432" : `<tg-emoji emoji-id="${WIN_EMOJI.box}">\u{1F4E6}</tg-emoji> \u041A\u0435\u0439\u0441 \xAB${esc(w.caseName)}\xBB`);
 }
 __name(captionOf, "captionOf");
 function cardOf(kind, base, d) {

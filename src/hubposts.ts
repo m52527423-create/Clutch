@@ -38,7 +38,12 @@ export async function appHost(h: Pick<Hub, 'getSetting'>): Promise<string> {
 
 /** Animated emoji of each map, shown before «Карта:» in the bot's messages (the owner makes them from the map art).
  *  Empty id = plain 🗺 until the emoji is made. */
-export const MAP_EMOJI: Record<string, string> = { sandstone: '', province: '', rust: '', breeze: '', sakura: '', zone7: '', dune: '' };
+export const MAP_EMOJI: Record<string, string> = {
+  sandstone: '5854948646822357601', province: '5854754140638421616', rust: '5857458587055433968', breeze: '5855196586694418823',
+  sakura: '5855076250300718717', zone7: '5857139054373510335', dune: '5857094244979712532',
+};
+// Animated emoji of the «Выигрыши» caption: the drop and the case.
+const WIN_EMOJI = { drop: '5461151367559141950', box: '5445221832074483553' };
 
 export function mapEm(name: string): string {
   const id = MAP_EMOJI[mapSlug(name)];
@@ -255,7 +260,8 @@ function captionOf(kind: PostKind, d: unknown): string {
   const w = d as WinJob;
   const who = `<a href="tg://user?id=${w.tg}">${esc(w.nick)}</a>`;
   const what = w.kind === 'coin' ? `<b>${w.amount}</b> Clutch Coins` : `<b>${esc(w.title)}</b>`;
-  return `💫 ${who} выбил ${what} · ${RARITY[w.rarity][0].toLowerCase()}\n` + (w.src === 'wheel' ? '🎡 Колесо призов' : `📦 Кейс «${esc(w.caseName)}»`);
+  return `<tg-emoji emoji-id="${WIN_EMOJI.drop}">💫</tg-emoji> ${who} выбил ${what} · ${RARITY[w.rarity][0].toLowerCase()}\n` +
+    (w.src === 'wheel' ? '🎡 Колесо призов' : `<tg-emoji emoji-id="${WIN_EMOJI.box}">📦</tg-emoji> Кейс «${esc(w.caseName)}»`);
 }
 
 function cardOf(kind: PostKind, base: string, d: unknown): { html: string; size: CardSize } {
