@@ -456,7 +456,7 @@ function readyText(id, map, host, sid) {
   const t = /* @__PURE__ */ __name((v, n = 24) => esc(String(v || "").slice(0, n)), "t");
   return `<blockquote>${em("swords")} <b>\u041C\u0410\u0422\u0427 #${id} \xB7 \u0413\u041E\u0422\u041E\u0412 \u041A \u0418\u0413\u0420\u0415</b></blockquote>
 \u{1F5FA} \u041A\u0430\u0440\u0442\u0430: <b>${t(map)}</b>
-${em("user")} \u0425\u043E\u0441\u0442: <b>${t(host)}</b> \xB7 Standoff 2 ID <code>${t(sid, 16) || "\u2014"}</code>
+${em("user")} \u0425\u043E\u0441\u0442: <b>${t(host)}</b> \xB7 WalkerX ID <code>${t(sid, 16) || "\u2014"}</code>
 ${em("hourglass")} \u0417\u0430\u0439\u0434\u0438 \u0432 \u043B\u043E\u0431\u0431\u0438 \u0437\u0430 <b>5 \u043C\u0438\u043D\u0443\u0442</b>
 
 \u041F\u043E\u0441\u043B\u0435 \u0438\u0433\u0440\u044B \u043E\u0442\u043F\u0440\u0430\u0432\u044C \u0441\u043A\u0440\u0438\u043D \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u0430 \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 ${em("down")}`;
@@ -2627,7 +2627,7 @@ ${em("right")} \u0416\u043C\u0438 \xAB\u041F\u0440\u0438\u043D\u044F\u0442\u044C
       user.id,
       `<blockquote>${em("swords")} <b>\u041C\u0410\u0422\u0427${id ? " #" + id : ""} \xB7 \u0413\u041E\u0422\u041E\u0412 \u041A \u0418\u0413\u0420\u0415</b></blockquote>
 \u{1F5FA} \u041A\u0430\u0440\u0442\u0430: <b>${t(b.map)}</b>
-${em("user")} \u0425\u043E\u0441\u0442: <b>${t(b.host)}</b> \xB7 Standoff 2 ID <code>${t(b.sid, 16)}</code>
+${em("user")} \u0425\u043E\u0441\u0442: <b>${t(b.host)}</b> \xB7 WalkerX ID <code>${t(b.sid, 16)}</code>
 ${em("hourglass")} \u0417\u0430\u0439\u0434\u0438 \u0432 \u043B\u043E\u0431\u0431\u0438 \u0437\u0430 <b>5 \u043C\u0438\u043D\u0443\u0442</b>
 
 \u041F\u043E\u0441\u043B\u0435 \u0438\u0433\u0440\u044B \u043E\u0442\u043F\u0440\u0430\u0432\u044C \u0441\u043A\u0440\u0438\u043D \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u0430 \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 ${em("down")}`,

@@ -45,7 +45,7 @@ MATCH=stage("maOp","maPe",f'''<div style="display: flex; align-items: center; ga
 <div style="position: relative; display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px; background: rgba(10,10,12,0.72); border: 1px solid {LINE}">
 <span style="width: 46px; height: 46px; border-radius: 12px; border: 1.5px solid #FFC53D; background: #121215; display: flex; align-items: center; justify-content: center; flex-shrink: 0">{ICO_STAR}</span>
 <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">{lbl("ХОСТ ЛОББИ","rgba(255,255,255,0.45)",9,1.5)}<span style="{FC}; font-size: 16px; font-weight: 700; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{H("mHost")}</span></div>
-<div style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px">{lbl("STANDOFF 2 ID","rgba(255,255,255,0.45)",9,1)}<span style="{FM}; font-size: 15px; font-weight: 700; color: #FFFFFF">{H("mSid")}</span></div>{SQB(ICO_COPY,"plCopyId","Скопировать Standoff 2 ID").replace("#121215","rgba(255,255,255,0.04)").replace("rgba(255,255,255,0.8)","#FF7A33")}</div>
+<div style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px">{lbl("WALKERX ID","rgba(255,255,255,0.45)",9,1)}<span style="{FM}; font-size: 15px; font-weight: 700; color: #FFFFFF">{H("mSid")}</span></div>{SQB(ICO_COPY,"plCopyId","Скопировать WalkerX ID").replace("#121215","rgba(255,255,255,0.04)").replace("rgba(255,255,255,0.8)","#FF7A33")}</div>
 <div style="position: relative; display: flex; align-items: flex-start; gap: 12px; padding: 12px; border-radius: 16px; background: rgba(10,10,12,0.72); border: 1px solid {LINE}">
 <span style="width: 42px; height: 42px; border-radius: 12px; border: 1px solid {LINE}; background: #121215; display: flex; align-items: center; justify-content: center; flex-shrink: 0">{ICO_HOUR}</span>
 <div style="display: flex; flex-direction: column; gap: 4px"><span style="display: flex; align-items: baseline; gap: 10px">{lbl("ЗАХОД В ЛОББИ","rgba(255,255,255,0.7)",11)}<span style="{SA}; font-size: 20px; color: #FFC53D">{H("mTm")}</span></span><span style="font-size: 12px; line-height: 1.45; color: rgba(255,255,255,0.5)">{H("mTmT")}</span></div></div></div>
@@ -71,7 +71,7 @@ plMin = () => { this.click(); if (this.plLocked_()) { this.showToast('Выйти
 plEnd = () => { this.click(); this.plStop_('mt'); this.setState({ mLive: false, plv: 'home', mId: this.state.mId + 1, voice: false }); this.showToast('Матч завершён'); };
 plImg = () => { this.click(); this.showToast('Картинки в чате — в рабочей версии'); };
 plCopyM = () => { this.click(); this.showToast('Номер матча скопирован'); };
-plCopyId = () => { this.click(); this.showToast('Standoff 2 ID скопирован'); };
+plCopyId = () => { this.click(); this.showToast('WalkerX ID скопирован'); };
 plVoice = () => { this.click(); const on = !this.state.voice; this.setState({ voice: on }); this.showToast(on ? 'Ты в голосе команды' : 'Ты вышел из голоса'); };
 plChIn = (e) => { this.setState({ chIn: e.target.value.slice(0, 120) }); };
 plSend = () => { const s = this.state, t = (s.chIn || '').trim(); if (!t) return; this.click(); this.setState({ chIn: '', chat: s.chat.concat([[s.nick || 'player', t, 1]]).slice(-6) }); };

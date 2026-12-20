@@ -314,7 +314,7 @@ async function matchNotice(env: Env, url: URL, h: ReturnType<typeof hub>, user: 
 ` +
       `🗺 Карта: <b>${t(b.map)}</b>
 ` +
-      `${em('user')} Хост: <b>${t(b.host)}</b> · Standoff 2 ID <code>${t(b.sid, 16)}</code>
+      `${em('user')} Хост: <b>${t(b.host)}</b> · WalkerX ID <code>${t(b.sid, 16)}</code>
 ` +
       `${em('hourglass')} Зайди в лобби за <b>5 минут</b>
 

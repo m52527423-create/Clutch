@@ -41,7 +41,7 @@ export function readyText(id: number, map: string, host: string, sid: string): s
   const t = (v: string, n = 24) => esc(String(v || '').slice(0, n));
   return `<blockquote>${em('swords')} <b>МАТЧ #${id} · ГОТОВ К ИГРЕ</b></blockquote>\n` +
     `🗺 Карта: <b>${t(map)}</b>\n` +
-    `${em('user')} Хост: <b>${t(host)}</b> · Standoff 2 ID <code>${t(sid, 16) || '—'}</code>\n` +
+    `${em('user')} Хост: <b>${t(host)}</b> · WalkerX ID <code>${t(sid, 16) || '—'}</code>\n` +
     `${em('hourglass')} Зайди в лобби за <b>5 минут</b>\n\n` +
     `После игры отправь скрин результата в приложении ${em('down')}`;
 }
