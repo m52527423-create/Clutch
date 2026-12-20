@@ -909,6 +909,7 @@ export interface RosterPlayer {
   nick: string;
   side: 'ct' | 't'; // side the player started on
   cap: boolean;
+  elo?: number; // demo players: their ELO from the app, for the level on the result card
 }
 
 export interface MatchRow {

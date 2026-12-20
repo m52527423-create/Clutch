@@ -197,7 +197,7 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
 
 /* ---------------- match results → game registrars' group ---------------- */
 
-interface Side { nick?: unknown; me?: unknown; cap?: unknown }
+interface Side { nick?: unknown; me?: unknown; cap?: unknown; elo?: unknown }
 
 async function sendMatchResult(env: Env, url: URL, user: TgUser, b: Record<string, unknown>): Promise<Record<string, unknown>> {
   const h = hub(env), token = env.BOT_TOKEN!;
@@ -221,7 +221,8 @@ async function sendMatchResult(env: Env, url: URL, user: TgUser, b: Record<strin
   for (const [sd, list] of [['ct', side(b.ct)], ['t', side(b.t)]] as const)
     for (const p of list) {
       const nick = String(p.nick ?? '—').replace(/[\[\]\n]/g, '').slice(0, 24) || '—';
-      roster.push(p.me ? { key: String(user.id), tg: user.id, nick: me.nick, side: sd, cap: !!p.cap } : { key: 'd' + ++demo, tg: null, nick, side: sd, cap: !!p.cap });
+      roster.push(p.me ? { key: String(user.id), tg: user.id, nick: me.nick, side: sd, cap: !!p.cap }
+        : { key: 'd' + ++demo, tg: null, nick, side: sd, cap: !!p.cap, elo: Math.max(100, Math.min(5000, Math.round(Number(p.elo)) || 1000)) });
     }
   if (!roster.some((p) => p.tg)) { await h.reportUndo(id, user.id); return { ok: false, error: 'bad_match' }; }
   const line = (p: RosterPlayer) => `${p.cap ? '👑 ' : ''}${p.tg ? `<b>${esc(p.nick)}</b> — [<code>${p.tg}</code>]` : `${esc(p.nick)} — [демо-игрок]`}`;

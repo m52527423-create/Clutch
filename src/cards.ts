@@ -90,7 +90,7 @@ export interface RankedData {
   host: { nick: string; avatar: string | null };
 }
 
-export const RANKED_SIZE: CardSize = { width: 1280, height: 720, scale: 1.5 };
+export const RANKED_SIZE: CardSize = { width: 1000, height: 760, scale: 2 };
 
 export function rankedCard(base: string, d: RankedData): string {
   const avg = (l: CardPlayer[]) => (l.length ? Math.round(l.reduce((n, p) => n + p.elo, 0) / l.length) : 0);
@@ -101,74 +101,75 @@ export function rankedCard(base: string, d: RankedData): string {
     const rows = list.map((p) => `
       <div class="pc">
         ${p.banner ? `<div class="pban" style="background-image:url(${esc(p.banner)})"></div>` : ''}
-        <div class="pt">${lvlImg(base, p.elo, p.calib, 38)}<span class="nick pn">${esc(p.nick)}</span>${p.cap ? `<span class="cap" style="color:${col};border-color:${col}55">CAP</span>` : ''}
+        <div class="pt">${lvlImg(base, p.elo, p.calib, 54)}<div class="pnw"><div class="nick pn">${esc(p.nick)}</div>${p.cap ? `<span class="cap" style="color:${col};border-color:${col}66">КАПИТАН</span>` : ''}</div>
           <span class="pe"><small class="lab">ELO</small>${p.calib ? '<em class="cal">Калибровка</em>' : `<em>${p.elo}</em>`}</span></div>
         <div class="ps"><div><small class="lab">Матчи</small><b>${p.played}</b></div><div><small class="lab">K/D</small><b>${esc(p.kd)}</b></div><div><small class="lab">AVG</small><b>${esc(p.avg)}</b></div></div>
       </div>`).join('');
     return `<div class="team panel">
       <div class="th"><div><div class="tn"><span class="chip" style="color:${col};border-color:${col}66">${side.toUpperCase()}</span><span style="color:${col}">${side === 'ct' ? 'Counter-Terrorists' : 'Terrorists'}</span></div>
-        <div class="tw">${wr}% побед в сыгранных матчах</div></div>
+        <div class="tw">${wr}% побед в матчах</div></div>
         <div class="ta"><small class="lab">Средний ELO</small><em>${av}</em></div></div>
       ${rows}</div>`;
   };
   const sum = aCt + aT || 1;
   const css = `
-.head{display:flex;justify-content:space-between;align-items:flex-start;padding:26px 30px 0}
-.kick{font-size:11px;color:${ORANGE};letter-spacing:.3em}
-.title{font-weight:900;font-style:italic;font-size:38px;line-height:1.05;margin-top:6px;letter-spacing:-.01em}
+.head{display:flex;justify-content:space-between;align-items:flex-start;padding:22px 24px 0}
+.kick{font-size:12px;color:${ORANGE};letter-spacing:.3em}
+.title{font-weight:900;font-style:italic;font-size:46px;line-height:1.05;margin-top:4px;letter-spacing:-.01em}
 .title span{color:rgba(255,255,255,.35)}
-.grid{flex:1;display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:14px;padding:16px 30px 0;min-height:0}
-.team{padding:12px 12px 10px;display:flex;flex-direction:column;gap:7px}
-.th{display:flex;justify-content:space-between;align-items:flex-start;padding:2px 4px 4px}
-.tn{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600}
-.chip{font-family:'Chakra',sans-serif;font-weight:700;font-size:10px;border:1px solid;border-radius:6px;padding:2px 6px;letter-spacing:.06em}
-.tw{font-size:10px;color:rgba(255,255,255,.4);margin-top:5px}
-.ta{text-align:right}.ta small{display:block;font-size:8.5px;color:rgba(255,255,255,.55);letter-spacing:.12em}
-.ta em{font-weight:900;font-style:italic;font-size:24px;line-height:1.1}
-.pc{position:relative;flex:1;border-radius:11px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);overflow:hidden;display:flex;flex-direction:column}
-.pban{position:absolute;right:0;top:0;width:58%;height:54%;background-size:cover;background-position:center;opacity:.55;-webkit-mask-image:linear-gradient(90deg,transparent,#000 60%);mask-image:linear-gradient(90deg,transparent,#000 60%)}
-.pt{position:relative;display:flex;align-items:center;gap:9px;padding:6px 10px 0 9px;height:48%}
-.pn{font-size:16px;flex:1;min-width:0}
-.cap{font-family:'Chakra',sans-serif;font-weight:700;font-size:8.5px;border:1px solid;border-radius:5px;padding:1px 4px;letter-spacing:.06em}
-.pe{text-align:right;line-height:1}.pe small{display:block;font-size:7.5px;color:rgba(255,255,255,.45);letter-spacing:.1em;margin-bottom:2px}
-.pe em{font-weight:900;font-style:italic;font-size:16px;color:${ORANGE}}.pe em.cal{font-size:10.5px}
-.ps{position:relative;display:grid;grid-template-columns:1fr 1fr 1fr;flex:1;margin-top:4px;background:rgba(0,0,0,.28);border-top:1px solid rgba(255,255,255,.05)}
-.ps div{padding:5px 10px 0;border-left:1px solid rgba(255,255,255,.06);line-height:1.15}.ps div:first-child{border-left:0}
-.ps small{display:block;font-size:7.5px;color:rgba(255,255,255,.4);letter-spacing:.1em}.ps b{font-weight:600;font-size:13px}
+.brand b{font-size:26px}.brand i{font-size:11px}
+.grid{flex:1;display:grid;grid-template-columns:1fr 1.06fr 1fr;gap:12px;padding:14px 20px 0;min-height:0}
+.team{padding:10px;display:flex;flex-direction:column;gap:7px;min-height:0}
+.th{display:flex;justify-content:space-between;align-items:flex-start;padding:2px 4px 2px}
+.tn{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700}
+.chip{font-family:'Chakra',sans-serif;font-weight:700;font-size:11px;border:1px solid;border-radius:6px;padding:2px 6px;letter-spacing:.06em}
+.tw{font-size:11.5px;color:rgba(255,255,255,.5);margin-top:4px}
+.ta{text-align:right}.ta small{display:block;font-size:9.5px;color:rgba(255,255,255,.55);letter-spacing:.1em}
+.ta em{font-weight:900;font-style:italic;font-size:30px;line-height:1.05}
+.pc{position:relative;flex:1;min-height:0;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);overflow:hidden;display:flex;flex-direction:column}
+.pban{position:absolute;right:0;top:0;width:62%;height:58%;background-size:cover;background-position:center;opacity:.5;-webkit-mask-image:linear-gradient(90deg,transparent,#000 60%);mask-image:linear-gradient(90deg,transparent,#000 60%)}
+.pt{position:relative;display:flex;align-items:center;gap:8px;padding:2px 10px 0 6px;flex:1.25;min-height:0}
+.pnw{flex:1;min-width:0}
+.pn{font-size:20px;line-height:1.1}
+.cap{display:inline-block;font-family:'ExoL','ExoC',sans-serif;font-weight:700;font-size:9px;border:1px solid;border-radius:5px;padding:1px 5px;letter-spacing:.08em;margin-top:2px}
+.pe{text-align:right;line-height:1}.pe small{display:block;font-size:9px;color:rgba(255,255,255,.5);letter-spacing:.1em;margin-bottom:3px}
+.pe em{font-weight:900;font-style:italic;font-size:21px;color:${ORANGE}}.pe em.cal{font-size:12.5px}
+.ps{position:relative;display:grid;grid-template-columns:1fr 1fr 1fr;flex:1;min-height:0;background:rgba(0,0,0,.3);border-top:1px solid rgba(255,255,255,.06)}
+.ps div{padding:4px 10px 0;border-left:1px solid rgba(255,255,255,.07);line-height:1.15}.ps div:first-child{border-left:0}
+.ps small{display:block;font-size:9px;color:rgba(255,255,255,.45);letter-spacing:.1em}.ps b{font-weight:700;font-size:16px}
 .mid{display:flex;flex-direction:column;gap:10px;min-height:0}
-.chips{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
-.ch{display:flex;align-items:center;gap:9px;padding:9px 11px}
-.ch small{display:block;font-size:8.5px;color:rgba(255,255,255,.45)}.ch b{font-weight:600;font-size:13px}
-.mthumb{width:22px;height:22px;border-radius:5px;object-fit:cover}
-.bar3{display:grid;grid-template-columns:1fr 1fr 1fr;padding:9px 0;font-size:12px;font-weight:600}
-.bar3 div{display:flex;align-items:center;justify-content:center;gap:7px;border-left:1px solid rgba(255,255,255,.08)}.bar3 div:first-child{border-left:0}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ch{display:flex;align-items:center;gap:10px;padding:10px 12px}
+.ch small{display:block;font-size:10.5px;color:rgba(255,255,255,.5)}.ch b{font-weight:700;font-size:16px}
+.ch svg{width:22px;height:22px}
+.mthumb{width:28px;height:28px;border-radius:6px;object-fit:cover}
 .host{display:flex;align-items:center;gap:12px;padding:10px 14px}
-.host small{display:block;font-size:9.5px;color:rgba(255,255,255,.45)}.host .nick{font-size:18px}
-.host .hn{flex:1;min-width:0}.host .hr{font-size:9.5px;color:rgba(255,255,255,.45);text-align:right;line-height:1.35}
+.host small{display:block;font-size:11px;color:rgba(255,255,255,.5)}.host .nick{font-size:22px}
+.host .hn{flex:1;min-width:0}.host .hr{font-size:11px;color:rgba(255,255,255,.5);text-align:right;line-height:1.35}
 .elo{padding:10px 14px 9px}
-.er{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;font-weight:600}
-.er span{font-weight:800;font-style:italic;font-size:12px;letter-spacing:.04em}
-.eb{display:flex;height:6px;border-radius:3px;overflow:hidden;margin-top:7px;background:rgba(255,255,255,.06)}
-.ec{font-size:8.5px;color:rgba(255,255,255,.4);text-align:center;margin-top:6px}
+.er{display:flex;justify-content:space-between;align-items:baseline;font-size:18px;font-weight:800;font-style:italic}
+.er span{font-size:13px;letter-spacing:.06em;color:rgba(255,255,255,.75)}
+.eb{display:flex;height:8px;border-radius:4px;overflow:hidden;margin-top:8px;background:rgba(255,255,255,.06)}
+.ec{font-size:10.5px;color:rgba(255,255,255,.45);text-align:center;margin-top:6px}
 .map{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;min-height:0;position:relative;overflow:hidden}
-.map .lab{font-size:9.5px;color:rgba(255,255,255,.5);letter-spacing:.32em}
-.mimg{width:72%;flex:1;min-height:0;max-height:150px;margin:10px 0 8px;border-radius:12px;background-size:cover;background-position:center;border:1px solid rgba(255,255,255,.12);box-shadow:0 12px 30px rgba(0,0,0,.55)}
-.mname{font-weight:900;font-style:italic;font-size:28px;line-height:1}
-.msub{font-size:10.5px;color:rgba(255,255,255,.45);margin-top:5px}
-.foot{padding:12px 30px 16px}`;
+.map .lab{font-size:11px;color:rgba(255,255,255,.55);letter-spacing:.3em}
+.mimg{width:88%;flex:1;min-height:0;margin:10px 0 8px;border-radius:12px;background-size:cover;background-position:center;border:1px solid rgba(255,255,255,.12);box-shadow:0 12px 30px rgba(0,0,0,.55)}
+.mname{font-weight:900;font-style:italic;font-size:34px;line-height:1}
+.msub{font-size:12.5px;color:rgba(255,255,255,.5);margin-top:6px}
+.foot{padding:12px 24px 14px;font-size:11.5px}`;
   const body = `
 <div class="head"><div><div class="lab kick">Ranked match</div><div class="title">${esc(d.league)} <span>#${d.id}</span></div></div>${BRAND}</div>
 <div class="grid">
   ${team('ct', d.ct, d.ctWr, aCt)}
   <div class="mid">
     <div class="chips">
-      <div class="ch panel">${ICON.swords}<div><small>Формат</small><b>5 × 5</b></div></div>
+      <div class="ch panel">${ICON.swords}<div><small>Формат</small><b>5 × 5 · BO1</b></div></div>
       <div class="ch panel">${slug ? `<img class="mthumb" src="${base}maps/${slug}-s.webp" alt="">` : ''}<div><small>Карта</small><b>${esc(d.map || '—')}</b></div></div>
+      <div class="ch panel"><img src="${base}card/league-default.png" style="width:30px;height:30px;margin:-4px" alt=""><div><small>Лига</small><b>${esc(d.league)}</b></div></div>
       <div class="ch panel">${ICON.clock}<div><small>На подключение</small><b>5 минут</b></div></div>
     </div>
-    <div class="bar3 panel"><div><img src="${base}card/league-default.png" style="width:22px;height:22px;margin:-3px" alt="">${esc(d.league)}</div><div>BO1</div><div>5 × 5</div></div>
-    <div class="host panel">${avatar(base, d.host.avatar, 42)}<div class="hn"><small>Хост матча</small><div class="nick">${esc(d.host.nick)}</div></div><div class="hr">Хост создаёт<br>лобби в игре</div></div>
-    <div class="elo panel"><div class="er"><b>${aCt}</b><span>TEAM ELO</span><b>${aT}</b></div>
+    <div class="host panel">${avatar(base, d.host.avatar, 52)}<div class="hn"><small>Хост матча</small><div class="nick">${esc(d.host.nick)}</div></div><div class="hr">Хост создаёт<br>лобби в игре</div></div>
+    <div class="elo panel"><div class="er"><b style="color:${CT}">${aCt}</b><span>TEAM ELO</span><b style="color:${TT}">${aT}</b></div>
       <div class="eb"><div style="width:${(aCt / sum) * 100}%;background:linear-gradient(90deg,#3F6FE0,${CT})"></div><div style="width:2px;background:#09090B"></div><div style="flex:1;background:linear-gradient(90deg,${TT},${ORANGE2})"></div></div>
       <div class="ec">Средний рейтинг команд</div></div>
     <div class="map panel"><div class="lab">Selected map</div>
@@ -203,7 +204,7 @@ export interface ResultData {
   players: ResultPlayer[];
 }
 
-export const RESULT_SIZE: CardSize = { width: 1280, height: 720, scale: 1.5 };
+export const RESULT_SIZE: CardSize = { width: 1000, height: 760, scale: 2 };
 
 /** Simple rating: kills, assists and survival per round; an average player is about 1.00. */
 export function ratingOf(k: number, a: number, d: number, rounds: number): number {
@@ -222,83 +223,84 @@ export function resultCard(base: string, d: ResultData): string {
   const tScore = sc ? (winH2 === 't' ? sc[0] : sc[1]) : null;
   const mvp = d.players.find((p) => p.mvp);
   const slug = mapSlug(d.map);
+  // Demo players have no ELO change but do have a level; real players in calibration show the lock.
+  const hidden = (p: ResultPlayer) => p.calib;
   const sub = (p: ResultPlayer) => (p.delta == null ? '<span class="dm">Демо-игрок</span>'
     : p.calib ? '<span class="dm">Калибровка</span>'
       : `<span style="color:${p.delta >= 0 ? '#3BD27A' : '#FF5A6A'}">${p.delta >= 0 ? '+' : '−'}${Math.abs(p.delta)} ELO</span>`);
   const table = (h2: 'ct' | 't') => {
-    const list = d.players.filter((p) => half2(p) === h2);
+    // Scoreboard order: the top fragger first, the lowest last (by rating, then kills).
+    const list = d.players.filter((p) => half2(p) === h2).sort((x, y) => y.rating - x.rating || y.k - x.k || x.d - y.d);
     const tint = h2 === 'ct' ? 'rgba(111,162,255,.10)' : 'rgba(255,154,74,.09)';
-    return `<div class="tb"><div class="tr hd"><div class="pl lab">Player</div><div>K</div><div>A</div><div>D</div><div>K/D</div><div>Rating</div></div>
-      ${list.map((p) => `<div class="tr row${p.mvp ? ' mv' : ''}"><div class="pl">${lvlImg(base, p.elo, p.calib || p.delta == null, 40)}<div class="pn"><div class="nick">${esc(p.nick)}${p.mvp ? ' <i class="st">★</i>' : ''}</div><div class="ps">${sub(p)}</div></div></div>
-        <div class="nums" style="background:${tint}"><div style="color:#9DBBFF">${p.k}</div><div>${p.a}</div><div style="color:#FF7F8E">${p.d}</div><div>${(p.k / Math.max(1, p.d)).toFixed(2)}</div><div>${p.rating.toFixed(2)}</div></div></div>`).join('')}</div>`;
+    return `<div class="tb"><div class="tr hd"><div class="pl">Игрок</div><div>K</div><div>A</div><div>D</div><div>K/D</div><div>RTG</div></div>
+      ${list.map((p) => `<div class="tr row${p.mvp ? ' mv' : ''}"><div class="pl">${lvlImg(base, p.elo, hidden(p), 52)}<div class="pn"><div class="nick">${esc(p.nick)}${p.mvp ? ' <i class="st">★</i>' : ''}</div><div class="ps">${sub(p)}</div></div></div>
+        <div class="nums" style="background:${tint}"><div style="color:#9DBBFF">${p.k}</div><div>${p.a}</div><div style="color:#FF7F8E">${p.d}</div><div>${(p.k / Math.max(1, p.d)).toFixed(2)}</div><div class="rt">${p.rating.toFixed(2)}</div></div></div>`).join('')}</div>`;
   };
   const css = `
-.head{display:flex;justify-content:space-between;align-items:flex-start;padding:24px 30px 0}
-.kick{font-size:11px;color:${ORANGE};letter-spacing:.3em}
-.title{font-weight:900;font-style:italic;font-size:38px;line-height:1.05;margin-top:6px}
+.head{display:flex;justify-content:space-between;align-items:flex-start;padding:22px 24px 0;gap:14px}
+.kick{font-size:12px;color:${ORANGE};letter-spacing:.3em}
+.title{font-weight:900;font-style:italic;font-size:46px;line-height:1.05;margin-top:4px;white-space:nowrap}
 .title span{color:rgba(255,255,255,.35)}
-.chips{display:flex;gap:10px;margin-top:4px}
-.ch{display:flex;align-items:center;gap:9px;padding:8px 14px 8px 11px;min-width:118px}
-.ch small{display:block;font-size:8.5px;color:rgba(255,255,255,.45)}.ch b{font-weight:600;font-size:13.5px}
-.mthumb{width:22px;height:22px;border-radius:5px;object-fit:cover}
-.line{height:1px;background:rgba(255,255,255,.07);margin:16px 30px 0}
-.score{margin:14px 30px 0;height:72px;border-radius:14px;display:grid;grid-template-columns:1fr 210px 1fr;overflow:hidden;border:1px solid rgba(255,255,255,.08)}
-.sc{display:flex;align-items:center;gap:12px;padding:0 20px}
-.sc.l{background:linear-gradient(90deg,rgba(111,162,255,.20),rgba(111,162,255,.04))}
-.sc.r{justify-content:flex-end;text-align:right;background:linear-gradient(270deg,rgba(255,154,74,.20),rgba(255,154,74,.04))}
-.chip{font-family:'Chakra',sans-serif;font-weight:700;font-size:11px;border:1px solid rgba(255,255,255,.25);border-radius:7px;padding:4px 7px;letter-spacing:.06em;background:rgba(0,0,0,.25)}
-.tn{font-weight:900;font-style:italic;font-size:20px;letter-spacing:.01em}
-.ts{font-family:'Chakra','ExoL','ExoC',sans-serif;font-weight:600;font-size:9.5px;letter-spacing:.18em;margin-top:4px}
-.mid{display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,.35)}
-.mid small{font-size:8.5px;color:rgba(255,255,255,.5);letter-spacing:.3em}
-.mid b{font-weight:900;font-style:italic;font-size:40px;line-height:1;margin-top:3px}
+.brand b{font-size:26px}.brand i{font-size:11px}
+.chips{display:flex;gap:8px;margin-top:6px}
+.ch{display:flex;align-items:center;gap:8px;padding:8px 12px 8px 10px}
+.ch small{display:block;font-size:10px;color:rgba(255,255,255,.5)}.ch b{font-weight:700;font-size:15px;white-space:nowrap}
+.ch svg{width:20px;height:20px}
+.mthumb{width:26px;height:26px;border-radius:6px;object-fit:cover}
+.score{margin:16px 20px 0;height:84px;border-radius:14px;display:grid;grid-template-columns:1fr 190px 1fr;overflow:hidden;border:1px solid rgba(255,255,255,.09)}
+.sc{display:flex;align-items:center;gap:12px;padding:0 18px}
+.sc.l{background:linear-gradient(90deg,rgba(111,162,255,.22),rgba(111,162,255,.04))}
+.sc.r{justify-content:flex-end;text-align:right;background:linear-gradient(270deg,rgba(255,154,74,.22),rgba(255,154,74,.04))}
+.chip{font-family:'Chakra',sans-serif;font-weight:700;font-size:13px;border:1px solid rgba(255,255,255,.25);border-radius:7px;padding:4px 8px;letter-spacing:.06em;background:rgba(0,0,0,.25)}
+.tn{font-weight:900;font-style:italic;font-size:23px;letter-spacing:.01em;white-space:nowrap}
+.ts{font-family:'ExoL','ExoC',sans-serif;font-weight:700;font-size:12px;letter-spacing:.12em;margin-top:4px;white-space:nowrap}
+.mid{display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,.38)}
+.mid small{font-size:10px;color:rgba(255,255,255,.55);letter-spacing:.24em}
+.mid b{font-weight:900;font-style:italic;font-size:50px;line-height:1;margin-top:3px}
 .mid b i{font-style:italic;color:rgba(255,255,255,.4);margin:0 2px}
-.tabs{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:12px 30px 0}
+.tabs{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:12px 20px 0}
 .tb{display:flex;flex-direction:column;gap:7px;min-height:0}
-.tr{display:grid;grid-template-columns:1fr 290px;align-items:center}
-.tr.hd{font-size:9.5px;color:rgba(255,255,255,.5);padding:0 0 1px 10px;text-transform:uppercase;letter-spacing:.06em}
-.tr.hd{grid-template-columns:1fr repeat(5,58px)}.tr.hd>div:not(.pl){text-align:center}
-.tr.hd .pl{font-size:9.5px;letter-spacing:.06em}
-.row{flex:1;min-height:0;border-radius:11px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07);overflow:hidden}
-.row.mv{border-color:rgba(255,122,51,.55);box-shadow:inset 0 0 0 1px rgba(255,122,51,.15)}
-.pl{display:flex;align-items:center;gap:10px;padding-left:10px;min-width:0}
-.pn{min-width:0}.pn .nick{font-size:16px}.st{color:#FFC53D;font-style:normal;font-size:12px}
-.ps{font-size:10px;margin-top:2px;font-weight:600}.dm{color:rgba(255,255,255,.45);font-weight:500}
-.nums{display:grid;grid-template-columns:repeat(5,58px);height:100%;align-items:center;text-align:center;font-weight:600;font-size:15px}
-.bot{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:12px 30px 0}
-.bp{height:96px;display:flex;align-items:center;padding:0 20px;gap:16px;position:relative;overflow:hidden}
-.bp .mi{width:110px;height:62px;border-radius:9px;background-size:cover;background-position:center;border:1px solid rgba(255,255,255,.12)}
-.bp small{font-size:9px;color:rgba(255,255,255,.5);letter-spacing:.24em}
-.bp .big{font-weight:900;font-style:italic;font-size:26px;line-height:1.05}
-.bp .rt{margin-left:auto;text-align:right;font-size:11px;color:rgba(255,255,255,.55);line-height:1.5}
-.mvs{margin-left:auto;display:flex;gap:0}
-.mvs div{padding:0 14px;border-left:1px solid rgba(255,255,255,.08);text-align:center}.mvs div:first-child{border-left:0}
-.mvs small{display:block;font-size:8px;letter-spacing:.14em}.mvs b{font-weight:900;font-style:italic;font-size:21px}
-.foot{padding:14px 30px 16px}`;
-  const ctTeam = d.players.find((p) => half2(p) === 'ct');
+.tr{display:grid;grid-template-columns:1fr 225px;align-items:center}
+.tr.hd{grid-template-columns:1fr repeat(5,45px);font-size:10.5px;font-weight:700;color:rgba(255,255,255,.55);padding:0 0 0 12px;text-transform:uppercase;letter-spacing:.06em}
+.tr.hd>div:not(.pl){text-align:center}
+.row{flex:1;min-height:0;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);overflow:hidden}
+.row.mv{border-color:rgba(255,122,51,.6);box-shadow:inset 0 0 0 1px rgba(255,122,51,.18)}
+.pl{display:flex;align-items:center;gap:8px;padding-left:6px;min-width:0}
+.pn{min-width:0}.pn .nick{font-size:19px;line-height:1.1}.st{color:#FFC53D;font-style:normal;font-size:15px}
+.ps{font-size:12px;margin-top:2px;font-weight:700}.dm{color:rgba(255,255,255,.5);font-weight:600}
+.nums{display:grid;grid-template-columns:repeat(5,45px);height:100%;align-items:center;text-align:center;font-weight:700;font-size:18px}
+.nums .rt{color:#FFD27A}
+.bot{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:12px 20px 0}
+.bp{height:104px;display:flex;align-items:center;padding:0 16px;gap:14px;position:relative;overflow:hidden}
+.bp .mi{width:120px;height:70px;border-radius:10px;background-size:cover;background-position:center;border:1px solid rgba(255,255,255,.12);flex-shrink:0}
+.bp small{font-size:10.5px;color:rgba(255,255,255,.55);letter-spacing:.2em}
+.bp .big{font-weight:900;font-style:italic;font-size:30px;line-height:1.05}
+.bp .rt2{margin-left:auto;text-align:right;font-size:13px;color:rgba(255,255,255,.6);line-height:1.5}
+.mvs{margin-left:auto;display:flex}
+.mvs div{padding:0 10px;border-left:1px solid rgba(255,255,255,.09);text-align:center}.mvs div:first-child{border-left:0}
+.mvs small{display:block;font-size:9.5px;letter-spacing:.12em}.mvs b{font-weight:900;font-style:italic;font-size:24px}
+.foot{padding:12px 24px 14px;font-size:11.5px}`;
   const sideLine = (h2: 'ct' | 't') => {
     const won = winH2 === h2;
     const start = h2 === 'ct' ? 'T' : 'CT';
-    return `<div class="ts" style="color:${h2 === 'ct' ? CT : TT}">${won ? 'WINNER · ПОБЕДА' : 'ПОРАЖЕНИЕ'} · СТАРТ ${start}</div>`;
+    return `<div class="ts" style="color:${h2 === 'ct' ? CT : TT}">${won ? 'ПОБЕДА' : 'ПОРАЖЕНИЕ'} · СТАРТ ${start}</div>`;
   };
-  void ctTeam;
   const body = `
 <div class="head"><div><div class="lab kick">Match results</div><div class="title">${esc(d.league)} <span>#${d.id}</span></div></div>
   <div class="chips"><div class="ch panel">${ICON.swords}<div><small>Формат</small><b>5 × 5</b></div></div>
     <div class="ch panel">${slug ? `<img class="mthumb" src="${base}maps/${slug}-s.webp" alt="">` : ''}<div><small>Карта</small><b>${esc(d.map || '—')}</b></div></div>
-    <div class="ch panel"><img src="${base}card/league-default.png" style="width:24px;height:24px;margin:-3px" alt=""><div><small>Лига</small><b>${esc(d.league)}</b></div></div></div>
+    <div class="ch panel"><img src="${base}card/league-default.png" style="width:28px;height:28px;margin:-4px" alt=""><div><small>Лига</small><b>${esc(d.league)}</b></div></div></div>
   ${BRAND}</div>
-<div class="line"></div>
 <div class="score">
-  <div class="sc l"><span class="chip">CT</span><div><div class="tn">COUNTER TERRORISTS</div>${sideLine('ct')}</div></div>
-  <div class="mid"><small>FINAL SCORE · CT : T</small><b>${ctScore ?? '—'}<i>:</i>${tScore ?? '—'}</b></div>
+  <div class="sc l"><span class="chip">CT</span><div><div class="tn">COUNTER-TERRORISTS</div>${sideLine('ct')}</div></div>
+  <div class="mid"><small>СЧЁТ · CT : T</small><b>${ctScore ?? '—'}<i>:</i>${tScore ?? '—'}</b></div>
   <div class="sc r"><div><div class="tn">TERRORISTS</div>${sideLine('t')}</div><span class="chip">T</span></div>
 </div>
 <div class="tabs">${table('ct')}${table('t')}</div>
 <div class="bot">
-  <div class="bp panel">${slug ? `<div class="mi" style="background-image:url(${base}maps/${slug}.webp)"></div>` : ''}<div><small class="lab">Played map</small><div class="big">${esc(d.map || '—')}</div></div><div class="rt">${esc(d.league)}<br>5 × 5 · BO1</div></div>
-  <div class="bp panel">${mvp ? `${lvlImg(base, mvp.elo, mvp.calib || mvp.delta == null, 64)}<div style="min-width:0"><small class="lab" style="color:#FFC53D">★ Match MVP</small><div class="big nick" style="max-width:190px">${esc(mvp.nick)}</div></div>
-    <div class="mvs"><div><small class="lab">Rating</small><b>${mvp.rating.toFixed(2)}</b></div><div><small class="lab">K/D</small><b>${(mvp.k / Math.max(1, mvp.d)).toFixed(2)}</b></div><div><small class="lab">K / A / D</small><b>${mvp.k}/${mvp.a}/${mvp.d}</b></div></div>` : ''}</div>
+  <div class="bp panel">${slug ? `<div class="mi" style="background-image:url(${base}maps/${slug}.webp)"></div>` : ''}<div><small class="lab">Карта</small><div class="big">${esc(d.map || '—')}</div></div><div class="rt2">${esc(d.league)}<br>5 × 5 · BO1</div></div>
+  <div class="bp panel">${mvp ? `${lvlImg(base, mvp.elo, hidden(mvp), 74)}<div style="min-width:0"><small class="lab" style="color:#FFC53D">★ MVP матча</small><div class="big nick" style="max-width:150px">${esc(mvp.nick)}</div></div>
+    <div class="mvs"><div><small class="lab">RTG</small><b>${mvp.rating.toFixed(2)}</b></div><div><small class="lab">K/D</small><b>${(mvp.k / Math.max(1, mvp.d)).toFixed(2)}</b></div><div><small class="lab">K/A/D</small><b>${mvp.k}/${mvp.a}/${mvp.d}</b></div></div>` : ''}</div>
 </div>
 <div class="foot"><span>Стороны второй половины · K / A / D · изменение ELO</span>${FOOT_BRAND}</div>`;
   return page(base, RESULT_SIZE, css, body);

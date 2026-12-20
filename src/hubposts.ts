@@ -175,7 +175,7 @@ export function buildResult(m: MatchRow, changes: EloChange[]): ResultData {
     const c = byKey.get(p.key);
     return {
       nick: p.nick, side: p.side, k: s[0], a: s[1], d: s[2], rating: ratingOf(s[0], s[1], s[2], rounds),
-      elo: c ? c.after : 1000, calib: c ? c.calib : false, delta: c ? c.delta : null, mvp: false,
+      elo: c ? c.after : p.elo ?? 1000, calib: c ? c.calib : false, delta: c ? c.delta : null, mvp: false,
     };
   });
   const best = players.filter((p) => p.side === winner).sort((x, y) => y.rating - x.rating || y.k - x.k)[0];

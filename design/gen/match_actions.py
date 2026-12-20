@@ -51,7 +51,7 @@ plResFile = (e) => { const f = e.target.files && e.target.files[0]; if (!f) retu
   img.onerror = () => { URL.revokeObjectURL(url); this.showToast('Не получилось открыть картинку'); }; img.src = url; e.target.value = ''; };
 resSend_(p) { return new Promise(r => this.later_(() => r({ ok: true }), 900)); }
 plResSend = () => { const s = this.state; this.click(); if (s.rsBusy) return; if (!s.rsImg) { this.showToast('Сначала добавь скриншот'); return; }
-  const M = s.M, side = (T, q) => T.map(k => ({ nick: M[k] ? M[k][0] : '—', me: k === 0, cap: s.caps[q] === k }));
+  const M = s.M, side = (T, q) => T.map(k => ({ nick: M[k] ? M[k][0] : '—', me: k === 0, cap: s.caps[q] === k, elo: M[k] ? M[k][3] : 1000 }));
   this.setState({ rsBusy: true });
   this.resSend_({ id: s.mId, map: (this.PLM[s.mMap] || this.PLM[5])[0], ct: side(s.tA, 0), t: side(s.tB, 1), img: s.rsImg }).then(r => {
     if (!r || !r.ok) { this.setState({ rsBusy: false }); this.showToast((r && r.text) || 'Не отправилось, попробуй ещё раз'); return; }

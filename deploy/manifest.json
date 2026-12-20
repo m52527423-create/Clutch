@@ -1,6 +1,6 @@
 {
  "worker": "dist/worker.js",
- "worker_sha": "940558aa5fd8f242",
+ "worker_sha": "3fba1429a83b7b2f",
  "headers": "public/_headers",
  "files": [
   {
@@ -14,7 +14,7 @@
   {
    "path": "/index.html",
    "src": "public/index.html",
-   "hash": "eb7d1d6ad02139ef28bf3ce4d844fc9a",
+   "hash": "3ccfab787f055d8a9ab2b747d3d8c6e7",
    "size": 1458,
    "type": "text/html",
    "binary": false
@@ -28,10 +28,10 @@
    "binary": false
   },
   {
-   "path": "/screen-0659280a0a.html",
-   "src": "public/screen-0659280a0a.html",
-   "hash": "0256ffd48e1b5bcaae84f27539d0e64b",
-   "size": 1501787,
+   "path": "/screen-e477ddbff4.html",
+   "src": "public/screen-e477ddbff4.html",
+   "hash": "2604f5e92faf38ae956b377bcb61dae2",
+   "size": 1501815,
    "type": "text/html",
    "binary": false
   },
@@ -46,7 +46,7 @@
   {
    "path": "/version.json",
    "src": "public/version.json",
-   "hash": "21e72ad5bb3aed81214419adceb6a84e",
+   "hash": "6fde5e591d33e1e7567c46cfd9076acb",
    "size": 24,
    "type": "application/json",
    "binary": false
