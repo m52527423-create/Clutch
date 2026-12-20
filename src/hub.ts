@@ -5,7 +5,7 @@ import { DurableObject } from 'cloudflare:workers';
 import type { Env } from './worker';
 import type { TgUser } from './telegram';
 import { msk, PUNISH_NAME } from './botui';
-import { runPost, POST_GAP_MS, type PostKind, type CardStats } from './hubposts';
+import { runPost, tgLink, POST_GAP_MS, type PostKind, type CardStats } from './hubposts';
 
 export interface Profile {
   nick: string;
@@ -216,6 +216,7 @@ export class Hub extends DurableObject<Env> {
     // Cards for the public group: a queue worked off by the alarm, and what was posted (to delete on undo).
     this.sql.exec('CREATE TABLE IF NOT EXISTS post_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, data TEXT NOT NULL, key TEXT, tries INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS hub_posts (key TEXT PRIMARY KEY, chat TEXT, msg INTEGER, at INTEGER NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS post_log (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, ok INTEGER NOT NULL, info TEXT, link TEXT, at INTEGER NOT NULL)');
   }
 
   private row(tgId: number): Record<string, SqlStorageValue> | null {
@@ -508,10 +509,10 @@ export class Hub extends DurableObject<Env> {
 
   private winAt = new Map<number, number>();
 
-  /** One case drop card per player every 30 seconds at most. */
+  /** One drop card per player every 4 seconds at most (stops scripted spam; real openings take longer). */
   async winAllowed(tgId: number): Promise<boolean> {
     const now = Date.now();
-    if (now - (this.winAt.get(tgId) || 0) < 30_000) return false;
+    if (now - (this.winAt.get(tgId) || 0) < 4_000) return false;
     this.winAt.set(tgId, now);
     return true;
   }
@@ -540,6 +541,20 @@ export class Hub extends DurableObject<Env> {
     return r && r.msg != null ? { chat: String(r.chat), msg: Number(r.msg) } : null;
   }
 
+  private postLog(kind: string, ok: boolean, info: string, link: string | null): void {
+    this.sql.exec('INSERT INTO post_log (kind, ok, info, link, at) VALUES (?, ?, ?, ?, ?)', kind, ok ? 1 : 0, info, link, Date.now());
+    this.sql.exec('DELETE FROM post_log WHERE id <= (SELECT MAX(id) - 50 FROM post_log)');
+  }
+
+  async postStatus(): Promise<{ queue: number; renders: number; log: { kind: string; ok: boolean; info: string; link: string | null }[] }> {
+    const day = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
+    const renders = (await this.getSetting('render_day')) === day ? Number((await this.getSetting('render_n')) || 0) : 0;
+    const queue = Number(this.sql.exec('SELECT COUNT(*) AS n FROM post_queue').one().n);
+    const log = this.sql.exec('SELECT * FROM post_log ORDER BY id DESC LIMIT 6').toArray()
+      .map((r) => ({ kind: String(r.kind), ok: !!r.ok, info: String(r.info ?? ''), link: r.link == null ? null : String(r.link) }));
+    return { queue, renders, log };
+  }
+
   async alarm(): Promise<void> {
     const job = this.sql.exec('SELECT * FROM post_queue ORDER BY id LIMIT 1').toArray()[0];
     if (!job) return;
@@ -549,9 +564,13 @@ export class Hub extends DurableObject<Env> {
       // After two failed screenshots the card goes out as text.
       const sent = await runPost(this.env, this, String(job.kind) as PostKind, JSON.parse(String(job.data)), Number(job.tries) >= 2);
       if (sent && key) this.sql.exec('UPDATE hub_posts SET chat = ?, msg = ? WHERE key = ?', sent.chat, sent.msg, key);
+      const link = sent ? tgLink(sent.chat, sent.msg) : null;
+      console.log('group card', job.kind, key, sent ? 'posted ' + link : 'dropped: group or topic not set');
+      this.postLog(String(job.kind), !!sent, sent ? (sent.text ? 'текстом' : '') : 'тема не привязана', link);
       done = true;
     } catch (e) {
       console.error('group card failed', job.kind, key, String(e));
+      this.postLog(String(job.kind), false, String(e).slice(0, 160), null);
       done = Number(job.tries) >= 3;
       if (!done) this.sql.exec('UPDATE post_queue SET tries = tries + 1 WHERE id = ?', id);
     }

@@ -27,9 +27,23 @@ const DAILY_RENDERS = 110; // ≈ 10 minutes of browser time; after that cards g
 
 type HubLike = Pick<Hub, 'getSetting' | 'setSetting'>;
 
+/** Link to a topic or a message in a supergroup. */
+export const tgLink = (chat: string, id: string | number) => `https://t.me/c/${String(chat).replace(/^-100/, '')}/${id}`;
+
+function kindByName(name: string): PostKind | null {
+  const n = name.toLowerCase();
+  if (n.includes('ranked') || n.includes('ранкед')) return 'ranked';
+  if (n.includes('истори') || n.includes('history')) return 'history';
+  if (n.includes('выигр') || n.includes('win')) return 'wins';
+  return null;
+}
+
 /* ---------------- /hub: bind the group and its topics ---------------- */
 
-interface GroupMessage { message_id: number; message_thread_id?: number; chat: { id: number; type: string; is_forum?: boolean; title?: string }; from: TgUser; text?: string }
+interface GroupMessage {
+  message_id: number; message_thread_id?: number; chat: { id: number; type: string; is_forum?: boolean; title?: string }; from: TgUser; text?: string;
+  reply_to_message?: { forum_topic_created?: { name?: string } }; // in a topic: the topic's first (service) message
+}
 
 export async function hubCommand(env: Env, h: DurableObjectStub<Hub>, host: string, m: GroupMessage): Promise<void> {
   const token = env.BOT_TOKEN!, chat = m.chat.id;
@@ -40,6 +54,7 @@ export async function hubCommand(env: Env, h: DurableObjectStub<Hub>, host: stri
   const who = await botApi<{ status: string }>(token, 'getChatMember', { chat_id: chat, user_id: m.from.id });
   if (!who.ok || !['creator', 'administrator'].includes(who.result!.status)) { await reply('Настроить группу может только админ.'); return; }
   const arg = ((m.text || '').trim().split(/\s+/)[1] || '').toLowerCase();
+  if (arg === 'status') { await reply(await hubStatus(h)); return; }
   if (arg === 'off') {
     for (const k of ['hub_chat', ...TOPICS.map((t) => 'hub_' + t.kind)]) await h.setSetting(k, null);
     await reply('Группа отвязана: карточки матчей сюда больше не приходят.');
@@ -57,14 +72,15 @@ export async function hubCommand(env: Env, h: DurableObjectStub<Hub>, host: stri
   if (prevChat !== String(chat)) for (const t of TOPICS) await h.setSetting('hub_' + t.kind, null);
   await h.setSetting('hub_chat', String(chat));
 
-  // "/hub ranked" inside an existing topic: use that topic.
-  const kind = KIND_ARG[arg];
-  if (kind) {
-    if (!m.message_thread_id) { await reply('Напиши эту команду внутри нужной темы.'); return; }
+  // Inside an existing topic: "/hub" (the topic is recognised by its name) or "/hub ranked|history|wins".
+  if (m.message_thread_id) {
+    const kind = KIND_ARG[arg] || kindByName(m.reply_to_message?.forum_topic_created?.name || '');
+    if (!kind) { await reply('Не понял, что это за тема. Напиши здесь <code>/hub ranked</code>, <code>/hub history</code> или <code>/hub wins</code>.'); return; }
     await h.setSetting('hub_' + kind, String(m.message_thread_id));
     await reply(`✅ Сюда будут приходить карточки «${TOPICS.find((t) => t.kind === kind)!.name}».`);
     return;
   }
+  if (KIND_ARG[arg]) { await reply('Напиши эту команду внутри нужной темы.'); return; }
 
   // "/hub": create the topics that are missing, then close them so only admins and the bot write there.
   const icons = await botApi<{ emoji?: string; custom_emoji_id?: string }[]>(token, 'getForumTopicIconStickers', {});
@@ -85,6 +101,19 @@ export async function hubCommand(env: Env, h: DurableObjectStub<Hub>, host: stri
     lines.push(`• ${t.name} — создана`);
   }
   await reply(`✅ Группа <b>${esc(m.chat.title || '')}</b> подключена.\n${lines.join('\n')}\n\nТемы закрыты: писать в них могут только админы и бот.`);
+}
+
+async function hubStatus(h: DurableObjectStub<Hub>): Promise<string> {
+  const chat = await h.getSetting('hub_chat');
+  if (!chat) return 'Группа не подключена. Напиши /hub.';
+  const lines = [];
+  for (const t of TOPICS) {
+    const id = await h.getSetting('hub_' + t.kind);
+    lines.push(`• ${t.name}: ${id ? `<a href="${tgLink(chat, id)}">тема #${id}</a>` : 'не привязана'}`);
+  }
+  const st = await h.postStatus();
+  const log = st.log.map((l) => `${l.ok ? '✅' : '⚠️'} ${l.kind} · ${l.link ? `<a href="${l.link}">сообщение</a>` : esc(l.info)}`).join('\n');
+  return `📋 <b>Группа подключена</b>\n${lines.join('\n')}\n\nВ очереди: ${st.queue} · картинок сегодня: ${st.renders}/${DAILY_RENDERS}` + (log ? `\n\nПоследние карточки:\n${log}` : '');
 }
 
 /* ---------------- building the jobs ---------------- */
@@ -160,14 +189,15 @@ const BANNERS: [string, WinData['rarity']][] = [['Глубина', 'rare'], ['К
 const SKINS: [string, WinData['rarity'], string][] = [['Butterfly «Legacy»', 'legend', 'butterfly'], ['M4A1 «Bubblegum»', 'epic', 'm4'], ['Karambit «Scratch»', 'legend', 'karambit'], ['AKR «Necromancer»', 'epic', 'akr']];
 const CASE_NAMES = ['Crimson', 'Emerald', 'Cobalt', 'Violet', 'Onyx', 'Ember', 'Gold', 'Jack', 'WTFBOB'];
 
-export interface WinJob extends WinData { nick: string; tg: number; caseName: string; amount: number }
+export interface WinJob extends WinData { nick: string; tg: number; caseName: string; amount: number; src?: 'case' | 'wheel' }
 
 export function buildWin(user: TgUser, nick: string, b: Record<string, unknown>): WinJob | null {
   const kind = String(b.kind);
   const idx = Math.floor(Number(b.idx));
-  const caseName = CASE_NAMES[Math.floor(Number(b.ci))];
+  const src = b.src === 'wheel' ? 'wheel' as const : 'case' as const;
+  const caseName = src === 'wheel' ? 'Колесо призов' : CASE_NAMES[Math.floor(Number(b.ci))];
   if (!caseName) return null;
-  const base = { nick, tg: user.id, caseName, amount: 0 };
+  const base = { nick, tg: user.id, caseName, amount: 0, src };
   if (kind === 'coin') {
     const amt = Math.floor(Number(b.amt));
     if (!Number.isSafeInteger(amt) || amt < 1 || amt > 100_000) return null;
@@ -197,7 +227,7 @@ function captionOf(kind: PostKind, d: unknown): string {
   const w = d as WinJob;
   const who = `<a href="tg://user?id=${w.tg}">${esc(w.nick)}</a>`;
   const what = w.kind === 'coin' ? `<b>${w.amount}</b> Clutch Coins` : `<b>${esc(w.title)}</b>`;
-  return `💫 ${who} выбил ${what} · ${RARITY[w.rarity][0].toLowerCase()}\n📦 Кейс «${esc(w.caseName)}»`;
+  return `💫 ${who} выбил ${what} · ${RARITY[w.rarity][0].toLowerCase()}\n` + (w.src === 'wheel' ? '🎡 Колесо призов' : `📦 Кейс «${esc(w.caseName)}»`);
 }
 
 function cardOf(kind: PostKind, base: string, d: unknown): { html: string; size: CardSize } {
@@ -212,7 +242,7 @@ const plain = (html: string) => html.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\
 /* ---------------- posting (runs in the Hub's alarm) ---------------- */
 
 /** Posts one card. Returns the message id, or throws to be retried. */
-export async function runPost(env: Env, h: HubLike, kind: PostKind, data: unknown, textOnly = false): Promise<{ chat: string; msg: number } | null> {
+export async function runPost(env: Env, h: HubLike, kind: PostKind, data: unknown, textOnly = false): Promise<{ chat: string; msg: number; text?: boolean } | null> {
   const token = env.BOT_TOKEN;
   const chat = await h.getSetting('hub_chat');
   const topic = await h.getSetting('hub_' + kind);
@@ -248,6 +278,6 @@ export async function runPost(env: Env, h: HubLike, kind: PostKind, data: unknow
   }
   let r = await botApi<{ message_id: number }>(token, 'sendMessage', { ...where, text: caption });
   if (!r.ok) r = await botApi<{ message_id: number }>(token, 'sendMessage', { ...where, text: plain(caption) });
-  if (r.ok) return { chat, msg: r.result!.message_id };
+  if (r.ok) return { chat, msg: r.result!.message_id, text: true };
   throw new Error('sendMessage: ' + r.description);
 }

@@ -432,6 +432,15 @@ var TOPICS = [
 var KIND_ARG = { ranked: "ranked", history: "history", \u0438\u0441\u0442\u043E\u0440\u0438\u044F: "history", wins: "wins", \u0432\u044B\u0438\u0433\u0440\u044B\u0448\u0438: "wins" };
 var POST_GAP_MS = 11e3;
 var DAILY_RENDERS = 110;
+var tgLink = /* @__PURE__ */ __name((chat, id) => `https://t.me/c/${String(chat).replace(/^-100/, "")}/${id}`, "tgLink");
+function kindByName(name) {
+  const n = name.toLowerCase();
+  if (n.includes("ranked") || n.includes("\u0440\u0430\u043D\u043A\u0435\u0434")) return "ranked";
+  if (n.includes("\u0438\u0441\u0442\u043E\u0440\u0438") || n.includes("history")) return "history";
+  if (n.includes("\u0432\u044B\u0438\u0433\u0440") || n.includes("win")) return "wins";
+  return null;
+}
+__name(kindByName, "kindByName");
 async function hubCommand(env, h, host, m) {
   const token = env.BOT_TOKEN, chat = m.chat.id;
   const reply = /* @__PURE__ */ __name((text) => botApi(token, "sendMessage", {
@@ -447,6 +456,10 @@ async function hubCommand(env, h, host, m) {
     return;
   }
   const arg = ((m.text || "").trim().split(/\s+/)[1] || "").toLowerCase();
+  if (arg === "status") {
+    await reply(await hubStatus(h));
+    return;
+  }
   if (arg === "off") {
     for (const k of ["hub_chat", ...TOPICS.map((t) => "hub_" + t.kind)]) await h.setSetting(k, null);
     await reply("\u0413\u0440\u0443\u043F\u043F\u0430 \u043E\u0442\u0432\u044F\u0437\u0430\u043D\u0430: \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0438 \u043C\u0430\u0442\u0447\u0435\u0439 \u0441\u044E\u0434\u0430 \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435 \u043F\u0440\u0438\u0445\u043E\u0434\u044F\u0442.");
@@ -466,14 +479,18 @@ async function hubCommand(env, h, host, m) {
   const prevChat = await h.getSetting("hub_chat");
   if (prevChat !== String(chat)) for (const t of TOPICS) await h.setSetting("hub_" + t.kind, null);
   await h.setSetting("hub_chat", String(chat));
-  const kind = KIND_ARG[arg];
-  if (kind) {
-    if (!m.message_thread_id) {
-      await reply("\u041D\u0430\u043F\u0438\u0448\u0438 \u044D\u0442\u0443 \u043A\u043E\u043C\u0430\u043D\u0434\u0443 \u0432\u043D\u0443\u0442\u0440\u0438 \u043D\u0443\u0436\u043D\u043E\u0439 \u0442\u0435\u043C\u044B.");
+  if (m.message_thread_id) {
+    const kind = KIND_ARG[arg] || kindByName(m.reply_to_message?.forum_topic_created?.name || "");
+    if (!kind) {
+      await reply("\u041D\u0435 \u043F\u043E\u043D\u044F\u043B, \u0447\u0442\u043E \u044D\u0442\u043E \u0437\u0430 \u0442\u0435\u043C\u0430. \u041D\u0430\u043F\u0438\u0448\u0438 \u0437\u0434\u0435\u0441\u044C <code>/hub ranked</code>, <code>/hub history</code> \u0438\u043B\u0438 <code>/hub wins</code>.");
       return;
     }
     await h.setSetting("hub_" + kind, String(m.message_thread_id));
     await reply(`\u2705 \u0421\u044E\u0434\u0430 \u0431\u0443\u0434\u0443\u0442 \u043F\u0440\u0438\u0445\u043E\u0434\u0438\u0442\u044C \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0438 \xAB${TOPICS.find((t) => t.kind === kind).name}\xBB.`);
+    return;
+  }
+  if (KIND_ARG[arg]) {
+    await reply("\u041D\u0430\u043F\u0438\u0448\u0438 \u044D\u0442\u0443 \u043A\u043E\u043C\u0430\u043D\u0434\u0443 \u0432\u043D\u0443\u0442\u0440\u0438 \u043D\u0443\u0436\u043D\u043E\u0439 \u0442\u0435\u043C\u044B.");
     return;
   }
   const icons = await botApi(token, "getForumTopicIconStickers", {});
@@ -505,6 +522,25 @@ ${lines.join("\n")}
 \u0422\u0435\u043C\u044B \u0437\u0430\u043A\u0440\u044B\u0442\u044B: \u043F\u0438\u0441\u0430\u0442\u044C \u0432 \u043D\u0438\u0445 \u043C\u043E\u0433\u0443\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0430\u0434\u043C\u0438\u043D\u044B \u0438 \u0431\u043E\u0442.`);
 }
 __name(hubCommand, "hubCommand");
+async function hubStatus(h) {
+  const chat = await h.getSetting("hub_chat");
+  if (!chat) return "\u0413\u0440\u0443\u043F\u043F\u0430 \u043D\u0435 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0430. \u041D\u0430\u043F\u0438\u0448\u0438 /hub.";
+  const lines = [];
+  for (const t of TOPICS) {
+    const id = await h.getSetting("hub_" + t.kind);
+    lines.push(`\u2022 ${t.name}: ${id ? `<a href="${tgLink(chat, id)}">\u0442\u0435\u043C\u0430 #${id}</a>` : "\u043D\u0435 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D\u0430"}`);
+  }
+  const st = await h.postStatus();
+  const log = st.log.map((l) => `${l.ok ? "\u2705" : "\u26A0\uFE0F"} ${l.kind} \xB7 ${l.link ? `<a href="${l.link}">\u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435</a>` : esc(l.info)}`).join("\n");
+  return `\u{1F4CB} <b>\u0413\u0440\u0443\u043F\u043F\u0430 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0430</b>
+${lines.join("\n")}
+
+\u0412 \u043E\u0447\u0435\u0440\u0435\u0434\u0438: ${st.queue} \xB7 \u043A\u0430\u0440\u0442\u0438\u043D\u043E\u043A \u0441\u0435\u0433\u043E\u0434\u043D\u044F: ${st.renders}/${DAILY_RENDERS}` + (log ? `
+
+\u041F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0435 \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0438:
+${log}` : "");
+}
+__name(hubStatus, "hubStatus");
 var clampInt = /* @__PURE__ */ __name((v, lo, hi, def) => {
   const n = Math.round(Number(v));
   return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : def;
@@ -602,9 +638,10 @@ var CASE_NAMES = ["Crimson", "Emerald", "Cobalt", "Violet", "Onyx", "Ember", "Go
 function buildWin(user, nick, b) {
   const kind = String(b.kind);
   const idx = Math.floor(Number(b.idx));
-  const caseName = CASE_NAMES[Math.floor(Number(b.ci))];
+  const src = b.src === "wheel" ? "wheel" : "case";
+  const caseName = src === "wheel" ? "\u041A\u043E\u043B\u0435\u0441\u043E \u043F\u0440\u0438\u0437\u043E\u0432" : CASE_NAMES[Math.floor(Number(b.ci))];
   if (!caseName) return null;
-  const base = { nick, tg: user.id, caseName, amount: 0 };
+  const base = { nick, tg: user.id, caseName, amount: 0, src };
   if (kind === "coin") {
     const amt = Math.floor(Number(b.amt));
     if (!Number.isSafeInteger(amt) || amt < 1 || amt > 1e5) return null;
@@ -643,7 +680,7 @@ ${em("chart")} <b>\u0421\u0447\u0451\u0442 CT:T:</b> ${sc}
   const who = `<a href="tg://user?id=${w.tg}">${esc(w.nick)}</a>`;
   const what = w.kind === "coin" ? `<b>${w.amount}</b> Clutch Coins` : `<b>${esc(w.title)}</b>`;
   return `\u{1F4AB} ${who} \u0432\u044B\u0431\u0438\u043B ${what} \xB7 ${RARITY[w.rarity][0].toLowerCase()}
-\u{1F4E6} \u041A\u0435\u0439\u0441 \xAB${esc(w.caseName)}\xBB`;
+` + (w.src === "wheel" ? "\u{1F3A1} \u041A\u043E\u043B\u0435\u0441\u043E \u043F\u0440\u0438\u0437\u043E\u0432" : `\u{1F4E6} \u041A\u0435\u0439\u0441 \xAB${esc(w.caseName)}\xBB`);
 }
 __name(captionOf, "captionOf");
 function cardOf(kind, base, d) {
@@ -692,7 +729,7 @@ async function runPost(env, h, kind, data, textOnly = false) {
   }
   let r = await botApi(token, "sendMessage", { ...where, text: caption });
   if (!r.ok) r = await botApi(token, "sendMessage", { ...where, text: plain2(caption) });
-  if (r.ok) return { chat, msg: r.result.message_id };
+  if (r.ok) return { chat, msg: r.result.message_id, text: true };
   throw new Error("sendMessage: " + r.description);
 }
 __name(runPost, "runPost");
@@ -863,6 +900,7 @@ var Hub = class extends DurableObject {
     this.sql.exec("CREATE TABLE IF NOT EXISTS match_issued (id INTEGER PRIMARY KEY, tg_id INTEGER NOT NULL, at INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS post_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, data TEXT NOT NULL, key TEXT, tries INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS hub_posts (key TEXT PRIMARY KEY, chat TEXT, msg INTEGER, at INTEGER NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS post_log (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, ok INTEGER NOT NULL, info TEXT, link TEXT, at INTEGER NOT NULL)");
   }
   row(tgId) {
     const rows = this.sql.exec("SELECT * FROM players WHERE tg_id = ?", tgId).toArray();
@@ -1163,10 +1201,10 @@ var Hub = class extends DurableObject {
   }
   /* ---------- cards for the public group ---------- */
   winAt = /* @__PURE__ */ new Map();
-  /** One case drop card per player every 30 seconds at most. */
+  /** One drop card per player every 4 seconds at most (stops scripted spam; real openings take longer). */
   async winAllowed(tgId) {
     const now = Date.now();
-    if (now - (this.winAt.get(tgId) || 0) < 3e4) return false;
+    if (now - (this.winAt.get(tgId) || 0) < 4e3) return false;
     this.winAt.set(tgId, now);
     return true;
   }
@@ -1192,6 +1230,17 @@ var Hub = class extends DurableObject {
     this.sql.exec("DELETE FROM post_queue WHERE key = ?", key);
     return r && r.msg != null ? { chat: String(r.chat), msg: Number(r.msg) } : null;
   }
+  postLog(kind, ok, info, link) {
+    this.sql.exec("INSERT INTO post_log (kind, ok, info, link, at) VALUES (?, ?, ?, ?, ?)", kind, ok ? 1 : 0, info, link, Date.now());
+    this.sql.exec("DELETE FROM post_log WHERE id <= (SELECT MAX(id) - 50 FROM post_log)");
+  }
+  async postStatus() {
+    const day = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);
+    const renders = await this.getSetting("render_day") === day ? Number(await this.getSetting("render_n") || 0) : 0;
+    const queue = Number(this.sql.exec("SELECT COUNT(*) AS n FROM post_queue").one().n);
+    const log = this.sql.exec("SELECT * FROM post_log ORDER BY id DESC LIMIT 6").toArray().map((r) => ({ kind: String(r.kind), ok: !!r.ok, info: String(r.info ?? ""), link: r.link == null ? null : String(r.link) }));
+    return { queue, renders, log };
+  }
   async alarm() {
     const job = this.sql.exec("SELECT * FROM post_queue ORDER BY id LIMIT 1").toArray()[0];
     if (!job) return;
@@ -1200,9 +1249,13 @@ var Hub = class extends DurableObject {
     try {
       const sent = await runPost(this.env, this, String(job.kind), JSON.parse(String(job.data)), Number(job.tries) >= 2);
       if (sent && key) this.sql.exec("UPDATE hub_posts SET chat = ?, msg = ? WHERE key = ?", sent.chat, sent.msg, key);
+      const link = sent ? tgLink(sent.chat, sent.msg) : null;
+      console.log("group card", job.kind, key, sent ? "posted " + link : "dropped: group or topic not set");
+      this.postLog(String(job.kind), !!sent, sent ? sent.text ? "\u0442\u0435\u043A\u0441\u0442\u043E\u043C" : "" : "\u0442\u0435\u043C\u0430 \u043D\u0435 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D\u0430", link);
       done = true;
     } catch (e) {
       console.error("group card failed", job.kind, key, String(e));
+      this.postLog(String(job.kind), false, String(e).slice(0, 160), null);
       done = Number(job.tries) >= 3;
       if (!done) this.sql.exec("UPDATE post_queue SET tries = tries + 1 WHERE id = ?", id);
     }

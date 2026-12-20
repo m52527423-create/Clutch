@@ -258,14 +258,15 @@
       }
       click() { haptic('light'); return super.click(); }
 
-      // A case drop goes to «Выигрыши» in the public group.
+      // A case or prize-wheel drop goes to «Выигрыши» in the public group.
       grant(item, from, where) {
         var ci = this.state.coIdx;
         super.grant(item, from, where);
-        if (!online || (where || 'case') !== 'case' || !item) return;
+        var src = where || 'case';
+        if (!online || (src !== 'case' && src !== 'wheel') || !item) return;
         var kind = item[0];
         if (['coin', 'frame', 'banner', 'skin'].indexOf(kind) < 0) return;
-        api('win', { kind: kind, idx: kind === 'coin' ? 0 : item[1], amt: kind === 'coin' ? item[1] : 0, rar: item[2], ci: ci });
+        api('win', { src: src, kind: kind, idx: kind === 'coin' ? 0 : item[1], amt: kind === 'coin' ? item[1] : 0, rar: item[2], ci: ci });
       }
 
       srv_(path, body) {
