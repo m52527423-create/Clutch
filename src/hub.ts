@@ -11,6 +11,9 @@ export interface Profile {
   device: 'mobile' | 'pc';
   avatar: string | null;
   createdAt: number;
+  elo: number;
+  played: number; // registered matches; calibration while < 10
+  wins: number;
 }
 
 type Res<T = Record<string, unknown>> = ({ ok: true } & T) | { ok: false; error: string };
@@ -136,6 +139,42 @@ export class Hub extends DurableObject<Env> {
       ua TEXT,
       at INTEGER NOT NULL
     )`);
+    // Rating columns (added after launch).
+    const cols = new Set(this.sql.exec('PRAGMA table_info(players)').toArray().map((c) => String(c.name)));
+    for (const [c, def] of [['elo', '1000'], ['played', '0'], ['wins', '0'], ['kills', '0'], ['assists', '0'], ['deaths', '0']])
+      if (!cols.has(c)) this.sql.exec(`ALTER TABLE players ADD COLUMN ${c} INTEGER NOT NULL DEFAULT ${def}`);
+    // One row per match sent to the game-registrars' group.
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS matches (
+      id INTEGER PRIMARY KEY,
+      chat TEXT NOT NULL,
+      topic INTEGER NOT NULL,
+      msg INTEGER NOT NULL,
+      caption TEXT NOT NULL,
+      roster TEXT NOT NULL,
+      map TEXT,
+      file_id TEXT,
+      status TEXT NOT NULL,
+      taker INTEGER,
+      taker_name TEXT,
+      tmpl_msg INTEGER,
+      stats TEXT,
+      winner TEXT,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    )`);
+    this.sql.exec('CREATE INDEX IF NOT EXISTS matches_topic ON matches (chat, topic)');
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS elo_log (
+      match_id INTEGER NOT NULL,
+      tg_id INTEGER NOT NULL,
+      win INTEGER NOT NULL,
+      k INTEGER NOT NULL,
+      a INTEGER NOT NULL,
+      d INTEGER NOT NULL,
+      before INTEGER NOT NULL,
+      after INTEGER NOT NULL,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (match_id, tg_id)
+    )`);
   }
 
   private row(tgId: number): Record<string, SqlStorageValue> | null {
@@ -150,6 +189,9 @@ export class Hub extends DurableObject<Env> {
       device: r.device === 'pc' ? 'pc' : 'mobile',
       avatar: (r.avatar as string | null) ?? null,
       createdAt: Number(r.created_at),
+      elo: Number(r.elo ?? 1000),
+      played: Number(r.played ?? 0),
+      wins: Number(r.wins ?? 0),
     };
   }
 
@@ -363,6 +405,92 @@ export class Hub extends DurableObject<Env> {
     this.sql.exec('DELETE FROM match_reports WHERE match_id = ? AND tg_id = ?', matchId, tgId);
   }
 
+  /* ---------- matches and rating ---------- */
+
+  async matchGet(id: number): Promise<MatchRow | null> {
+    const r = this.sql.exec('SELECT * FROM matches WHERE id = ?', id).toArray()[0];
+    return r ? toMatch(r) : null;
+  }
+
+  /** A free match number (test matches are numbered by each player's own app, so they collide). */
+  async matchFreeId(want: number): Promise<number> {
+    const max = Number(this.sql.exec('SELECT COALESCE(MAX(id), 0) AS n FROM matches').one().n);
+    return Math.max(want, max + 1);
+  }
+
+  async matchByTopic(chat: string, topic: number): Promise<MatchRow | null> {
+    const r = this.sql.exec('SELECT * FROM matches WHERE chat = ? AND topic = ?', chat, topic).toArray()[0];
+    return r ? toMatch(r) : null;
+  }
+
+  async matchCreate(m: { id: number; chat: string; topic: number; msg: number; caption: string; roster: RosterPlayer[]; map: string; fileId: string | null }): Promise<boolean> {
+    if (this.sql.exec('SELECT 1 FROM matches WHERE id = ?', m.id).toArray().length) return false;
+    const now = Date.now();
+    this.sql.exec('INSERT INTO matches (id, chat, topic, msg, caption, roster, map, file_id, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      m.id, m.chat, m.topic, m.msg, m.caption, JSON.stringify(m.roster), m.map, m.fileId, 'new', now, now);
+    return true;
+  }
+
+  /** Changes a match only if it is still in one of the given states (so two registrars can't race). */
+  async matchUpdate(id: number, from: MatchStatus[], set: Partial<{ status: MatchStatus; taker: number | null; takerName: string | null; tmplMsg: number | null; stats: Record<string, number[]> | null; winner: 'ct' | 't' | null }>): Promise<MatchRow | null> {
+    const cur = await this.matchGet(id);
+    if (!cur || !from.includes(cur.status)) return null;
+    const cols: Record<string, string> = { status: 'status', taker: 'taker', takerName: 'taker_name', tmplMsg: 'tmpl_msg', stats: 'stats', winner: 'winner' };
+    const parts: string[] = [], vals: SqlStorageValue[] = [];
+    for (const [k, v] of Object.entries(set)) {
+      parts.push(cols[k] + ' = ?');
+      vals.push(k === 'stats' ? (v === null ? null : JSON.stringify(v)) : (v as SqlStorageValue));
+    }
+    this.sql.exec(`UPDATE matches SET ${parts.join(', ')}, updated_at = ? WHERE id = ?`, ...vals, Date.now(), id);
+    return this.matchGet(id);
+  }
+
+  async ratingOf(ids: number[]): Promise<Record<string, { elo: number; played: number; nick: string }>> {
+    const out: Record<string, { elo: number; played: number; nick: string }> = {};
+    for (const id of ids) {
+      const r = this.row(id);
+      if (r) out[id] = { elo: Number(r.elo), played: Number(r.played), nick: String(r.nick) };
+    }
+    return out;
+  }
+
+  /** Writes a registered match: ELO, counters and the log used to undo it. */
+  async matchApply(id: number, changes: { tg: number; win: boolean; k: number; a: number; d: number; before: number; after: number }[]): Promise<boolean> {
+    const cur = await this.matchGet(id);
+    if (!cur || cur.status !== 'confirm') return false;
+    const now = Date.now();
+    this.ctx.storage.transactionSync(() => {
+      for (const c of changes) {
+        if (!this.row(c.tg)) continue;
+        this.sql.exec('UPDATE players SET elo = ?, played = played + 1, wins = wins + ?, kills = kills + ?, assists = assists + ?, deaths = deaths + ? WHERE tg_id = ?',
+          c.after, c.win ? 1 : 0, c.k, c.a, c.d, c.tg);
+        this.sql.exec('INSERT OR REPLACE INTO elo_log (match_id, tg_id, win, k, a, d, before, after, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          id, c.tg, c.win ? 1 : 0, c.k, c.a, c.d, c.before, c.after, now);
+      }
+      this.sql.exec("UPDATE matches SET status = 'done', updated_at = ? WHERE id = ?", now, id);
+    });
+    return true;
+  }
+
+  /** Takes a registered match back: every player gets the ELO change reversed. */
+  async matchUndo(id: number): Promise<{ tg: number; delta: number }[] | null> {
+    const cur = await this.matchGet(id);
+    if (!cur || cur.status !== 'done') return null;
+    const logs = this.sql.exec('SELECT * FROM elo_log WHERE match_id = ?', id).toArray();
+    const out: { tg: number; delta: number }[] = [];
+    this.ctx.storage.transactionSync(() => {
+      for (const l of logs) {
+        const delta = Number(l.after) - Number(l.before);
+        this.sql.exec('UPDATE players SET elo = MAX(100, elo - ?), played = MAX(0, played - 1), wins = MAX(0, wins - ?), kills = MAX(0, kills - ?), assists = MAX(0, assists - ?), deaths = MAX(0, deaths - ?) WHERE tg_id = ?',
+          delta, Number(l.win), Number(l.k), Number(l.a), Number(l.d), Number(l.tg_id));
+        out.push({ tg: Number(l.tg_id), delta });
+      }
+      this.sql.exec('DELETE FROM elo_log WHERE match_id = ?', id);
+      this.sql.exec("UPDATE matches SET status = 'taken', stats = NULL, winner = NULL, tmpl_msg = NULL, updated_at = ? WHERE id = ?", Date.now(), id);
+    });
+    return out;
+  }
+
   async stats(): Promise<{ players: number; botUsers: number; errors: number }> {
     const one = (q: string) => Number(this.sql.exec(q).one().n);
     return {
@@ -371,6 +499,43 @@ export class Hub extends DurableObject<Env> {
       errors: one('SELECT COUNT(*) AS n FROM client_errors'),
     };
   }
+}
+
+export type MatchStatus = 'new' | 'taken' | 'reg' | 'side' | 'confirm' | 'done';
+
+export interface RosterPlayer {
+  key: string; // Telegram id for real players, d1..d9 for demo players
+  tg: number | null;
+  nick: string;
+  side: 'ct' | 't'; // side the player started on
+  cap: boolean;
+}
+
+export interface MatchRow {
+  id: number;
+  chat: string;
+  topic: number;
+  msg: number;
+  caption: string;
+  roster: RosterPlayer[];
+  map: string;
+  fileId: string | null;
+  status: MatchStatus;
+  taker: number | null;
+  takerName: string;
+  tmplMsg: number | null;
+  stats: Record<string, number[]> | null;
+  winner: 'ct' | 't' | null;
+}
+
+function toMatch(r: Record<string, SqlStorageValue>): MatchRow {
+  return {
+    id: Number(r.id), chat: String(r.chat), topic: Number(r.topic), msg: Number(r.msg), caption: String(r.caption),
+    roster: JSON.parse(String(r.roster)), map: String(r.map ?? ''), fileId: (r.file_id as string | null) ?? null,
+    status: String(r.status) as MatchStatus, taker: r.taker == null ? null : Number(r.taker), takerName: String(r.taker_name ?? ''),
+    tmplMsg: r.tmpl_msg == null ? null : Number(r.tmpl_msg), stats: r.stats ? JSON.parse(String(r.stats)) : null,
+    winner: (r.winner as 'ct' | 't' | null) ?? null,
+  };
 }
 
 function tgName(u: TgUser): string {

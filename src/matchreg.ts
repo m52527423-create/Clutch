@@ -1,0 +1,368 @@
+// Match registration in the game-registrars' group.
+//
+// Flow (one forum topic per match):
+//   photo + players + [🙋 Беру]  →  registrar takes it: [📝 Зарегистрировать] [↩️ Отказаться]
+//   Зарегистрировать → the bot reads the screenshot (Workers AI) and posts a template "nick — [id] K A D"
+//   registrar checks it against the screenshot and sends it back → bot asks which side the winners STARTED on
+//   → preview of every ELO change → ✅ Подтвердить → ratings written, players notified, [↩️ Отменить регистрацию].
+// Only the registrar who pressed «Беру» or the group owner (creator) can press the buttons after «Беру».
+import type { Env } from './worker';
+import type { Hub, MatchRow, RosterPlayer } from './hub';
+import { botApi, type TgUser } from './telegram';
+import { CALIB_MATCHES, levelOf, matchChanges, nextLevelAt, START_ELO, type EloChange } from './elo';
+
+export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+type HubStub = DurableObjectStub<Hub>;
+
+export interface CbQuery {
+  id: string;
+  from: TgUser;
+  data?: string;
+  message?: { message_id: number; message_thread_id?: number; chat: { id: number } };
+}
+
+export interface GroupMsg {
+  message_id: number;
+  message_thread_id?: number;
+  chat: { id: number; type: string };
+  from?: TgUser;
+  text?: string;
+}
+
+const OCR_MODEL = '@cf/qwen/qwen3.8-27b';
+
+function nameOf(u: TgUser): string {
+  return u.username ? '@' + u.username : [u.first_name, u.last_name].filter(Boolean).join(' ') || String(u.id);
+}
+
+/* ---------------- photo message: caption and buttons ---------------- */
+
+function captionOf(m: MatchRow): string {
+  let tail = '';
+  if (m.status === 'done') tail = `\n\n✅ Зарегистрировал: <b>${esc(m.takerName)}</b>`;
+  else if (m.status !== 'new') tail = `\n\n🙋 Регистрирует: <b>${esc(m.takerName)}</b>`;
+  return m.caption + tail; // nicks are ≤ 24 chars, so this stays under Telegram's 1024
+}
+
+function buttonsOf(m: MatchRow) {
+  if (m.status === 'new') return { inline_keyboard: [[{ text: '🙋 Беру', callback_data: 'take:' + m.id }]] };
+  if (m.status === 'done') return { inline_keyboard: [[{ text: '↩️ Отменить регистрацию', callback_data: 'undo:' + m.id }]] };
+  return { inline_keyboard: [[{ text: '📝 Зарегистрировать', callback_data: 'reg:' + m.id }], [{ text: '↩️ Отказаться', callback_data: 'rel:' + m.id }]] };
+}
+
+async function refreshPhoto(token: string, m: MatchRow): Promise<void> {
+  await botApi(token, 'editMessageCaption', { chat_id: m.chat, message_id: m.msg, caption: captionOf(m), parse_mode: 'HTML', reply_markup: buttonsOf(m) });
+}
+
+export function firstButtons(id: number) {
+  return { inline_keyboard: [[{ text: '🙋 Беру', callback_data: 'take:' + id }]] };
+}
+
+async function say(token: string, m: MatchRow, text: string, extra: Record<string, unknown> = {}) {
+  return botApi<{ message_id: number }>(token, 'sendMessage', {
+    chat_id: m.chat, message_thread_id: m.topic, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...extra,
+  });
+}
+
+async function isOwner(token: string, chat: string | number, userId: number): Promise<boolean> {
+  const r = await botApi<{ status: string }>(token, 'getChatMember', { chat_id: chat, user_id: userId });
+  return !!r.ok && r.result!.status === 'creator';
+}
+
+/* ---------------- callbacks ---------------- */
+
+export async function onCallback(env: Env, h: HubStub, cb: CbQuery): Promise<void> {
+  const token = env.BOT_TOKEN!;
+  const answer = (text: string, alert = false) => botApi(token, 'answerCallbackQuery', { callback_query_id: cb.id, text, show_alert: alert });
+  const [act, idStr, arg] = String(cb.data || '').split(':');
+  const id = Number(idStr);
+  const m = Number.isSafeInteger(id) ? await h.matchGet(id) : null;
+  if (!m) { await answer('Это старый тестовый матч — отправь результат заново из мини-аппа.', true); return; }
+
+  if (act === 'take') {
+    const t = await h.matchUpdate(id, ['new'], { status: 'taken', taker: cb.from.id, takerName: nameOf(cb.from) });
+    if (!t) { await answer(`Игру уже взял ${m.takerName}`, true); return; }
+    await answer('Игра твоя. Жми «Зарегистрировать».');
+    await refreshPhoto(token, t);
+    return;
+  }
+
+  // Everything else: only the registrar who took the match, or the group owner.
+  const allowed = (m.taker === cb.from.id) || (await isOwner(token, m.chat, cb.from.id));
+  if (!allowed) { await answer(m.taker ? `Эту игру регистрирует ${m.takerName}` : 'Сначала нажми «Беру»', true); return; }
+
+  if (act === 'rel') {
+    const t = await h.matchUpdate(id, ['taken', 'reg', 'side', 'confirm'], { status: 'new', taker: null, takerName: null, tmplMsg: null, stats: null, winner: null });
+    if (!t) { await answer('Уже нельзя', true); return; }
+    await answer('Ты отказался от игры');
+    await refreshPhoto(token, t);
+    return;
+  }
+
+  if (act === 'reg') {
+    const t = await h.matchUpdate(id, ['taken'], { status: 'reg' });
+    if (!t) { await answer(m.status === 'done' ? 'Матч уже зарегистрирован' : 'Шаблон уже в ветке ниже ⬇️', true); return; }
+    await answer('Читаю скриншот…');
+    await sendTemplate(env, h, t);
+    return;
+  }
+
+  if (act === 'win') {
+    const side = arg === 'ct' || arg === 't' ? arg : null;
+    if (!side) { await answer('?'); return; }
+    const t = await h.matchUpdate(id, ['side', 'confirm'], { status: 'confirm', winner: side });
+    if (!t) { await answer('Сначала отправь статистику', true); return; }
+    await answer(side === 'ct' ? 'Победители начинали за CT' : 'Победители начинали за T');
+    const changes = await computeChanges(h, t);
+    await botApi(token, 'editMessageText', {
+      chat_id: m.chat, message_id: cb.message?.message_id, parse_mode: 'HTML', text: previewText(t, changes),
+      reply_markup: { inline_keyboard: [
+        [{ text: '✅ Подтвердить', callback_data: 'ok:' + id }],
+        [{ text: '🔄 Сменить сторону', callback_data: `win:${id}:${side === 'ct' ? 't' : 'ct'}` }, { text: '✏️ Исправить K A D', callback_data: 'fix:' + id }],
+      ] },
+    });
+    return;
+  }
+
+  if (act === 'fix') {
+    const t = await h.matchUpdate(id, ['side', 'confirm'], { status: 'reg', winner: null });
+    if (!t) { await answer('Уже нельзя', true); return; }
+    await answer('Отправь исправленный текст');
+    await botApi(token, 'editMessageText', { chat_id: m.chat, message_id: cb.message?.message_id, text: '✏️ Исправь цифры в шаблоне выше и отправь его снова.' });
+    return;
+  }
+
+  if (act === 'ok') {
+    if (m.status !== 'confirm') { await answer(m.status === 'done' ? 'Уже зарегистрирован' : 'Сначала выбери сторону', true); return; }
+    const changes = await computeChanges(h, m);
+    const stats = m.stats || {};
+    const rows = changes.map((c) => {
+      const s = stats[c.key] || [0, 0, 0];
+      return { tg: Number(c.key), win: c.win, k: s[0], a: s[1], d: s[2], before: c.before, after: c.after };
+    });
+    if (!(await h.matchApply(id, rows))) { await answer('Уже зарегистрирован', true); return; }
+    await answer('Матч зарегистрирован ✅');
+    const done = (await h.matchGet(id))!;
+    await botApi(token, 'editMessageText', { chat_id: m.chat, message_id: cb.message?.message_id, parse_mode: 'HTML', text: doneText(done, changes) });
+    await refreshPhoto(token, done);
+    await botApi(token, 'editForumTopic', { chat_id: m.chat, message_thread_id: m.topic, name: `✅ Матч #${id}` });
+    await notifyPlayers(env, h, done, changes);
+    return;
+  }
+
+  if (act === 'undo') {
+    const back = await h.matchUndo(id);
+    if (!back) { await answer('Нечего отменять', true); return; }
+    await answer('Регистрация отменена, ELO возвращён');
+    const t = (await h.matchGet(id))!;
+    await refreshPhoto(token, t);
+    await botApi(token, 'editForumTopic', { chat_id: m.chat, message_thread_id: m.topic, name: `Матч #${id} · Default` });
+    await say(token, t, `↩️ <b>${esc(nameOf(cb.from))}</b> отменил регистрацию. ELO игрокам возвращён, можно регистрировать заново.`);
+    for (const b of back) {
+      await botApi(token, 'sendMessage', { chat_id: b.tg, parse_mode: 'HTML', text: `↩️ Регистрация матча <b>#${id}</b> отменена модератором. ELO возвращён (${b.delta > 0 ? '−' + b.delta : '+' + -b.delta}).` });
+    }
+    return;
+  }
+  await answer('?');
+}
+
+/* ---------------- template with stats read from the screenshot ---------------- */
+
+const SIDE_HEAD = { ct: '🔵 CT', t: '🔴 T' } as const;
+
+async function sendTemplate(env: Env, h: HubStub, m: MatchRow): Promise<void> {
+  const token = env.BOT_TOKEN!;
+  const wait = await say(token, m, '⏳ Читаю скриншот, это займёт до минуты…');
+  let read: Record<string, number[]> = {};
+  let note = '';
+  try {
+    const rows = await ocrScoreboard(env, m.fileId);
+    read = matchRows(m.roster, rows);
+    const n = Object.keys(read).length;
+    note = n === m.roster.length
+      ? `🤖 Прочитал со скрина всех ${n} игроков — <b>сверь цифры со скрином</b>.`
+      : `🤖 Прочитал со скрина ${n} из ${m.roster.length} игроков. Где <code>? ? ?</code> — впиши сам и сверь остальное.`;
+  } catch (e) {
+    console.warn('ocr failed', m.id, String(e));
+    note = '🤖 Скрин прочитать не получилось — впиши цифры сам.';
+  }
+  const lines = (side: 'ct' | 't') => m.roster.filter((p) => p.side === side)
+    .map((p) => `${p.nick} — [${p.key}] ${read[p.key] ? read[p.key].join(' ') : '? ? ?'}`).join('\n');
+  const tmpl = `${SIDE_HEAD.ct}\n${lines('ct')}\n${SIDE_HEAD.t}\n${lines('t')}`;
+  const text =
+    `📝 <b>Регистрация матча #${m.id}</b>${m.map ? ' · ' + esc(m.map) : ''}\n${note}\n\n` +
+    `<pre>${esc(tmpl)}</pre>\n\n` +
+    `Скопируй шаблон (нажми на него), поправь цифры в формате <b>K A D</b> — убийства, помощи, смерти — и отправь сюда ответом.`;
+  const sent = wait.ok
+    ? await botApi<{ message_id: number }>(token, 'editMessageText', { chat_id: m.chat, message_id: wait.result!.message_id, text, parse_mode: 'HTML' })
+    : await say(token, m, text);
+  const msgId = wait.ok ? wait.result!.message_id : sent.result?.message_id ?? null;
+  await h.matchUpdate(m.id, ['reg'], { tmplMsg: msgId });
+}
+
+interface OcrRow { name: string; k: number; a: number; d: number }
+
+async function ocrScoreboard(env: Env, fileId: string | null): Promise<OcrRow[]> {
+  if (!env.AI) throw new Error('no AI binding');
+  if (!fileId) throw new Error('no screenshot');
+  const token = env.BOT_TOKEN!;
+  const f = await botApi<{ file_path: string }>(token, 'getFile', { file_id: fileId });
+  if (!f.ok) throw new Error('getFile ' + f.description);
+  const img = await fetch(`https://api.telegram.org/file/bot${token}/${f.result!.file_path}`);
+  if (!img.ok) throw new Error('download ' + img.status);
+  const bytes = new Uint8Array(await img.arrayBuffer());
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  const prompt =
+    'This is the end-of-match scoreboard of the mobile shooter Standoff 2 (two teams, up to 5 players each). ' +
+    'For every player row, read the nickname exactly as written and the numbers of kills (K), assists (A) and deaths (D). ' +
+    'Ignore score/points, ping and money columns. Answer with JSON only: {"players":[{"name":"...","k":0,"a":0,"d":0}]}.';
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const out: any = await (env.AI as any).run(OCR_MODEL, {
+    messages: [{ role: 'user', content: [
+      { type: 'text', text: prompt },
+      { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + btoa(bin) } },
+    ] }],
+    reasoning_effort: 'low',
+    max_completion_tokens: 2000,
+    response_format: { type: 'json_object' },
+  });
+  let raw: unknown = out?.response ?? out?.choices?.[0]?.message?.content ?? out;
+  if (typeof raw === 'string') {
+    const j = raw.match(/\{[\s\S]*\}/);
+    raw = j ? JSON.parse(j[0]) : null;
+  }
+  const players = (raw as { players?: unknown[] } | null)?.players;
+  if (!Array.isArray(players)) throw new Error('no players in answer');
+  const num = (v: unknown) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 && n < 200 ? n : -1; };
+  return players.map((p) => p as Record<string, unknown>)
+    .map((p) => ({ name: String(p.name ?? ''), k: num(p.k), a: num(p.a), d: num(p.d) }))
+    .filter((p) => p.name && p.k >= 0 && p.a >= 0 && p.d >= 0);
+}
+
+const norm = (s: string) => s.toLowerCase().replace(/\[[^\]]*\]/g, '').replace(/[^\p{L}\p{N}]/gu, '');
+
+function similarity(a: string, b: string): number {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  if (a.includes(b) || b.includes(a)) return 0.9;
+  const dp = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++)
+      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return 1 - dp[a.length][b.length] / Math.max(a.length, b.length);
+}
+
+/** Pairs screenshot rows with the match roster by nickname; unsure pairs are left out. */
+export function matchRows(roster: RosterPlayer[], rows: OcrRow[]): Record<string, number[]> {
+  const pairs: { key: string; row: number; s: number }[] = [];
+  roster.forEach((p) => rows.forEach((r, i) => pairs.push({ key: p.key, row: i, s: similarity(norm(p.nick), norm(r.name)) })));
+  pairs.sort((x, y) => y.s - x.s);
+  const out: Record<string, number[]> = {}, used = new Set<number>();
+  for (const q of pairs) {
+    if (q.s < 0.6 || out[q.key] || used.has(q.row)) continue;
+    out[q.key] = [rows[q.row].k, rows[q.row].a, rows[q.row].d];
+    used.add(q.row);
+  }
+  return out;
+}
+
+/* ---------------- registrar sends the filled template ---------------- */
+
+export function parseStats(text: string, roster: RosterPlayer[]): { stats: Record<string, number[]>; missing: string[] } {
+  const stats: Record<string, number[]> = {};
+  for (const line of text.split('\n')) {
+    const r = /\[([^\]\s]+)\]\s*(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})\s*$/.exec(line.trim());
+    if (r) stats[r[1]] = [Number(r[2]), Number(r[3]), Number(r[4])];
+  }
+  const missing = roster.filter((p) => !stats[p.key]).map((p) => p.nick);
+  for (const k of Object.keys(stats)) if (!roster.some((p) => p.key === k)) delete stats[k];
+  return { stats, missing };
+}
+
+/** A message in a match topic. Returns true if it was handled. */
+export async function onGroupText(env: Env, h: HubStub, msg: GroupMsg): Promise<boolean> {
+  if (!msg.message_thread_id || !msg.from || !(msg.text || '').includes('[')) return false;
+  const m = await h.matchByTopic(String(msg.chat.id), msg.message_thread_id);
+  if (!m || !['reg', 'side', 'confirm'].includes(m.status)) return false;
+  const token = env.BOT_TOKEN!;
+  if (m.taker !== msg.from.id && !(await isOwner(token, m.chat, msg.from.id))) return false;
+  const reply = (text: string, extra: Record<string, unknown> = {}) => botApi(token, 'sendMessage', {
+    chat_id: m.chat, message_thread_id: m.topic, text, parse_mode: 'HTML',
+    reply_parameters: { message_id: msg.message_id, allow_sending_without_reply: true }, ...extra,
+  });
+  const { stats, missing } = parseStats(msg.text!, m.roster);
+  if (missing.length) {
+    await reply(`⚠️ Не вижу цифр у: <b>${missing.map(esc).join(', ')}</b>.\nУ каждого игрока в конце строки должно быть три числа: <b>K A D</b>, например <code>[123456] 12 3 8</code>.`);
+    return true;
+  }
+  const t = await h.matchUpdate(m.id, ['reg', 'side', 'confirm'], { status: 'side', stats, winner: null });
+  if (!t) return true;
+  await reply(
+    '✅ Статистика принята.\n\n❓ <b>За какую сторону НАЧИНАЛА игру команда-победитель?</b>\n' +
+    'Смотри по списку игроков в начале ветки, а не по скрину: на скрине победители могут быть уже за другую сторону.',
+    { reply_markup: { inline_keyboard: [[{ text: '🔵 CT', callback_data: `win:${m.id}:ct` }, { text: '🔴 T', callback_data: `win:${m.id}:t` }]] } },
+  );
+  return true;
+}
+
+/* ---------------- ELO ---------------- */
+
+async function computeChanges(h: HubStub, m: MatchRow): Promise<EloChange[]> {
+  const ids = m.roster.filter((p) => p.tg).map((p) => p.tg!) ;
+  const rating = await h.ratingOf(ids);
+  const stats = m.stats || {};
+  return matchChanges(m.roster.map((p) => {
+    const r = p.tg ? rating[p.tg] : undefined;
+    const s = stats[p.key] || [0, 0, 0];
+    return { key: p.key, side: p.side, elo: r ? r.elo : START_ELO, played: r ? r.played : 0, k: s[0], a: s[1], d: s[2], real: !!r };
+  }), m.winner || 'ct');
+}
+
+const sign = (n: number) => (n > 0 ? '+' + n : n < 0 ? '−' + -n : '0');
+
+function changeLines(m: MatchRow, changes: EloChange[]): string {
+  const byKey = new Map(changes.map((c) => [c.key, c]));
+  const stats = m.stats || {};
+  const block = (side: 'ct' | 't') => m.roster.filter((p) => p.side === side).map((p) => {
+    const c = byKey.get(p.key), s = stats[p.key] || [0, 0, 0];
+    const tail = c ? `${c.before} → <b>${c.after}</b> (${sign(c.delta)})${c.calib ? ' · калибр.' : ''}` : 'без ELO (демо)';
+    return `${esc(p.nick)} · ${s.join('/')} · ${tail}`;
+  }).join('\n');
+  const won = m.winner;
+  return `${SIDE_HEAD.ct} ${won === 'ct' ? '🏆 ПОБЕДА' : 'поражение'}\n${block('ct')}\n\n${SIDE_HEAD.t} ${won === 't' ? '🏆 ПОБЕДА' : 'поражение'}\n${block('t')}`;
+}
+
+function previewText(m: MatchRow, changes: EloChange[]): string {
+  return `🧮 <b>Проверь итог матча #${m.id}</b> (K/A/D · ELO)\n\n${changeLines(m, changes)}\n\nВсё верно — жми «Подтвердить».`;
+}
+
+function doneText(m: MatchRow, changes: EloChange[]): string {
+  return `✅ <b>Матч #${m.id} зарегистрирован</b> · ${esc(m.takerName)}\n\n${changeLines(m, changes)}`;
+}
+
+async function notifyPlayers(env: Env, h: HubStub, m: MatchRow, changes: EloChange[]): Promise<void> {
+  const token = env.BOT_TOKEN!;
+  const ids = changes.map((c) => Number(c.key));
+  const rating = await h.ratingOf(ids);
+  for (const c of changes) {
+    const r = rating[c.key];
+    const s = (m.stats || {})[c.key] || [0, 0, 0];
+    let tail: string;
+    if (r && r.played < CALIB_MATCHES) tail = `🎯 Калибровка <b>${r.played}/${CALIB_MATCHES}</b>`;
+    else if (r && r.played === CALIB_MATCHES) tail = `🎉 Калибровка завершена! Твой уровень: <b>${levelOf(c.after)}</b> · ${c.after} ELO`;
+    else {
+      const next = nextLevelAt(c.after);
+      tail = `⭐ Уровень <b>${levelOf(c.after)}</b>` + (next ? ` · до следующего ${next - c.after} ELO` : '');
+    }
+    await botApi(token, 'sendMessage', {
+      chat_id: Number(c.key), parse_mode: 'HTML',
+      text: `${c.win ? '🏆 <b>Победа</b>' : '💀 <b>Поражение</b>'} · матч #${m.id}${m.map ? ' · ' + esc(m.map) : ''}\n` +
+        `K/A/D: <b>${s.join('/')}</b>\n` +
+        (c.calib ? `ELO: ${sign(c.delta)} (скрыт до конца калибровки)\n` : `ELO: ${c.before} → <b>${c.after}</b> (${sign(c.delta)})\n`) +
+        tail,
+    });
+  }
+}

@@ -1,6 +1,9 @@
 // Clutch Faceit Worker: mini app files, API for the mini app, Telegram bot webhook.
 import { Hub } from './hub';
 import { botApi, botApiForm, checkInitData, webhookSecret, type TgUser } from './telegram';
+import { firstButtons, onCallback, onGroupText, type CbQuery, type GroupMsg } from './matchreg';
+import type { RosterPlayer } from './hub';
+import { CALIB_MATCHES, levelOf } from './elo';
 
 export { Hub };
 
@@ -8,6 +11,7 @@ export interface Env {
   HUB: DurableObjectNamespace<Hub>;
   ASSETS: Fetcher;
   BOT_TOKEN?: string;
+  AI?: Ai;
 }
 
 const MAX_BODY = 300_000;
@@ -131,24 +135,45 @@ async function sendMatchResult(env: Env, url: URL, user: TgUser, b: Record<strin
   if (!chat) return { ok: false, error: 'no_group', text: 'Беседа модераторов ещё не привязана' };
   const me = await h.reporter(user);
   if (!me) return { ok: false, error: 'not_registered' };
-  const id = Math.floor(Number(b.id));
+  let id = Math.floor(Number(b.id));
   if (!Number.isSafeInteger(id) || id <= 0) return { ok: false, error: 'bad_match' };
   const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(b.img || ''));
   if (!m || m[2].length > 3_500_000) return { ok: false, error: 'bad_image', text: 'Скриншот не подошёл, выбери другой' };
   if (!(await h.reportOnce(id, user.id))) return { ok: false, error: 'already', text: 'Ты уже отправил результат этого матча' };
 
-  const line = (p: Side) => {
-    const nick = esc(String(p.nick ?? '—').slice(0, 24));
-    return p.me ? `${p.cap ? '👑 ' : ''}<b>${nick}</b> — [<code>${user.id}</code>]` : `${p.cap ? '👑 ' : ''}${nick} — [демо-игрок]`;
-  };
+  // Test matches are simulated in each player's app, so two players can send the same number.
+  const clash = await h.matchGet(id);
+  if (clash && !clash.roster.some((p) => p.tg === user.id)) id = await h.matchFreeId(id);
   const side = (v: unknown) => (Array.isArray(v) ? (v as Side[]).slice(0, 5) : []);
-  const map = esc(String(b.map ?? '—').slice(0, 20));
-  const title = `[ТЕСТ] Матч #${id} · Default`;
+  const roster: RosterPlayer[] = [];
+  let demo = 0;
+  for (const [sd, list] of [['ct', side(b.ct)], ['t', side(b.t)]] as const)
+    for (const p of list) {
+      const nick = String(p.nick ?? '—').replace(/[\[\]\n]/g, '').slice(0, 24) || '—';
+      roster.push(p.me ? { key: String(user.id), tg: user.id, nick: me.nick, side: sd, cap: !!p.cap } : { key: 'd' + ++demo, tg: null, nick, side: sd, cap: !!p.cap });
+    }
+  if (!roster.some((p) => p.tg)) { await h.reportUndo(id, user.id); return { ok: false, error: 'bad_match' }; }
+  const line = (p: RosterPlayer) => `${p.cap ? '👑 ' : ''}${p.tg ? `<b>${esc(p.nick)}</b> — [<code>${p.tg}</code>]` : `${esc(p.nick)} — [демо-игрок]`}`;
+  const map = String(b.map ?? '').slice(0, 20);
+  const title = `Матч #${id} · Default`;
   const caption =
-    `<b>${esc(title)}</b>\nКарта: <b>${map}</b>\n\n` +
-    `🔵 <b>CT</b> (начинали за спецназ)\n${side(b.ct).map(line).join('\n')}\n\n` +
-    `🔴 <b>T</b> (начинали за атаку)\n${side(b.t).map(line).join('\n')}\n\n` +
-    `📸 Отправил: <b>${esc(me.nick)}</b> · WalkerX ID <code>${esc(me.gid)}</code> · [<code>${user.id}</code>]`;
+    `<b>[ТЕСТ] ${esc(title)}</b>\nКарта: <b>${esc(map || '—')}</b>\n\n` +
+    `🔵 <b>CT</b> (начинали за спецназ)\n${roster.filter((p) => p.side === 'ct').map(line).join('\n')}\n\n` +
+    `🔴 <b>T</b> (начинали за атаку)\n${roster.filter((p) => p.side === 't').map(line).join('\n')}\n\n` +
+    `📸 Отправил: <b>${esc(me.nick)}</b> · WalkerX ID <code>${esc(me.gid)}</code>`;
+  const bin = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+  const file = { field: 'photo', name: 'result.' + (m[1] === 'jpeg' ? 'jpg' : m[1]), type: 'image/' + m[1], data: bin };
+
+  // A second player sending the same match: the screenshot goes into the existing topic.
+  const known = await h.matchGet(id);
+  if (known) {
+    const more = await botApiForm(token, 'sendPhoto', {
+      chat_id: known.chat, message_thread_id: String(known.topic), parse_mode: 'HTML',
+      caption: `📸 Ещё скрин от <b>${esc(me.nick)}</b> [<code>${user.id}</code>]`,
+    }, file);
+    if (!more.ok) { await h.reportUndo(id, user.id); return { ok: false, error: 'tg', text: 'Не получилось отправить скрин модераторам' }; }
+    return { ok: true };
+  }
 
   const topic = await botApi<{ message_thread_id: number }>(token, 'createForumTopic', { chat_id: chat, name: title.slice(0, 128), icon_color: 16478047 });
   if (!topic.ok) {
@@ -156,19 +181,22 @@ async function sendMatchResult(env: Env, url: URL, user: TgUser, b: Record<strin
     console.error('createForumTopic', topic.description);
     return { ok: false, error: 'tg', text: 'Бот не смог создать ветку: проверь, что он админ с правом «Управление темами»' };
   }
-  const bin = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
-  const sent = await botApiForm(token, 'sendPhoto', {
+  const thread = topic.result!.message_thread_id;
+  const sent = await botApiForm<{ message_id: number; photo?: { file_id: string; width: number }[] }>(token, 'sendPhoto', {
     chat_id: chat,
-    message_thread_id: String(topic.result!.message_thread_id),
-    caption: caption.slice(0, 1024),
+    message_thread_id: String(thread),
+    caption,
     parse_mode: 'HTML',
-    reply_markup: JSON.stringify({ inline_keyboard: [[{ text: '📝 Зарегистрировать', callback_data: 'reg:' + id }]] }),
-  }, { field: 'photo', name: 'result.' + (m[1] === 'jpeg' ? 'jpg' : m[1]), type: 'image/' + m[1], data: bin });
+    reply_markup: JSON.stringify(firstButtons(id)),
+  }, file);
   if (!sent.ok) {
     await h.reportUndo(id, user.id);
     console.error('sendPhoto', sent.description);
     return { ok: false, error: 'tg', text: 'Не получилось отправить скрин модераторам' };
   }
+  const photos = sent.result!.photo || [];
+  const big = photos.reduce<{ file_id: string; width: number } | null>((x, p) => (!x || p.width > x.width ? p : x), null);
+  await h.matchCreate({ id, chat, topic: thread, msg: sent.result!.message_id, caption, roster, map, fileId: big ? big.file_id : null });
   return { ok: true };
 }
 
@@ -184,7 +212,7 @@ async function notifyFriend(env: Env, url: URL, tgId: number, text: string, butt
 interface TgUpdate {
   update_id: number;
   message?: { message_id: number; message_thread_id?: number; chat: { id: number; type: string; is_forum?: boolean; title?: string }; from?: TgUser; text?: string };
-  callback_query?: { id: string; from: TgUser; data?: string; message?: { chat: { id: number } } };
+  callback_query?: { id: string; from: TgUser; data?: string; message?: { message_id: number; message_thread_id?: number; chat: { id: number } } };
 }
 
 function appUrl(url: URL): string {
@@ -204,7 +232,7 @@ const E = {
 } as const;
 const em = (k: keyof typeof E) => `<tg-emoji emoji-id="${E[k][0]}">${E[k][1]}</tg-emoji>`;
 
-export function welcomeText(name: string, profile: { nick: string } | null): { text: string; button: string } {
+export function welcomeText(name: string, profile: { nick: string; elo?: number; played?: number } | null): { text: string; button: string } {
   const head = `<blockquote><b>CLUTCH FACEIT</b></blockquote>\n`;
   if (!profile) {
     return {
@@ -218,7 +246,9 @@ export function welcomeText(name: string, profile: { nick: string } | null): { t
   return {
     text: head +
       `${em('wave')} С возвращением, <b>${esc(profile.nick)}</b>!\n\n` +
-      `${em('target')} Калибровка <b>0/10</b> — сыграй 10 матчей, чтобы получить уровень и ELO.\n\n` +
+      ((profile.played ?? 0) < CALIB_MATCHES
+        ? `${em('target')} Калибровка <b>${profile.played ?? 0}/${CALIB_MATCHES}</b> — сыграй ${CALIB_MATCHES} матчей, чтобы получить уровень и ELO.\n\n`
+        : `${em('trophy')} Уровень <b>${levelOf(profile.elo ?? 1000)}</b> · <b>${profile.elo}</b> ELO\n\n`) +
       `Жми «Играть», чтобы найти матч ${em('down')}`,
     button: 'Играть',
   };
@@ -227,7 +257,7 @@ export function welcomeText(name: string, profile: { nick: string } | null): { t
 async function sendWelcome(env: Env, url: URL, chatId: number, from: TgUser): Promise<void> {
   const token = env.BOT_TOKEN!;
   const me = await hub(env).me(from);
-  const profile = me.ok && 'profile' in me ? (me.profile as { nick: string } | null) : null;
+  const profile = me.ok && 'profile' in me ? (me.profile as { nick: string; elo: number; played: number } | null) : null;
   const name = from.first_name || from.username || 'игрок';
   const { text, button } = welcomeText(name, profile);
   const reply_markup = { inline_keyboard: [[{ text: button, web_app: { url: appUrl(url) } }]] };
@@ -247,12 +277,17 @@ async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionCon
   const upd = (await readJson(req)) as TgUpdate | null;
   const cb = upd?.callback_query;
   if (cb) {
-    ctx.waitUntil(botApi(env.BOT_TOKEN, 'answerCallbackQuery', { callback_query_id: cb.id, text: 'Регистрация матча через бота появится в следующем обновлении', show_alert: true }));
+    // Awaited, not waitUntil: reading a screenshot can take longer than waitUntil allows.
+    await onCallback(env, hub(env), cb as CbQuery);
     return new Response('ok');
   }
   const gm = upd?.message;
   if (gm && (gm.chat.type === 'supergroup' || gm.chat.type === 'group') && gm.from && /^\/(bind|unbind)(@\w+)?\b/.test(gm.text || '')) {
     ctx.waitUntil(groupCommand(env, gm as Required<Pick<NonNullable<TgUpdate['message']>, 'chat' | 'from' | 'message_id'>> & NonNullable<TgUpdate['message']>));
+    return new Response('ok');
+  }
+  if (gm && gm.chat.type === 'supergroup' && gm.message_thread_id && gm.text) {
+    await onGroupText(env, hub(env), gm as GroupMsg);
     return new Response('ok');
   }
   const msg = upd?.message;

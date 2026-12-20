@@ -8,13 +8,16 @@ Owner writes in Russian from a phone. Reply in Russian, short.
 - Deploy (Workers Builds is NOT connected: Cloudflare could not link GitHub from the owner's phone). The repo is public, so:
   1. `npm run build:web`, `npx wrangler deploy --dry-run --outdir dist` (delete dist/*.map, dist/README.md), `python3 tools/deploy_manifest.py`, commit, push.
   2. Cloudflare connector `execute`: import the repo into Artifacts (namespace `clutch`, new repo name per deploy, e.g. `app-<short sha>`, POST .../repos/<name>/import {url: https://github.com/m52527423-create/Clutch.git, branch: main, depth: 1}).
-  3. Read deploy/manifest.json via .../raw/main/..., assets-upload-session, upload buckets (base64 FormData), PUT /workers/scripts/clutch with bindings HUB (DO class Hub) + ASSETS, migrations v1 new_sqlite_classes [Hub] (only on first deploy; later omit or use old_tag), assets.config.run_worker_first [/api/*, /tg/*], keep_bindings [secret_text, secret_key].
+  3. Read deploy/manifest.json via .../raw/main/..., assets-upload-session, upload buckets (base64 FormData), PUT /workers/scripts/clutch with bindings HUB (DO class Hub) + ASSETS + AI (type ai, reads match screenshots), migrations v1 new_sqlite_classes [Hub] (only on first deploy; later omit or use old_tag), assets.config.run_worker_first [/api/*, /tg/*], keep_bindings [secret_text, secret_key].
 - Account 3c74e31444201b5c35224d0abf5d2d3d, zone clutchfaceit.com b3754a228cd804aae5fb11fd348ebc81, custom domain app.clutchfaceit.com -> Worker clutch.
 
 ## Layout
 - `src/worker.ts` — routes: `/api/*`, `/tg/webhook`, `/tg/setup`, static files from `public/`.
 - `src/hub.ts` — Durable Object `Hub` (single instance `main`, SQLite): players, bot_users, client_errors.
 - `src/telegram.ts` — initData HMAC check, webhook secret, Bot API calls.
+- `src/matchreg.ts` — match registration in the registrars' group (Беру → Зарегистрировать → screenshot read by Workers AI → K A D template → side → ELO preview → confirm/undo).
+- `src/elo.ts` — ELO, levels 1–10, calibration (10 matches, cap 1530 = level 7). Rules in project doc claude/elo.md.
+- `design/assets/maps/` — map pictures (served as /maps/*.webp).
 - `web/src/runtime.js` — renders `.dc.html` screens (holes `{{x}}`, `<sc-if>`, `<sc-for>`, `onX` props, `ref`) without the design canvas.
 - `web/src/app.js` — Telegram setup, scaling the 390px design to the phone, server hooks (registration, avatar, progress).
 - `tools/build_web.py` — `design/canvas/Welcome.dc.html` + `design/assets` → `public/` (hashed file names).
@@ -22,6 +25,6 @@ Owner writes in Russian from a phone. Reply in Russian, short.
 - Design canvas artifact (claude.ai): slug `f0318962-95ab-48bc-b3cf-77e1e526ce5b`.
 
 ## Status
-- Real: Telegram login, registration (unique nick and WalkerX ID), avatar, coins/frames/banners progress (client-reported, to be made server-side).
+- Real: Telegram login, registration (unique nick and WalkerX ID), avatar, friends, match result → registrars' group → ELO, coins/frames/banners progress (client-reported, to be made server-side).
 - Demo (client-only simulation): lobbies, party, friends, match flow, rating, cases.
 - Next: live lobbies over WebSocket in `Hub`, real friends and party, server-side economy.
