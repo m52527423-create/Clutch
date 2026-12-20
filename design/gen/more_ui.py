@@ -132,7 +132,7 @@ SETTINGS = ov("stX", "stPe", 57, hdr2("Настройки", "stSub", "stClose") 
 <div style="display: flex; justify-content: space-between; font-size: 14px"><span style="color: rgba(255,255,255,0.55)">Роль</span><span style="color: #FF9A5C; font-weight: 600">{H("stRole")}</span></div></div>''')
 
 # ---------------- invite a friend ----------------
-INVITE = ov("ivX", "ivPe", 57, hdr2("Пригласи друга", "ivSub", "ivClose") + f'''
+INVITE = ov("rfX", "rfPe", 57, hdr2("Пригласи друга", "ivSub", "ivClose") + f'''
 <div style="position: relative; overflow: hidden; border-radius: 24px; padding: 20px 18px; background: linear-gradient(135deg, rgba(255,85,0,0.30), rgba(255,85,0,0.06) 60%), #121214; border: 1px solid rgba(255,122,51,0.45); display: flex; flex-direction: column; gap: 10px">
 <span style="{MR}; font-size: 22px; line-height: 1.15; color: #FFFFFF">Играй с друзьями</span>
 <span style="font-size: 13.5px; line-height: 1.5; color: rgba(255,255,255,0.75)">Отправь другу свою ссылку. Когда он зайдёт по ней в бота и пройдёт регистрацию — он появится в списке ниже.</span>
@@ -289,7 +289,7 @@ moHelp = () => { this.mvOpen_('help'); this.loadMyTk_(); };
 moSet = () => this.mvOpen_('set');
 moInv = () => { this.mvOpen_('inv'); this.loadRef_(); };
 moAdm = () => { this.mvOpen_('adm'); this.adLoad_(); };
-moFriends = () => { this.click(); this.swipe(); this.setState(Object.assign(this.closeAll(), { fr: true, frQ: '' })); if (this.loadFriends_) this.loadFriends_(); };
+moFriends = () => { this.click(); this.swipe(); this.setState({ more: true, mv: '', nt: false, ap: false, fr: true, frQ: '', pf: '' }); if (this.loadFriends_) this.loadFriends_(); };
 moFind = () => { this.moFriends(); this.later_(() => { const el = document.querySelector('input[aria-label="Поиск по нику или ID игрока"]'); if (el) el.focus(); }, 600); };
 setOpen = () => { if (this.state.phase !== 5 || this.state.hstep < 5) return; this.click(); this.swipe(); this.setState(Object.assign(this.closeAll(), { more: true, mv: 'set' })); };
 /* notifications */
@@ -343,7 +343,7 @@ RENDER_FN = RENDER_FN + r"""
 moreVals(s) {
   const v = {}, on = (b) => b ? '0%' : '100%', pe = (b) => b ? 'auto' : 'none';
   v.moX = on(s.more); v.moPe = pe(s.more); v.moreOpen = this.moreOpen; v.moTc = s.more ? '#FF5500' : '#6E6E78';
-  ['rules', 'help', 'set', 'inv', 'adm'].forEach(k => { const o = s.more && s.mv === k, x = { rules: 'ru', help: 'hp', set: 'st', inv: 'iv', adm: 'ad' }[k]; v[x + 'X'] = on(o); v[x + 'Pe'] = pe(o); });
+  ['rules', 'help', 'set', 'inv', 'adm'].forEach(k => { const o = s.more && s.mv === k, x = { rules: 'ru', help: 'hp', set: 'st', inv: 'rf', adm: 'ad' }[k]; v[x + 'X'] = on(o); v[x + 'Pe'] = pe(o); });
   ['moRules', 'moHelp', 'moSet', 'moInv', 'moAdm', 'moFriends', 'moFind', 'setOpen', 'ntOpen', 'ntClose', 'tkSend', 'ivCopy', 'ivShare', 'banHelp', 'adQIn', 'apClose', 'apPunish', 'apEloSave', 'adBcSend'].forEach(k => { v[k] = this[k]; });
   v.ruClose = v.hpClose = v.stClose = v.ivClose = v.adClose = this.mvBack;
   const role = s.role, staff = !!role && (s.perms || []).length > 0;

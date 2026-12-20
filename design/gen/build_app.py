@@ -178,6 +178,30 @@ s=s.replace(_ec,"if (this.state.opening || this.state.spinning || document.hidde
 _toast='role="status" style="position: absolute; left: 40px; right: 40px; top: 690px;'
 assert s.count(_toast)==1
 s=s.replace(_toast,'role="status" style="position: absolute; left: 40px; right: 40px; bottom: 108px;',1)  # toast stays above the nav on short phones
+# --- nav order swipes + directional Play slide (20.12) ---
+def _rep(a, b):
+    global s
+    assert s.count(a) == 1, a[:80]
+    s = s.replace(a, b, 1)
+_rep('<div class="t" style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #0B0B0C; font-family: system-ui, sans-serif">',
+     '<div class="t" style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #0B0B0C; font-family: system-ui, sans-serif" onTouchStart="{{sts}}" onTouchEnd="{{ste}}">')
+_rep('will-change: transform" onTouchStart="{{sts}}" onTouchEnd="{{ste}}">', 'will-change: transform; transition: {{stripTr}}">')
+_rep('transform: translateX({{plX}}); transition: transform 0.55s cubic-bezier(.77,0,.18,1); pointer-events: {{plPe}}',
+     'transform: translateX({{plX}}); transition: {{plTr}}; visibility: {{plVis}}; pointer-events: {{plPe}}')
+_rep("v.plX = s.pl ? '0%' : '105%';",
+     "v.plX = s.pl ? '0%' : (s.more || s.tab === 2 ? '-105%' : '105%'); v.plVis = s.pl ? 'visible' : 'hidden'; v.plTr = 'transform 0.55s cubic-bezier(.77,0,.18,1), visibility 0s linear ' + (s.pl ? '0s' : '0.55s');")
+_rep("stripX: live ? (-T * 390) + 'px' : '0px',", "stripX: live ? (-T * 390) + 'px' : '0px', stripTr: s.stripJ ? 'none' : 'transform 0.6s cubic-bezier(.77,0,.18,1)',")
+_rep("const ov = this.state.free || this.state.fs || this.state.bs || this.state.cs || this.state.co || this.state.pl; if (i === this.state.tab && !ov) return; this.swipe(); this.setState(Object.assign(this.closeAll(), { tab: i, bump: i }));",
+     "const st = this.state, ov = st.free || st.fs || st.bs || st.cs || st.co || st.pl || st.more || st.fr || st.nt || st.ap || st.pf; if (i === st.tab && !ov) return; this.swipe(); const jump = !!(st.pl || st.more); this.setState(Object.assign(this.closeAll(), { tab: i, bump: i, stripJ: jump })); if (jump) this.later_(() => this.setState({ stripJ: false }), 650);")
+a = s.index("sts = (e) =>"); b = s.index("\n", s.index("ste = (e) =>"))
+s = s[:a] + """sts = (e) => { const t = e.touches && e.touches[0]; if (!t) return; this.sx = t.clientX; this.sy = t.clientY; this.sxT = e.target; };
+pos_() { const s = this.state; if (s.more) return 4; if (s.pl) return 2; return s.tab === 2 ? 3 : s.tab; }
+goPos_(p) { if (p === 2) this.plOpen(); else if (p === 4) this.moreOpen(); else this.setTab(p === 3 ? 2 : p); }
+ste = (e) => { const t = e.changedTouches && e.changedTouches[0]; if (!t || this.sx == null) return; const dx = t.clientX - this.sx, dy = t.clientY - this.sy, from = this.sxT; this.sx = null; this.sxT = null; const s = this.state;
+  if (s.phase !== 5 || s.hstep < 5 || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+  if (s.free || s.fs || s.bs || s.cs || s.co || s.fr || s.pf || s.nt || s.ap || s.inv || s.pa || s.rv || s.acc || s.ban || (s.more && s.mv) || (s.pl && (s.plv !== 'home' || s.mLive))) return;
+  for (let el = from; el && el.id !== 'app'; el = el.parentElement) { if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') return; if (el.scrollWidth > el.clientWidth + 2) { const ox = getComputedStyle(el).overflowX; if (ox === 'auto' || ox === 'scroll') return; } }
+  const cur = this.pos_(), p = Math.max(0, Math.min(4, cur + (dx < 0 ? 1 : -1))); if (p !== cur) this.goPos_(p); };""" + s[b:]
 s_new=s.replace(_cdm,"componentDidMount() { try { document.addEventListener('touchstart', () => {}, { passive: true }); } catch (e) {} this.startEmbers(); try { localStorage.removeItem('clutch_reg'); } catch (e) {} }",1)
 s=s.replace(_cdm,"componentDidMount() { try { document.addEventListener('touchstart', () => {}, { passive: true }); } catch (e) {} this.startEmbers(); const r = this.loadReg_(); if (r && r.done) { this.setState({ nick: r.nick || '', nickT: r.nick || '', gid: r.gid || '', device: r.device || 'mobile', avUrl: r.av || '' }); this.later_(() => this.dealIn(), 250); } }",1)
 open(f"{P}/WelcomeNew.dc.html",'w').write(s_new)
