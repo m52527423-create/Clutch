@@ -452,10 +452,16 @@ async function appHost(h) {
   return await h.getSetting("app_host") || "app.clutchfaceit.com";
 }
 __name(appHost, "appHost");
+var MAP_EMOJI = { sandstone: "", province: "", rust: "", breeze: "", sakura: "", zone7: "", dune: "" };
+function mapEm(name) {
+  const id = MAP_EMOJI[mapSlug(name)];
+  return id ? `<tg-emoji emoji-id="${id}">\u{1F5FA}</tg-emoji>` : "\u{1F5FA}";
+}
+__name(mapEm, "mapEm");
 function readyText(id, map, host, sid) {
   const t = /* @__PURE__ */ __name((v, n = 24) => esc(String(v || "").slice(0, n)), "t");
   return `<blockquote>${em("swords")} <b>\u041C\u0410\u0422\u0427 #${id} \xB7 \u0413\u041E\u0422\u041E\u0412 \u041A \u0418\u0413\u0420\u0415</b></blockquote>
-\u{1F5FA} \u041A\u0430\u0440\u0442\u0430: <b>${t(map)}</b>
+${mapEm(map)} \u041A\u0430\u0440\u0442\u0430: <b>${t(map)}</b>
 ${em("user")} \u0425\u043E\u0441\u0442: <b>${t(host)}</b> \xB7 WalkerX ID <code>${t(sid, 16) || "\u2014"}</code>
 ${em("hourglass")} \u0417\u0430\u0439\u0434\u0438 \u0432 \u043B\u043E\u0431\u0431\u0438 \u0437\u0430 <b>5 \u043C\u0438\u043D\u0443\u0442</b>
 
@@ -689,7 +695,7 @@ function captionOf(kind, d) {
     const r = d;
     return `${em("game")} <b>\u041C\u0430\u0442\u0447:</b> #${r.id}
 ${em("shield")} <b>\u041B\u0438\u0433\u0430:</b> ${esc(r.league)}
-\u{1F5FA} <b>\u041A\u0430\u0440\u0442\u0430:</b> ${esc(r.map || "\u2014")}
+${mapEm(r.map)} <b>\u041A\u0430\u0440\u0442\u0430:</b> ${esc(r.map || "\u2014")}
 ${em("user")} <b>\u0425\u043E\u0441\u0442:</b> ${esc(r.host.nick)}
 
 ${em("timer")} \u0418\u0433\u0440\u0430 \u0438\u0434\u0451\u0442 \u0434\u043E 13 \u0440\u0430\u0443\u043D\u0434\u043E\u0432.`;
@@ -702,7 +708,7 @@ ${em("timer")} \u0418\u0433\u0440\u0430 \u0438\u0434\u0451\u0442 \u0434\u043E 13
     return `${em("shield")} <b>\u041B\u0438\u0433\u0430:</b> ${esc(r.league)}
 ${em("game")} <b>\u041C\u0430\u0442\u0447:</b> #${r.id}
 ${em("trophy")} <b>MVP:</b> ${esc(mvp ? mvp.nick : "\u2014")}
-\u{1F5FA} <b>\u041A\u0430\u0440\u0442\u0430:</b> ${esc(r.map || "\u2014")}
+${mapEm(r.map)} <b>\u041A\u0430\u0440\u0442\u0430:</b> ${esc(r.map || "\u2014")}
 ${em("chart")} <b>\u0421\u0447\u0451\u0442 CT:T:</b> ${sc}
 <i>\u0421\u0442\u043E\u0440\u043E\u043D\u044B \u0432\u0442\u043E\u0440\u043E\u0439 \u043F\u043E\u043B\u043E\u0432\u0438\u043D\u044B</i>`;
   }
@@ -2626,7 +2632,7 @@ ${em("right")} \u0416\u043C\u0438 \xAB\u041F\u0440\u0438\u043D\u044F\u0442\u044C
       url.host,
       user.id,
       `<blockquote>${em("swords")} <b>\u041C\u0410\u0422\u0427${id ? " #" + id : ""} \xB7 \u0413\u041E\u0422\u041E\u0412 \u041A \u0418\u0413\u0420\u0415</b></blockquote>
-\u{1F5FA} \u041A\u0430\u0440\u0442\u0430: <b>${t(b.map)}</b>
+${mapEm(String(b.map || ""))} \u041A\u0430\u0440\u0442\u0430: <b>${t(b.map)}</b>
 ${em("user")} \u0425\u043E\u0441\u0442: <b>${t(b.host)}</b> \xB7 WalkerX ID <code>${t(b.sid, 16)}</code>
 ${em("hourglass")} \u0417\u0430\u0439\u0434\u0438 \u0432 \u043B\u043E\u0431\u0431\u0438 \u0437\u0430 <b>5 \u043C\u0438\u043D\u0443\u0442</b>
 
@@ -2725,6 +2731,11 @@ async function handleWebhook(req, env, url, ctx) {
     ctx.waitUntil((async () => {
       await hub(env).botSeen(from);
       const text = (msg.text || "").trim();
+      const emojis = (msg.entities || []).filter((e) => e.type === "custom_emoji" && e.custom_emoji_id);
+      if ((msg.sticker || emojis.length) && await roleFor(env, hub(env), from.id)) {
+        await sendEmojiIds(env, msg.chat.id, msg.text || "", emojis, msg.sticker);
+        return;
+      }
       const ref = /^\/start\s+ref_(\d+)/.exec(text);
       if (ref) await hub(env).botRef(from.id, Number(ref[1]));
       if (text.startsWith("/start") || text.startsWith("/play") || text.startsWith("/help") || !text.startsWith("/"))
@@ -2734,6 +2745,21 @@ async function handleWebhook(req, env, url, ctx) {
   return new Response("ok");
 }
 __name(handleWebhook, "handleWebhook");
+async function sendEmojiIds(env, chat, text, emojis, sticker) {
+  const lines = [];
+  if (sticker) {
+    if (sticker.custom_emoji_id) lines.push(`<tg-emoji emoji-id="${sticker.custom_emoji_id}">${esc(sticker.emoji || "\u2B50")}</tg-emoji> <code>${sticker.custom_emoji_id}</code>`);
+    else lines.push(`\u042D\u0442\u043E \u043E\u0431\u044B\u0447\u043D\u044B\u0439 \u0441\u0442\u0438\u043A\u0435\u0440${sticker.set_name ? ` (\u043D\u0430\u0431\u043E\u0440 <code>${esc(sticker.set_name)}</code>)` : ""}. ID \u0435\u0441\u0442\u044C \u0442\u043E\u043B\u044C\u043A\u043E \u0443 \u044D\u043C\u043E\u0434\u0437\u0438 \u0438\u0437 \u043D\u0430\u0431\u043E\u0440\u0430 \u044D\u043C\u043E\u0434\u0437\u0438 \u2014 \u043F\u0440\u0438\u0448\u043B\u0438 \u0441\u0430\u043C \u044D\u043C\u043E\u0434\u0437\u0438 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435\u043C.`);
+  }
+  for (const e of emojis) {
+    const ch = Array.from(text.slice(e.offset, e.offset + e.length)).join("") || "\u2B50";
+    lines.push(`${lines.length + 1}. <tg-emoji emoji-id="${e.custom_emoji_id}">${esc(ch)}</tg-emoji> <code>${e.custom_emoji_id}</code>`);
+  }
+  const head = "\u{1F194} <b>ID \u044D\u043C\u043E\u0434\u0437\u0438</b> (\u043D\u0430\u0436\u043C\u0438, \u0447\u0442\u043E\u0431\u044B \u0441\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u0442\u044C):\n";
+  const r = await botApi(env.BOT_TOKEN, "sendMessage", { chat_id: chat, text: head + lines.join("\n"), parse_mode: "HTML" });
+  if (!r.ok) await botApi(env.BOT_TOKEN, "sendMessage", { chat_id: chat, text: head + lines.join("\n").replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, "$1"), parse_mode: "HTML" });
+}
+__name(sendEmojiIds, "sendEmojiIds");
 async function groupCommand(env, m) {
   const token = env.BOT_TOKEN, chat = m.chat.id;
   const reply = /* @__PURE__ */ __name((text) => botApi(token, "sendMessage", { chat_id: chat, text, parse_mode: "HTML", message_thread_id: m.message_thread_id, reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true } }), "reply");

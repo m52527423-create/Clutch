@@ -36,11 +36,20 @@ export async function appHost(h: Pick<Hub, 'getSetting'>): Promise<string> {
   return (await h.getSetting('app_host')) || 'app.clutchfaceit.com';
 }
 
+/** Animated emoji of each map, shown before «Карта:» in the bot's messages (the owner makes them from the map art).
+ *  Empty id = plain 🗺 until the emoji is made. */
+export const MAP_EMOJI: Record<string, string> = { sandstone: '', province: '', rust: '', breeze: '', sakura: '', zone7: '', dune: '' };
+
+export function mapEm(name: string): string {
+  const id = MAP_EMOJI[mapSlug(name)];
+  return id ? `<tg-emoji emoji-id="${id}">🗺</tg-emoji>` : '🗺';
+}
+
 /** The bot's «match ready» message: map, host and how long to join. */
 export function readyText(id: number, map: string, host: string, sid: string): string {
   const t = (v: string, n = 24) => esc(String(v || '').slice(0, n));
   return `<blockquote>${em('swords')} <b>МАТЧ #${id} · ГОТОВ К ИГРЕ</b></blockquote>\n` +
-    `🗺 Карта: <b>${t(map)}</b>\n` +
+    `${mapEm(map)} Карта: <b>${t(map)}</b>\n` +
     `${em('user')} Хост: <b>${t(host)}</b> · WalkerX ID <code>${t(sid, 16) || '—'}</code>\n` +
     `${em('hourglass')} Зайди в лобби за <b>5 минут</b>\n\n` +
     `После игры отправь скрин результата в приложении ${em('down')}`;
@@ -234,14 +243,14 @@ export function buildWin(user: TgUser, nick: string, b: Record<string, unknown>)
 function captionOf(kind: PostKind, d: unknown): string {
   if (kind === 'ranked') {
     const r = d as RankedData;
-    return `${em('game')} <b>Матч:</b> #${r.id}\n${em('shield')} <b>Лига:</b> ${esc(r.league)}\n🗺 <b>Карта:</b> ${esc(r.map || '—')}\n${em('user')} <b>Хост:</b> ${esc(r.host.nick)}\n\n${em('timer')} Игра идёт до 13 раундов.`;
+    return `${em('game')} <b>Матч:</b> #${r.id}\n${em('shield')} <b>Лига:</b> ${esc(r.league)}\n${mapEm(r.map)} <b>Карта:</b> ${esc(r.map || '—')}\n${em('user')} <b>Хост:</b> ${esc(r.host.nick)}\n\n${em('timer')} Игра идёт до 13 раундов.`;
   }
   if (kind === 'history') {
     const r = d as ResultData;
     const mvp = r.players.find((p) => p.mvp);
     const winH2 = r.winner === 'ct' ? 't' : 'ct';
     const sc = r.score ? `${winH2 === 'ct' ? r.score[0] : r.score[1]}:${winH2 === 't' ? r.score[0] : r.score[1]}` : '—';
-    return `${em('shield')} <b>Лига:</b> ${esc(r.league)}\n${em('game')} <b>Матч:</b> #${r.id}\n${em('trophy')} <b>MVP:</b> ${esc(mvp ? mvp.nick : '—')}\n🗺 <b>Карта:</b> ${esc(r.map || '—')}\n${em('chart')} <b>Счёт CT:T:</b> ${sc}\n<i>Стороны второй половины</i>`;
+    return `${em('shield')} <b>Лига:</b> ${esc(r.league)}\n${em('game')} <b>Матч:</b> #${r.id}\n${em('trophy')} <b>MVP:</b> ${esc(mvp ? mvp.nick : '—')}\n${mapEm(r.map)} <b>Карта:</b> ${esc(r.map || '—')}\n${em('chart')} <b>Счёт CT:T:</b> ${sc}\n<i>Стороны второй половины</i>`;
   }
   const w = d as WinJob;
   const who = `<a href="tg://user?id=${w.tg}">${esc(w.nick)}</a>`;

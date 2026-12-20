@@ -5,7 +5,7 @@ import { firstButtons, onCallback, onGroupText, type CbQuery, type GroupMsg } fr
 import type { RosterPlayer } from './hub';
 import { CALIB_MATCHES, levelOf } from './elo';
 import { E, em, esc, dm } from './botui';
-import { buildRanked, buildWin, hubCommand, readyText, type DmTarget } from './hubposts';
+import { buildRanked, buildWin, hubCommand, readyText, mapEm, type DmTarget } from './hubposts';
 import { handleAdmin, perms, roleFor } from './admin';
 
 export { Hub };
@@ -312,7 +312,7 @@ async function matchNotice(env: Env, url: URL, h: ReturnType<typeof hub>, user: 
     await dm(env.BOT_TOKEN!, url.host, user.id,
       `<blockquote>${em('swords')} <b>МАТЧ${id ? ' #' + id : ''} · ГОТОВ К ИГРЕ</b></blockquote>
 ` +
-      `🗺 Карта: <b>${t(b.map)}</b>
+      `${mapEm(String(b.map || ''))} Карта: <b>${t(b.map)}</b>
 ` +
       `${em('user')} Хост: <b>${t(b.host)}</b> · WalkerX ID <code>${t(b.sid, 16)}</code>
 ` +
@@ -334,7 +334,11 @@ async function supportAlert(env: Env, h: ReturnType<typeof hub>, id: number, top
 
 interface TgUpdate {
   update_id: number;
-  message?: { message_id: number; message_thread_id?: number; chat: { id: number; type: string; is_forum?: boolean; title?: string }; from?: TgUser; text?: string };
+  message?: {
+    message_id: number; message_thread_id?: number; chat: { id: number; type: string; is_forum?: boolean; title?: string }; from?: TgUser; text?: string;
+    entities?: { type: string; offset: number; length: number; custom_emoji_id?: string }[];
+    sticker?: { type?: string; emoji?: string; custom_emoji_id?: string; set_name?: string };
+  };
   callback_query?: { id: string; from: TgUser; data?: string; message?: { message_id: number; message_thread_id?: number; chat: { id: number } } };
 }
 
@@ -413,6 +417,12 @@ async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionCon
     ctx.waitUntil((async () => {
       await hub(env).botSeen(from);
       const text = (msg.text || '').trim();
+      // Staff send an emoji sticker or animated emoji → the bot answers with its id (for map emoji, buttons…).
+      const emojis = (msg.entities || []).filter((e) => e.type === 'custom_emoji' && e.custom_emoji_id);
+      if ((msg.sticker || emojis.length) && (await roleFor(env, hub(env), from.id))) {
+        await sendEmojiIds(env, msg.chat.id, msg.text || '', emojis, msg.sticker);
+        return;
+      }
       const ref = /^\/start\s+ref_(\d+)/.exec(text);
       if (ref) await hub(env).botRef(from.id, Number(ref[1]));
       if (text.startsWith('/start') || text.startsWith('/play') || text.startsWith('/help') || !text.startsWith('/'))
@@ -420,6 +430,23 @@ async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionCon
     })());
   }
   return new Response('ok');
+}
+
+/** Replies with the ids of animated emoji (one line each, in the order they were sent). */
+async function sendEmojiIds(env: Env, chat: number, text: string, emojis: { offset: number; length: number; custom_emoji_id?: string }[],
+  sticker?: { type?: string; emoji?: string; custom_emoji_id?: string; set_name?: string }): Promise<void> {
+  const lines: string[] = [];
+  if (sticker) {
+    if (sticker.custom_emoji_id) lines.push(`<tg-emoji emoji-id="${sticker.custom_emoji_id}">${esc(sticker.emoji || '⭐')}</tg-emoji> <code>${sticker.custom_emoji_id}</code>`);
+    else lines.push(`Это обычный стикер${sticker.set_name ? ` (набор <code>${esc(sticker.set_name)}</code>)` : ''}. ID есть только у эмодзи из набора эмодзи — пришли сам эмодзи сообщением.`);
+  }
+  for (const e of emojis) {
+    const ch = Array.from(text.slice(e.offset, e.offset + e.length)).join('') || '⭐'; // offsets are in UTF-16 units, like JS strings
+    lines.push(`${lines.length + 1}. <tg-emoji emoji-id="${e.custom_emoji_id}">${esc(ch)}</tg-emoji> <code>${e.custom_emoji_id}</code>`);
+  }
+  const head = '🆔 <b>ID эмодзи</b> (нажми, чтобы скопировать):\n';
+  const r = await botApi(env.BOT_TOKEN!, 'sendMessage', { chat_id: chat, text: head + lines.join('\n'), parse_mode: 'HTML' });
+  if (!r.ok) await botApi(env.BOT_TOKEN!, 'sendMessage', { chat_id: chat, text: head + lines.join('\n').replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, '$1'), parse_mode: 'HTML' });
 }
 
 async function groupCommand(env: Env, m: NonNullable<TgUpdate['message']> & { from: TgUser }): Promise<void> {
