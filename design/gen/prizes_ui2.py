@@ -236,7 +236,7 @@ bsDo = () => this.buyOrEquip('b');
 buyPack(i) { this.click(); this.setState({ pa: true, paIdx: i }); }
 payOk = () => { const s = this.state, p = this.PACKS[s.paIdx]; this.click(); this.setState({ pa: false }); this.rvWhere_ = 'pay'; this.later_(() => this.showReveal({ rvKind: 'coin', rvAmt: p[0], rvRar: 'common', rvFrom: 'Покупка · ' + p[1] + ' ★' }), 300); };
 payNo = () => { this.click(); this.setState({ pa: false }); };
-"""+"".join(f"sf{i} = () => this.selF({i});\n" for i in range(10))+"".join(f"sb{i} = () => this.selB({i});\n" for i in range(len(CAT_BANNERS)))+"".join(f"oc{i} = () => this.openCase({i});\n" for i in range(len(CASE_LIST)))+"".join(f"buyPack{i} = () => this.buyPack({i});\n" for i in range(4))
+"""+"".join(f"sf{i} = () => this.selF({i});\n" for i in range(len(CAT_FRAMES)))+"".join(f"sb{i} = () => this.selB({i});\n" for i in range(len(CAT_BANNERS)))+"".join(f"oc{i} = () => this.openCase({i});\n" for i in range(len(CASE_LIST)))+"".join(f"buyPack{i} = () => this.buyPack({i});\n" for i in range(4))
 RENDER_FN=r"""
 cosmVals(s) {
   const v = {}, F = this.FR, B = this.BN, R = this.RAR, f = this.fmt.bind(this), LOGO = '/_blob/dadc7e09f421ca78c354b6ee3d7a2775';
