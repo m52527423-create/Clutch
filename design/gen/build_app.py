@@ -240,6 +240,25 @@ for _h in ('height: 1820px', 'height: 1860px'):
     s = s.replace(_a, '<div style="width: 390px; min-height: 100%; position: relative; overflow: hidden;', 1)
 # --- clans (clan_ui.py): row under the profile card, tag before the nick, rating tabs Default · Qual · Кланы ---
 s = PZ['CLAN_PATCH'](s)
+
+# --- profile card: «[TAG] nick», ID and device under the banner, not on it (banner 110 → 98, same card height) ---
+_r0 = s.index('padding: 0 12px 16px {{avPL}}; margin-top: -48px;')
+_b0 = s.rindex('<div style="height: 110px; position: relative; overflow: hidden; background: radial-gradient(circle at 85% 15%, rgba(255,85,0,0.55)', 0, _r0)
+s = s[:_b0] + s[_b0:_r0].replace('<div style="height: 110px;', '<div style="height: 98px;', 1).replace('width: 100%; height: 132px; object-fit: cover;', 'width: 100%; height: 120px; object-fit: cover;', 1).replace('-webkit-mask-image: linear-gradient(180deg, #000 55%, transparent); mask-image: linear-gradient(180deg, #000 55%, transparent);', '-webkit-mask-image: linear-gradient(180deg, #000 48px, transparent 97px); mask-image: linear-gradient(180deg, #000 48px, transparent 97px);', 1).replace('<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 44px; background: linear-gradient(180deg, rgba(20,20,22,0), #141416)"></div>', '<div style="position: absolute; left: 0; right: 0; bottom: -1px; height: 50px; background: linear-gradient(180deg, rgba(20,20,22,0), #141416 88%)"></div>', 1) + s[_r0:]
+for _a, _b in [
+    ('padding: 0 12px 16px {{avPL}}; margin-top: -48px;', 'padding: 0 12px 12px {{avPL}}; margin-top: -48px;'),
+    ('<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding-bottom: 2px">\n<div data-mq="1" style="font-family: \'Chakra Petch\', sans-serif; font-size: 22px; font-weight: 700;',
+     '<div style="flex-grow: 1; min-width: 0; align-self: flex-start; display: flex; flex-direction: column; gap: 2px; padding-top: 53px">\n<div data-mq="1" style="font-family: \'Chakra Petch\', sans-serif; font-size: 22px; line-height: 1.15; font-weight: 700;'),
+    ('\n<div style="font-size: 12px; color: #2BD46A; min-height: 15px; opacity: {{copiedOp}}; transition: opacity 0.3s ease">ID скопирован</div>', ''),
+]:
+    assert s.count(_a) == 1, _a[:70]
+    s = s.replace(_a, _b, 1)
+# the ID row: 24px tall, «скопирован» appears in it after the copy button
+_i0 = s.index('padding: 0 12px 12px {{avPL}}; margin-top: -48px;')
+_c0 = s.index('aria-label="Скопировать ID" style="width: 32px; height: 28px;', _i0)
+s = s[:_c0] + s[_c0:].replace('aria-label="Скопировать ID" style="width: 32px; height: 28px;', 'aria-label="Скопировать ID" style="width: 30px; height: 24px;', 1)
+_c1 = s.index('</button></div>', _c0) + len('</button>')
+s = s[:_c1] + '<span style="margin-left: 2px; color: #2BD46A; opacity: {{copiedOp}}; transition: opacity 0.3s ease">скопирован</span>' + s[_c1:]
 # --- a closed sound context (old screen after a theme switch) is made again ---
 _acx="if (!this.ac) { const A"
 assert s.count(_acx)==1

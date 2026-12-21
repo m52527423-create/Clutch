@@ -123,6 +123,7 @@
   function mqSoon() { if (!mqRaf) mqRaf = requestAnimationFrame(mqScan); }
   try { new MutationObserver(mqSoon).observe(appEl, { subtree: true, childList: true, characterData: true }); } catch (e) {}
   window.addEventListener('resize', function () { setTimeout(mqSoon, 60); });
+  setInterval(mqSoon, 1200); // widths that change without a DOM change (frame on, padding transitions)
   function mqReset() { var L = appEl.querySelectorAll('[data-mq]'); for (var i = 0; i < L.length; i++) L[i].__mk = ''; mqSoon(); }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(mqReset);
   if (tg) tgCall(function () { tg.onEvent('viewportChanged', function (e) { if (!e || e.isStateStable) layout(false); }); });
