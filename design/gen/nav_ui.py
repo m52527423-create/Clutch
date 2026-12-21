@@ -19,7 +19,7 @@ navFix_(v, s, live) {
   const X = (p) => p === cur ? '0%' : (p < cur ? '-100%' : '100%');
   const T = (p) => (p === cur || p === this.nvPrev_) ? D : 'none';
   v.stripX = '0px'; v.stripTr = 'none';
-  v.nvP = X(0); v.nvPT = T(0); v.nvR = X(1); v.nvRT = T(1); v.nvS = X(3); v.nvST = T(3);
+  v.nvP = X(0); v.nvPT = T(0); v.nvPO = live ? 'auto' : 'hidden'; v.nvR = X(1); v.nvRT = T(1); v.nvS = X(3); v.nvST = T(3);
   v.plX = X(2); v.plTr = T(2) === 'none' ? 'none' : D + ', visibility 0s linear ' + (s.pl ? '0s' : '0.42s');
   v.moX = X(4); v.moTr = T(4);
   const open = [];
