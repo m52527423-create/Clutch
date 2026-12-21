@@ -73,7 +73,7 @@ input, textarea { user-select: text; -webkit-user-select: text; }
    Over the dark background the panels look almost the same without it. */
 #app * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 /* While a screen slides in, looping animations wait. */
-.fxall #app * { animation-play-state: paused !important; }
+
 
 /* An avatar slot without a picture must not show the broken-image icon or its alt text. */
 #app img[src=""], #app img:not([src]) { visibility: hidden; }

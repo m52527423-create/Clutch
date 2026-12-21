@@ -240,6 +240,8 @@
   }
 
   function setAttr(el, name, v) {
+    // Colour themes (app.js): accent colours in values become CSS variables.
+    if (typeof v === 'string' && window.__clutchTc && name !== 'value' && name !== 'src' && name !== 'href') v = window.__clutchTc(v);
     if (name === 'style') {
       el.style.cssText = (v && typeof v === 'object') ? cssFromObject(v) : (v == null ? '' : String(v));
       return;

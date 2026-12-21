@@ -127,18 +127,60 @@
       return (cache[k] = out);
     };
   }
-  function themeText(src, idx) {
-    var f = themeMapper(idx);
-    if (!f) return src;
-    src = src.replace(/#([0-9a-fA-F]{6})\b/g, function (all, h) {
-      if (PROTECT[all.toUpperCase()]) return all;
-      var c = f(parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16));
-      return c ? '#' + hex2(c[0]) + hex2(c[1]) + hex2(c[2]) : all;
+  // Colour themes. build_web.py turned every orange accent colour of the screen into a CSS variable
+  // (rgb(var(--tN)), the original colours are TC_BASE[N]); values the component hands to the page pass
+  // through tc() in runtime.js. Switching the theme only rewrites the variables: nothing is rebuilt,
+  // open pages and scroll stay where they are.
+  var TC_BASE = /*TC_BASE*/[], TC_PROT = {}, TC_IDX = {}, tcMap = null, rootStyle = document.documentElement.style;
+  (/*TC_PROT*/[]).forEach(function (k) { TC_PROT[k] = 1; });
+  function tcVar(i) {
+    var o = TC_BASE[i], c = (tcMap && tcMap(o[0], o[1], o[2])) || o;
+    rootStyle.setProperty('--t' + i, c[0] + ', ' + c[1] + ', ' + c[2]);
+  }
+  function tcAccent(r, g, b) {
+    if (TC_PROT[r + ',' + g + ',' + b]) return false;
+    var c = rgbHsl(r, g, b);
+    return c[0] >= 14 && c[0] <= 30 && c[1] >= 0.5 && c[2] >= 0.08;
+  }
+  function tcIndex(r, g, b) {
+    var k = r + ',' + g + ',' + b, i = TC_IDX[k];
+    if (i === undefined) { i = TC_IDX[k] = TC_BASE.length; TC_BASE.push([r, g, b]); tcVar(i); }
+    return i;
+  }
+  TC_BASE.forEach(function (c, i) { TC_IDX[c.join(',')] = i; });
+  var TC_RX = /#([0-9a-fA-F]{6})([0-9a-fA-F]{2})?(?![0-9a-zA-Z])|(rgba?)\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*([,)])/g;
+  function tcRgb(m, hex, r, g, b) {
+    if (hex) return [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
+    return [+r, +g, +b];
+  }
+  function tc(str) {
+    if (typeof str !== 'string' || (str.indexOf('#') < 0 && str.indexOf('rgb') < 0)) return str;
+    return str.replace(TC_RX, function (all, hex, al, fn, r, g, b, end, off, whole) {
+      if (hex && off && whole.charAt(off - 1) === '&') return all;
+      var c = tcRgb(all, hex, r, g, b);
+      if (!tcAccent(c[0], c[1], c[2])) return all;
+      var i = tcIndex(c[0], c[1], c[2]);
+      if (hex) return al ? 'rgba(var(--t' + i + '), ' + (parseInt(al, 16) / 255).toFixed(3) + ')' : 'rgb(var(--t' + i + '))';
+      return end === ')' ? 'rgb(var(--t' + i + '))' : 'rgba(var(--t' + i + '),';
     });
-    return src.replace(/rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/g, function (all, r, g, b) {
-      var c = f(+r, +g, +b);
-      return c ? all.slice(0, all.indexOf('(') + 1) + c.join(', ') : all;
+  }
+  // Real colour values for the theme, for the canvas sparks (a canvas cannot read CSS variables).
+  function tcHard(str) {
+    if (!tcMap) return str;
+    return str.replace(TC_RX, function (all, hex, al, fn, r, g, b, end) {
+      var c = tcRgb(all, hex, r, g, b);
+      if (!tcAccent(c[0], c[1], c[2])) return all;
+      var m = tcMap(c[0], c[1], c[2]);
+      if (!m) return all;
+      if (hex) return '#' + hex2(m[0]) + hex2(m[1]) + hex2(m[2]) + (al || '');
+      return fn + '(' + m.join(', ') + end;
     });
+  }
+  window.__clutchTc = tc;
+  window.__clutchTcHard = tcHard;
+  function tcApply(idx) {
+    tcMap = themeMapper(idx);
+    for (var i = 0; i < TC_BASE.length; i++) tcVar(i);
   }
   // The page around the column (tablets, computers) glows in the theme colour too.
   function paintStage(idx) {
@@ -153,37 +195,17 @@
     if (!own) { try { t = Math.floor(Number(localStorage.getItem('clutch_theme')) || 0); } catch (e) { t = 0; } }
     return t > 0 && t < THEME_MAIN.length && (!own || own[t]) ? t : 0;
   }
-  // Rebuilds the screen in another colour, keeping everything the player had open.
-  var themeWant = -1;
+  // Switches the colour theme in place: the variables change, the sparks are drawn again.
   function retheme(idx) {
     idx = Math.floor(Number(idx) || 0);
     if (idx < 0 || idx >= THEME_MAIN.length) idx = 0;
-    if (!window.__clutch || !RAW) return;
-    // Taps during the fade only change which colour is built.
-    if (themeWant >= 0) { themeWant = idx; return; }
     if (idx === curTheme) return;
-    themeWant = idx;
-    appEl.style.transition = 'opacity .14s ease';
-    appEl.style.opacity = '0';
-    setTimeout(function () {
-      var want = themeWant; themeWant = -1;
-      var old = window.__clutch;
-      if (want !== curTheme) {
-        try {
-          var st = old.comp.state, ac = old.comp.ac;
-          old.comp.ac = null; // the sound context moves to the new screen instead of being closed
-          if (typeof old.comp.stopEmbers === 'function') { try { old.comp.stopEmbers(); } catch (e) {} }
-          old.unmount();
-          var screen = window.DCRuntime.load(themeText(RAW, want));
-          curTheme = want;
-          window.__clutch = window.DCRuntime.mount(appEl, screen, { extend: extend, onError: showError, state: st,
-            before: function (c) { if (ac && ac.state !== 'closed') c.ac = ac; if (st.cfg && c.cfgSet_) c.cfgSet_(st.cfg); } });
-          paintStage(want);
-          try { localStorage.setItem('clutch_theme', String(want)); } catch (e) {}
-        } catch (e) { showError(e); }
-      }
-      requestAnimationFrame(function () { requestAnimationFrame(function () { appEl.style.opacity = '1'; }); });
-    }, 150);
+    curTheme = idx;
+    tcApply(idx);
+    paintStage(idx);
+    var c = window.__clutch && window.__clutch.comp;
+    if (c && typeof c.stopEmbers === 'function' && c.cv) { try { c.stopEmbers(); c.startEmbers(); } catch (e) {} }
+    try { localStorage.setItem('clutch_theme', String(idx)); } catch (e) {}
   }
   window.__clutchTheme = retheme;
   window.__clutchThemeNow = function () { return curTheme; };
@@ -269,24 +291,59 @@
   // State keys whose change slides a whole screen (tabs, Play, shop pages, friends, profile).
   var SLIDE_KEYS = ['tab', 'pl', 'plv', 'cs', 'fs', 'bs', 'fr', 'pf', 'co', 'free', 'pa', 'nk', 'sv', 'bag', 'pb', 'mv', 'ap', 'pe', 'thm'];
   var fxTimer = 0, fxOn = false;
-  // Pause looping CSS/SVG animations and the sparks for the length of a slide, so the phone only moves the screen.
+  // Pause the sparks, gradient nicks and SVG animations for the length of a slide, so the phone only moves the screen.
   function pauseFx(ms) {
     var root = document.documentElement;
     if (!fxOn) {
       fxOn = true;
-      root.classList.add('fxall');
       if (!root.classList.contains('fxpause')) { root.classList.add('fxpause'); root.dataset.fxmine = '1'; }
       try { appEl.querySelectorAll('svg').forEach(function (e) { if (e.pauseAnimations) e.pauseAnimations(); }); } catch (e) {}
     }
     clearTimeout(fxTimer);
     fxTimer = setTimeout(function () {
       fxOn = false;
-      root.classList.remove('fxall');
       if (root.dataset.fxmine) { delete root.dataset.fxmine; root.classList.remove('fxpause'); }
       if (window.__clutch && window.__clutch.comp && window.__clutch.comp.state.opening) return;
-      try { appEl.querySelectorAll('svg').forEach(function (e) { if (e.unpauseAnimations) e.unpauseAnimations(); }); } catch (e) {}
+      fxGuard();
     }, ms);
   }
+  // Looping animations nobody can see (pages off the screen, hidden steps of the welcome screen,
+  // closed dialogs) wait. Checked after every slide and every 1.5 s.
+  var FX_SVG = null;
+  function fxSeen(el) {
+    for (var p = el; p && p !== appEl; p = p.parentElement) {
+      if (p.__off) return false;
+      var cs = getComputedStyle(p);
+      if (cs.opacity === '0' || cs.visibility === 'hidden' || cs.display === 'none') return false;
+    }
+    return !!p;
+  }
+  function fxGuard() {
+    if (document.hidden || fxOn) return;
+    try {
+      document.getAnimations().forEach(function (a) {
+        var t = a.effect && a.effect.target;
+        if (!t || !a.animationName || a.effect.getTiming().iterations !== Infinity) return;
+        var seen = fxSeen(t);
+        if (!seen && a.playState === 'running') { a.pause(); a.__fxg = 1; }
+        else if (seen && a.__fxg && a.playState === 'paused') {
+          a.__fxg = 0;
+          if (getComputedStyle(t).animationPlayState.indexOf('paused') < 0) a.play(); // the page itself may keep it paused
+        }
+      });
+      if (!FX_SVG) FX_SVG = Array.prototype.filter.call(appEl.querySelectorAll('svg'), function (e) { return e.querySelector('animate, animateTransform') && e.pauseAnimations; });
+      var vh = window.innerHeight, vw = window.innerWidth;
+      FX_SVG.forEach(function (e) {
+        var r = e.getBoundingClientRect(), seen = r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw && fxSeen(e);
+        if (seen) e.unpauseAnimations(); else e.pauseAnimations();
+      });
+    } catch (e) {}
+  }
+  setInterval(fxGuard, 1500);
+  var fxSoon = 0;
+  function fxGuardSoon() { clearTimeout(fxSoon); fxSoon = setTimeout(fxGuard, 120); }
+  // While a page covers the main screen, the sparks behind it are not drawn.
+  var COVER_KEYS = ['free', 'fs', 'bs', 'cs', 'co', 'pl', 'fr', 'pf', 'more', 'mv', 'nt', 'ap', 'nk', 'sv', 'bag', 'pb', 'pe', 'thm'];
 
   function extend(Base) {
     return class App extends Base {
@@ -329,6 +386,7 @@
         var prev = this.state;
         super.setState(u, cb);
         if (prev && SLIDE_KEYS.some(function (k) { return prev[k] !== this.state[k]; }, this)) pauseFx(700);
+        var st = this.state; window.__fxCover = COVER_KEYS.some(function (k) { return !!st[k]; });
         if (online && prev && !prev.acc && this.state.acc) api('notify/match', { phase: 'found' });
         if (online && prev && prev.plv !== 'match' && this.state.plv === 'match' && this.state.mLive && !this.restoring_) {
           var t = this.state, host = t.M && t.M[t.mHost], mp = this.PLM && this.PLM[t.mMap];
@@ -533,6 +591,14 @@
         if (again) this.startEmbers(); else super.componentDidMount();
         window.__clutchMounted = true;
         var cur = function () { return (window.__clutch && window.__clutch.comp) || self; };
+        // Pages and lists off the screen (other tabs, closed pages) keep their looping animations paused.
+        if (!again && 'IntersectionObserver' in window) {
+          try {
+            // A flag, not a class: toggling a class on a page would restyle every element in it.
+            var io = new IntersectionObserver(function (es) { es.forEach(function (e) { e.target.__off = !e.isIntersecting; }); fxGuardSoon(); });
+            appEl.querySelectorAll('.scr').forEach(function (el) { io.observe(el); });
+          } catch (e) {}
+        }
         if (online) {
           // Search runs on the server as the player types.
           var origQ = this.plFrQ;
@@ -607,8 +673,9 @@
     BOOT.me = me;
     RAW = res[0];
     curTheme = online ? themeOf(me) : 0;
+    tcApply(curTheme);
     paintStage(curTheme);
-    var screen = window.DCRuntime.load(themeText(RAW, curTheme));
+    var screen = window.DCRuntime.load(RAW);
     window.__clutch = window.DCRuntime.mount(appEl, screen, { extend: extend, onError: showError });
     bootEl.classList.add('gone');
     setTimeout(function () { bootEl.remove(); }, 400);

@@ -18,22 +18,26 @@ I_BOX = '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"></path><path d="M4 7.5l8 4.5 8
 
 def swatch(i, size=40):
     tid, n, c = THM[i]
-    bg = 'linear-gradient(135deg, #F2F2F2FF 50%, #141414FF 50%)' if tid == 'bw' else c + 'FF'
-    return f'<span style="display: block; width: {size}px; height: {size}px; border-radius: 50%; background: {bg}; box-shadow: inset 0 0 0 1px #FFFFFF22, 0 4px 14px #00000080; flex-shrink: 0"></span>'
+    sp = lambda h: 'rgb(%d %d %d)' % (int(h[1:3], 16), int(h[3:5], 16), int(h[5:7], 16))
+    bg = 'linear-gradient(135deg, rgb(242 242 242) 50%, rgb(20 20 20) 50%)' if tid == 'bw' else sp(c)
+    return f'<span style="display: block; width: {size}px; height: {size}px; border-radius: 50%; background: {bg}; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14), 0 4px 14px rgba(0,0,0,0.5); flex-shrink: 0"></span>'
 
 THM_GRID = '<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px">' + "".join(f'''<button type="button" onClick="{H("thm" + str(i))}" style="position: relative; height: 96px; border-radius: 16px; padding: 10px 4px 8px; border: 2px solid {H("thmB" + str(i))}; background: #121214; display: flex; flex-direction: column; align-items: center; justify-content: space-between; font-family: inherit">
 {swatch(i)}<span style="{MF}; font-size: 11.5px; font-weight: 700; color: {H("thmC" + str(i))}; white-space: nowrap">{THM[i][1]}</span>
 <span style="display: {H("thmPD" + str(i))}; align-items: center; gap: 3px; {MF}; font-size: 11px; font-weight: 700; color: #FFFFFFB0">{ico(I_LOCK, 11, "#FFFFFF")}{H("thmP" + str(i))}</span>
 <span style="display: {H("thmOD" + str(i))}; {MF}; font-size: 10px; font-weight: 700; letter-spacing: 1px; color: {H("thmOC" + str(i))}">{H("thmO" + str(i))}</span></button>''' for i in range(len(THM))) + '</div>'
-THM_BAR = f'''<div style="display: {H("thmBarD")}; flex-direction: column; gap: 10px; padding: 14px; border-radius: 20px; background: linear-gradient(150deg, rgba(255,85,0,0.16), rgba(255,255,255,0.02) 60%); border: 1px solid rgba(255,122,51,0.45)">
-<div style="display: flex; align-items: center; gap: 12px">{''.join(f'<span style="display: {H("thmBS" + str(i))}">{swatch(i, 34)}</span>' for i in range(len(THM)))}
-<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="{MF}; font-size: 15px; font-weight: 700; color: #FFFFFF">{H("thmBarT")}</span><span style="font-size: 12px; color: rgba(255,255,255,0.55)">Так приложение будет выглядеть. Нравится — забирай</span></div></div>
-<button type="button" onClick="{H("thmBuy")}" style="{BTN}; display: flex; align-items: center; justify-content: center; gap: 8px">{H("thmBuyL")}<span style="display: {H("thmBuyCD")}; line-height: 0">{coin(18)}</span></button>
-<button type="button" onClick="{H("thmUndo")}" style="height: 40px; border: 0; background: transparent; color: rgba(255,255,255,0.6); {MF}; font-size: 13px; font-weight: 700; letter-spacing: 1px">ВЕРНУТЬ МОЙ ЦВЕТ</button></div>'''
+THM_BAR = f'''<div style="position: absolute; inset: 0; z-index: 68; pointer-events: {H("thsPe")}">
+<div onClick="{H("thmUndo")}" style="position: absolute; inset: 0; background: rgba(0,0,0,0.35); opacity: {H("thsOp")}; transition: opacity .25s ease"></div>
+<div role="dialog" aria-modal="true" aria-label="Покупка цвета оформления" style="position: absolute; left: 0; right: 0; bottom: 0; padding: 20px 18px 26px; border-radius: 26px 26px 0 0; background: #121214; border-top: 1px solid rgba(255,255,255,0.10); box-shadow: 0 -18px 50px rgba(0,0,0,0.6); transform: translateY({H("thsY")}); transition: transform .32s cubic-bezier(.2,.9,.25,1); display: flex; flex-direction: column; gap: 14px">
+<span aria-hidden="true" style="align-self: center; width: 40px; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.18); margin-top: -8px"></span>
+<div style="display: flex; align-items: center; gap: 14px">{''.join(f'<span style="display: {H("thmBS" + str(i))}">{swatch(i, 46)}</span>' for i in range(len(THM)))}
+<div style="display: flex; flex-direction: column; gap: 4px; min-width: 0"><span style="{MR}; font-size: 22px; line-height: 1.1; color: #FFFFFF">{H("thmBarT")}</span><span style="font-size: 13px; line-height: 1.4; color: rgba(255,255,255,0.6)">{H("thmBarS")}</span></div></div>
+<div style="display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px"><button type="button" onClick="{H("thmUndo")}" style="{BTN2}; height: 54px; border-radius: 16px">ОТМЕНА</button>
+<button type="button" onClick="{H("thmBuy")}" style="{BTN}; display: flex; align-items: center; justify-content: center; gap: 8px">{H("thmBuyL")}<span style="display: {H("thmBuyCD")}; line-height: 0">{coin(18)}</span></button></div></div></div>'''
 THM_INTRO = '<span style="font-size: 13px; line-height: 1.5; color: rgba(255,255,255,0.55); margin-top: -4px">Меняет цвет всего приложения: профиль, игра, пати, магазин и остальные разделы. Любой цвет можно примерить перед покупкой.</span>'
 
-THEME_SHEET = ov("thmX", "thmPe", 59, hdr2("Цвет оформления", "thmSub", "thmClose", f'<span style="display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 12px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.10); {MS}; font-size: 16px; color: #FFFFFF; flex-shrink: 0">{coin(16)}{H("thmBal")}</span>') + f'''
-{THM_INTRO}{THM_GRID}{THM_BAR}''')
+THEME_SHEET = ov("thmX", "thmPe", 59, hdr2("Оформление", "thmSub", "thmClose", f'<span style="display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 12px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.10); {MS}; font-size: 16px; color: #FFFFFF; flex-shrink: 0">{coin(16)}{H("thmBal")}</span>') + f'''
+{THM_INTRO}{THM_GRID}''')
 
 # ---------- profile editor ----------
 PE_FRAMES = "".join(frame_img(i, 92, f'display: {H("peFr" + str(i))}') for i in range(len(CAT_FRAMES)))
@@ -61,16 +65,16 @@ PE_NICK = f'''<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8p
 <span style="display: {H("peNcInfD")}; font-size: 12px; color: rgba(255,255,255,0.5)">{H("peNcInf")}</span>'''
 PE_INV = f'''<button type="button" onClick="{H("peInv")}" style="display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.04); text-align: left; font-family: inherit"><span style="display: flex; gap: 6px; flex-grow: 1; flex-wrap: wrap"><sc-for list="{H("peInvC")}" as="c"><span style="padding: 6px 10px; border-radius: 10px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); font-size: 12.5px; color: #FFFFFFD0; white-space: nowrap"><b style="{MS}; font-size: 15px; color: #FFFFFF; margin-right: 4px">{H("c.n")}</b>{H("c.t")}</span></sc-for></span>{CHEV}</button>'''
 
-PE = ov("peX", "pePe", 58, hdr2("Мой профиль", "peSubH", "peClose") + f'''
+PE = ov("peX", "pePe", 51, hdr2("Мой профиль", "peSubH", "peClose") + f'''
 {PE_PREVIEW}
 {pe_card("Аватарка", "Фото видят все: профиль, лобби, карточки матчей", PE_AV, I_CAM)}
 {pe_card("Рамка", "Твои рамки — нажми, чтобы надеть", PE_FR_PICK, I_USER)}
 {pe_card("Баннер", "Фон профиля и строки в карточках матчей", PE_BN_PICK, I_BOX)}
-{pe_card("Цвет оформления", "Цвет всего приложения", THM_INTRO + THM_GRID + THM_BAR, I_PAL)}
+{pe_card("Цвет оформления", "Цвет всего приложения", THM_INTRO + THM_GRID, I_PAL)}
 {pe_card("Ник", "Смена ника и цветной ник за Telegram Stars", PE_NICK, I_PEN)}
 {pe_card("Инвентарь", "Скины, рамки, баннеры, кейсы и купоны", PE_INV, I_BOX)}''')
 
-OVERLAYS = OVERLAYS + "\n" + PE + "\n" + THEME_SHEET
+OVERLAYS = OVERLAYS + "\n" + PE + "\n" + THEME_SHEET + "\n" + THM_BAR
 
 # «Ещё»: profile section above «Информация»
 _inf = 'ИНФОРМАЦИЯ</span>'
@@ -93,16 +97,14 @@ JS_ADD = JS_ADD.replace(_eb, "  if (path === 'econ/buy' && b.kind === 'theme') {
 JS_ADD = JS_ADD + "\nTHM = " + _pj.dumps([[t[0], t[1]] for t in THM], ensure_ascii=False) + ";\nTHMP = " + _pj.dumps(THM_PRICE) + ";\n" + r"""
 /* ---------- colour themes ---------- */
 thmPrice_(i) { const c = this.state.cfg; return c && c.themes && c.themes[i] != null ? c.themes[i] : this.THMP[i]; }
-/* the theme switch builds a new screen: a toast goes to whichever screen is live by then */
-toastLive_(m, ms) { setTimeout(() => { const c = (typeof window !== 'undefined' && window.__clutch && window.__clutch.comp) || this; c.showToast(m); }, ms); }
 thmApply_(i) { if (typeof window !== 'undefined' && window.__clutchTheme) window.__clutchTheme(i); }
 thmPick_(i) { const s = this.state; this.click();
-  if (s.tOwn[i]) { const same = s.tEq === i && s.thmPrev < 0; this.setState({ tEq: i, thmPrev: -1 }); this.thmApply_(i); if (!same) if (!same) this.toastLive_(typeof window !== 'undefined' && window.__clutchTheme ? 'Цвет оформления изменён' : 'Цвет применится в приложении', 520); return; }
+  if (s.tOwn[i]) { const same = s.tEq === i && s.thmPrev < 0; this.setState({ tEq: i, thmPrev: -1 }); this.thmApply_(i); if (!same) this.showToast(typeof window !== 'undefined' && window.__clutchTheme ? 'Цвет оформления изменён' : 'Цвет применится в приложении'); return; }
   this.setState({ thmPrev: i }); this.thmApply_(i); }
-thmUndo = () => { this.click(); this.setState({ thmPrev: -1 }); this.thmApply_(this.state.tEq); };
+thmUndo = () => { if (this.state.thmPrev < 0) return; this.click(); const t = this.state.tEq; this.setState({ thmPrev: -1 }); this.thmApply_(t); this.showToast('Вернули «' + this.THM[t][1] + '»'); };
 thmRevert_() { if (this.state.thmPrev >= 0) { this.setState({ thmPrev: -1 }); this.thmApply_(this.state.tEq); } }
 thmBuy = () => { const s = this.state, i = s.thmPrev; if (i < 0 || this.thmBusy_) return; const P = this.thmPrice_(i);
-  if (s.bal < P) { this.click(); this.showToast('Не хватает монет — пополни в магазине'); return; }
+  if (s.bal < P) { this.click(); this.thmRevert_(); this.setState(Object.assign(this.closeAll(), { tab: 2 })); this.showToast('Пополни монеты и возвращайся за цветом'); return; }
   this.thmBusy_ = true; this.click();
   this.srv_('econ/buy', { kind: 'theme', idx: i }).then(r => { this.thmBusy_ = false;
     if (!r || !r.ok) { if (r && r.state) this.econApply_(r.state, 0); this.showToast(this.ECE[r && r.error] || 'Не получилось купить'); return; }
@@ -116,11 +118,11 @@ peClose = () => { this.swipe(); this.thmRevert_(); this.setState({ pe: false });
 peFile = (e) => { const f = e.target.files && e.target.files[0]; if (!f) return; if (f.size > 15e6) { this.showToast('Файл слишком большой'); return; } const url = URL.createObjectURL(f); this.click(); this.setState({ avUrl: url }); this.saveAv_(url); this.later_(() => this.showToast('Аватарка обновлена'), 300); try { e.target.value = ''; } catch (x) {} };
 peEqF_(i) { const s = this.state; this.click(); this.setState({ fEq: i }); }
 peEqB_(i) { const s = this.state; this.click(); this.setState({ bEq: i }); }
-peBuyF = () => { this.click(); this.setState(Object.assign(this.closeAll(), { tab: 2 })); this.later_(() => this.openFrames(), 380); };
-peBuyB = () => { this.click(); this.setState(Object.assign(this.closeAll(), { tab: 2 })); this.later_(() => this.openBanners(), 380); };
-peNickCh = () => { this.click(); this.setState({ pe: false }); this.later_(() => this.openNick(), 260); };
-peNickCol = () => { this.click(); this.setState({ pe: false }); this.later_(() => this.openNick(), 260); };
-peInv = () => { this.click(); this.setState(Object.assign(this.closeAll(), { tab: 2 })); this.later_(() => this.openBag(), 380); };
+peBuyF = () => this.openFrames();
+peBuyB = () => this.openBanners();
+peNickCh = () => this.openNick();
+peNickCol = () => this.openNick();
+peInv = () => this.openBag();
 """ + "".join(f"thm{i} = () => this.thmPick_({i});\n" for i in range(len(THM))) + "".join(f"peF_{i} = () => this.peEqF_({i});\n" for i in range(len(CAT_FRAMES))) + "".join(f"peB_{i} = () => this.peEqB_({i});\n" for i in range(len(CAT_BANNERS))) + "peF_n = () => this.peEqF_(-1);\npeB_n = () => this.peEqB_(-1);\n"
 
 RENDER_FN = RENDER_FN + r"""
@@ -132,9 +134,13 @@ peVals(s) {
     v['thm' + i] = this['thm' + i]; v['thmB' + i] = on ? '#FFFFFF' : 'rgba(255,255,255,0.08)'; v['thmC' + i] = on ? '#FFFFFF' : 'rgba(255,255,255,0.6)';
     v['thmPD' + i] = own ? 'none' : 'flex'; v['thmP' + i] = f(this.thmPrice_(i));
     v['thmOD' + i] = own ? 'block' : 'none'; v['thmO' + i] = s.tEq === i ? '✓ ВКЛ' : 'ТВОЙ'; v['thmOC' + i] = s.tEq === i ? '#2BD46A' : 'rgba(255,255,255,0.4)';
-    v['thmBS' + i] = s.thmPrev === i ? 'block' : 'none'; });
-  const pv = s.thmPrev; v.thmBarD = pv >= 0 ? 'flex' : 'none'; v.thmBarT = pv >= 0 ? 'Примерка: ' + this.THM[pv][1] : '';
-  v.thmBuyL = pv >= 0 ? (s.bal >= this.thmPrice_(pv) ? 'КУПИТЬ ЗА ' + f(this.thmPrice_(pv)) : 'НУЖНО ' + f(this.thmPrice_(pv))) : ''; v.thmBuyCD = pv >= 0 ? 'block' : 'none';
+  });
+  const pv = s.thmPrev; if (pv >= 0) this.thmLast_ = pv; const sh = pv >= 0 ? pv : (this.thmLast_ || 1), TP = this.thmPrice_(sh), rich = s.bal >= TP;
+  v.thsPe = pv >= 0 ? 'auto' : 'none'; v.thsOp = pv >= 0 ? 1 : 0; v.thsY = pv >= 0 ? '0%' : '110%';
+  this.THM.forEach((t, i) => { v['thmBS' + i] = sh === i ? 'block' : 'none'; });
+  v.thmBarT = 'Тема «' + this.THM[sh][1] + '»';
+  v.thmBarS = rich ? 'Так выглядит приложение в этой теме. Купить навсегда за ' + f(TP) + ' монет?' : 'Так выглядит приложение в этой теме. Не хватает монет: у тебя ' + f(s.bal) + ', нужно ' + f(TP) + '.';
+  v.thmBuyL = rich ? 'КУПИТЬ ЗА ' + f(TP) : 'ПОПОЛНИТЬ'; v.thmBuyCD = rich ? 'block' : 'none';
   v.thmBuy = this.thmBuy; v.thmUndo = this.thmUndo;
   v.thmX = s.thm ? '0%' : '105%'; v.thmPe = s.thm ? 'auto' : 'none'; v.thmClose = this.thmClose; v.thmSub = 'Сейчас: ' + this.THM[s.tEq][1]; v.thmBal = f(s.bal);
   v.moTheme = this.moTheme; v.moEdit = this.moEdit; v.moThSub = 'Сейчас: ' + this.THM[s.tEq][1] + ' · 10 цветов';

@@ -95,7 +95,79 @@ def build_screen(urls):
             sys.exit('build_screen: %r not found' % a)
         s = s.replace(a, b)
     s = s.replace('<script src="./support.js"></script>', '')
+    # Glass blur under cards costs a lot on phones while screens slide; the cards look the same without it.
+    s, n = re.subn(r'\s*(?:-webkit-)?backdrop-filter: blur\(\d+px\);?', '', s)
     return s
+
+
+# Colour themes. Every orange accent colour of the screen's markup and styles becomes a CSS variable
+# (rgb(var(--t3))), so the app switches the theme by setting a few variables: nothing is rebuilt.
+# The component script is left as it is (it adds alpha to colours as text); app.js maps the values
+# it hands to the page the same way (runtime.js setAttr -> window.__clutchTc).
+def _hsl(r, g, b):
+    r, g, b = r / 255, g / 255, b / 255
+    mx, mn = max(r, g, b), min(r, g, b)
+    l, h, s, d = (mx + mn) / 2, 0.0, 0.0, mx - mn
+    if d:
+        s = d / (2 - mx - mn) if l > 0.5 else d / (mx + mn)
+        h = ((g - b) / d + (6 if g < b else 0)) if mx == r else ((b - r) / d + 2) if mx == g else ((r - g) / d + 4)
+        h *= 60
+    return h, s, l
+
+
+def theme_protect():
+    # Gradient nicks are bought items: their colours never follow the theme. The «Clutch» gradient is
+    # made of the app's own orange, so it follows the theme like the rest of the app.
+    nc = json.loads(read(os.path.join(ROOT, 'src', 'nickcolors.json')))
+    out = {'255,138,91'}
+    for g in nc:
+        if g['id'] == 'clutch':
+            continue
+        for c in g['c']:
+            out.add('%d,%d,%d' % (int(c[1:3], 16), int(c[3:5], 16), int(c[5:7], 16)))
+    return out
+
+
+TC_RX = re.compile(r'#([0-9a-fA-F]{6})([0-9a-fA-F]{2})?(?![0-9a-zA-Z])|(rgba?)\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*([,)])')
+
+
+def theme_vars(s, prot):
+    k = s.index('<script type="text/x-dc"')
+    head, script = s[:k], s[k:]
+    base, idx = [], {}
+
+    def sub(m):
+        if m.group(1):
+            if m.start() and head[m.start() - 1] == '&':
+                return m.group(0)
+            h = m.group(1)
+            r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+        else:
+            r, g, b = int(m.group(4)), int(m.group(5)), int(m.group(6))
+        key = '%d,%d,%d' % (r, g, b)
+        hh, ss, ll = _hsl(r, g, b)
+        if key in prot or not (14 <= hh <= 30 and ss >= 0.5 and ll >= 0.08):
+            return m.group(0)
+        if key not in idx:
+            idx[key] = len(base)
+            base.append([r, g, b])
+        i = idx[key]
+        if m.group(1):
+            a = m.group(2)
+            return 'rgba(var(--t%d), %.3f)' % (i, int(a, 16) / 255) if a else 'rgb(var(--t%d))' % i
+        return 'rgb(var(--t%d))' % i if m.group(7) == ')' else 'rgba(var(--t%d),' % i
+    head = TC_RX.sub(sub, head)
+    # No sparks behind a page that covers the screen (app.js sets __fxCover).
+    a = "document.documentElement.classList.contains('fxpause'))"
+    if script.count(a) != 1:
+        sys.exit('theme_vars: sparks pause check not found')
+    script = script.replace(a, "document.documentElement.classList.contains('fxpause') || window.__fxCover)")
+    # The sparks are drawn on a canvas, which cannot read CSS variables: app.js gives their colours.
+    a = "gr.addColorStop(0, 'rgba(255,190,120,1)'); gr.addColorStop(0.18, 'rgba(255,120,30,0.95)'); gr.addColorStop(0.45, 'rgba(255,85,0,0.35)'); gr.addColorStop(1, 'rgba(255,85,0,0)');"
+    if a not in script:
+        sys.exit('theme_vars: sparks colours not found')
+    script = script.replace(a, re.sub(r"'(rgba\([^']*\))'", r"(window.__clutchTcHard ? window.__clutchTcHard('\1') : '\1')", a))
+    return head + script, base
 
 
 def main():
@@ -112,11 +184,18 @@ def main():
     # Pictures and fonts for the group cards (rendered by Browser Run): served as /card/*.
     shutil.copytree(os.path.join(ROOT, 'design', 'assets', 'card'), os.path.join(OUT, 'card'))
     screen = build_screen(urls)
+    prot = theme_protect()
+    screen, tc_base = theme_vars(screen, prot)
     v_screen = short_hash(screen)
     write(os.path.join(OUT, 'screen-%s.html' % v_screen), screen)
 
     rt = read(os.path.join(SRC, 'runtime.js'))
     app = read(os.path.join(SRC, 'app.js'))
+    for a, b in (('/*TC_BASE*/[]', json.dumps(tc_base, separators=(',', ':'))),
+                 ('/*TC_PROT*/[]', json.dumps(sorted(prot)))):
+        if a not in app:
+            sys.exit('app.js: %s not found' % a)
+        app = app.replace(a, b)
     css = read(os.path.join(SRC, 'style.css'))
     v_rt, v_app, v_css = short_hash(rt), short_hash(app), short_hash(css)
     write(os.path.join(OUT, 'rt-%s.js' % v_rt), rt)
@@ -141,7 +220,7 @@ def main():
           '/maps/*\n  Cache-Control: public, max-age=604800\n'
           '/card/*\n  Cache-Control: public, max-age=86400\n  Access-Control-Allow-Origin: *\n')
     write(os.path.join(OUT, 'version.json'), json.dumps({'build': build_id}) + '\n')
-    print('built', build_id, 'screen', len(screen), 'bytes')
+    print('built', build_id, 'screen', len(screen), 'bytes,', len(tc_base), 'theme colours')
 
 
 if __name__ == '__main__':

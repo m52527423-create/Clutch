@@ -203,6 +203,11 @@ ste = (e) => { const t = e.changedTouches && e.changedTouches[0]; if (!t || this
   if (s.free || s.fs || s.bs || s.cs || s.co || s.nk || s.sv || s.bag || s.pe || s.thm || s.fr || s.pf || s.nt || s.ap || s.inv || s.pa || s.rv || s.acc || s.ban || (s.more && s.mv) || (s.pl && (s.plv !== 'home' || s.mLive))) return;
   for (let el = from; el && el.id !== 'app'; el = el.parentElement) { if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') return; if (el.scrollWidth > el.clientWidth + 2) { const ox = getComputedStyle(el).overflowX; if (ox === 'auto' || ox === 'scroll') return; } }
   const cur = this.pos_(), p = Math.max(0, Math.min(4, cur + (dx < 0 ? 1 : -1))); if (p !== cur) this.goPos_(p); };""" + s[b:]
+# --- screens slide in fast from the first frame (ease-out) instead of starting slowly ---
+_n1 = s.count('transition: transform 0.55s cubic-bezier(.77,0,.18,1)'); _n2 = s.count('transition: transform 0.6s cubic-bezier(.77,0,.18,1)')
+assert _n1 >= 20 and _n2 == 2, (_n1, _n2)
+s = s.replace('transition: transform 0.55s cubic-bezier(.77,0,.18,1)', 'transition: transform 0.4s cubic-bezier(.25,.9,.3,1)')
+s = s.replace('transition: transform 0.6s cubic-bezier(.77,0,.18,1)', 'transition: transform 0.45s cubic-bezier(.25,.9,.3,1)')
 # --- a closed sound context (old screen after a theme switch) is made again ---
 _acx="if (!this.ac) { const A"
 assert s.count(_acx)==1
