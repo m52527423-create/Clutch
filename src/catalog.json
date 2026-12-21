@@ -49,6 +49,11 @@
    "Неон",
    "rare",
    9000
+  ],
+  [
+   "DOX",
+   "legend",
+   20000
   ]
  ],
  "banners": [
@@ -191,6 +196,11 @@
   "jack",
   "wtfbob"
  ],
+ "noCase": {
+  "frames": [
+   10
+  ]
+ },
  "rarityWeights": {
   "common": 55,
   "rare": 28,

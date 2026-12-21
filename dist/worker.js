@@ -1342,6 +1342,11 @@ var catalog_default = {
       "\u041D\u0435\u043E\u043D",
       "rare",
       9e3
+    ],
+    [
+      "DOX",
+      "legend",
+      2e4
     ]
   ],
   banners: [
@@ -1484,6 +1489,11 @@ var catalog_default = {
     "jack",
     "wtfbob"
   ],
+  noCase: {
+    frames: [
+      10
+    ]
+  },
   rarityWeights: {
     common: 55,
     rare: 28,
@@ -1682,8 +1692,9 @@ function rollCase(ci, cfg, rnd = Math.random) {
   const rars = ["common", "rare", "epic", "legend"];
   const rar = rars[pickWeighted(rars.map((r) => cfg.weights[r]), rnd)];
   const pool = [];
+  const noCase = C.noCase && C.noCase.frames || [];
   if (!named) C.frames.forEach((f, i) => {
-    if (f[1] === rar) pool.push(["frame", i]);
+    if (f[1] === rar && !noCase.includes(i)) pool.push(["frame", i]);
   });
   C.banners.forEach((b, i) => {
     if (b[1] === rar) pool.push(["banner", i]);

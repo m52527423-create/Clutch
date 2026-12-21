@@ -14,6 +14,7 @@ interface Catalog {
   rarityWeights: Record<Rarity, number>; coinMult: Record<Rarity, number>; dupCoins: number;
   wheel: { prizes: Drop[]; weights: number[] }; daily: number[]; packs: [number, number, string][];
   startBal: number; startSpins: number; importCap: number;
+  noCase?: { frames: number[] }; // shop-only frames
 }
 export const C = CAT as unknown as Catalog;
 
@@ -101,7 +102,8 @@ export function rollCase(ci: number, cfg: EconCfg, rnd: () => number = Math.rand
   const rars: Rarity[] = ['common', 'rare', 'epic', 'legend'];
   const rar = rars[pickWeighted(rars.map((r) => cfg.weights[r]), rnd)];
   const pool: [ItemKind, number][] = [];
-  if (!named) C.frames.forEach((f, i) => { if (f[1] === rar) pool.push(['frame', i]); });
+  const noCase = (C.noCase && C.noCase.frames) || [];
+  if (!named) C.frames.forEach((f, i) => { if (f[1] === rar && !noCase.includes(i)) pool.push(['frame', i]); });
   C.banners.forEach((b, i) => { if (b[1] === rar) pool.push(['banner', i]); });
   C.skins.forEach((s, i) => { if (s[2] === key && s[1] === rar) { pool.push(['skin', i]); pool.push(['skin', i]); } });
   if (rar === 'common' || !pool.length || rnd() < 0.35) return ['coin', Math.round((price * C.coinMult[rar]) / 100) * 100, rar];

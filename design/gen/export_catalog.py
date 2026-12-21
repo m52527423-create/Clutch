@@ -7,7 +7,7 @@ _SKINS = [[s[0], s[1], s[3]] for s in SKINS]
 _CASES = [list(c) for c in CASE_LIST]
 _PACKS = [list(p) for p in [(1000, 100, ""), (5500, 450, "+10%"), (12000, 900, "+20%"), (32000, 2200, "ВЫГОДНО")]]
 _cat = {
-  "frames": _FRAMES, "banners": _BANNERS, "skins": _SKINS, "cases": _CASES, "named": sorted(NAMED.keys()),
+  "frames": _FRAMES, "banners": _BANNERS, "skins": _SKINS, "cases": _CASES, "named": sorted(NAMED.keys()), "noCase": {"frames": FRAME_NOCASE},
   "rarityWeights": {"common": 55, "rare": 28, "epic": 13, "legend": 4},
   "coinMult": {"common": 0.3, "rare": 0.7, "epic": 1.4, "legend": 3},
   "dupCoins": 2000,

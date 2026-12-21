@@ -1,6 +1,6 @@
 {
  "worker": "dist/worker.js",
- "worker_sha": "a07c046830b36928",
+ "worker_sha": "8e379320099077e3",
  "headers": "public/_headers",
  "files": [
   {
@@ -14,7 +14,7 @@
   {
    "path": "/index.html",
    "src": "public/index.html",
-   "hash": "069c39f7227fcd15afbab99a388096f5",
+   "hash": "d956681c6892ab08e31e9f684b4854f7",
    "size": 1458,
    "type": "text/html",
    "binary": false
@@ -28,10 +28,10 @@
    "binary": false
   },
   {
-   "path": "/screen-c9cc346b63.html",
-   "src": "public/screen-c9cc346b63.html",
-   "hash": "41f8036b5190089358206ff5d91f2a5a",
-   "size": 1922278,
+   "path": "/screen-fa844dae0d.html",
+   "src": "public/screen-fa844dae0d.html",
+   "hash": "15850a36cc344f0d81dff65c7998843d",
+   "size": 1925149,
    "type": "text/html",
    "binary": false
   },
@@ -46,7 +46,7 @@
   {
    "path": "/version.json",
    "src": "public/version.json",
-   "hash": "07892e240cf6dc3817792b40a0c4d50f",
+   "hash": "79e614174db1758503dfe04680a9de95",
    "size": 24,
    "type": "application/json",
    "binary": false
@@ -176,6 +176,14 @@
    "src": "public/img/frame1.webp",
    "hash": "9132aa4370b830527ff99e87b25f4028",
    "size": 33204,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/img/frame10.webp",
+   "src": "public/img/frame10.webp",
+   "hash": "ee385d04bcd758bc348941b107473edb",
+   "size": 32242,
    "type": "image/webp",
    "binary": true
   },
