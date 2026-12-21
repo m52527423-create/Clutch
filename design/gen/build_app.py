@@ -155,7 +155,7 @@ assert s.count(_open)==1
 s=s.replace(_open,'this.fxPause_(true); '+_open,1)
 _done="this.setState({ opening: false, coWin: true });"
 assert s.count(_done)==1
-s=s.replace(_done,"this.fxPause_(false); "+_done,1)
+# effects stay paused through the prize reveal; renderVals releases them (shop_srv.py)
 _cls="stopEmbers() {"
 assert s.count(_cls)==1
 s=s.replace(_cls,"""fxPause_(on) { try { document.querySelectorAll('svg').forEach(e => { if (e.pauseAnimations) on ? e.pauseAnimations() : e.unpauseAnimations(); }); document.documentElement.classList.toggle('fxpause', !!on); } catch (e) {} }

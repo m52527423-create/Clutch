@@ -189,8 +189,11 @@ shDone_(item, extra) {
   if (this.shRefresh_) this.later_(() => this.shRefresh_(), 400);
 }
 dmy_(t) { const d = new Date(t), p = (x) => String(x).padStart(2, '0'); return p(d.getDate()) + '.' + p(d.getMonth() + 1) + '.' + d.getFullYear(); }
+/* Case opening and the prize reveal: background effects (sparks, floating cases, animated art) stay paused until the reveal closes. */
+fxHold_(on) { if (on === !!this.fxHeld_) return; this.fxHeld_ = on; if (this.fxPause_) this.fxPause_(on); }
 /* Own nick in any wrapped nick hole gets the paid gradient (holes listed in NCK at build time). */
-renderVals() { const v = this.renderVals0(); const s = this.state, me = s.myNc && this.ncOn_() ? 'nc nc-' + s.myNc : '', nick = s.nick || ''; const K = this.NCK || [];
+renderVals() { const v = this.renderVals0(); const s = this.state; this.fxHold_(!!(s.rv || s.opening || (s.coWin && s.co)));
+  const me = s.myNc && this.ncOn_() ? 'nc nc-' + s.myNc : '', nick = s.nick || ''; const K = this.NCK || [];
   for (let i = 0; i < K.length; i++) { const k = K[i], c = k + 'Nc'; if (v[c]) continue; const t = v[k]; v[c] = me && nick && typeof t === 'string' && (t === nick || t.indexOf(nick + ' ') === 0) ? me : ''; }
   return v; }
 """
