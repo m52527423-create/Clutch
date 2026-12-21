@@ -335,13 +335,17 @@
 
   function mount(container, screen, opts) {
     opts = opts || {};
+    var added = [];
     screen.head.forEach(function (n) {
       if (n.nodeType !== 1) return;
-      document.head.appendChild(document.importNode(n, true));
+      added.push(document.head.appendChild(document.importNode(n, true)));
     });
     var rt = new Runtime(container, opts);
     var Cls = opts.extend ? opts.extend(screen.Component, DCLogic) : screen.Component;
     var comp = new Cls(opts.props || {});
+    // Rebuilt screen (another colour theme): carries the old state over.
+    if (opts.state) comp.state = Object.assign({}, comp.state, opts.state);
+    if (opts.before) opts.before(comp);
     comp.__rt = rt;
     rt.comp = comp;
     rt.inst = new Instance(screen.block, rt);
@@ -360,6 +364,7 @@
       rt.dead = true;
       if (typeof comp.componentWillUnmount === 'function') { try { comp.componentWillUnmount(); } catch (e) {} }
       rt.inst.destroy();
+      added.forEach(function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
     };
     return rt;
   }

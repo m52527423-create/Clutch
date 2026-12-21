@@ -25,10 +25,14 @@ const pickWeighted = (weights: number[], rnd: () => number) => {
 
 /* ---------- project settings: prices, chances and rewards the owner can change from the admin panel ---------- */
 
+/** Colour themes of the app. 0 is the standard orange, free; the rest are bought with coins. */
+export const THEMES: [string, string][] = [['orange', 'Оранжевый'], ['red', 'Красный'], ['green', 'Зелёный'], ['blue', 'Синий'], ['yellow', 'Жёлтый'], ['violet', 'Фиолет'], ['pink', 'Розовый'], ['teal', 'Бирюза'], ['lime', 'Лайм'], ['bw', 'Ч/Б']];
+export const THEME_PRICES = [0, 1000, 1000, 1000, 1000, 1500, 1500, 1500, 1500, 2500];
+
 export type ServiceId = 'nick' | 'nc30' | 'nc90' | 'unwarn' | 'reset';
 export const SERVICES: ServiceId[] = ['nick', 'nc30', 'nc90', 'unwarn', 'reset'];
 export interface EconCfg {
-  frames: number[]; banners: number[]; cases: number[];
+  frames: number[]; banners: number[]; cases: number[]; themes: number[];
   weights: Record<Rarity, number>;
   daily: number[]; dupCoins: number; startBal: number; spinEvery: number;
   stars: Record<ServiceId, number>;
@@ -37,7 +41,7 @@ export interface EconCfg {
 
 export function defaultCfg(): EconCfg {
   return {
-    frames: C.frames.map((f) => f[2]), banners: C.banners.map((b) => b[2]), cases: C.cases.map((c) => c[2]),
+    frames: C.frames.map((f) => f[2]), banners: C.banners.map((b) => b[2]), cases: C.cases.map((c) => c[2]), themes: THEME_PRICES.slice(),
     weights: { ...C.rarityWeights }, daily: C.daily.slice(), dupCoins: C.dupCoins, startBal: C.startBal, spinEvery: 3,
     stars: { nick: 29, nc30: 29, nc90: 69, unwarn: 35, reset: 99 },
     packs: C.packs.map((p) => [p[0], p[1]] as [number, number]),
@@ -60,13 +64,15 @@ export function mergeCfg(stored: unknown): EconCfg {
 export function validateCfg(raw: unknown, lenient = false): { ok: true; cfg: EconCfg } | { ok: false; error: string } {
   const d = defaultCfg();
   const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  const list = (key: 'frames' | 'banners' | 'cases' | 'daily', lo: number, hi: number): number[] | string => {
+  const list = (key: 'frames' | 'banners' | 'cases' | 'daily' | 'themes', lo: number, hi: number): number[] | string => {
     const a = Array.isArray(o[key]) ? (o[key] as unknown[]) : null;
-    return d[key].map((def, i) => { const n = a ? int(a[i], lo, hi) : null; if (n === null && !lenient) throw key; return n ?? def; });
+    // A list added later (themes) may be missing in older saved settings: the defaults fill it.
+    return d[key].map((def, i) => { const n = a ? int(a[i], lo, hi) : null; if (n === null && !lenient && (a || key !== 'themes')) throw key; return n ?? def; });
   };
   try {
     const frames = list('frames', 0, 10_000_000) as number[], banners = list('banners', 0, 10_000_000) as number[];
     const cases = list('cases', 0, 10_000_000) as number[], daily = list('daily', 0, 1_000_000) as number[];
+    const themes = (list('themes', 0, 10_000_000) as number[]).map((n, i) => (i === 0 ? 0 : n));
     const w = (o.weights && typeof o.weights === 'object' ? o.weights : {}) as Record<string, unknown>;
     const weights = {} as Record<Rarity, number>;
     for (const r of ['common', 'rare', 'epic', 'legend'] as Rarity[]) { const n = int(w[r], 0, 100); if (n === null && !lenient) throw 'weights'; weights[r] = n ?? d.weights[r]; }
@@ -82,7 +88,7 @@ export function validateCfg(raw: unknown, lenient = false): { ok: true; cfg: Eco
       if ((c === null || s === null) && !lenient) throw 'packs';
       return [c ?? def[0], s ?? def[1]] as [number, number];
     });
-    return { ok: true, cfg: { frames, banners, cases, weights, daily, dupCoins: one('dupCoins', 0, 1_000_000), startBal: one('startBal', 0, 1_000_000), spinEvery: one('spinEvery', 1, 100), stars, packs } };
+    return { ok: true, cfg: { frames, banners, cases, themes, weights, daily, dupCoins: one('dupCoins', 0, 1_000_000), startBal: one('startBal', 0, 1_000_000), spinEvery: one('spinEvery', 1, 100), stars, packs } };
   } catch (e) {
     return { ok: false, error: 'bad_' + String(e) };
   }
@@ -123,6 +129,7 @@ export function itemName(kind: ItemKind, idx: number): string {
   if (kind === 'frame') return `Рамка «${C.frames[idx]?.[0] ?? '?'}»`;
   if (kind === 'banner') return `Баннер «${C.banners[idx]?.[0] ?? '?'}»`;
   if (kind === 'skin') return C.skins[idx]?.[0] ?? 'Скин';
+  if ((kind as string) === 'theme') return `Цвет оформления «${THEMES[idx]?.[1] ?? '?'}»`;
   return kind;
 }
 

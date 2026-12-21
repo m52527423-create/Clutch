@@ -77,3 +77,6 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 
 /* An avatar slot without a picture must not show the broken-image icon or its alt text. */
 #app img[src=""], #app img:not([src]) { visibility: hidden; }
+
+/* Tablets and computers: the app is a centred column; the page around it keeps the dark glow. */
+html.wide #app { box-shadow: 0 0 0 1px rgba(255,255,255,.06), 0 30px 120px rgba(0,0,0,.7); border-radius: 0; }

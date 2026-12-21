@@ -70,10 +70,11 @@
     // The keyboard makes the screen shorter: keep the old height while typing.
     if (!force && w === fit.w && (h < fit.h && typing)) return;
     fit.w = w; fit.h = h;
-    var s = w / 390, H = h / s, x = 0;
-    if (H < 640) { H = 640; s = h / 640; x = (w - 390 * s) / 2; }   // short or wide window
-    if (w / h > 0.8) { s = h / 844; H = 844; x = (w - 390 * s) / 2; } // desktop
+    // Phones: the 390px design fills the width. Tablets and computers: a centred column,
+    // at most 1.3× (no giant buttons), never shorter than 640 design px.
+    var s = Math.min(w / 390, 1.3, h / 640), H = h / s, x = Math.max(0, (w - 390 * s) / 2);
     H = Math.round(H);
+    document.documentElement.classList.toggle('wide', x > 4);
     window.__H = H;
     document.documentElement.style.setProperty('--H', H + 'px');
     appEl.style.transform = 'translate(' + x + 'px,0) scale(' + s + ')';
@@ -81,6 +82,105 @@
   layout(true);
   window.addEventListener('resize', function () { layout(false); });
   if (tg) tgCall(function () { tg.onEvent('viewportChanged', function (e) { if (!e || e.isStateStable) layout(false); }); });
+
+  /* ---------- colour themes ---------- */
+  // The design is drawn in orange. A theme swaps every accent colour (orange hues) in the screen's text
+  // for the same shade of the theme colour before the screen is built. Gold, red, nick gradients stay.
+  var THEME_MAIN = ['#FF5500', '#F03246', '#22C55E', '#3B82F6', '#F5B70A', '#8B5CF6', '#EC4899', '#14B8A6', '#84CC16', '#E8E8E8'];
+  var PROTECT = { '#FF8A5B': 1 };
+  function rgbHsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    var mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, h = 0, s = 0, d = mx - mn;
+    if (d) {
+      s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+      h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      h *= 60;
+    }
+    return [h, s, l];
+  }
+  function hslRgb(h, s, l) {
+    h /= 360;
+    if (!s) { var v = Math.round(l * 255); return [v, v, v]; }
+    var q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+    var f = function (t) { if (t < 0) t += 1; if (t > 1) t -= 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; };
+    return [Math.round(f(h + 1 / 3) * 255), Math.round(f(h) * 255), Math.round(f(h - 1 / 3) * 255)];
+  }
+  function hex2(n) { return ('0' + n.toString(16)).slice(-2).toUpperCase(); }
+  function themeMapper(idx) {
+    var main = THEME_MAIN[idx];
+    if (!idx || !main) return null;
+    var M = rgbHsl(parseInt(main.slice(1, 3), 16), parseInt(main.slice(3, 5), 16), parseInt(main.slice(5, 7), 16)), cache = {};
+    return function (r, g, b) {
+      var k = r + ',' + g + ',' + b;
+      if (k in cache) return cache[k];
+      var c = rgbHsl(r, g, b), out = null;
+      if (c[0] >= 14 && c[0] <= 30 && c[1] >= 0.5 && c[2] >= 0.08) {
+        var l = c[2] + (M[2] - 0.5) * (1 - Math.abs(2 * c[2] - 1));
+        out = hslRgb(M[0], c[1] * M[1], Math.max(0, Math.min(1, l)));
+      }
+      return (cache[k] = out);
+    };
+  }
+  function themeText(src, idx) {
+    var f = themeMapper(idx);
+    if (!f) return src;
+    src = src.replace(/#([0-9a-fA-F]{6})\b/g, function (all, h) {
+      if (PROTECT[all.toUpperCase()]) return all;
+      var c = f(parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16));
+      return c ? '#' + hex2(c[0]) + hex2(c[1]) + hex2(c[2]) : all;
+    });
+    return src.replace(/rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/g, function (all, r, g, b) {
+      var c = f(+r, +g, +b);
+      return c ? all.slice(0, all.indexOf('(') + 1) + c.join(', ') : all;
+    });
+  }
+  // The page around the column (tablets, computers) glows in the theme colour too.
+  function paintStage(idx) {
+    var m = THEME_MAIN[idx] || THEME_MAIN[0];
+    var r = parseInt(m.slice(1, 3), 16), g = parseInt(m.slice(3, 5), 16), b = parseInt(m.slice(5, 7), 16);
+    stage.style.background = 'radial-gradient(ellipse 70% 45% at 50% 0%, rgba(' + r + ',' + g + ',' + b + ',0.16), rgba(0,0,0,0) 70%), #0B0B0C';
+  }
+  var RAW = null, curTheme = 0;
+  function themeOf(m) {
+    var p = (m && m.progress) || {}, own = m && m.econ && m.econ.tOwn;
+    var t = Math.floor(Number(p.tEq) || 0);
+    if (!own) { try { t = Math.floor(Number(localStorage.getItem('clutch_theme')) || 0); } catch (e) { t = 0; } }
+    return t > 0 && t < THEME_MAIN.length && (!own || own[t]) ? t : 0;
+  }
+  // Rebuilds the screen in another colour, keeping everything the player had open.
+  var themeWant = -1;
+  function retheme(idx) {
+    idx = Math.floor(Number(idx) || 0);
+    if (idx < 0 || idx >= THEME_MAIN.length) idx = 0;
+    if (!window.__clutch || !RAW) return;
+    // Taps during the fade only change which colour is built.
+    if (themeWant >= 0) { themeWant = idx; return; }
+    if (idx === curTheme) return;
+    themeWant = idx;
+    appEl.style.transition = 'opacity .14s ease';
+    appEl.style.opacity = '0';
+    setTimeout(function () {
+      var want = themeWant; themeWant = -1;
+      var old = window.__clutch;
+      if (want !== curTheme) {
+        try {
+          var st = old.comp.state, ac = old.comp.ac;
+          old.comp.ac = null; // the sound context moves to the new screen instead of being closed
+          if (typeof old.comp.stopEmbers === 'function') { try { old.comp.stopEmbers(); } catch (e) {} }
+          old.unmount();
+          var screen = window.DCRuntime.load(themeText(RAW, want));
+          curTheme = want;
+          window.__clutch = window.DCRuntime.mount(appEl, screen, { extend: extend, onError: showError, state: st,
+            before: function (c) { if (ac && ac.state !== 'closed') c.ac = ac; if (st.cfg && c.cfgSet_) c.cfgSet_(st.cfg); } });
+          paintStage(want);
+          try { localStorage.setItem('clutch_theme', String(want)); } catch (e) {}
+        } catch (e) { showError(e); }
+      }
+      requestAnimationFrame(function () { requestAnimationFrame(function () { appEl.style.opacity = '1'; }); });
+    }, 150);
+  }
+  window.__clutchTheme = retheme;
+  window.__clutchThemeNow = function () { return curTheme; };
 
   /* ---------- server ---------- */
   function api(path, body) {
@@ -104,7 +204,7 @@
   };
 
   // Kept between visits by the app: only what is worn. Coins, items, spins and the daily reward live on the server (econ).
-  var PERSIST = ['fEq', 'bEq'];
+  var PERSIST = ['fEq', 'bEq', 'tEq'];
   function pick(o) {
     var r = {};
     PERSIST.forEach(function (k) { if (o && o[k] !== undefined) r[k] = o[k]; });
@@ -126,6 +226,7 @@
         });
       } else if (typeof d === 'number' && typeof v === 'number' && isFinite(v)) out[k] = v;
     });
+    if (out.tEq !== undefined) { var to = init.tOwn || []; if (!(out.tEq > 0 && to[out.tEq])) out.tEq = 0; }
     [['fEq', 'fOwn'], ['bEq', 'bOwn']].forEach(function (p) {
       var eq = out[p[0]], own = out[p[1]] || init[p[1]];
       if (eq === undefined) return;
@@ -150,7 +251,7 @@
     o.myNc = pr.nc || ''; o.myNcSel = pr.ncSel || pr.nc || ''; o.myNcUntil = pr.ncUntil || 0;
     var e = m.econ;
     if (e) {
-      o.bal = e.bal; o.spins = e.spins; o.freeOpen = e.freeOpen; o.fOwn = e.fOwn; o.bOwn = e.bOwn; o.sOwn = e.sOwn; o.bagL = e.inv || []; o.ckeys = e.keys || [e.freeOpen]; o.vch = e.vouch || {};
+      o.bal = e.bal; o.spins = e.spins; o.freeOpen = e.freeOpen; o.fOwn = e.fOwn; o.bOwn = e.bOwn; o.sOwn = e.sOwn; o.bagL = e.inv || []; o.ckeys = e.keys || [e.freeOpen]; o.vch = e.vouch || {}; if (e.tOwn) o.tOwn = e.tOwn;
       if (e.daily) { o.claimed = !!e.daily.claimed; o.dayN = e.daily.n; }
     } else if (m.daily && m.daily === mskDay()) o.claimed = true;
     return o;
@@ -160,7 +261,7 @@
   var MATCH_KEYS = ['mLive', 'M', 'tA', 'tB', 'caps', 'mMap', 'mId', 'mHost', 'mSid', 'cnV', 'cnMy', 'mCan', 'chat'];
 
   // State keys whose change slides a whole screen (tabs, Play, shop pages, friends, profile).
-  var SLIDE_KEYS = ['tab', 'pl', 'plv', 'cs', 'fs', 'bs', 'fr', 'pf', 'co', 'free', 'pa', 'nk', 'sv', 'bag', 'pb', 'mv', 'ap'];
+  var SLIDE_KEYS = ['tab', 'pl', 'plv', 'cs', 'fs', 'bs', 'fr', 'pf', 'co', 'free', 'pa', 'nk', 'sv', 'bag', 'pb', 'mv', 'ap', 'pe', 'thm'];
   var fxTimer = 0, fxOn = false;
   // Pause looping CSS/SVG animations and the sparks for the length of a slide, so the phone only moves the screen.
   function pauseFx(ms) {
@@ -421,8 +522,11 @@
         else if (!silent && !(r[0] && r[1])) haptic('error');
       }
       componentDidMount() {
-        super.componentDidMount();
-        var self = this;
+        var self = this, again = !!window.__clutchMounted;
+        // A theme switch mounts the screen again with the old state: keep the tab and skip the intro.
+        if (again) this.startEmbers(); else super.componentDidMount();
+        window.__clutchMounted = true;
+        var cur = function () { return (window.__clutch && window.__clutch.comp) || self; };
         if (online) {
           // Search runs on the server as the player types.
           var origQ = this.plFrQ;
@@ -439,17 +543,20 @@
           };
           var origOpen = this.plFrOpen;
           this.plFrOpen = function () { origOpen(); self.loadFriends_(); };
+          if (again) { this.forceUpdate(); return; } // a colour change: everything below is already running
           this.loadFriends_();
           // Friends list, requests and "online" status refresh every 25 s while the app is open.
-          setInterval(function () { if (!document.hidden) self.loadFriends_(); }, 25000);
-          setInterval(function () { if (!document.hidden) self.loadMe_(); }, 30000);
+          setInterval(function () { if (!document.hidden) cur().loadFriends_(); }, 25000);
+          setInterval(function () { if (!document.hidden) cur().loadMe_(); }, 30000);
           this.forceUpdate();
         }
+        if (again) return;
         document.addEventListener('visibilitychange', function () {
-          if (document.hidden) self.flushProg_(true);
-          else { if (self.state.sb) self.sbCheck(true); self.loadFriends_(); self.loadMe_(); }
+          var c = cur();
+          if (document.hidden) c.flushProg_(true);
+          else { if (c.state.sb) c.sbCheck(true); c.loadFriends_(); c.loadMe_(); }
         });
-        if (tg) tgCall(function () { tg.onEvent('activated', function () { if (self.state.sb) self.sbCheck(true); }); });
+        if (tg) tgCall(function () { tg.onEvent('activated', function () { var c = cur(); if (c.state.sb) c.sbCheck(true); }); });
         if (online && BOOT.subs) {
           var both = BOOT.subs[0] && BOOT.subs[1];
           if (both) this.setState({ sbS: BOOT.subs.slice(), sbOk: true });
@@ -459,6 +566,7 @@
         // Unfinished match: open it again as soon as the main screen is ready.
         var tries = 0;
         var waitMain = setInterval(function () {
+          self = cur();
           var st = self.state;
           if (++tries > 40) { clearInterval(waitMain); return; }
           if (st.phase !== 5 || st.hstep < 5) return;
@@ -491,7 +599,10 @@
     BOOT.progress = me.progress || null;
     BOOT.subs = me.subs || null;
     BOOT.me = me;
-    var screen = window.DCRuntime.load(res[0]);
+    RAW = res[0];
+    curTheme = online ? themeOf(me) : 0;
+    paintStage(curTheme);
+    var screen = window.DCRuntime.load(themeText(RAW, curTheme));
     window.__clutch = window.DCRuntime.mount(appEl, screen, { extend: extend, onError: showError });
     bootEl.classList.add('gone');
     setTimeout(function () { bootEl.remove(); }, 400);

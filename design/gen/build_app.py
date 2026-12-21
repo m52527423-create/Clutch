@@ -193,16 +193,24 @@ _rep("v.plX = s.pl ? '0%' : '105%';",
      "v.plX = s.pl ? '0%' : (s.more || s.tab === 2 ? '-105%' : '105%'); v.plVis = s.pl ? 'visible' : 'hidden'; v.plTr = 'transform 0.55s cubic-bezier(.77,0,.18,1), visibility 0s linear ' + (s.pl ? '0s' : '0.55s');")
 _rep("stripX: live ? (-T * 390) + 'px' : '0px',", "stripX: live ? (-T * 390) + 'px' : '0px', stripTr: s.stripJ ? 'none' : 'transform 0.6s cubic-bezier(.77,0,.18,1)',")
 _rep("const ov = this.state.free || this.state.fs || this.state.bs || this.state.cs || this.state.co || this.state.pl; if (i === this.state.tab && !ov) return; this.swipe(); this.setState(Object.assign(this.closeAll(), { tab: i, bump: i }));",
-     "const st = this.state, ov = st.free || st.fs || st.bs || st.cs || st.co || st.pl || st.more || st.fr || st.nt || st.ap || st.pf || st.nk || st.sv || st.bag; if (i === st.tab && !ov) return; this.swipe(); const jump = !!(st.pl || st.more); this.setState(Object.assign(this.closeAll(), { tab: i, bump: i, stripJ: jump })); if (jump) this.later_(() => this.setState({ stripJ: false }), 650);")
+     "const st = this.state, ov = st.free || st.fs || st.bs || st.cs || st.co || st.pl || st.more || st.fr || st.nt || st.ap || st.pf || st.nk || st.sv || st.bag || st.pe || st.thm; if (i === st.tab && !ov) return; this.swipe(); const jump = !!(st.pl || st.more); this.setState(Object.assign(this.closeAll(), { tab: i, bump: i, stripJ: jump })); if (jump) this.later_(() => this.setState({ stripJ: false }), 650);")
 a = s.index("sts = (e) =>"); b = s.index("\n", s.index("ste = (e) =>"))
 s = s[:a] + """sts = (e) => { const t = e.touches && e.touches[0]; if (!t) return; this.sx = t.clientX; this.sy = t.clientY; this.sxT = e.target; };
 pos_() { const s = this.state; if (s.more) return 4; if (s.pl) return 2; return s.tab === 2 ? 3 : s.tab; }
 goPos_(p) { if (p === 2) this.plOpen(); else if (p === 4) this.moreOpen(); else this.setTab(p === 3 ? 2 : p); }
 ste = (e) => { const t = e.changedTouches && e.changedTouches[0]; if (!t || this.sx == null) return; const dx = t.clientX - this.sx, dy = t.clientY - this.sy, from = this.sxT; this.sx = null; this.sxT = null; const s = this.state;
   if (s.phase !== 5 || s.hstep < 5 || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-  if (s.free || s.fs || s.bs || s.cs || s.co || s.nk || s.sv || s.bag || s.fr || s.pf || s.nt || s.ap || s.inv || s.pa || s.rv || s.acc || s.ban || (s.more && s.mv) || (s.pl && (s.plv !== 'home' || s.mLive))) return;
+  if (s.free || s.fs || s.bs || s.cs || s.co || s.nk || s.sv || s.bag || s.pe || s.thm || s.fr || s.pf || s.nt || s.ap || s.inv || s.pa || s.rv || s.acc || s.ban || (s.more && s.mv) || (s.pl && (s.plv !== 'home' || s.mLive))) return;
   for (let el = from; el && el.id !== 'app'; el = el.parentElement) { if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') return; if (el.scrollWidth > el.clientWidth + 2) { const ox = getComputedStyle(el).overflowX; if (ox === 'auto' || ox === 'scroll') return; } }
   const cur = this.pos_(), p = Math.max(0, Math.min(4, cur + (dx < 0 ? 1 : -1))); if (p !== cur) this.goPos_(p); };""" + s[b:]
+# --- a closed sound context (old screen after a theme switch) is made again ---
+_acx="if (!this.ac) { const A"
+assert s.count(_acx)==1
+s=s.replace(_acx,"if (!this.ac || this.ac.state === 'closed') { const A",1)
+# --- the profile pencil opens the profile editor once registered (profile_ui.py) ---
+_ea="editAcc = () => { this.click();"
+assert s.count(_ea)==1
+s=s.replace(_ea,"editAcc = () => { if (this.state.phase === 5) { this.peOpen(); return; } this.click();",1)
 # --- gradient nicks (paid): wrap nick holes in a span whose class the renderer fills (21.12) ---
 _NCRE = re.compile(r'\{\{((?:fq[abr]|iu|mr[AB]|tm[AB]|cn|lv|dp|ch|lc\d+_|pb\d+r)\d+N|pfN|nickT|nickShow|pcNick0|plPartyN)\}\}')
 _nck = []

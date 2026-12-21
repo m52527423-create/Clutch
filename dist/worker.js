@@ -1596,12 +1596,15 @@ var pickWeighted = /* @__PURE__ */ __name((weights, rnd) => {
   }
   return weights.length - 1;
 }, "pickWeighted");
+var THEMES = [["orange", "\u041E\u0440\u0430\u043D\u0436\u0435\u0432\u044B\u0439"], ["red", "\u041A\u0440\u0430\u0441\u043D\u044B\u0439"], ["green", "\u0417\u0435\u043B\u0451\u043D\u044B\u0439"], ["blue", "\u0421\u0438\u043D\u0438\u0439"], ["yellow", "\u0416\u0451\u043B\u0442\u044B\u0439"], ["violet", "\u0424\u0438\u043E\u043B\u0435\u0442"], ["pink", "\u0420\u043E\u0437\u043E\u0432\u044B\u0439"], ["teal", "\u0411\u0438\u0440\u044E\u0437\u0430"], ["lime", "\u041B\u0430\u0439\u043C"], ["bw", "\u0427/\u0411"]];
+var THEME_PRICES = [0, 1e3, 1e3, 1e3, 1e3, 1500, 1500, 1500, 1500, 2500];
 var SERVICES = ["nick", "nc30", "nc90", "unwarn", "reset"];
 function defaultCfg() {
   return {
     frames: C.frames.map((f) => f[2]),
     banners: C.banners.map((b) => b[2]),
     cases: C.cases.map((c) => c[2]),
+    themes: THEME_PRICES.slice(),
     weights: { ...C.rarityWeights },
     daily: C.daily.slice(),
     dupCoins: C.dupCoins,
@@ -1629,13 +1632,14 @@ function validateCfg(raw, lenient = false) {
     const a = Array.isArray(o[key]) ? o[key] : null;
     return d[key].map((def, i) => {
       const n = a ? int(a[i], lo, hi) : null;
-      if (n === null && !lenient) throw key;
+      if (n === null && !lenient && (a || key !== "themes")) throw key;
       return n ?? def;
     });
   }, "list");
   try {
     const frames = list("frames", 0, 1e7), banners = list("banners", 0, 1e7);
     const cases = list("cases", 0, 1e7), daily = list("daily", 0, 1e6);
+    const themes = list("themes", 0, 1e7).map((n, i) => i === 0 ? 0 : n);
     const w = o.weights && typeof o.weights === "object" ? o.weights : {};
     const weights = {};
     for (const r of ["common", "rare", "epic", "legend"]) {
@@ -1666,7 +1670,7 @@ function validateCfg(raw, lenient = false) {
       if ((c === null || s === null) && !lenient) throw "packs";
       return [c ?? def[0], s ?? def[1]];
     });
-    return { ok: true, cfg: { frames, banners, cases, weights, daily, dupCoins: one("dupCoins", 0, 1e6), startBal: one("startBal", 0, 1e6), spinEvery: one("spinEvery", 1, 100), stars, packs } };
+    return { ok: true, cfg: { frames, banners, cases, themes, weights, daily, dupCoins: one("dupCoins", 0, 1e6), startBal: one("startBal", 0, 1e6), spinEvery: one("spinEvery", 1, 100), stars, packs } };
   } catch (e) {
     return { ok: false, error: "bad_" + String(e) };
   }
@@ -1713,6 +1717,7 @@ function itemName(kind, idx) {
   if (kind === "frame") return `\u0420\u0430\u043C\u043A\u0430 \xAB${C.frames[idx]?.[0] ?? "?"}\xBB`;
   if (kind === "banner") return `\u0411\u0430\u043D\u043D\u0435\u0440 \xAB${C.banners[idx]?.[0] ?? "?"}\xBB`;
   if (kind === "skin") return C.skins[idx]?.[0] ?? "\u0421\u043A\u0438\u043D";
+  if (kind === "theme") return `\u0426\u0432\u0435\u0442 \u043E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u0438\u044F \xAB${THEMES[idx]?.[1] ?? "?"}\xBB`;
   return kind;
 }
 __name(itemName, "itemName");
@@ -1897,6 +1902,9 @@ function cfgDiff(a, b) {
   a.cases.forEach((v, i) => {
     if (v !== b.cases[i]) out.push(`\u041A\u0435\u0439\u0441 ${C.cases[i][1]}: ${v} \u2192 ${b.cases[i]}`);
   });
+  a.themes.forEach((v, i) => {
+    if (v !== b.themes[i]) out.push(`\u0426\u0432\u0435\u0442 \xAB${THEMES[i][1]}\xBB: ${v} \u2192 ${b.themes[i]}`);
+  });
   a.frames.forEach((v, i) => {
     if (v !== b.frames[i]) out.push(`\u0420\u0430\u043C\u043A\u0430 \xAB${C.frames[i][0]}\xBB: ${v} \u2192 ${b.frames[i]}`);
   });
@@ -1964,6 +1972,7 @@ function cleanProgress(raw) {
   set("bOwn", arr(p.bOwn, 64, true));
   set("fEq", int2(p.fEq, -1, 63));
   set("bEq", int2(p.bEq, -1, 63));
+  set("tEq", int2(p.tEq, 0, 63));
   set("freeOpen", int2(p.freeOpen, 0, 1e3));
   set("spins", int2(p.spins, 0, 1e3));
   return out;
@@ -2224,7 +2233,7 @@ var Hub = class extends DurableObject {
     if (!this.row(user.id)) return { ok: false, error: "not_registered" };
     this.econEnsure(user.id);
     const owns = /* @__PURE__ */ __name((kind, i) => typeof i === "number" && i >= 0 && !!this.sql.exec("SELECT 1 FROM items WHERE tg_id = ? AND kind = ? AND idx = ? AND status = 'own'", user.id, kind, i).toArray().length, "owns");
-    const p = { fEq: owns("frame", all.fEq) ? all.fEq : -1, bEq: owns("banner", all.bEq) ? all.bEq : -1 };
+    const p = { fEq: owns("frame", all.fEq) ? all.fEq : -1, bEq: owns("banner", all.bEq) ? all.bEq : -1, tEq: all.tEq && owns("theme", all.tEq) ? all.tEq : 0 };
     const json3 = JSON.stringify(p);
     if (json3.length > MAX_PROGRESS) return { ok: false, error: "bad_progress" };
     if (!this.row(user.id)) return { ok: false, error: "not_registered" };
@@ -2870,12 +2879,13 @@ var Hub = class extends DurableObject {
     if (!r) return void 0;
     const today = mskDay(Date.now()), yesterday = mskDay(Date.now() - 864e5);
     const items = this.sql.exec("SELECT * FROM items WHERE tg_id = ? AND status IN ('own', 'pending', 'paid') ORDER BY id DESC", tg).toArray();
-    const fOwn = C.frames.map(() => false), bOwn = C.banners.map(() => false), sOwn = C.skins.map(() => 0);
+    const fOwn = C.frames.map(() => false), bOwn = C.banners.map(() => false), sOwn = C.skins.map(() => 0), tOwn = THEMES.map((_, i) => i === 0);
     const inv = [];
     for (const it of items) {
       const i = Number(it.idx), st = String(it.status);
       if (it.kind === "frame" && i < fOwn.length) fOwn[i] = true;
       else if (it.kind === "banner" && i < bOwn.length) bOwn[i] = true;
+      else if (it.kind === "theme" && i < tOwn.length) tOwn[i] = true;
       else if (it.kind === "skin" && i < sOwn.length) {
         if (st !== "paid") sOwn[i]++;
         inv.push({ id: Number(it.id), idx: i, src: String(it.src ?? ""), at: Number(it.at), status: st, legacy: !!Number(it.legacy) });
@@ -2884,7 +2894,7 @@ var Hub = class extends DurableObject {
     const at = String(r.daily_at ?? ""), n = Number(r.daily_n || 0);
     const daily = at === today ? { n: Math.max(1, n), claimed: true } : { n: at === yesterday && n ? n % 7 + 1 : 1, claimed: false };
     const keys = this.keysOf(r);
-    return { bal: Number(r.bal), spins: Number(r.spins), freeOpen: keys[0], keys, vouch: this.vouchOf(r), fOwn, bOwn, sOwn, inv: inv.slice(0, 60), daily };
+    return { bal: Number(r.bal), spins: Number(r.spins), freeOpen: keys[0], keys, tOwn, vouch: this.vouchOf(r), fOwn, bOwn, sOwn, inv: inv.slice(0, 60), daily };
   }
   /** Gives a drop: coins, an item (a frame/banner already owned turns into coins), a free case. Returns the coins it added. */
   give(tg, d, src) {
@@ -2942,13 +2952,13 @@ var Hub = class extends DurableObject {
     return { ok: true, k, drop, dup: got.dup, credit: got.credit, state: this.econState(tg) };
   }
   async econBuy(tg, kind, idx) {
-    const list = kind === "frame" ? C.frames : kind === "banner" ? C.banners : null;
-    if (!list || !Number.isInteger(idx) || !list[idx]) return { ok: false, error: "bad_item" };
+    const list = kind === "frame" ? C.frames : kind === "banner" ? C.banners : kind === "theme" ? THEMES : null;
+    if (!list || !Number.isInteger(idx) || !list[idx] || kind === "theme" && idx === 0) return { ok: false, error: "bad_item" };
     this.econEnsure(tg);
     const r = this.row(tg);
     if (!r) return { ok: false, error: "not_registered" };
     if (this.ownsItem(tg, kind, idx)) return { ok: false, error: "owned" };
-    const price = (kind === "frame" ? this.econCfg().frames : this.econCfg().banners)[idx];
+    const price = (kind === "frame" ? this.econCfg().frames : kind === "banner" ? this.econCfg().banners : this.econCfg().themes)[idx];
     if (Number(r.bal) < price) return { ok: false, error: "no_coins" };
     this.ctx.storage.transactionSync(() => {
       this.sql.exec("UPDATE players SET bal = bal - ? WHERE tg_id = ?", price, tg);

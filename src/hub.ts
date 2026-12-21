@@ -8,7 +8,7 @@ import { msk, PUNISH_NAME } from './botui';
 import { runPost, tgLink, POST_GAP_MS, type PostKind, type CardStats } from './hubposts';
 import { ITEMS, isItem, itemsFor, type ItemId } from './shop';
 import { ncById, NICK_COLORS } from './nickcolor';
-import { C as CAT, rollCase, rollWheel, dailyReward, mergeCfg, validateCfg, defaultCfg, cleanReward, rewardText, itemName, VOUCHERS, type Drop, type EconCfg, type Reward } from './econ';
+import { C as CAT, THEMES, rollCase, rollWheel, dailyReward, mergeCfg, validateCfg, defaultCfg, cleanReward, rewardText, itemName, VOUCHERS, type Drop, type EconCfg, type Reward } from './econ';
 
 export interface Profile {
   nick: string;
@@ -33,7 +33,7 @@ export interface Profile {
 }
 
 export interface EconState {
-  bal: number; spins: number; freeOpen: number; keys: number[]; vouch: Record<string, number>; fOwn: boolean[]; bOwn: boolean[]; sOwn: number[];
+  bal: number; spins: number; freeOpen: number; keys: number[]; tOwn: boolean[]; vouch: Record<string, number>; fOwn: boolean[]; bOwn: boolean[]; sOwn: number[];
   inv: { id: number; idx: number; src: string; at: number; status: string; legacy: boolean }[];
   daily: { n: number; claimed: boolean };
 }
@@ -45,6 +45,7 @@ function cfgDiff(a: EconCfg, b: EconCfg): string[] {
   const out: string[] = [];
   const RAR: Record<string, string> = { common: 'обычная', rare: 'редкая', epic: 'эпическая', legend: 'легендарная' };
   a.cases.forEach((v, i) => { if (v !== b.cases[i]) out.push(`Кейс ${CAT.cases[i][1]}: ${v} → ${b.cases[i]}`); });
+  a.themes.forEach((v, i) => { if (v !== b.themes[i]) out.push(`Цвет «${THEMES[i][1]}»: ${v} → ${b.themes[i]}`); });
   a.frames.forEach((v, i) => { if (v !== b.frames[i]) out.push(`Рамка «${CAT.frames[i][0]}»: ${v} → ${b.frames[i]}`); });
   a.banners.forEach((v, i) => { if (v !== b.banners[i]) out.push(`Баннер «${CAT.banners[i][0]}»: ${v} → ${b.banners[i]}`); });
   for (const k of Object.keys(a.weights) as (keyof EconCfg['weights'])[]) if (a.weights[k] !== b.weights[k]) out.push(`Шанс (${RAR[k]}): ${a.weights[k]}% → ${b.weights[k]}%`);
@@ -129,6 +130,7 @@ export function cleanProgress(raw: unknown): Record<string, unknown> | null {
   set('bOwn', arr(p.bOwn, 64, true));
   set('fEq', int(p.fEq, -1, 63));
   set('bEq', int(p.bEq, -1, 63));
+  set('tEq', int(p.tEq, 0, 63));
   set('freeOpen', int(p.freeOpen, 0, 1000));
   set('spins', int(p.spins, 0, 1000));
   return out;
@@ -389,7 +391,7 @@ export class Hub extends DurableObject<Env> {
     // Coins and items live on the server now: the app may only say what is worn, and only if it is owned.
     this.econEnsure(user.id);
     const owns = (kind: string, i: unknown) => typeof i === 'number' && i >= 0 && !!this.sql.exec("SELECT 1 FROM items WHERE tg_id = ? AND kind = ? AND idx = ? AND status = 'own'", user.id, kind, i).toArray().length;
-    const p = { fEq: owns('frame', all.fEq) ? all.fEq : -1, bEq: owns('banner', all.bEq) ? all.bEq : -1 };
+    const p = { fEq: owns('frame', all.fEq) ? all.fEq : -1, bEq: owns('banner', all.bEq) ? all.bEq : -1, tEq: all.tEq && owns('theme', all.tEq) ? all.tEq : 0 };
     const json = JSON.stringify(p);
     if (json.length > MAX_PROGRESS) return { ok: false, error: 'bad_progress' };
     if (!this.row(user.id)) return { ok: false, error: 'not_registered' };
@@ -1014,12 +1016,13 @@ export class Hub extends DurableObject<Env> {
     if (!r) return undefined;
     const today = mskDay(Date.now()), yesterday = mskDay(Date.now() - 86_400_000);
     const items = this.sql.exec("SELECT * FROM items WHERE tg_id = ? AND status IN ('own', 'pending', 'paid') ORDER BY id DESC", tg).toArray();
-    const fOwn = CAT.frames.map(() => false), bOwn = CAT.banners.map(() => false), sOwn = CAT.skins.map(() => 0);
+    const fOwn = CAT.frames.map(() => false), bOwn = CAT.banners.map(() => false), sOwn = CAT.skins.map(() => 0), tOwn = THEMES.map((_, i) => i === 0);
     const inv: EconState['inv'] = [];
     for (const it of items) {
       const i = Number(it.idx), st = String(it.status);
       if (it.kind === 'frame' && i < fOwn.length) fOwn[i] = true;
       else if (it.kind === 'banner' && i < bOwn.length) bOwn[i] = true;
+      else if (it.kind === 'theme' && i < tOwn.length) tOwn[i] = true;
       else if (it.kind === 'skin' && i < sOwn.length) {
         if (st !== 'paid') sOwn[i]++;
         inv.push({ id: Number(it.id), idx: i, src: String(it.src ?? ''), at: Number(it.at), status: st, legacy: !!Number(it.legacy) });
@@ -1028,7 +1031,7 @@ export class Hub extends DurableObject<Env> {
     const at = String(r.daily_at ?? ''), n = Number(r.daily_n || 0);
     const daily = at === today ? { n: Math.max(1, n), claimed: true } : { n: at === yesterday && n ? (n % 7) + 1 : 1, claimed: false };
     const keys = this.keysOf(r);
-    return { bal: Number(r.bal), spins: Number(r.spins), freeOpen: keys[0], keys, vouch: this.vouchOf(r), fOwn, bOwn, sOwn, inv: inv.slice(0, 60), daily };
+    return { bal: Number(r.bal), spins: Number(r.spins), freeOpen: keys[0], keys, tOwn, vouch: this.vouchOf(r), fOwn, bOwn, sOwn, inv: inv.slice(0, 60), daily };
   }
 
   /** Gives a drop: coins, an item (a frame/banner already owned turns into coins), a free case. Returns the coins it added. */
@@ -1084,13 +1087,13 @@ export class Hub extends DurableObject<Env> {
   }
 
   async econBuy(tg: number, kind: string, idx: number): Promise<Res<{ state: EconState }>> {
-    const list = kind === 'frame' ? CAT.frames : kind === 'banner' ? CAT.banners : null;
-    if (!list || !Number.isInteger(idx) || !list[idx]) return { ok: false, error: 'bad_item' };
+    const list: unknown[] | null = kind === 'frame' ? CAT.frames : kind === 'banner' ? CAT.banners : kind === 'theme' ? THEMES : null;
+    if (!list || !Number.isInteger(idx) || !list[idx] || (kind === 'theme' && idx === 0)) return { ok: false, error: 'bad_item' };
     this.econEnsure(tg);
     const r = this.row(tg);
     if (!r) return { ok: false, error: 'not_registered' };
     if (this.ownsItem(tg, kind, idx)) return { ok: false, error: 'owned' };
-    const price = (kind === 'frame' ? this.econCfg().frames : this.econCfg().banners)[idx];
+    const price = (kind === 'frame' ? this.econCfg().frames : kind === 'banner' ? this.econCfg().banners : this.econCfg().themes)[idx];
     if (Number(r.bal) < price) return { ok: false, error: 'no_coins' };
     this.ctx.storage.transactionSync(() => {
       this.sql.exec('UPDATE players SET bal = bal - ? WHERE tg_id = ?', price, tg);
