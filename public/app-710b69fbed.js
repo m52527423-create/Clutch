@@ -63,7 +63,7 @@
   var stage = document.getElementById('stage');
   var appEl = document.getElementById('app');
   var fit = { w: 0, h: 0 };
-  var WMAX = Number((location.search.match(/[?&]wmax=(\d+)/) || [])[1]) || 640;
+  var WMAXQ = Number((location.search.match(/[?&]wmax=(\d+)/) || [])[1]) || 0;
   function layout(force) {
     var w = window.innerWidth, h = window.innerHeight;
     if (!w || !h) return;
@@ -75,6 +75,8 @@
     // never shorter than 640 design px (844 on wide screens), and the column grows wider (up to WMAX design px) instead of
     // leaving empty sides.
     // Wide screens (tablets lying down) show at least the phone's full height (844 design px), smaller.
+    // Lying down (landscape) the column takes up to 860 design px (about half the screen), standing up 640.
+    var WMAX = WMAXQ || (w > h * 1.15 ? 860 : 640);
     var s = Math.min(w / 390, 1.3, h / (w >= 560 ? 844 : 640)), W = Math.max(390, Math.min(WMAX, Math.floor(w / s)));
     var H = Math.round(h / s), x = Math.max(0, (w - W * s) / 2);
     document.documentElement.classList.toggle('wide', x > 4);
@@ -89,30 +91,40 @@
   layout(true);
   window.addEventListener('resize', function () { layout(false); });
 
-  /* ---------- text that must fit one line (profile «[TAG] nick»): the font shrinks until it fits ---------- */
-  var fitRaf = 0;
-  function fitText() {
-    fitRaf = 0;
-    var L = appEl.querySelectorAll('[data-fit]');
+  /* ---------- «[TAG] nick» lines that don't fit: they run like a ticker (tag first, slides left to the end of the nick, loops) ---------- */
+  (function () {
+    var st = document.createElement('style');
+    st.textContent = '.mqOn{text-overflow:clip!important;animation:mqRun var(--mqT,8s) linear infinite;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 6px,#000 calc(100% - 16px),transparent);mask-image:linear-gradient(90deg,transparent 0,#000 6px,#000 calc(100% - 16px),transparent)}' +
+      '@keyframes mqRun{0%,16%{text-indent:0;opacity:1}72%,86%{text-indent:var(--mqX);opacity:1}92%{text-indent:var(--mqX);opacity:0}93%{text-indent:0;opacity:0}100%{text-indent:0;opacity:1}}' +
+      '@media (prefers-reduced-motion: reduce){.mqOn{animation:none;text-overflow:ellipsis!important}}';
+    document.head.appendChild(st);
+  })();
+  var mqRaf = 0;
+  function mqScan() {
+    mqRaf = 0;
+    var L = appEl.querySelectorAll('[data-mq]');
     for (var i = 0; i < L.length; i++) {
-      var el = L[i], mx = Number(el.getAttribute('data-fit')) || 22, cw = el.clientWidth;
+      var el = L[i], cw = el.clientWidth;
       if (!cw) continue;
       var key = el.textContent + '|' + cw;
-      if (el.__fk === key) continue;
-      el.__fk = key; el.style.fontSize = mx + 'px';
+      if (el.__mk === key) continue;
+      el.__mk = key;
+      el.classList.remove('mqOn');
       var sw = el.scrollWidth;
-      if (sw > cw + 1) {
-        var f = Math.max(11, Math.floor(mx * cw / sw * 2) / 2);
-        el.style.fontSize = f + 'px';
-        while (el.scrollWidth > el.clientWidth + 1 && f > 11) { f -= 0.5; el.style.fontSize = f + 'px'; }
+      if (sw > cw + 2) {
+        var d = sw - cw + 18;
+        el.style.setProperty('--mqX', -d + 'px');
+        el.style.setProperty('--mqT', Math.max(6, d / 24 / 0.56 + 3).toFixed(1) + 's');
+        void el.offsetWidth;
+        el.classList.add('mqOn');
       }
     }
   }
-  function fitSoon() { if (!fitRaf) fitRaf = requestAnimationFrame(fitText); }
-  try { new MutationObserver(fitSoon).observe(appEl, { subtree: true, childList: true, characterData: true }); } catch (e) {}
-  window.addEventListener('resize', function () { setTimeout(fitSoon, 60); });
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { L0(); });
-  function L0() { var L = appEl.querySelectorAll('[data-fit]'); for (var i = 0; i < L.length; i++) L[i].__fk = ''; fitSoon(); }
+  function mqSoon() { if (!mqRaf) mqRaf = requestAnimationFrame(mqScan); }
+  try { new MutationObserver(mqSoon).observe(appEl, { subtree: true, childList: true, characterData: true }); } catch (e) {}
+  window.addEventListener('resize', function () { setTimeout(mqSoon, 60); });
+  function mqReset() { var L = appEl.querySelectorAll('[data-mq]'); for (var i = 0; i < L.length; i++) L[i].__mk = ''; mqSoon(); }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(mqReset);
   if (tg) tgCall(function () { tg.onEvent('viewportChanged', function (e) { if (!e || e.isStateStable) layout(false); }); });
 
   /* ---------- colour themes ---------- */

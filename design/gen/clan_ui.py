@@ -478,10 +478,10 @@ def CLAN_PATCH(s):
     a = '{{nickT}}<span class="caret" style="color: #FF5500; display: {{nickCaret}}">'
     assert s.count(a) == 1, ('profile nick', s.count(a))
     s = s.replace(a, '<span class="{{myTagNc}}" style="display: {{myTagD}}; margin-right: 0.3em">{{myTag}}</span>' + a, 1)
-    # the line «[TAG] nick» never cuts: the font shrinks to fit (app.js fitText)
+    # a «[TAG] nick» line that does not fit runs like a ticker (app.js mqScan)
     d0 = s.rindex('<div style="', 0, s.index(a)); d1 = s.index('>', d0)
     assert 'text-overflow: ellipsis' in s[d0:d1] and 'font-size: 22px' in s[d0:d1], s[d0:d1]
-    s = s[:d0] + '<div data-fit="22"' + s[d0 + 4:]
+    s = s[:d0] + '<div data-mq="1"' + s[d0 + 4:]
     # 3. rating: tabs Default · Qual · Кланы, and the clan top in place of the players' rating
     r0 = s.index('transform: translateX({{nvR}})')
     t0 = s.index('<div style="display: flex; gap: 6px"><span style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; height: 46px;', r0)
