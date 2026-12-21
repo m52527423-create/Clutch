@@ -63,6 +63,7 @@
   var stage = document.getElementById('stage');
   var appEl = document.getElementById('app');
   var fit = { w: 0, h: 0 };
+  var WMAX = Number((location.search.match(/[?&]wmax=(\d+)/) || [])[1]) || 640;
   function layout(force) {
     var w = window.innerWidth, h = window.innerHeight;
     if (!w || !h) return;
@@ -70,13 +71,18 @@
     // The keyboard makes the screen shorter: keep the old height while typing.
     if (!force && w === fit.w && (h < fit.h && typing)) return;
     fit.w = w; fit.h = h;
-    // Phones: the 390px design fills the width. Tablets and computers: a centred column,
-    // at most 1.3× (no giant buttons), never shorter than 640 design px.
-    var s = Math.min(w / 390, 1.3, h / 640), H = h / s, x = Math.max(0, (w - 390 * s) / 2);
-    H = Math.round(H);
+    // Phones: the 390px design fills the width. Tablets and computers: at most 1.3× (no giant buttons),
+    // never shorter than 640 design px, and the column grows wider (up to WMAX design px) instead of
+    // leaving empty sides.
+    var s = Math.min(w / 390, 1.3, h / 640), W = Math.max(390, Math.min(WMAX, Math.floor(w / s)));
+    var H = Math.round(h / s), x = Math.max(0, (w - W * s) / 2);
     document.documentElement.classList.toggle('wide', x > 4);
-    window.__H = H;
+    var wasW = window.__W;
+    window.__H = H; window.__W = W;
     document.documentElement.style.setProperty('--H', H + 'px');
+    document.documentElement.style.setProperty('--W', W + 'px');
+    // Turning the tablet changes the column width: the tab strip offset is worked out in the render.
+    if (wasW && wasW !== W && window.__clutch && window.__clutch.comp) { try { window.__clutch.comp.setState({}); } catch (e) {} }
     appEl.style.transform = 'translate(' + x + 'px,0) scale(' + s + ')';
   }
   layout(true);

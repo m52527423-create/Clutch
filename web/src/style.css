@@ -18,7 +18,7 @@ input, textarea { user-select: text; -webkit-user-select: text; }
   position: absolute;
   left: 0;
   top: 0;
-  width: 390px;
+  width: var(--W, 390px);
   height: var(--H, 844px);
   transform-origin: 0 0;
   overflow: hidden;

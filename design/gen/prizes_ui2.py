@@ -182,7 +182,7 @@ openCases = () => { if (this.state.phase !== 5) return; this.click(); this.swipe
 closeCS = () => { this.click(); this.swipe(); this.setState({ cs: false }); };
 closeCO = () => { if (this.state.opening) return; this.click(); this.swipe(); this.setState({ co: false, rv: false, rvShow: false, coWin: false }); };
 openCase(i) { this.click(); this.swipe(); this.setState({ co: true, coIdx: i, slots: this.mkSlots(i, null), reelDur: 0, reelX: this.reelStart() }); }
-reelStart() { return -48 - 2 * 104; }
+reelStart() { const W = (typeof window !== 'undefined' && window.__W) || 390; return -48 - Math.max(2, Math.ceil((W / 2 - 48) / 104)) * 104; }
 pickItem(ci) { const w = { common: 55, rare: 28, epic: 13, legend: 4 }; let r = Math.random() * 100, rar = 'legend'; for (const k of ['common', 'rare', 'epic', 'legend']) { if (r < w[k]) { rar = k; break; } r -= w[k]; }
   const ck = this.CASES[ci][0], named = !!this.NAMEDK[ck], pool = []; if (!named) this.FR.forEach((f, i) => { if (f[2] === rar) pool.push(['frame', i]); }); this.BN.forEach((b, i) => { if (b[2] === rar) pool.push(['banner', i]); }); this.SK.forEach((k, i) => { if (k[3] === ck && k[1] === rar) { pool.push(['skin', i]); pool.push(['skin', i]); } });
   if (rar === 'common' || pool.length === 0 || Math.random() < 0.35) { const base = this.CASES[ci][2]; const mult = { common: 0.3, rare: 0.7, epic: 1.4, legend: 3 }[rar]; return ['coin', Math.round(base * mult / 100) * 100, rar]; }

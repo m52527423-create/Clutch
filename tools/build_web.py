@@ -80,7 +80,20 @@ def build_screen(urls):
     # The canvas frame is 390x844. On a phone the height follows the screen: --H.
     s = s.replace('height: 844px', 'height: var(--H, 844px)')
     s = s.replace('margin-bottom: -844px', 'margin-bottom: calc(-1 * var(--H, 844px))')
-    s = s.replace('const W = 390, H = 844,', 'const W = 390, H = (window.__H || 844),')
+    s = s.replace('const W = 390, H = 844,', 'const W = (window.__W || 390), H = (window.__H || 844),')
+    # Tablets and computers get a wider column: the width follows --W (app.js), 390 on phones.
+    for a, b in (('width: 390px', 'width: var(--W, 390px)'), ('left: 390px;', 'left: var(--W, 390px);'),
+                 ('left: 780px;', 'left: calc(2 * var(--W, 390px));'), ('(-T * 390)', '(-T * (window.__W || 390))'),
+                 ("'-390px'", "'calc(-1 * var(--W, 390px))'"),
+                 # pieces of the welcome screen placed for 390: keep them centred
+                 ('left: 75px; top: 105px; width: 240px;', 'left: calc(50% - 120px); top: 105px; width: 240px;'),
+                 ("lgX: built ? '24px' : '120px'", "lgX: built ? '24px' : 'calc(50% - 75px)'"),
+                 ('left: 45px; top: 418px; width: 300px;', 'left: calc(50% - 150px); top: 418px; width: 300px;'),
+                 ('left: 40px; top: 430px; width: 310px;', 'left: calc(50% - 155px); top: 430px; width: 310px;'),
+                 ('width: 358px; flex-shrink: 0', 'width: calc(var(--W, 390px) - 32px); flex-shrink: 0')):
+        if a not in s:
+            sys.exit('build_screen: %r not found' % a)
+        s = s.replace(a, b)
     s = s.replace('<script src="./support.js"></script>', '')
     return s
 
