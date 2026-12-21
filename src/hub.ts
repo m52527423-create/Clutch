@@ -6,6 +6,8 @@ import type { Env } from './worker';
 import type { TgUser } from './telegram';
 import { msk, PUNISH_NAME } from './botui';
 import { runPost, tgLink, POST_GAP_MS, type PostKind, type CardStats } from './hubposts';
+import { ITEMS, isItem, type ItemId } from './shop';
+import { ncById } from './nickcolor';
 
 export interface Profile {
   nick: string;
@@ -23,6 +25,10 @@ export interface Profile {
   rank: number | null; // place among calibrated players (null while calibrating)
   ranked: number; // calibrated players in total
   toNext: number | null; // ELO to the next place up
+  sp: number; // matches counted in K/D, AVG and winrate (since the last paid stats reset)
+  nc: string; // gradient nick shown now ('' = plain)
+  ncSel: string; // last chosen gradient, kept after the term ends
+  ncUntil: number; // end of the paid term (0 = never bought)
 }
 
 export interface MatchHist { id: number; map: string; win: boolean; k: number; a: number; d: number; before: number; after: number; at: number }
@@ -47,12 +53,20 @@ export interface PublicPlayer {
   elo: number;
   played: number;
   wins: number;
+  sp: number;
   kd: string;
+  nc: string;
 }
 
 function nickKey(n: string): string {
   return n.normalize('NFKC').toLowerCase();
 }
+
+// Stats shown after a paid reset count from the moment of the reset; the match count stays whole.
+const spOf = (r: Record<string, SqlStorageValue>) => Math.max(0, Number(r.played ?? 0) - Number(r.base_played ?? 0));
+const winsOf = (r: Record<string, SqlStorageValue>) => Math.max(0, Number(r.wins ?? 0) - Number(r.base_wins ?? 0));
+const ncOf = (r: Record<string, SqlStorageValue>) => (r.nc && Number(r.nc_until ?? 0) > Date.now() && ncById(r.nc) ? String(r.nc) : '');
+const escHtml = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 export function cleanNick(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
@@ -217,6 +231,14 @@ export class Hub extends DurableObject<Env> {
     this.sql.exec('CREATE TABLE IF NOT EXISTS post_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, data TEXT NOT NULL, key TEXT, tries INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS hub_posts (key TEXT PRIMARY KEY, chat TEXT, msg INTEGER, at INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS post_log (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, ok INTEGER NOT NULL, info TEXT, link TEXT, at INTEGER NOT NULL)');
+    // Paid services: gradient nick term, stats reset offsets, Stars orders.
+    const pcols = new Set(this.sql.exec('PRAGMA table_info(players)').toArray().map((c) => String(c.name)));
+    for (const [c, def] of [['nc', 'TEXT'], ['nc_until', 'INTEGER NOT NULL DEFAULT 0'], ['base_played', 'INTEGER NOT NULL DEFAULT 0'], ['base_wins', 'INTEGER NOT NULL DEFAULT 0']])
+      if (!pcols.has(c)) this.sql.exec(`ALTER TABLE players ADD COLUMN ${c} ${def}`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS orders (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER NOT NULL, item TEXT NOT NULL, arg TEXT, stars INTEGER NOT NULL,
+      status TEXT NOT NULL, charge TEXT, note TEXT, at INTEGER NOT NULL, paid_at INTEGER)`);
+    this.sql.exec('CREATE INDEX IF NOT EXISTS orders_tg ON orders (tg_id, id)');
   }
 
   private row(tgId: number): Record<string, SqlStorageValue> | null {
@@ -233,11 +255,15 @@ export class Hub extends DurableObject<Env> {
       createdAt: Number(r.created_at),
       elo: Number(r.elo ?? 1000),
       played: Number(r.played ?? 0),
-      wins: Number(r.wins ?? 0),
+      wins: winsOf(r),
       kills: Number(r.kills ?? 0),
       deaths: Number(r.deaths ?? 0),
       assists: Number(r.assists ?? 0),
       hist: this.hist(Number(r.tg_id)),
+      sp: spOf(r),
+      nc: ncOf(r),
+      ncSel: ncById(r.nc) ? String(r.nc) : '',
+      ncUntil: Number(r.nc_until ?? 0),
       ...this.rankOf(Number(r.elo ?? 1000), Number(r.played ?? 0)),
     };
   }
@@ -341,14 +367,16 @@ export class Hub extends DurableObject<Env> {
       seen,
       elo: Number(r.elo ?? 1000),
       played: Number(r.played ?? 0),
-      wins: Number(r.wins ?? 0),
+      wins: winsOf(r),
+      sp: spOf(r),
       kd: kdOf(Number(r.kills ?? 0), Number(r.deaths ?? 0)),
+      nc: ncOf(r),
     };
   }
 
   private players(ids: number[]): PublicPlayer[] {
     if (!ids.length) return [];
-    const rows = this.sql.exec(`SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths FROM players WHERE tg_id IN (${ids.map(() => '?').join(',')})`, ...ids).toArray();
+    const rows = this.sql.exec(`SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths, nc, nc_until, base_played, base_wins FROM players WHERE tg_id IN (${ids.map(() => '?').join(',')})`, ...ids).toArray();
     return rows.map((r) => this.pub(r));
   }
 
@@ -373,7 +401,7 @@ export class Hub extends DurableObject<Env> {
     if (q.length < 2) return { ok: true, players: [] };
     const like = q.replace(/[\\%_]/g, (c) => '\\' + c);
     const rows = this.sql.exec(
-      `SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths FROM players
+      `SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths, nc, nc_until, base_played, base_wins FROM players
        WHERE tg_id != ? AND (gid_key = ? OR gid_key LIKE ? ESCAPE '\\' OR nick_key LIKE ? ESCAPE '\\')
        ORDER BY (gid_key = ?) DESC, (nick_key = ?) DESC, (nick_key LIKE ? ESCAPE '\\') DESC, seen_at DESC LIMIT 8`,
       user.id, q, like + '%', '%' + like + '%', q, q, like + '%').toArray();
@@ -502,7 +530,7 @@ export class Hub extends DurableObject<Env> {
     if (!r) return null;
     let banner = -1;
     try { const p = JSON.parse(String(r.progress || '{}')); if (Number.isInteger(p.bEq)) banner = p.bEq; } catch { /* no progress yet */ }
-    return { nick: String(r.nick), elo: Number(r.elo), played: Number(r.played), wins: Number(r.wins), kills: Number(r.kills), deaths: Number(r.deaths), avatar: !!r.avatar, banner };
+    return { nick: String(r.nick), elo: Number(r.elo), played: Number(r.played), sp: spOf(r), wins: winsOf(r), kills: Number(r.kills), deaths: Number(r.deaths), avatar: !!r.avatar, banner, nc: ncOf(r) };
   }
 
   /* ---------- cards for the public group ---------- */
@@ -613,12 +641,122 @@ export class Hub extends DurableObject<Env> {
     return this.matchGet(id);
   }
 
-  async ratingOf(ids: number[]): Promise<Record<string, { elo: number; played: number; nick: string }>> {
-    const out: Record<string, { elo: number; played: number; nick: string }> = {};
+  async ratingOf(ids: number[]): Promise<Record<string, { elo: number; played: number; nick: string; nc: string }>> {
+    const out: Record<string, { elo: number; played: number; nick: string; nc: string }> = {};
     for (const id of ids) {
       const r = this.row(id);
-      if (r) out[id] = { elo: Number(r.elo), played: Number(r.played), nick: String(r.nick) };
+      if (r) out[id] = { elo: Number(r.elo), played: Number(r.played), nick: String(r.nick), nc: ncOf(r) };
     }
+    return out;
+  }
+
+  /* ---------- paid services (Stars) ---------- */
+
+  private orderProblem(tg: number, item: ItemId, arg: string): string | null {
+    const r = this.row(tg);
+    if (!r) return 'not_registered';
+    if (item === 'nick') {
+      const nick = cleanNick(arg);
+      if (!nick) return 'bad_nick';
+      const nk = nickKey(nick);
+      if (nk === String(r.nick_key) && nick === String(r.nick)) return 'same_nick';
+      if (this.sql.exec('SELECT 1 FROM players WHERE nick_key = ? AND tg_id != ?', nk, tg).toArray().length) return 'nick_taken';
+    }
+    if (item === 'unwarn' && !this.sql.exec("SELECT 1 FROM punishments WHERE tg_id = ? AND type = 'warn' AND lifted_at IS NULL", tg).toArray().length) return 'no_warns';
+    if (item === 'reset' && !Number(r.kills) && !Number(r.deaths) && !Number(r.assists) && spOf(r) === 0) return 'nothing_to_reset';
+    if ((item === 'nc30' || item === 'nc90') && !ncById(arg)) return 'bad_color';
+    return null;
+  }
+
+  async orderNew(tg: number, item: string, rawArg: string, stars: number): Promise<Res<{ id: number; arg: string }>> {
+    if (!isItem(item)) return { ok: false, error: 'bad_item' };
+    const arg = item === 'nick' ? cleanNick(rawArg) ?? '' : rawArg.slice(0, 24);
+    const bad = this.orderProblem(tg, item, arg);
+    if (bad) return { ok: false, error: bad };
+    // Old unpaid orders of the same user are dropped, so only the last invoice can be paid.
+    this.sql.exec("UPDATE orders SET status = 'stale' WHERE tg_id = ? AND status = 'new'", tg);
+    this.sql.exec("INSERT INTO orders (tg_id, item, arg, stars, status, at) VALUES (?, ?, ?, ?, 'new', ?)", tg, item, arg, stars, Date.now());
+    return { ok: true, id: Number(this.sql.exec('SELECT last_insert_rowid() AS id').one().id), arg };
+  }
+
+  private order(id: number): Record<string, SqlStorageValue> | null {
+    return this.sql.exec('SELECT * FROM orders WHERE id = ?', id).toArray()[0] ?? null;
+  }
+
+  /** pre_checkout_query: the order is still this user's, unpaid, at this price, and can still be applied. */
+  async orderCheck(id: number, tg: number, amount: number): Promise<Res> {
+    const o = this.order(id);
+    if (!o || Number(o.tg_id) !== tg) return { ok: false, error: 'no_order' };
+    if (o.status === 'done') return { ok: false, error: 'paid_already' };
+    if (o.status !== 'new' || Number(o.stars) !== amount) return { ok: false, error: 'no_order' };
+    const bad = this.orderProblem(tg, String(o.item) as ItemId, String(o.arg ?? ''));
+    return bad ? { ok: false, error: bad } : { ok: true };
+  }
+
+  /** successful_payment: applies the order once. A repeat of the same payment is answered with dup. */
+  async orderPay(id: number, tg: number, amount: number, charge: string): Promise<Res<{ dup?: boolean; text: string }>> {
+    const o = this.order(id);
+    if (!o) return { ok: false, error: 'no_order' };
+    if (o.status === 'done') return { ok: true, dup: true, text: '' };
+    this.sql.exec('UPDATE orders SET charge = ?, paid_at = ? WHERE id = ?', charge, Date.now(), id);
+    if (Number(o.tg_id) !== tg || Number(o.stars) !== amount) return { ok: false, error: 'no_order' };
+    const item = String(o.item) as ItemId, arg = String(o.arg ?? '');
+    const bad = this.orderProblem(tg, item, arg);
+    if (bad) return { ok: false, error: bad };
+    const now = Date.now(), r = this.row(tg)!;
+    let text = '', log = '';
+    this.ctx.storage.transactionSync(() => {
+      if (item === 'nick') {
+        const nick = cleanNick(arg)!;
+        this.sql.exec('UPDATE players SET nick = ?, nick_key = ?, updated_at = ? WHERE tg_id = ?', nick, nickKey(nick), now, tg);
+        text = `✅ Ник изменён: <b>${escHtml(String(r.nick))}</b> → <b>${escHtml(nick)}</b>`;
+        log = `${r.nick} → ${nick}`;
+      } else if (item === 'unwarn') {
+        const w = this.sql.exec("SELECT id FROM punishments WHERE tg_id = ? AND type = 'warn' AND lifted_at IS NULL ORDER BY id DESC LIMIT 1", tg).one();
+        this.sql.exec("UPDATE punishments SET lifted_at = ?, lifted_by = 'Магазин' WHERE id = ?", now, Number(w.id));
+        const left = Number(this.sql.exec("SELECT COUNT(*) AS n FROM punishments WHERE tg_id = ? AND type = 'warn' AND lifted_at IS NULL", tg).one().n);
+        text = `✅ Предупреждение снято. Осталось активных: <b>${left}</b>`;
+        log = `warn #${w.id}`;
+      } else if (item === 'reset') {
+        this.sql.exec('UPDATE players SET kills = 0, deaths = 0, assists = 0, base_played = played, base_wins = wins, updated_at = ? WHERE tg_id = ?', now, tg);
+        text = '✅ Статистика сброшена: K/D, AVG, победы и винрейт считаются заново. Матчи, история и ELO на месте.';
+        log = `played ${r.played}, wins ${r.wins}, K/D ${kdOf(Number(r.kills), Number(r.deaths))}`;
+      } else {
+        const days = ITEMS[item].days!, until = Math.max(now, Number(r.nc_until ?? 0)) + days * 86_400_000;
+        this.sql.exec('UPDATE players SET nc = ?, nc_until = ?, updated_at = ? WHERE tg_id = ?', arg, until, now, tg);
+        text = `✅ Цветной ник «${escHtml(ncById(arg)!.name)}» включён до <b>${msk(until)}</b>. Цвет можно менять в магазине сколько угодно, пока идёт срок.`;
+        log = `${arg} +${days}д → ${msk(until)}`;
+      }
+      this.sql.exec("UPDATE orders SET status = 'done' WHERE id = ?", id);
+      this.logAction(tg, String(r.nick), 'shop', null, `${ITEMS[item].title} · ${o.stars}⭐ · ${log}`);
+      this.sql.exec('INSERT INTO notifs (tg_id, kind, title, body, at) VALUES (?, ?, ?, ?, ?)', tg, 'shop', ITEMS[item].title, text.replace(/<[^>]+>/g, '').replace(/^✅ /, ''), now);
+    });
+    return { ok: true, text };
+  }
+
+  async orderMark(id: number, status: string, note: string): Promise<void> {
+    this.sql.exec('UPDATE orders SET status = ?, note = ? WHERE id = ?', status, note.slice(0, 200), id);
+  }
+
+  async orderStatus(id: number, tg: number): Promise<Res<{ status: string; item: string }>> {
+    const o = this.order(id);
+    if (!o || Number(o.tg_id) !== tg) return { ok: false, error: 'no_order' };
+    return { ok: true, status: String(o.status), item: String(o.item) };
+  }
+
+  /** Changing the colour is free while the term runs ('' = plain nick for now). */
+  async ncPick(tg: number, id: string): Promise<Res<{ nc: string }>> {
+    const r = this.row(tg);
+    if (!r) return { ok: false, error: 'not_registered' };
+    if (Number(r.nc_until ?? 0) <= Date.now()) return { ok: false, error: 'nc_expired' };
+    if (id !== '' && !ncById(id)) return { ok: false, error: 'bad_color' };
+    this.sql.exec('UPDATE players SET nc = ? WHERE tg_id = ?', id || null, tg);
+    return { ok: true, nc: id };
+  }
+
+  async nickColors(ids: number[]): Promise<Record<string, string>> {
+    const out: Record<string, string> = {};
+    for (const id of ids) { const r = this.row(id); const c = r ? ncOf(r) : ''; if (c) out[id] = c; }
     return out;
   }
 

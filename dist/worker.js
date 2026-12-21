@@ -163,6 +163,31 @@ function termText(until, type) {
 }
 __name(termText, "termText");
 
+// src/nickcolors.json
+var nickcolors_default = [
+  { id: "fire", name: "\u041F\u043B\u0430\u043C\u044F", c: ["#FF3D1F", "#FF8A00", "#FFD23F"] },
+  { id: "ice", name: "\u041B\u0451\u0434", c: ["#E6FBFF", "#7FDBFF", "#3C8CFF"] },
+  { id: "toxic", name: "\u0422\u043E\u043A\u0441\u0438\u043D", c: ["#E8FF5A", "#7CFF4F", "#17D686"] },
+  { id: "gold", name: "\u0417\u043E\u043B\u043E\u0442\u043E", c: ["#FFF4C2", "#FFC53D", "#E08A00"] },
+  { id: "royal", name: "\u0420\u043E\u044F\u043B", c: ["#8F6BFF", "#C86BFF", "#FF6BD5"] },
+  { id: "neon", name: "\u041D\u0435\u043E\u043D", c: ["#00F0FF", "#7A5CFF", "#FF2BD6"] },
+  { id: "sunset", name: "\u0417\u0430\u043A\u0430\u0442", c: ["#FF4E7A", "#FF8A5B", "#FFC371"] },
+  { id: "ocean", name: "\u041E\u043A\u0435\u0430\u043D", c: ["#2DE2C8", "#2BA8FF", "#5B6CFF"] },
+  { id: "sakura", name: "\u0421\u0430\u043A\u0443\u0440\u0430", c: ["#FFE1EE", "#FF9CC6", "#FF5C9A"] },
+  { id: "blood", name: "\u041A\u0440\u043E\u0432\u044C", c: ["#FF9A9A", "#FF2E45", "#C0002A"] },
+  { id: "clutch", name: "Clutch", c: ["#FFFFFF", "#FF9A5C", "#FF5500"] },
+  { id: "rainbow", name: "\u0420\u0430\u0434\u0443\u0433\u0430", c: ["#FF3B45", "#FFC53D", "#2BD46A", "#2BC8C8", "#3C8CFF", "#9B5CFF"] }
+];
+
+// src/nickcolor.ts
+var NICK_COLORS = nickcolors_default;
+var ncById = /* @__PURE__ */ __name((id) => NICK_COLORS.find((x) => x.id === id), "ncById");
+function ncGradient(id) {
+  const n = ncById(id);
+  return n ? `linear-gradient(90deg, ${[...n.c, n.c[0]].join(", ")})` : null;
+}
+__name(ncGradient, "ncGradient");
+
 // src/cards.ts
 var esc2 = /* @__PURE__ */ __name((s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]), "esc");
 var MAPS = { sandstone: "Sandstone", rust: "Rust", province: "Province", zone7: "Zone 7", dune: "Dune", breeze: "Breeze", sakura: "Sakura" };
@@ -221,6 +246,11 @@ var ICON = {
   swords: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l11 11M15 19l4-4M17 17l3 3M20 4L9 15M5 15l4 4M7 17l-3 3"/></svg>',
   clock: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>'
 };
+function nickHtml(nick, nc) {
+  const g = nc ? ncGradient(nc) : null;
+  return g ? `<span style="background-image:${g};-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;padding-right:.08em">${esc2(nick)}</span>` : esc2(nick);
+}
+__name(nickHtml, "nickHtml");
 var RANKED_SIZE = { width: 1e3, height: 760, scale: 2 };
 function rankedCard(base, d) {
   const avg = /* @__PURE__ */ __name((l) => l.length ? Math.round(l.reduce((n, p) => n + p.elo, 0) / l.length) : 0, "avg");
@@ -231,7 +261,7 @@ function rankedCard(base, d) {
     const rows = list.map((p) => `
       <div class="pc">
         ${p.banner ? `<div class="pban" style="background-image:url(${esc2(p.banner)})"></div>` : ""}
-        <div class="pt">${lvlImg(base, p.elo, p.calib, 54)}<div class="pnw"><div class="nick pn">${esc2(p.nick)}</div>${p.cap ? `<span class="cap" style="color:${col};border-color:${col}66">\u041A\u0410\u041F\u0418\u0422\u0410\u041D</span>` : ""}</div>
+        <div class="pt">${lvlImg(base, p.elo, p.calib, 54)}<div class="pnw"><div class="nick pn">${nickHtml(p.nick, p.nc)}</div>${p.cap ? `<span class="cap" style="color:${col};border-color:${col}66">\u041A\u0410\u041F\u0418\u0422\u0410\u041D</span>` : ""}</div>
           <span class="pe"><small class="lab">ELO</small>${p.calib ? '<em class="cal">\u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430</em>' : `<em>${p.elo}</em>`}</span></div>
         <div class="ps"><div><small class="lab">\u041C\u0430\u0442\u0447\u0438</small><b>${p.played}</b></div><div><small class="lab">K/D</small><b>${esc2(p.kd)}</b></div><div><small class="lab">AVG</small><b>${esc2(p.avg)}</b></div></div>
       </div>`).join("");
@@ -298,7 +328,7 @@ function rankedCard(base, d) {
       <div class="ch panel"><img src="${base}card/league-default.png" style="width:30px;height:30px;margin:-4px" alt=""><div><small>\u041B\u0438\u0433\u0430</small><b>${esc2(d.league)}</b></div></div>
       <div class="ch panel">${ICON.clock}<div><small>\u041D\u0430 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435</small><b>5 \u043C\u0438\u043D\u0443\u0442</b></div></div>
     </div>
-    <div class="host panel">${avatar(base, d.host.avatar, 52)}<div class="hn"><small>\u0425\u043E\u0441\u0442 \u043C\u0430\u0442\u0447\u0430</small><div class="nick">${esc2(d.host.nick)}</div></div><div class="hr">\u0425\u043E\u0441\u0442 \u0441\u043E\u0437\u0434\u0430\u0451\u0442<br>\u043B\u043E\u0431\u0431\u0438 \u0432 \u0438\u0433\u0440\u0435</div></div>
+    <div class="host panel">${avatar(base, d.host.avatar, 52)}<div class="hn"><small>\u0425\u043E\u0441\u0442 \u043C\u0430\u0442\u0447\u0430</small><div class="nick">${nickHtml(d.host.nick, d.host.nc)}</div></div><div class="hr">\u0425\u043E\u0441\u0442 \u0441\u043E\u0437\u0434\u0430\u0451\u0442<br>\u043B\u043E\u0431\u0431\u0438 \u0432 \u0438\u0433\u0440\u0435</div></div>
     <div class="elo panel"><div class="er"><b style="color:${CT}">${aCt}</b><span>TEAM ELO</span><b style="color:${TT}">${aT}</b></div>
       <div class="eb"><div style="width:${aCt / sum * 100}%;background:linear-gradient(90deg,#3F6FE0,${CT})"></div><div style="width:2px;background:#09090B"></div><div style="flex:1;background:linear-gradient(90deg,${TT},${ORANGE2})"></div></div>
       <div class="ec">\u0421\u0440\u0435\u0434\u043D\u0438\u0439 \u0440\u0435\u0439\u0442\u0438\u043D\u0433 \u043A\u043E\u043C\u0430\u043D\u0434</div></div>
@@ -333,7 +363,7 @@ function resultCard(base, d) {
     const list = d.players.filter((p) => half2(p) === h2).sort((x, y) => y.rating - x.rating || y.k - x.k || x.d - y.d);
     const tint = h2 === "ct" ? "rgba(111,162,255,.10)" : "rgba(255,154,74,.09)";
     return `<div class="tb"><div class="tr hd"><div class="pl">\u0418\u0433\u0440\u043E\u043A</div><div>K</div><div>A</div><div>D</div><div>K/D</div><div>RTG</div></div>
-      ${list.map((p) => `<div class="tr row${p.mvp ? " mv" : ""}"><div class="pl">${lvlImg(base, p.elo, hidden(p), 52)}<div class="pn"><div class="nick">${esc2(p.nick)}${p.mvp ? ' <i class="st">\u2605</i>' : ""}</div><div class="ps">${sub(p)}</div></div></div>
+      ${list.map((p) => `<div class="tr row${p.mvp ? " mv" : ""}"><div class="pl">${lvlImg(base, p.elo, hidden(p), 52)}<div class="pn"><div class="nick">${nickHtml(p.nick, p.nc)}${p.mvp ? ' <i class="st">\u2605</i>' : ""}</div><div class="ps">${sub(p)}</div></div></div>
         <div class="nums" style="background:${tint}"><div style="color:#9DBBFF">${p.k}</div><div>${p.a}</div><div style="color:#FF7F8E">${p.d}</div><div>${(p.k / Math.max(1, p.d)).toFixed(2)}</div><div class="rt">${p.rating.toFixed(2)}</div></div></div>`).join("")}</div>`;
   }, "table");
   const css = `
@@ -399,7 +429,7 @@ function resultCard(base, d) {
 <div class="tabs">${table("ct")}${table("t")}</div>
 <div class="bot">
   <div class="bp panel">${slug ? `<div class="mi" style="background-image:url(${base}maps/${slug}.webp)"></div>` : ""}<div><small class="lab">\u041A\u0430\u0440\u0442\u0430</small><div class="big">${esc2(d.map || "\u2014")}</div></div><div class="rt2">${esc2(d.league)}<br>5 \xD7 5 \xB7 BO1</div></div>
-  <div class="bp panel">${mvp ? `${lvlImg(base, mvp.elo, hidden(mvp), 74)}<div style="min-width:0"><small class="lab" style="color:#FFC53D">\u2605 MVP \u043C\u0430\u0442\u0447\u0430</small><div class="big nick" style="max-width:150px">${esc2(mvp.nick)}</div></div>
+  <div class="bp panel">${mvp ? `${lvlImg(base, mvp.elo, hidden(mvp), 74)}<div style="min-width:0"><small class="lab" style="color:#FFC53D">\u2605 MVP \u043C\u0430\u0442\u0447\u0430</small><div class="big nick" style="max-width:150px">${nickHtml(mvp.nick, mvp.nc)}</div></div>
     <div class="mvs"><div><small class="lab">RTG</small><b>${mvp.rating.toFixed(2)}</b></div><div><small class="lab">K/D</small><b>${(mvp.k / Math.max(1, mvp.d)).toFixed(2)}</b></div><div><small class="lab">K/A/D</small><b>${mvp.k}/${mvp.a}/${mvp.d}</b></div></div>` : ""}</div>
 </div>
 <div class="foot"><span>\u0421\u0442\u043E\u0440\u043E\u043D\u044B \u0432\u0442\u043E\u0440\u043E\u0439 \u043F\u043E\u043B\u043E\u0432\u0438\u043D\u044B \xB7 K / A / D \xB7 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0435 ELO</span>${FOOT_BRAND}</div>`;
@@ -607,14 +637,15 @@ function buildRanked(host, user, me, b) {
   let wrSum = { ct: 0, t: 0 };
   const side = /* @__PURE__ */ __name((s) => (Array.isArray(b[s]) ? b[s].slice(0, 5) : []).map((p) => {
     if (p && p.me) {
-      wrSum[s] += me.played ? Math.round(me.wins / me.played * 100) : 0;
+      wrSum[s] += me.sp ? Math.round(me.wins / me.sp * 100) : 0;
       return {
         nick: me.nick,
         elo: me.elo,
         calib: me.played < 10,
         played: me.played,
+        nc: me.nc || void 0,
         kd: me.kills || me.deaths ? (me.kills / Math.max(1, me.deaths)).toFixed(2) : "\u2014",
-        avg: me.played ? (me.kills / me.played).toFixed(1) : "\u2014",
+        avg: me.sp ? (me.kills / me.sp).toFixed(1) : "\u2014",
         banner: me.banner >= 0 && me.banner < 6 ? `https://${host}/img/banner${me.banner}.webp` : null,
         cap: !!p.cap
       };
@@ -645,11 +676,11 @@ function buildRanked(host, user, me, b) {
     t,
     ctWr: Math.round(wrSum.ct / ct.length),
     tWr: Math.round(wrSum.t / t.length),
-    host: { nick: hostIsMe ? me.nick : hostNick, avatar: hostIsMe && me.avatar ? `https://${host}/api/av/u${user.id}` : null }
+    host: { nick: hostIsMe ? me.nick : hostNick, avatar: hostIsMe && me.avatar ? `https://${host}/api/av/u${user.id}` : null, nc: hostIsMe && me.nc ? me.nc : void 0 }
   };
 }
 __name(buildRanked, "buildRanked");
-function buildResult(m, changes) {
+function buildResult(m, changes, nc = {}) {
   const byKey = new Map(changes.map((c) => [c.key, c]));
   const stats = m.stats || {};
   const sc = m.score && m.score.length === 2 ? [m.score[0], m.score[1]] : null;
@@ -668,7 +699,8 @@ function buildResult(m, changes) {
       elo: c ? c.after : p.elo ?? 1e3,
       calib: c ? c.calib : false,
       delta: c ? c.delta : null,
-      mvp: false
+      mvp: false,
+      nc: p.tg ? nc[p.tg] : void 0
     };
   });
   const best = players.filter((p) => p.side === winner).sort((x, y) => y.rating - x.rating || y.k - x.k)[0];
@@ -800,6 +832,92 @@ async function runPost(env, h, kind, raw, textOnly = false) {
 }
 __name(runPost, "runPost");
 
+// src/shop.ts
+var ITEMS = {
+  nick: { stars: 29, title: "\u0421\u043C\u0435\u043D\u0430 \u043D\u0438\u043A\u043D\u0435\u0439\u043C\u0430", desc: "\u041D\u043E\u0432\u044B\u0439 \u043D\u0438\u043A \u0432 Clutch Faceit." },
+  nc30: { stars: 29, title: "\u0426\u0432\u0435\u0442\u043D\u043E\u0439 \u043D\u0438\u043A \xB7 30 \u0434\u043D\u0435\u0439", desc: "\u0413\u0440\u0430\u0434\u0438\u0435\u043D\u0442\u043D\u044B\u0439 \u043D\u0438\u043A \u043D\u0430 30 \u0434\u043D\u0435\u0439. \u0426\u0432\u0435\u0442 \u043C\u0435\u043D\u044F\u0435\u0448\u044C \u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0443\u0433\u043E\u0434\u043D\u043E, \u043F\u043E\u043A\u0430 \u0438\u0434\u0451\u0442 \u0441\u0440\u043E\u043A.", days: 30 },
+  nc90: { stars: 69, title: "\u0426\u0432\u0435\u0442\u043D\u043E\u0439 \u043D\u0438\u043A \xB7 90 \u0434\u043D\u0435\u0439", desc: "\u0413\u0440\u0430\u0434\u0438\u0435\u043D\u0442\u043D\u044B\u0439 \u043D\u0438\u043A \u043D\u0430 90 \u0434\u043D\u0435\u0439. \u0426\u0432\u0435\u0442 \u043C\u0435\u043D\u044F\u0435\u0448\u044C \u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0443\u0433\u043E\u0434\u043D\u043E, \u043F\u043E\u043A\u0430 \u0438\u0434\u0451\u0442 \u0441\u0440\u043E\u043A.", days: 90 },
+  unwarn: { stars: 35, title: "\u0421\u043D\u044F\u0442\u0438\u0435 \u043F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u044F", desc: "\u0421\u043D\u0438\u043C\u0430\u0435\u0442 \u043E\u0434\u043D\u043E \u0430\u043A\u0442\u0438\u0432\u043D\u043E\u0435 \u043F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u0435." },
+  reset: { stars: 99, title: "\u0421\u0431\u0440\u043E\u0441 \u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0438", desc: "K/D, AVG, \u043F\u043E\u0431\u0435\u0434\u044B \u0438 \u0432\u0438\u043D\u0440\u0435\u0439\u0442 \u2014 \u0432 \u043D\u043E\u043B\u044C. \u041C\u0430\u0442\u0447\u0438, \u0438\u0441\u0442\u043E\u0440\u0438\u044F, ELO \u0438 \u0443\u0440\u043E\u0432\u0435\u043D\u044C \u043E\u0441\u0442\u0430\u044E\u0442\u0441\u044F." }
+};
+var isItem = /* @__PURE__ */ __name((v) => typeof v === "string" && v in ITEMS, "isItem");
+var prices = /* @__PURE__ */ __name(() => Object.fromEntries(Object.entries(ITEMS).map(([k, v]) => [k, v.stars])), "prices");
+var SHOP_ERR = {
+  nick_taken: "\u042D\u0442\u043E\u0442 \u043D\u0438\u043A \u0443\u0436\u0435 \u0437\u0430\u043D\u044F\u0442",
+  bad_nick: "\u041D\u0438\u043A: \u043E\u0442 2 \u0434\u043E 20 \u0441\u0438\u043C\u0432\u043E\u043B\u043E\u0432",
+  same_nick: "\u042D\u0442\u043E \u0438 \u0442\u0430\u043A \u0442\u0432\u043E\u0439 \u043D\u0438\u043A",
+  no_warns: "\u0423 \u0442\u0435\u0431\u044F \u043D\u0435\u0442 \u0430\u043A\u0442\u0438\u0432\u043D\u044B\u0445 \u043F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u0439",
+  nothing_to_reset: "\u0421\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0430 \u0438 \u0442\u0430\u043A \u043F\u0443\u0441\u0442\u0430\u044F",
+  bad_color: "\u0412\u044B\u0431\u0435\u0440\u0438 \u0446\u0432\u0435\u0442",
+  not_registered: "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u043F\u0440\u043E\u0439\u0434\u0438 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E",
+  banned: "\u0410\u043A\u043A\u0430\u0443\u043D\u0442 \u0437\u0430\u0431\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u0430\u043D",
+  paid_already: "\u042D\u0442\u043E\u0442 \u0437\u0430\u043A\u0430\u0437 \u0443\u0436\u0435 \u043E\u043F\u043B\u0430\u0447\u0435\u043D",
+  no_order: "\u0417\u0430\u043A\u0430\u0437 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D, \u043E\u0442\u043A\u0440\u043E\u0439 \u043C\u0430\u0433\u0430\u0437\u0438\u043D \u0441\u043D\u043E\u0432\u0430"
+};
+async function ensurePayUpdates(env, h) {
+  if (await h.getSetting("wh_pay") === "1") return;
+  const token = env.BOT_TOKEN;
+  const info = await botApi(token, "getWebhookInfo", {});
+  if (!info.ok || !info.result.url) return;
+  const want = ["message", "callback_query", "pre_checkout_query"];
+  const have = info.result.allowed_updates || [];
+  if (!want.every((u) => have.includes(u))) {
+    const r = await botApi(token, "setWebhook", { url: info.result.url, secret_token: await webhookSecret(token), allowed_updates: want, max_connections: 40 });
+    if (!r.ok) {
+      console.warn("setWebhook for payments failed", r.description);
+      return;
+    }
+  }
+  await h.setSetting("wh_pay", "1");
+}
+__name(ensurePayUpdates, "ensurePayUpdates");
+async function shopBuy(env, h, user, b) {
+  if (!isItem(b.item)) return { ok: false, error: "bad_item" };
+  const item = b.item, it = ITEMS[item];
+  const arg = item === "nick" ? String(b.nick ?? "") : item === "nc30" || item === "nc90" ? String(b.nc ?? "") : "";
+  const made = await h.orderNew(user.id, item, arg, it.stars);
+  if (!made.ok) return { ok: false, error: made.error };
+  await ensurePayUpdates(env, h);
+  const link = await botApi(env.BOT_TOKEN, "createInvoiceLink", {
+    title: it.title,
+    description: item === "nick" ? `\u041D\u043E\u0432\u044B\u0439 \u043D\u0438\u043A: ${made.arg}` : item.startsWith("nc") ? `${it.desc} \u0426\u0432\u0435\u0442: ${ncById(made.arg)?.name || ""}` : it.desc,
+    payload: "o" + made.id,
+    currency: "XTR",
+    prices: [{ label: it.title, amount: it.stars }]
+  });
+  if (!link.ok && env.DEV_OWNER) return { ok: true, link: "dev", order: made.id };
+  if (!link.ok) {
+    console.error("createInvoiceLink failed", link.description);
+    await h.orderMark(made.id, "failed", link.description || "");
+    return { ok: false, error: "invoice" };
+  }
+  return { ok: true, link: link.result, order: made.id };
+}
+__name(shopBuy, "shopBuy");
+var orderId = /* @__PURE__ */ __name((payload) => {
+  const m = /^o(\d+)$/.exec(payload || "");
+  return m ? Number(m[1]) : 0;
+}, "orderId");
+async function onPreCheckout(env, h, q) {
+  const r = q.currency === "XTR" ? await h.orderCheck(orderId(q.invoice_payload), q.from.id, q.total_amount) : { ok: false, error: "bad_currency" };
+  await botApi(env.BOT_TOKEN, "answerPreCheckoutQuery", r.ok ? { pre_checkout_query_id: q.id, ok: true } : { pre_checkout_query_id: q.id, ok: false, error_message: SHOP_ERR[r.error] || "\u0417\u0430\u043A\u0430\u0437 \u0443\u0441\u0442\u0430\u0440\u0435\u043B, \u043E\u0442\u043A\u0440\u043E\u0439 \u043C\u0430\u0433\u0430\u0437\u0438\u043D \u0438 \u043F\u043E\u043F\u0440\u043E\u0431\u0443\u0439 \u0441\u043D\u043E\u0432\u0430" });
+}
+__name(onPreCheckout, "onPreCheckout");
+async function onPaid(env, h, host, from, p) {
+  const token = env.BOT_TOKEN;
+  const id = orderId(p.invoice_payload);
+  const r = await h.orderPay(id, from.id, p.total_amount, p.telegram_payment_charge_id);
+  if (r.ok) {
+    if (!r.dup) await dm(token, host, from.id, r.text, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", icon: "game" });
+    return;
+  }
+  console.warn("paid order not applied, refunding", id, r.error);
+  const back = await botApi(token, "refundStarPayment", { user_id: from.id, telegram_payment_charge_id: p.telegram_payment_charge_id });
+  await h.orderMark(id, back.ok ? "refunded" : "refund_failed", r.error);
+  await dm(token, host, from.id, back.ok ? `\u26A0\uFE0F \u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u0438\u043C\u0435\u043D\u0438\u0442\u044C \u043F\u043E\u043A\u0443\u043F\u043A\u0443 (${SHOP_ERR[r.error] || r.error}). \u0417\u0432\u0451\u0437\u0434\u044B \u0432\u0435\u0440\u043D\u0443\u043B\u0438\u0441\u044C \u043D\u0430 \u0442\u0432\u043E\u0439 \u0441\u0447\u0451\u0442.` : `\u26A0\uFE0F \u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u0438\u043C\u0435\u043D\u0438\u0442\u044C \u043F\u043E\u043A\u0443\u043F\u043A\u0443 (${SHOP_ERR[r.error] || r.error}). \u041D\u0430\u043F\u0438\u0448\u0438 \u0432 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u0443 \u2014 \u0432\u0435\u0440\u043D\u0451\u043C \u0437\u0432\u0451\u0437\u0434\u044B \u0432\u0440\u0443\u0447\u043D\u0443\u044E. \u0417\u0430\u043A\u0430\u0437 #${id}.`);
+}
+__name(onPaid, "onPaid");
+
 // src/hub.ts
 var MAX_AVATAR = 22e4;
 var MAX_PROGRESS = 4e3;
@@ -809,6 +927,10 @@ function nickKey(n) {
   return n.normalize("NFKC").toLowerCase();
 }
 __name(nickKey, "nickKey");
+var spOf = /* @__PURE__ */ __name((r) => Math.max(0, Number(r.played ?? 0) - Number(r.base_played ?? 0)), "spOf");
+var winsOf = /* @__PURE__ */ __name((r) => Math.max(0, Number(r.wins ?? 0) - Number(r.base_wins ?? 0)), "winsOf");
+var ncOf = /* @__PURE__ */ __name((r) => r.nc && Number(r.nc_until ?? 0) > Date.now() && ncById(r.nc) ? String(r.nc) : "", "ncOf");
+var escHtml = /* @__PURE__ */ __name((t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"), "escHtml");
 function cleanNick2(raw) {
   if (typeof raw !== "string") return null;
   const n = raw.normalize("NFKC").replace(/\s+/g, " ").trim();
@@ -967,6 +1089,13 @@ var Hub = class extends DurableObject {
     this.sql.exec("CREATE TABLE IF NOT EXISTS post_queue (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, data TEXT NOT NULL, key TEXT, tries INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS hub_posts (key TEXT PRIMARY KEY, chat TEXT, msg INTEGER, at INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS post_log (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, ok INTEGER NOT NULL, info TEXT, link TEXT, at INTEGER NOT NULL)");
+    const pcols = new Set(this.sql.exec("PRAGMA table_info(players)").toArray().map((c) => String(c.name)));
+    for (const [c, def] of [["nc", "TEXT"], ["nc_until", "INTEGER NOT NULL DEFAULT 0"], ["base_played", "INTEGER NOT NULL DEFAULT 0"], ["base_wins", "INTEGER NOT NULL DEFAULT 0"]])
+      if (!pcols.has(c)) this.sql.exec(`ALTER TABLE players ADD COLUMN ${c} ${def}`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS orders (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER NOT NULL, item TEXT NOT NULL, arg TEXT, stars INTEGER NOT NULL,
+      status TEXT NOT NULL, charge TEXT, note TEXT, at INTEGER NOT NULL, paid_at INTEGER)`);
+    this.sql.exec("CREATE INDEX IF NOT EXISTS orders_tg ON orders (tg_id, id)");
   }
   row(tgId) {
     const rows = this.sql.exec("SELECT * FROM players WHERE tg_id = ?", tgId).toArray();
@@ -981,11 +1110,15 @@ var Hub = class extends DurableObject {
       createdAt: Number(r.created_at),
       elo: Number(r.elo ?? 1e3),
       played: Number(r.played ?? 0),
-      wins: Number(r.wins ?? 0),
+      wins: winsOf(r),
       kills: Number(r.kills ?? 0),
       deaths: Number(r.deaths ?? 0),
       assists: Number(r.assists ?? 0),
       hist: this.hist(Number(r.tg_id)),
+      sp: spOf(r),
+      nc: ncOf(r),
+      ncSel: ncById(r.nc) ? String(r.nc) : "",
+      ncUntil: Number(r.nc_until ?? 0),
       ...this.rankOf(Number(r.elo ?? 1e3), Number(r.played ?? 0))
     };
   }
@@ -1113,13 +1246,15 @@ var Hub = class extends DurableObject {
       seen,
       elo: Number(r.elo ?? 1e3),
       played: Number(r.played ?? 0),
-      wins: Number(r.wins ?? 0),
-      kd: kdOf(Number(r.kills ?? 0), Number(r.deaths ?? 0))
+      wins: winsOf(r),
+      sp: spOf(r),
+      kd: kdOf(Number(r.kills ?? 0), Number(r.deaths ?? 0)),
+      nc: ncOf(r)
     };
   }
   players(ids) {
     if (!ids.length) return [];
-    const rows = this.sql.exec(`SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths FROM players WHERE tg_id IN (${ids.map(() => "?").join(",")})`, ...ids).toArray();
+    const rows = this.sql.exec(`SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths, nc, nc_until, base_played, base_wins FROM players WHERE tg_id IN (${ids.map(() => "?").join(",")})`, ...ids).toArray();
     return rows.map((r) => this.pub(r));
   }
   async ping(user) {
@@ -1141,7 +1276,7 @@ var Hub = class extends DurableObject {
     if (q.length < 2) return { ok: true, players: [] };
     const like = q.replace(/[\\%_]/g, (c) => "\\" + c);
     const rows = this.sql.exec(
-      `SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths FROM players
+      `SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths, nc, nc_until, base_played, base_wins FROM players
        WHERE tg_id != ? AND (gid_key = ? OR gid_key LIKE ? ESCAPE '\\' OR nick_key LIKE ? ESCAPE '\\')
        ORDER BY (gid_key = ?) DESC, (nick_key = ?) DESC, (nick_key LIKE ? ESCAPE '\\') DESC, seen_at DESC LIMIT 8`,
       user.id,
@@ -1263,7 +1398,7 @@ var Hub = class extends DurableObject {
       if (Number.isInteger(p.bEq)) banner = p.bEq;
     } catch {
     }
-    return { nick: String(r.nick), elo: Number(r.elo), played: Number(r.played), wins: Number(r.wins), kills: Number(r.kills), deaths: Number(r.deaths), avatar: !!r.avatar, banner };
+    return { nick: String(r.nick), elo: Number(r.elo), played: Number(r.played), sp: spOf(r), wins: winsOf(r), kills: Number(r.kills), deaths: Number(r.deaths), avatar: !!r.avatar, banner, nc: ncOf(r) };
   }
   /* ---------- cards for the public group ---------- */
   winAt = /* @__PURE__ */ new Map();
@@ -1375,7 +1510,110 @@ var Hub = class extends DurableObject {
     const out = {};
     for (const id of ids) {
       const r = this.row(id);
-      if (r) out[id] = { elo: Number(r.elo), played: Number(r.played), nick: String(r.nick) };
+      if (r) out[id] = { elo: Number(r.elo), played: Number(r.played), nick: String(r.nick), nc: ncOf(r) };
+    }
+    return out;
+  }
+  /* ---------- paid services (Stars) ---------- */
+  orderProblem(tg, item, arg) {
+    const r = this.row(tg);
+    if (!r) return "not_registered";
+    if (item === "nick") {
+      const nick = cleanNick2(arg);
+      if (!nick) return "bad_nick";
+      const nk = nickKey(nick);
+      if (nk === String(r.nick_key) && nick === String(r.nick)) return "same_nick";
+      if (this.sql.exec("SELECT 1 FROM players WHERE nick_key = ? AND tg_id != ?", nk, tg).toArray().length) return "nick_taken";
+    }
+    if (item === "unwarn" && !this.sql.exec("SELECT 1 FROM punishments WHERE tg_id = ? AND type = 'warn' AND lifted_at IS NULL", tg).toArray().length) return "no_warns";
+    if (item === "reset" && !Number(r.kills) && !Number(r.deaths) && !Number(r.assists) && spOf(r) === 0) return "nothing_to_reset";
+    if ((item === "nc30" || item === "nc90") && !ncById(arg)) return "bad_color";
+    return null;
+  }
+  async orderNew(tg, item, rawArg, stars) {
+    if (!isItem(item)) return { ok: false, error: "bad_item" };
+    const arg = item === "nick" ? cleanNick2(rawArg) ?? "" : rawArg.slice(0, 24);
+    const bad = this.orderProblem(tg, item, arg);
+    if (bad) return { ok: false, error: bad };
+    this.sql.exec("UPDATE orders SET status = 'stale' WHERE tg_id = ? AND status = 'new'", tg);
+    this.sql.exec("INSERT INTO orders (tg_id, item, arg, stars, status, at) VALUES (?, ?, ?, ?, 'new', ?)", tg, item, arg, stars, Date.now());
+    return { ok: true, id: Number(this.sql.exec("SELECT last_insert_rowid() AS id").one().id), arg };
+  }
+  order(id) {
+    return this.sql.exec("SELECT * FROM orders WHERE id = ?", id).toArray()[0] ?? null;
+  }
+  /** pre_checkout_query: the order is still this user's, unpaid, at this price, and can still be applied. */
+  async orderCheck(id, tg, amount) {
+    const o = this.order(id);
+    if (!o || Number(o.tg_id) !== tg) return { ok: false, error: "no_order" };
+    if (o.status === "done") return { ok: false, error: "paid_already" };
+    if (o.status !== "new" || Number(o.stars) !== amount) return { ok: false, error: "no_order" };
+    const bad = this.orderProblem(tg, String(o.item), String(o.arg ?? ""));
+    return bad ? { ok: false, error: bad } : { ok: true };
+  }
+  /** successful_payment: applies the order once. A repeat of the same payment is answered with dup. */
+  async orderPay(id, tg, amount, charge) {
+    const o = this.order(id);
+    if (!o) return { ok: false, error: "no_order" };
+    if (o.status === "done") return { ok: true, dup: true, text: "" };
+    this.sql.exec("UPDATE orders SET charge = ?, paid_at = ? WHERE id = ?", charge, Date.now(), id);
+    if (Number(o.tg_id) !== tg || Number(o.stars) !== amount) return { ok: false, error: "no_order" };
+    const item = String(o.item), arg = String(o.arg ?? "");
+    const bad = this.orderProblem(tg, item, arg);
+    if (bad) return { ok: false, error: bad };
+    const now = Date.now(), r = this.row(tg);
+    let text = "", log = "";
+    this.ctx.storage.transactionSync(() => {
+      if (item === "nick") {
+        const nick = cleanNick2(arg);
+        this.sql.exec("UPDATE players SET nick = ?, nick_key = ?, updated_at = ? WHERE tg_id = ?", nick, nickKey(nick), now, tg);
+        text = `\u2705 \u041D\u0438\u043A \u0438\u0437\u043C\u0435\u043D\u0451\u043D: <b>${escHtml(String(r.nick))}</b> \u2192 <b>${escHtml(nick)}</b>`;
+        log = `${r.nick} \u2192 ${nick}`;
+      } else if (item === "unwarn") {
+        const w = this.sql.exec("SELECT id FROM punishments WHERE tg_id = ? AND type = 'warn' AND lifted_at IS NULL ORDER BY id DESC LIMIT 1", tg).one();
+        this.sql.exec("UPDATE punishments SET lifted_at = ?, lifted_by = '\u041C\u0430\u0433\u0430\u0437\u0438\u043D' WHERE id = ?", now, Number(w.id));
+        const left = Number(this.sql.exec("SELECT COUNT(*) AS n FROM punishments WHERE tg_id = ? AND type = 'warn' AND lifted_at IS NULL", tg).one().n);
+        text = `\u2705 \u041F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u0435 \u0441\u043D\u044F\u0442\u043E. \u041E\u0441\u0442\u0430\u043B\u043E\u0441\u044C \u0430\u043A\u0442\u0438\u0432\u043D\u044B\u0445: <b>${left}</b>`;
+        log = `warn #${w.id}`;
+      } else if (item === "reset") {
+        this.sql.exec("UPDATE players SET kills = 0, deaths = 0, assists = 0, base_played = played, base_wins = wins, updated_at = ? WHERE tg_id = ?", now, tg);
+        text = "\u2705 \u0421\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0430 \u0441\u0431\u0440\u043E\u0448\u0435\u043D\u0430: K/D, AVG, \u043F\u043E\u0431\u0435\u0434\u044B \u0438 \u0432\u0438\u043D\u0440\u0435\u0439\u0442 \u0441\u0447\u0438\u0442\u0430\u044E\u0442\u0441\u044F \u0437\u0430\u043D\u043E\u0432\u043E. \u041C\u0430\u0442\u0447\u0438, \u0438\u0441\u0442\u043E\u0440\u0438\u044F \u0438 ELO \u043D\u0430 \u043C\u0435\u0441\u0442\u0435.";
+        log = `played ${r.played}, wins ${r.wins}, K/D ${kdOf(Number(r.kills), Number(r.deaths))}`;
+      } else {
+        const days = ITEMS[item].days, until = Math.max(now, Number(r.nc_until ?? 0)) + days * 864e5;
+        this.sql.exec("UPDATE players SET nc = ?, nc_until = ?, updated_at = ? WHERE tg_id = ?", arg, until, now, tg);
+        text = `\u2705 \u0426\u0432\u0435\u0442\u043D\u043E\u0439 \u043D\u0438\u043A \xAB${escHtml(ncById(arg).name)}\xBB \u0432\u043A\u043B\u044E\u0447\u0451\u043D \u0434\u043E <b>${msk(until)}</b>. \u0426\u0432\u0435\u0442 \u043C\u043E\u0436\u043D\u043E \u043C\u0435\u043D\u044F\u0442\u044C \u0432 \u043C\u0430\u0433\u0430\u0437\u0438\u043D\u0435 \u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0443\u0433\u043E\u0434\u043D\u043E, \u043F\u043E\u043A\u0430 \u0438\u0434\u0451\u0442 \u0441\u0440\u043E\u043A.`;
+        log = `${arg} +${days}\u0434 \u2192 ${msk(until)}`;
+      }
+      this.sql.exec("UPDATE orders SET status = 'done' WHERE id = ?", id);
+      this.logAction(tg, String(r.nick), "shop", null, `${ITEMS[item].title} \xB7 ${o.stars}\u2B50 \xB7 ${log}`);
+      this.sql.exec("INSERT INTO notifs (tg_id, kind, title, body, at) VALUES (?, ?, ?, ?, ?)", tg, "shop", ITEMS[item].title, text.replace(/<[^>]+>/g, "").replace(/^✅ /, ""), now);
+    });
+    return { ok: true, text };
+  }
+  async orderMark(id, status, note) {
+    this.sql.exec("UPDATE orders SET status = ?, note = ? WHERE id = ?", status, note.slice(0, 200), id);
+  }
+  async orderStatus(id, tg) {
+    const o = this.order(id);
+    if (!o || Number(o.tg_id) !== tg) return { ok: false, error: "no_order" };
+    return { ok: true, status: String(o.status), item: String(o.item) };
+  }
+  /** Changing the colour is free while the term runs ('' = plain nick for now). */
+  async ncPick(tg, id) {
+    const r = this.row(tg);
+    if (!r) return { ok: false, error: "not_registered" };
+    if (Number(r.nc_until ?? 0) <= Date.now()) return { ok: false, error: "nc_expired" };
+    if (id !== "" && !ncById(id)) return { ok: false, error: "bad_color" };
+    this.sql.exec("UPDATE players SET nc = ? WHERE tg_id = ?", id || null, tg);
+    return { ok: true, nc: id };
+  }
+  async nickColors(ids) {
+    const out = {};
+    for (const id of ids) {
+      const r = this.row(id);
+      const c = r ? ncOf(r) : "";
+      if (c) out[id] = c;
     }
     return out;
   }
@@ -2102,7 +2340,8 @@ async function onCallback(env, h, cb) {
     await refreshPhoto(token, done);
     await botApi(token, "editForumTopic", { chat_id: m.chat, message_thread_id: m.topic, name: `\u2705 \u041C\u0430\u0442\u0447 #${id}` });
     const dms = await notifyPlayers(h, done, changes);
-    const queued = await h.postAdd("history", { card: buildResult(done, changes), dms, host: await appHost(h) }, "history:" + id);
+    const nc = await h.nickColors(done.roster.filter((p) => p.tg).map((p) => p.tg));
+    const queued = await h.postAdd("history", { card: buildResult(done, changes, nc), dms, host: await appHost(h) }, "history:" + id);
     if (!queued) for (const d of dms) await botApi(token, "sendMessage", { chat_id: d.tg, parse_mode: "HTML", text: d.text });
     return;
   }
@@ -2425,6 +2664,8 @@ async function handleApi(req, env, url, ctx) {
   if (route === "subs" && req.method === "GET") return json2({ ok: true, subs: await subsOf(env, user.id) });
   if (route === "friends" && req.method === "GET") return json2(await h.friends(user));
   if (route === "search" && req.method === "GET") return json2(await h.search(user, url.searchParams.get("q") || ""));
+  if (route === "shop" && req.method === "GET") return json2({ ok: true, prices: prices() });
+  if (route === "shop/order" && req.method === "GET") return json2(await h.orderStatus(Number(url.searchParams.get("id")), user.id));
   if (req.method !== "POST") return json2({ ok: false, error: "not_found" }, 404);
   const pun = await h.activePunish(user.id);
   if (pun.ban && !["ticket", "notifs/read", "prefs"].includes(route)) return json2({ ok: false, error: "banned" }, 403);
@@ -2440,6 +2681,10 @@ async function handleApi(req, env, url, ctx) {
     return json2({ ok: true });
   }
   switch (route) {
+    case "shop/buy":
+      return json2(await shopBuy(env, h, user, body));
+    case "shop/nc":
+      return json2(await h.ncPick(user.id, String(body.id ?? "")));
     case "register": {
       const subs = await subsOf(env, user.id);
       if (!subs[0] || !subs[1]) return json2({ ok: false, error: "not_subscribed", subs });
@@ -2708,6 +2953,23 @@ async function handleWebhook(req, env, url, ctx) {
   if (req.headers.get("X-Telegram-Bot-Api-Secret-Token") !== await webhookSecret(env.BOT_TOKEN))
     return new Response("forbidden", { status: 403 });
   const upd = await readJson(req);
+  if (upd?.pre_checkout_query) {
+    try {
+      await onPreCheckout(env, hub(env), upd.pre_checkout_query);
+    } catch (e) {
+      console.error("pre_checkout failed", e);
+    }
+    return new Response("ok");
+  }
+  const paid = upd?.message?.successful_payment;
+  if (paid && upd?.message?.from) {
+    try {
+      await onPaid(env, hub(env), url.host, upd.message.from, paid);
+    } catch (e) {
+      console.error("payment failed", e);
+    }
+    return new Response("ok");
+  }
   const cb = upd?.callback_query;
   if (cb) {
     try {
@@ -2818,7 +3080,7 @@ async function handleSetup(env, url) {
   steps.push(["Webhook", await botApi(token, "setWebhook", {
     url: "https://" + url.host + "/tg/webhook",
     secret_token: await webhookSecret(token),
-    allowed_updates: ["message", "callback_query"],
+    allowed_updates: ["message", "callback_query", "pre_checkout_query"],
     max_connections: 40
   })]);
   steps.push(["\u041A\u043D\u043E\u043F\u043A\u0430 \u043C\u0435\u043D\u044E \xAB\u0418\u0433\u0440\u0430\u0442\u044C\xBB", await botApi(token, "setChatMenuButton", {

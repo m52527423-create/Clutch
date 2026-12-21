@@ -1,0 +1,14 @@
+[
+  { "id": "fire", "name": "Пламя", "c": ["#FF3D1F", "#FF8A00", "#FFD23F"] },
+  { "id": "ice", "name": "Лёд", "c": ["#E6FBFF", "#7FDBFF", "#3C8CFF"] },
+  { "id": "toxic", "name": "Токсин", "c": ["#E8FF5A", "#7CFF4F", "#17D686"] },
+  { "id": "gold", "name": "Золото", "c": ["#FFF4C2", "#FFC53D", "#E08A00"] },
+  { "id": "royal", "name": "Роял", "c": ["#8F6BFF", "#C86BFF", "#FF6BD5"] },
+  { "id": "neon", "name": "Неон", "c": ["#00F0FF", "#7A5CFF", "#FF2BD6"] },
+  { "id": "sunset", "name": "Закат", "c": ["#FF4E7A", "#FF8A5B", "#FFC371"] },
+  { "id": "ocean", "name": "Океан", "c": ["#2DE2C8", "#2BA8FF", "#5B6CFF"] },
+  { "id": "sakura", "name": "Сакура", "c": ["#FFE1EE", "#FF9CC6", "#FF5C9A"] },
+  { "id": "blood", "name": "Кровь", "c": ["#FF9A9A", "#FF2E45", "#C0002A"] },
+  { "id": "clutch", "name": "Clutch", "c": ["#FFFFFF", "#FF9A5C", "#FF5500"] },
+  { "id": "rainbow", "name": "Радуга", "c": ["#FF3B45", "#FFC53D", "#2BD46A", "#2BC8C8", "#3C8CFF", "#9B5CFF"] }
+]

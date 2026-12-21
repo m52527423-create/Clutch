@@ -7,6 +7,7 @@ import { CALIB_MATCHES, levelOf } from './elo';
 import { E, em, esc, dm } from './botui';
 import { buildRanked, buildWin, hubCommand, readyText, mapEm, type DmTarget } from './hubposts';
 import { handleAdmin, perms, roleFor } from './admin';
+import { onPaid, onPreCheckout, prices, shopBuy, type Paid, type PreCheckout } from './shop';
 
 export { Hub };
 
@@ -101,6 +102,8 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
   if (route === 'subs' && req.method === 'GET') return json({ ok: true, subs: await subsOf(env, user.id) });
   if (route === 'friends' && req.method === 'GET') return json(await h.friends(user));
   if (route === 'search' && req.method === 'GET') return json(await h.search(user, url.searchParams.get('q') || ''));
+  if (route === 'shop' && req.method === 'GET') return json({ ok: true, prices: prices() });
+  if (route === 'shop/order' && req.method === 'GET') return json(await h.orderStatus(Number(url.searchParams.get('id')), user.id));
 
   if (req.method !== 'POST') return json({ ok: false, error: 'not_found' }, 404);
   const pun = await h.activePunish(user.id);
@@ -118,6 +121,10 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
     return json({ ok: true });
   }
   switch (route) {
+    case 'shop/buy':
+      return json(await shopBuy(env, h, user, body));
+    case 'shop/nc':
+      return json(await h.ncPick(user.id, String(body.id ?? '')));
     case 'register': {
       const subs = await subsOf(env, user.id);
       if (!subs[0] || !subs[1]) return json({ ok: false, error: 'not_subscribed', subs });
@@ -338,7 +345,9 @@ interface TgUpdate {
     message_id: number; message_thread_id?: number; chat: { id: number; type: string; is_forum?: boolean; title?: string }; from?: TgUser; text?: string;
     entities?: { type: string; offset: number; length: number; custom_emoji_id?: string }[];
     sticker?: { type?: string; emoji?: string; custom_emoji_id?: string; set_name?: string };
+    successful_payment?: Paid;
   };
+  pre_checkout_query?: PreCheckout;
   callback_query?: { id: string; from: TgUser; data?: string; message?: { message_id: number; message_thread_id?: number; chat: { id: number } } };
 }
 
@@ -392,6 +401,16 @@ async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionCon
   if (req.headers.get('X-Telegram-Bot-Api-Secret-Token') !== (await webhookSecret(env.BOT_TOKEN)))
     return new Response('forbidden', { status: 403 });
   const upd = (await readJson(req)) as TgUpdate | null;
+  // Stars: answered while Telegram waits (10 s), then the payment itself arrives as a message.
+  if (upd?.pre_checkout_query) {
+    try { await onPreCheckout(env, hub(env), upd.pre_checkout_query); } catch (e) { console.error('pre_checkout failed', e); }
+    return new Response('ok');
+  }
+  const paid = upd?.message?.successful_payment;
+  if (paid && upd?.message?.from) {
+    try { await onPaid(env, hub(env), url.host, upd.message.from, paid); } catch (e) { console.error('payment failed', e); }
+    return new Response('ok');
+  }
   const cb = upd?.callback_query;
   if (cb) {
     // Awaited, not waitUntil: reading a screenshot can take longer than waitUntil allows.
@@ -496,7 +515,7 @@ async function handleSetup(env: Env, url: URL): Promise<Response> {
   steps.push(['Webhook', await botApi(token, 'setWebhook', {
     url: 'https://' + url.host + '/tg/webhook',
     secret_token: await webhookSecret(token),
-    allowed_updates: ['message', 'callback_query'],
+    allowed_updates: ['message', 'callback_query', 'pre_checkout_query'],
     max_connections: 40,
   })]);
   steps.push(['Кнопка меню «Играть»', await botApi(token, 'setChatMenuButton', {

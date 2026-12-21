@@ -144,6 +144,10 @@
     var p = m.punish || {};
     o.ban = p.ban || null;
     o.mm = p.mm || null;
+    o.warns = p.warns || 0;
+    // Paid gradient nick (always set, so the canvas demo values never leak into a real account).
+    var pr = m.profile || {};
+    o.myNc = pr.nc || ''; o.myNcSel = pr.ncSel || pr.nc || ''; o.myNcUntil = pr.ncUntil || 0;
     if (m.daily && m.daily === mskDay()) o.claimed = true;
     return o;
   }
@@ -152,7 +156,7 @@
   var MATCH_KEYS = ['mLive', 'M', 'tA', 'tB', 'caps', 'mMap', 'mId', 'mHost', 'mSid', 'cnV', 'cnMy', 'mCan', 'chat'];
 
   // State keys whose change slides a whole screen (tabs, Play, shop pages, friends, profile).
-  var SLIDE_KEYS = ['tab', 'pl', 'plv', 'cs', 'fs', 'bs', 'fr', 'pf', 'co', 'free', 'pa'];
+  var SLIDE_KEYS = ['tab', 'pl', 'plv', 'cs', 'fs', 'bs', 'fr', 'pf', 'co', 'free', 'pa', 'nk', 'sv'];
   var fxTimer = 0, fxOn = false;
   // Pause looping CSS/SVG animations and the sparks for the length of a slide, so the phone only moves the screen.
   function pauseFx(ms) {
@@ -315,6 +319,15 @@
           self.mountedOnce_ = true;
         });
       }
+      /* ---------- shop: Telegram Stars invoice ---------- */
+      payStars_(link) {
+        if (!online) return super.payStars_(link);
+        return new Promise(function (res) {
+          if (!tg || typeof tg.openInvoice !== 'function') { res('failed'); return; }
+          try { tg.openInvoice(link, function (st) { if (st === 'paid') haptic('ok'); res(st); }); } catch (e) { res('failed'); }
+        });
+      }
+      shRefresh_() { if (online) this.loadMe_(); }
       loadMe_() {
         if (!online || !BOOT.profile) return;
         var self = this;
@@ -323,6 +336,7 @@
           BOOT.profile = r.profile;
           var st = meState(r);
           if (self.state.claimed) delete st.claimed;
+          if (r.profile.nick && r.profile.nick !== self.state.nick) { st.nick = r.profile.nick; st.nickT = r.profile.nick; }
           self.setState(Object.assign({ meR: r.profile }, st));
         });
       }

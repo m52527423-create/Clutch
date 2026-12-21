@@ -1,3 +1,4 @@
+import json
 import re
 exec(open('/home/claude/gen/card.py').read()); exec(open('/home/claude/gen/home.py').read())
 P="/home/claude/clutch-bg/project"
@@ -25,7 +26,8 @@ def layer(fname,left,k):
     inner=inner.replace('5 853','{{balS}}').replace('<button type="button" aria-label="Бесплатные призы, 2 доступно"','<button type="button" onClick="{{openFree}}" aria-label="Бесплатные призы, 2 доступно"')
     return f'<div class="scr" style="position: absolute; top: 0; left: {left}px; width: 390px; height: 844px; overflow-y: auto; overflow-x: hidden; background: #070708; opacity: {{{{{k}Op}}}}; transform: scale({{{{{k}Sc}}}}); transform-origin: 50% 40%; transition: opacity 0.5s ease, transform 0.6s cubic-bezier(.77,0,.18,1); pointer-events: {{{{{k}Pe}}}}">{inner}</div>'
 PZ={}; exec(open('/home/claude/gen/prizes_ui2.py').read(), PZ)
-RATE=layer("RatingFinal.dc.html",390,"r"); SHOP=layer("ShopMain.dc.html",780,"m")
+RATE=layer("RatingFinal.dc.html",390,"r"); SHOP=PZ["SHOP_PATCH"](layer("ShopMain.dc.html",780,"m"))
+s=s.replace(".deck{scrollbar-width:thin;", PZ["NCCSS"]+"\n.deck{scrollbar-width:thin;",1)
 canv='<canvas ref="{{setCv}}" aria-hidden="true" style="position: absolute; inset: 0; width: 390px; height: 844px"></canvas>'
 s=s.replace(canv, canv+'\n<div style="position: absolute; inset: 0; transform: translateX({{stripX}}); transition: transform 0.6s cubic-bezier(.77,0,.18,1)" onTouchStart="{{sts}}" onTouchEnd="{{ste}}">',1)
 # 3 nav
@@ -192,16 +194,28 @@ _rep("v.plX = s.pl ? '0%' : '105%';",
      "v.plX = s.pl ? '0%' : (s.more || s.tab === 2 ? '-105%' : '105%'); v.plVis = s.pl ? 'visible' : 'hidden'; v.plTr = 'transform 0.55s cubic-bezier(.77,0,.18,1), visibility 0s linear ' + (s.pl ? '0s' : '0.55s');")
 _rep("stripX: live ? (-T * 390) + 'px' : '0px',", "stripX: live ? (-T * 390) + 'px' : '0px', stripTr: s.stripJ ? 'none' : 'transform 0.6s cubic-bezier(.77,0,.18,1)',")
 _rep("const ov = this.state.free || this.state.fs || this.state.bs || this.state.cs || this.state.co || this.state.pl; if (i === this.state.tab && !ov) return; this.swipe(); this.setState(Object.assign(this.closeAll(), { tab: i, bump: i }));",
-     "const st = this.state, ov = st.free || st.fs || st.bs || st.cs || st.co || st.pl || st.more || st.fr || st.nt || st.ap || st.pf; if (i === st.tab && !ov) return; this.swipe(); const jump = !!(st.pl || st.more); this.setState(Object.assign(this.closeAll(), { tab: i, bump: i, stripJ: jump })); if (jump) this.later_(() => this.setState({ stripJ: false }), 650);")
+     "const st = this.state, ov = st.free || st.fs || st.bs || st.cs || st.co || st.pl || st.more || st.fr || st.nt || st.ap || st.pf || st.nk || st.sv; if (i === st.tab && !ov) return; this.swipe(); const jump = !!(st.pl || st.more); this.setState(Object.assign(this.closeAll(), { tab: i, bump: i, stripJ: jump })); if (jump) this.later_(() => this.setState({ stripJ: false }), 650);")
 a = s.index("sts = (e) =>"); b = s.index("\n", s.index("ste = (e) =>"))
 s = s[:a] + """sts = (e) => { const t = e.touches && e.touches[0]; if (!t) return; this.sx = t.clientX; this.sy = t.clientY; this.sxT = e.target; };
 pos_() { const s = this.state; if (s.more) return 4; if (s.pl) return 2; return s.tab === 2 ? 3 : s.tab; }
 goPos_(p) { if (p === 2) this.plOpen(); else if (p === 4) this.moreOpen(); else this.setTab(p === 3 ? 2 : p); }
 ste = (e) => { const t = e.changedTouches && e.changedTouches[0]; if (!t || this.sx == null) return; const dx = t.clientX - this.sx, dy = t.clientY - this.sy, from = this.sxT; this.sx = null; this.sxT = null; const s = this.state;
   if (s.phase !== 5 || s.hstep < 5 || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-  if (s.free || s.fs || s.bs || s.cs || s.co || s.fr || s.pf || s.nt || s.ap || s.inv || s.pa || s.rv || s.acc || s.ban || (s.more && s.mv) || (s.pl && (s.plv !== 'home' || s.mLive))) return;
+  if (s.free || s.fs || s.bs || s.cs || s.co || s.nk || s.sv || s.fr || s.pf || s.nt || s.ap || s.inv || s.pa || s.rv || s.acc || s.ban || (s.more && s.mv) || (s.pl && (s.plv !== 'home' || s.mLive))) return;
   for (let el = from; el && el.id !== 'app'; el = el.parentElement) { if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') return; if (el.scrollWidth > el.clientWidth + 2) { const ox = getComputedStyle(el).overflowX; if (ox === 'auto' || ox === 'scroll') return; } }
   const cur = this.pos_(), p = Math.max(0, Math.min(4, cur + (dx < 0 ? 1 : -1))); if (p !== cur) this.goPos_(p); };""" + s[b:]
+# --- gradient nicks (paid): wrap nick holes in a span whose class the renderer fills (21.12) ---
+_NCRE = re.compile(r'\{\{((?:fq[abr]|iu|mr[AB]|tm[AB]|cn|lv|dp|ch|lc\d+_|pb\d+r)\d+N|pfN|nickT|nickShow|pcNick0|plPartyN)\}\}')
+_nck = []
+def _wrap(m):
+    st = m.string; i = m.start()
+    if st.rfind('>', 0, i) < st.rfind('<', 0, i): return m.group(0)  # inside a tag: leave it
+    _nck.append(m.group(1))
+    return '<span class="{{' + m.group(1) + 'Nc}}">' + m.group(0) + '</span>'
+_x0 = s.index('<x-dc>'); _x1 = s.index('</x-dc>')
+s = s[:_x0] + _NCRE.sub(_wrap, s[_x0:_x1]) + s[_x1:]
+_rep('\nrenderVals() {\n', '\nNCK = ' + json.dumps(sorted(set(_nck))) + ';\nrenderVals0() {\n')
+print('nick holes wrapped:', len(_nck))
 s_new=s.replace(_cdm,"componentDidMount() { try { document.addEventListener('touchstart', () => {}, { passive: true }); } catch (e) {} this.startEmbers(); try { localStorage.removeItem('clutch_reg'); } catch (e) {} }",1)
 s=s.replace(_cdm,"componentDidMount() { try { document.addEventListener('touchstart', () => {}, { passive: true }); } catch (e) {} this.startEmbers(); const r = this.loadReg_(); if (r && r.done) { this.setState({ nick: r.nick || '', nickT: r.nick || '', gid: r.gid || '', device: r.device || 'mobile', avUrl: r.av || '' }); this.later_(() => this.dealIn(), 250); } }",1)
 open(f"{P}/WelcomeNew.dc.html",'w').write(s_new)

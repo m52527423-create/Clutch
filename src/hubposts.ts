@@ -159,7 +159,7 @@ const cleanNick = (v: unknown) => String(v ?? '').replace(/[\u0000-\u001f<>[\]]/
 const numStr = (v: unknown, re: RegExp) => { const s = String(v ?? '').trim(); return re.test(s) ? s : '—'; };
 const hashOf = (s: string) => { let x = 7; for (const c of s) x = (x * 31 + c.charCodeAt(0)) >>> 0; return x; };
 
-export interface CardStats { nick: string; elo: number; played: number; wins: number; kills: number; deaths: number; avatar: boolean; banner: number }
+export interface CardStats { nick: string; elo: number; played: number; sp: number; wins: number; kills: number; deaths: number; avatar: boolean; banner: number; nc: string }
 
 /** Ranked card from what the player's app knows about the match (other players are demo for now). */
 export function buildRanked(host: string, user: TgUser, me: CardStats, b: Record<string, unknown>): RankedData | null {
@@ -169,11 +169,11 @@ export function buildRanked(host: string, user: TgUser, me: CardStats, b: Record
   let wrSum = { ct: 0, t: 0 };
   const side = (s: 'ct' | 't'): CardPlayer[] => (Array.isArray(b[s]) ? (b[s] as Record<string, unknown>[]).slice(0, 5) : []).map((p) => {
     if (p && p.me) {
-      wrSum[s] += me.played ? Math.round((me.wins / me.played) * 100) : 0;
+      wrSum[s] += me.sp ? Math.round((me.wins / me.sp) * 100) : 0;
       return {
-        nick: me.nick, elo: me.elo, calib: me.played < 10, played: me.played,
+        nick: me.nick, elo: me.elo, calib: me.played < 10, played: me.played, nc: me.nc || undefined,
         kd: me.kills || me.deaths ? (me.kills / Math.max(1, me.deaths)).toFixed(2) : '—',
-        avg: me.played ? (me.kills / me.played).toFixed(1) : '—',
+        avg: me.sp ? (me.kills / me.sp).toFixed(1) : '—',
         banner: me.banner >= 0 && me.banner < 6 ? `https://${host}/img/banner${me.banner}.webp` : null, cap: !!p.cap,
       };
     }
@@ -192,12 +192,12 @@ export function buildRanked(host: string, user: TgUser, me: CardStats, b: Record
   return {
     id, league: 'Default', map, ct, t,
     ctWr: Math.round(wrSum.ct / ct.length), tWr: Math.round(wrSum.t / t.length),
-    host: { nick: hostIsMe ? me.nick : hostNick, avatar: hostIsMe && me.avatar ? `https://${host}/api/av/u${user.id}` : null },
+    host: { nick: hostIsMe ? me.nick : hostNick, avatar: hostIsMe && me.avatar ? `https://${host}/api/av/u${user.id}` : null, nc: hostIsMe && me.nc ? me.nc : undefined },
   };
 }
 
 /** Result card from a registered match. */
-export function buildResult(m: MatchRow, changes: EloChange[]): ResultData {
+export function buildResult(m: MatchRow, changes: EloChange[], nc: Record<string, string> = {}): ResultData {
   const byKey = new Map(changes.map((c) => [c.key, c]));
   const stats = m.stats || {};
   const sc: [number, number] | null = m.score && m.score.length === 2 ? [m.score[0], m.score[1]] : null;
@@ -208,7 +208,7 @@ export function buildResult(m: MatchRow, changes: EloChange[]): ResultData {
     const c = byKey.get(p.key);
     return {
       nick: p.nick, side: p.side, k: s[0], a: s[1], d: s[2], rating: ratingOf(s[0], s[1], s[2], rounds),
-      elo: c ? c.after : p.elo ?? 1000, calib: c ? c.calib : false, delta: c ? c.delta : null, mvp: false,
+      elo: c ? c.after : p.elo ?? 1000, calib: c ? c.calib : false, delta: c ? c.delta : null, mvp: false, nc: p.tg ? nc[p.tg] : undefined,
     };
   });
   const best = players.filter((p) => p.side === winner).sort((x, y) => y.rating - x.rating || y.k - x.k)[0];

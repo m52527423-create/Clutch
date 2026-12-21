@@ -1,0 +1,105 @@
+// Paid services, sold for Telegram Stars (XTR): nick change, gradient nick, unwarn, stats reset.
+// Flow: the app asks /api/shop/buy → order + invoice link → Telegram.WebApp.openInvoice →
+// pre_checkout_query (checked again here) → successful_payment → the Hub applies the order.
+// If an order can't be applied after payment (nick taken in between), the Stars are refunded.
+import { botApi, webhookSecret, type TgUser } from './telegram';
+import { dm } from './botui';
+import type { Env } from './worker';
+import type { Hub } from './hub';
+
+type HubStub = DurableObjectStub<Hub>;
+
+export { NICK_COLORS, ncById, ncGradient } from './nickcolor';
+import { ncById } from './nickcolor';
+
+export type ItemId = 'nick' | 'unwarn' | 'reset' | 'nc30' | 'nc90';
+export const ITEMS: Record<ItemId, { stars: number; title: string; desc: string; days?: number }> = {
+  nick: { stars: 29, title: 'Смена никнейма', desc: 'Новый ник в Clutch Faceit.' },
+  nc30: { stars: 29, title: 'Цветной ник · 30 дней', desc: 'Градиентный ник на 30 дней. Цвет меняешь сколько угодно, пока идёт срок.', days: 30 },
+  nc90: { stars: 69, title: 'Цветной ник · 90 дней', desc: 'Градиентный ник на 90 дней. Цвет меняешь сколько угодно, пока идёт срок.', days: 90 },
+  unwarn: { stars: 35, title: 'Снятие предупреждения', desc: 'Снимает одно активное предупреждение.' },
+  reset: { stars: 99, title: 'Сброс статистики', desc: 'K/D, AVG, победы и винрейт — в ноль. Матчи, история, ELO и уровень остаются.' },
+};
+export const isItem = (v: unknown): v is ItemId => typeof v === 'string' && v in ITEMS;
+export const prices = () => Object.fromEntries(Object.entries(ITEMS).map(([k, v]) => [k, v.stars])) as Record<ItemId, number>;
+
+export const SHOP_ERR: Record<string, string> = {
+  nick_taken: 'Этот ник уже занят',
+  bad_nick: 'Ник: от 2 до 20 символов',
+  same_nick: 'Это и так твой ник',
+  no_warns: 'У тебя нет активных предупреждений',
+  nothing_to_reset: 'Статистика и так пустая',
+  bad_color: 'Выбери цвет',
+  not_registered: 'Сначала пройди регистрацию',
+  banned: 'Аккаунт заблокирован',
+  paid_already: 'Этот заказ уже оплачен',
+  no_order: 'Заказ не найден, открой магазин снова',
+};
+
+/** Stars payments need pre_checkout_query in the webhook's update list; old setups only had message + callback_query. */
+export async function ensurePayUpdates(env: Env, h: HubStub): Promise<void> {
+  if ((await h.getSetting('wh_pay')) === '1') return;
+  const token = env.BOT_TOKEN!;
+  const info = await botApi<{ url: string; allowed_updates?: string[] }>(token, 'getWebhookInfo', {});
+  if (!info.ok || !info.result!.url) return;
+  const want = ['message', 'callback_query', 'pre_checkout_query'];
+  const have = info.result!.allowed_updates || [];
+  if (!want.every((u) => have.includes(u))) {
+    const r = await botApi(token, 'setWebhook', { url: info.result!.url, secret_token: await webhookSecret(token), allowed_updates: want, max_connections: 40 });
+    if (!r.ok) { console.warn('setWebhook for payments failed', r.description); return; }
+  }
+  await h.setSetting('wh_pay', '1');
+}
+
+export async function shopBuy(env: Env, h: HubStub, user: TgUser, b: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if (!isItem(b.item)) return { ok: false, error: 'bad_item' };
+  const item = b.item, it = ITEMS[item];
+  const arg = item === 'nick' ? String(b.nick ?? '') : item === 'nc30' || item === 'nc90' ? String(b.nc ?? '') : '';
+  const made = await h.orderNew(user.id, item, arg, it.stars);
+  if (!made.ok) return { ok: false, error: made.error };
+  await ensurePayUpdates(env, h);
+  const link = await botApi<string>(env.BOT_TOKEN!, 'createInvoiceLink', {
+    title: it.title,
+    description: item === 'nick' ? `Новый ник: ${made.arg}` : item.startsWith('nc') ? `${it.desc} Цвет: ${ncById(made.arg)?.name || ''}` : it.desc,
+    payload: 'o' + made.id,
+    currency: 'XTR',
+    prices: [{ label: it.title, amount: it.stars }],
+  });
+  if (!link.ok && env.DEV_OWNER) return { ok: true, link: 'dev', order: made.id }; // local test: no Telegram here, payment is simulated via /tg/webhook
+  if (!link.ok) {
+    console.error('createInvoiceLink failed', link.description);
+    await h.orderMark(made.id, 'failed', link.description || '');
+    return { ok: false, error: 'invoice' };
+  }
+  return { ok: true, link: link.result, order: made.id };
+}
+
+const orderId = (payload: string) => { const m = /^o(\d+)$/.exec(payload || ''); return m ? Number(m[1]) : 0; };
+
+export interface PreCheckout { id: string; from: TgUser; currency: string; total_amount: number; invoice_payload: string }
+export interface Paid { currency: string; total_amount: number; invoice_payload: string; telegram_payment_charge_id: string }
+
+/** Telegram asks right before taking the Stars: must answer within 10 s. */
+export async function onPreCheckout(env: Env, h: HubStub, q: PreCheckout): Promise<void> {
+  const r = q.currency === 'XTR' ? await h.orderCheck(orderId(q.invoice_payload), q.from.id, q.total_amount) : { ok: false as const, error: 'bad_currency' };
+  await botApi(env.BOT_TOKEN!, 'answerPreCheckoutQuery', r.ok
+    ? { pre_checkout_query_id: q.id, ok: true }
+    : { pre_checkout_query_id: q.id, ok: false, error_message: SHOP_ERR[r.error] || 'Заказ устарел, открой магазин и попробуй снова' });
+}
+
+/** Stars received: apply the order, or give the Stars back. */
+export async function onPaid(env: Env, h: HubStub, host: string, from: TgUser, p: Paid): Promise<void> {
+  const token = env.BOT_TOKEN!;
+  const id = orderId(p.invoice_payload);
+  const r = await h.orderPay(id, from.id, p.total_amount, p.telegram_payment_charge_id);
+  if (r.ok) {
+    if (!r.dup) await dm(token, host, from.id, r.text, { text: 'Открыть Clutch', icon: 'game' });
+    return;
+  }
+  console.warn('paid order not applied, refunding', id, r.error);
+  const back = await botApi(token, 'refundStarPayment', { user_id: from.id, telegram_payment_charge_id: p.telegram_payment_charge_id });
+  await h.orderMark(id, back.ok ? 'refunded' : 'refund_failed', r.error);
+  await dm(token, host, from.id, back.ok
+    ? `⚠️ Не удалось применить покупку (${SHOP_ERR[r.error] || r.error}). Звёзды вернулись на твой счёт.`
+    : `⚠️ Не удалось применить покупку (${SHOP_ERR[r.error] || r.error}). Напиши в поддержку — вернём звёзды вручную. Заказ #${id}.`);
+}
