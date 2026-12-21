@@ -39,6 +39,9 @@ const MAX_AVATAR = 220_000; // data URL of a 256x256 jpeg is ~20-60 KB
 const MAX_PROGRESS = 4_000;
 const ONLINE_MS = 3 * 60_000; // seen within 3 minutes = online
 const MAX_FRIENDS = 100;
+export const WARN_LIMIT = 3; // 3/3 warns → automatic search ban
+const AUTO_MUTE_MS = 2 * 3600_000;
+export const SYSTEM_NICK = 'System (Bot)';
 
 export interface PublicPlayer {
   key: string;
@@ -239,6 +242,7 @@ export class Hub extends DurableObject<Env> {
       id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER NOT NULL, item TEXT NOT NULL, arg TEXT, stars INTEGER NOT NULL,
       status TEXT NOT NULL, charge TEXT, note TEXT, at INTEGER NOT NULL, paid_at INTEGER)`);
     this.sql.exec('CREATE INDEX IF NOT EXISTS orders_tg ON orders (tg_id, id)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS once_keys (k TEXT PRIMARY KEY, at INTEGER NOT NULL)');
   }
 
   private row(tgId: number): Record<string, SqlStorageValue> | null {
@@ -291,7 +295,7 @@ export class Hub extends DurableObject<Env> {
     return { ok: true, profile: this.profileOf(r), progress, unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ''), punish: await this.activePunish(user.id), role: await this.roleOf(user.id) };
   }
 
-  async register(user: TgUser, body: { nick?: unknown; gid?: unknown; device?: unknown }): Promise<Res<{ profile: Profile }>> {
+  async register(user: TgUser, body: { nick?: unknown; gid?: unknown; device?: unknown }): Promise<Res<{ profile: Profile; fresh?: boolean }>> {
     const nick = cleanNick(body.nick);
     if (!nick) return { ok: false, error: 'bad_nick' };
     const gid = cleanGid(body.gid);
@@ -304,6 +308,7 @@ export class Hub extends DurableObject<Env> {
     if (this.sql.exec('SELECT 1 FROM players WHERE gid_key = ? AND tg_id != ?', gk, user.id).toArray().length)
       return { ok: false, error: 'gid_taken' };
     const now = Date.now();
+    const fresh = !this.row(user.id);
     this.sql.exec(
       `INSERT INTO players (tg_id, nick, nick_key, gid, gid_key, device, tg_username, tg_name, created_at, updated_at, seen_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -314,7 +319,7 @@ export class Hub extends DurableObject<Env> {
     const ref = this.sql.exec('SELECT ref FROM bot_users WHERE tg_id = ?', user.id).toArray()[0];
     if (ref && ref.ref != null && Number(ref.ref) !== user.id && this.row(Number(ref.ref)))
       this.sql.exec('UPDATE players SET ref_by = COALESCE(ref_by, ?) WHERE tg_id = ?', Number(ref.ref), user.id);
-    return { ok: true, profile: this.profileOf(this.row(user.id)!) };
+    return { ok: true, profile: this.profileOf(this.row(user.id)!), fresh };
   }
 
   async setAvatar(user: TgUser, av: unknown): Promise<Res> {
@@ -490,6 +495,11 @@ export class Hub extends DurableObject<Env> {
   }
 
   /** One report per player per match; returns false if this player already sent one. */
+  /** Who sent screenshots of a match (first sender first). */
+  async matchReporters(matchId: number): Promise<number[]> {
+    return this.sql.exec('SELECT tg_id FROM match_reports WHERE match_id = ? ORDER BY created_at', matchId).toArray().map((r) => Number(r.tg_id));
+  }
+
   async reportOnce(matchId: number, tgId: number): Promise<boolean> {
     if (this.sql.exec('SELECT 1 FROM match_reports WHERE match_id = ? AND tg_id = ?', matchId, tgId).toArray().length) return false;
     this.sql.exec('INSERT INTO match_reports (match_id, tg_id, created_at) VALUES (?, ?, ?)', matchId, tgId, Date.now());
@@ -694,10 +704,10 @@ export class Hub extends DurableObject<Env> {
   }
 
   /** successful_payment: applies the order once. A repeat of the same payment is answered with dup. */
-  async orderPay(id: number, tg: number, amount: number, charge: string): Promise<Res<{ dup?: boolean; text: string }>> {
+  async orderPay(id: number, tg: number, amount: number, charge: string): Promise<Res<{ dup?: boolean; text: string; title: string }>> {
     const o = this.order(id);
     if (!o) return { ok: false, error: 'no_order' };
-    if (o.status === 'done') return { ok: true, dup: true, text: '' };
+    if (o.status === 'done') return { ok: true, dup: true, text: '', title: '' };
     this.sql.exec('UPDATE orders SET charge = ?, paid_at = ? WHERE id = ?', charge, Date.now(), id);
     if (Number(o.tg_id) !== tg || Number(o.stars) !== amount) return { ok: false, error: 'no_order' };
     const item = String(o.item) as ItemId, arg = String(o.arg ?? '');
@@ -731,7 +741,7 @@ export class Hub extends DurableObject<Env> {
       this.logAction(tg, String(r.nick), 'shop', null, `${ITEMS[item].title} · ${o.stars}⭐ · ${log}`);
       this.sql.exec('INSERT INTO notifs (tg_id, kind, title, body, at) VALUES (?, ?, ?, ?, ?)', tg, 'shop', ITEMS[item].title, text.replace(/<[^>]+>/g, '').replace(/^✅ /, ''), now);
     });
-    return { ok: true, text };
+    return { ok: true, text, title: ITEMS[item].title };
   }
 
   async orderMark(id: number, status: string, note: string): Promise<void> {
@@ -822,14 +832,68 @@ export class Hub extends DurableObject<Env> {
       by: String(r.by_nick ?? ''), at: Number(r.at), lifted: r.lifted_at != null, liftedBy: String(r.lifted_by ?? '') };
   }
 
-  async punish(by: number, byNick: string, target: number, type: string, until: number | null, reason: string): Promise<Res<{ p: Punishment; nick: string }>> {
+  async punish(by: number, byNick: string, target: number, type: string, until: number | null, reason: string): Promise<Res<{ p: Punishment; nick: string; warns?: number; auto?: Punishment }>> {
     const t = this.row(target);
     if (!t) return { ok: false, error: 'no_player' };
     const now = Date.now();
     this.sql.exec('INSERT INTO punishments (tg_id, type, reason, until, by, by_nick, at) VALUES (?, ?, ?, ?, ?, ?, ?)', target, type, reason, until, by, byNick, now);
     const id = Number(this.sql.exec('SELECT last_insert_rowid() AS id').one().id);
     this.logAction(by, byNick, 'punish', target, `${PUNISH_NAME[type] || type} · ${until ? 'до ' + msk(until) : type === 'warn' ? 'warn' : 'навсегда'} · ${reason}`);
-    return { ok: true, p: this.punRow(this.sql.exec('SELECT * FROM punishments WHERE id = ?', id).one()), nick: String(t.nick) };
+    const p = this.punRow(this.sql.exec('SELECT * FROM punishments WHERE id = ?', id).one());
+    if (type !== 'warn') return { ok: true, p, nick: String(t.nick) };
+    // Warns: 3/3 → the system gives a 2-hour search ban and the warns burn.
+    const warns = this.activeWarns(target);
+    if (warns < WARN_LIMIT) return { ok: true, p, nick: String(t.nick), warns };
+    const muteUntil = now + AUTO_MUTE_MS, why = `${reason} (${WARN_LIMIT}/${WARN_LIMIT} варнов)`;
+    this.sql.exec("UPDATE punishments SET lifted_at = ?, lifted_by = 'Авто: 3/3' WHERE tg_id = ? AND type = 'warn' AND lifted_at IS NULL", now, target);
+    this.sql.exec("INSERT INTO punishments (tg_id, type, reason, until, by, by_nick, at) VALUES (?, 'mm', ?, ?, 0, ?, ?)", target, why, muteUntil, SYSTEM_NICK, now);
+    const mid = Number(this.sql.exec('SELECT last_insert_rowid() AS id').one().id);
+    this.logAction(0, SYSTEM_NICK, 'punish', target, `${PUNISH_NAME.mm} · до ${msk(muteUntil)} · ${why}`);
+    return { ok: true, p, nick: String(t.nick), warns, auto: this.punRow(this.sql.exec('SELECT * FROM punishments WHERE id = ?', mid).one()) };
+  }
+
+  private activeWarns(tg: number): number {
+    return Number(this.sql.exec("SELECT COUNT(*) AS n FROM punishments WHERE tg_id = ? AND type = 'warn' AND lifted_at IS NULL", tg).one().n);
+  }
+
+  /** Name, @username and Telegram name of players, for the staff group's logs. */
+  async brief(ids: number[]): Promise<Record<string, { nick: string; user: string; name: string; gid: string }>> {
+    const out: Record<string, { nick: string; user: string; name: string; gid: string }> = {};
+    for (const id of ids) {
+      const r = this.row(id);
+      if (r) out[id] = { nick: String(r.nick), user: String(r.tg_username ?? ''), name: String(r.tg_name ?? ''), gid: String(r.gid) };
+    }
+    return out;
+  }
+
+  /** A registration that was undone goes back to the registrars: new topic, status «new». */
+  async matchReopen(id: number, chat: string, topic: number, msg: number): Promise<MatchRow | null> {
+    const cur = await this.matchGet(id);
+    if (!cur || cur.status === 'done') return null;
+    this.sql.exec("UPDATE matches SET chat = ?, topic = ?, msg = ?, status = 'new', taker = NULL, taker_name = NULL, tmpl_msg = NULL, stats = NULL, winner = NULL, score = NULL, updated_at = ? WHERE id = ?",
+      chat, topic, msg, Date.now(), id);
+    return this.matchGet(id);
+  }
+
+  /** True only the first time a key is seen (one staff post per match and so on). */
+  async once(key: string): Promise<boolean> {
+    this.sql.exec('INSERT OR IGNORE INTO once_keys (k, at) VALUES (?, ?)', key, Date.now());
+    return Number(this.sql.exec('SELECT changes() AS n').one().n) > 0;
+  }
+
+  /** Numbers for the daily and weekly report in the staff group. */
+  async reportData(from: number, to: number, last: number): Promise<{ regs: number; matches: number; orders: number; stars: number; players: number; total: number; recent: { nick: string; at: number }[] }> {
+    const one = (q: string, ...a: SqlStorageValue[]) => Number(this.sql.exec(q, ...a).one().n ?? 0);
+    return {
+      regs: one('SELECT COUNT(*) AS n FROM players WHERE created_at >= ? AND created_at < ?', from, to),
+      matches: one('SELECT COUNT(DISTINCT match_id) AS n FROM elo_log WHERE created_at >= ? AND created_at < ?', from, to),
+      orders: one("SELECT COUNT(*) AS n FROM orders WHERE status = 'done' AND paid_at >= ? AND paid_at < ?", from, to),
+      stars: one("SELECT COALESCE(SUM(stars), 0) AS n FROM orders WHERE status = 'done' AND paid_at >= ? AND paid_at < ?", from, to),
+      players: one('SELECT COUNT(*) AS n FROM players'),
+      total: one("SELECT COUNT(*) AS n FROM matches WHERE status = 'done'"),
+      recent: this.sql.exec('SELECT nick, created_at FROM players WHERE created_at >= ? AND created_at < ? ORDER BY created_at DESC LIMIT ?', from, to, last).toArray()
+        .map((r) => ({ nick: String(r.nick), at: Number(r.created_at) })),
+    };
   }
 
   async unpunish(by: number, byNick: string, id: number): Promise<Res<{ p: Punishment }>> {

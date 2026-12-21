@@ -3,6 +3,8 @@ import type { Env } from './worker';
 import type { Hub } from './hub';
 import { botApi, type TgUser } from './telegram';
 import { dm, em, esc, PUNISH_NAME, termText } from './botui';
+import { logBroadcast, logElo, logPunish, logRole, logUnpunish } from './staff';
+import { SYSTEM_NICK } from './hub';
 
 type HubStub = DurableObjectStub<Hub>;
 
@@ -109,6 +111,7 @@ export async function handleAdmin(req: Request, env: Env, url: URL, ctx: Executi
       if (r.ok) {
         const text = newRole ? `Тебе выдана роль ${ROLE_NAME[newRole]}` : 'Твоя роль в команде проекта снята';
         await h.notify(target, 'role', text, newRole ? 'Админ-панель — в разделе «Ещё».' : '');
+        ctx.waitUntil(logRole(env, h, target, newRole ? ROLE_NAME[newRole] : null, myNick));
         ctx.waitUntil(dm(env.BOT_TOKEN!, url.host, target, newRole
           ? `<blockquote>${em('shield')} <b>НОВАЯ РОЛЬ</b></blockquote>\nТебе выдана роль <b>${esc(ROLE_NAME[newRole])}</b> в Clutch Faceit.\n\n${em('right')} Админ-панель — в разделе «Ещё».`
           : `<blockquote>${em('shield')} <b>РОЛЬ СНЯТА</b></blockquote>\nТвоя роль в команде Clutch Faceit снята.`, { text: 'Открыть Clutch', icon: 'game' }));
@@ -128,12 +131,18 @@ export async function handleAdmin(req: Request, env: Env, url: URL, ctx: Executi
       if (target === ownerId || (targetRole === 'admin' && role !== 'owner')) return deny();
       const until = type === 'warn' || dur === null ? null : Date.now() + dur!;
       const r = await h.punish(user.id, myNick, target, type, until, reason);
-      if (r.ok) ctx.waitUntil(punishNotice(env, h, url.host, target, type, until, reason));
+      if (r.ok) ctx.waitUntil((async () => {
+        await punishNotice(env, h, url.host, target, type, until, reason);
+        await logPunish(env, h, r.p, myNick, r.warns);
+        // 3/3 warns: the system's 2-hour search ban.
+        if (r.auto) { await punishNotice(env, h, url.host, target, 'mm', r.auto.until, r.auto.reason); await logPunish(env, h, r.auto, SYSTEM_NICK); }
+      })());
       return json(r);
     }
     case 'admin/unpunish': {
       if (!can(role, 'punish') || !body) return deny();
       const r = await h.unpunish(user.id, myNick, id(body.pid));
+      if (r.ok) ctx.waitUntil(logUnpunish(env, h, r.p, myNick));
       if (r.ok && r.p.type !== 'warn') {
         await h.notify(r.p.tg, 'punish', `${PUNISH_NAME[r.p.type]} снят`, 'Наказание снято досрочно.');
         ctx.waitUntil(dm(env.BOT_TOKEN!, url.host, r.p.tg, `<blockquote>${em('yes')} <b>НАКАЗАНИЕ СНЯТО</b></blockquote>\n${esc(PUNISH_NAME[r.p.type])} снят досрочно. Удачной игры!`, { text: 'Открыть Clutch', icon: 'game' }));
@@ -146,7 +155,7 @@ export async function handleAdmin(req: Request, env: Env, url: URL, ctx: Executi
       if (!target || !Number.isFinite(elo) || elo < 100 || elo > 5000) return json({ ok: false, error: 'bad_elo' });
       if (reason.length < 3) return json({ ok: false, error: 'bad_reason' });
       const r = await h.setElo(user.id, myNick, target, elo, reason);
-      if (r.ok) await h.notify(target, 'elo', `ELO изменён: ${r.before} → ${elo}`, `Причина: ${reason}`);
+      if (r.ok) { await h.notify(target, 'elo', `ELO изменён: ${r.before} → ${elo}`, `Причина: ${reason}`); ctx.waitUntil(logElo(env, h, target, r.before, elo, reason, myNick)); }
       return json(r);
     }
     case 'admin/tickets':
@@ -177,6 +186,7 @@ export async function handleAdmin(req: Request, env: Env, url: URL, ctx: Executi
       if (text.length < 5) return json({ ok: false, error: 'empty' });
       const ids = await h.botUserIds();
       await h.logAction(user.id, myNick, 'broadcast', null, `${ids.length} получателей · ${text.slice(0, 120)}`);
+      ctx.waitUntil(logBroadcast(env, h, myNick, ids.length, text));
       ctx.waitUntil((async () => {
         for (let i = 0; i < ids.length; i++) {
           await dm(env.BOT_TOKEN!, url.host, ids[i], `<blockquote>${em('rocket')} <b>CLUTCH FACEIT</b></blockquote>\n${esc(text)}`, { text: 'Открыть Clutch', icon: 'game' });

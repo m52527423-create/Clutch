@@ -12,6 +12,7 @@ import { botApi, type TgUser } from './telegram';
 import { CALIB_MATCHES, levelOf, matchChanges, nextLevelAt, START_ELO, type EloChange } from './elo';
 import { roleFor } from './admin';
 import { buildResult, appHost, type DmTarget } from './hubposts';
+import { cancelText, shotCaption, staffPhoto, staffSend, staffTopic } from './staff';
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -78,6 +79,7 @@ export async function onCallback(env: Env, h: HubStub, cb: CbQuery): Promise<voi
   const token = env.BOT_TOKEN!;
   const answer = (text: string, alert = false) => botApi(token, 'answerCallbackQuery', { callback_query_id: cb.id, text, show_alert: alert });
   const [act, idStr, arg] = String(cb.data || '').split(':');
+  if (act === 'noop') { await answer(''); return; }
   const id = Number(idStr);
   const m = Number.isSafeInteger(id) ? await h.matchGet(id) : null;
   if (!m) { await answer('Это старый тестовый матч — отправь результат заново из мини-аппа.', true); return; }
@@ -92,6 +94,9 @@ export async function onCallback(env: Env, h: HubStub, cb: CbQuery): Promise<voi
     await refreshPhoto(token, t);
     return;
   }
+
+  // Buttons in the staff group: undo a registration, send an undone match back to the registrars.
+  if (act === 'su' || act === 'rr') { await staffAction(env, h, cb, act, m, answer); return; }
 
   // Everything else: only the registrar who took the match, or the group owner.
   const allowed = (m.taker === cb.from.id) || (await isOwner(token, m.chat, cb.from.id));
@@ -149,9 +154,22 @@ export async function onCallback(env: Env, h: HubStub, cb: CbQuery): Promise<voi
     if (!(await h.matchApply(id, rows))) { await answer('Уже зарегистрирован', true); return; }
     await answer('Матч зарегистрирован ✅');
     const done = (await h.matchGet(id))!;
-    await botApi(token, 'editMessageText', { chat_id: m.chat, message_id: cb.message?.message_id, parse_mode: 'HTML', text: doneText(done, changes) });
-    await refreshPhoto(token, done);
-    await botApi(token, 'editForumTopic', { chat_id: m.chat, message_thread_id: m.topic, name: `✅ Матч #${id}` });
+    // With the staff group bound: the result goes to «Скрины матчей» and the registrars' topic is deleted.
+    const posted = (await staffTopic(h, 'shots')) ? await postShot(env, h, done, changes) : false;
+    if (posted) {
+      const del = await botApi(token, 'deleteForumTopic', { chat_id: m.chat, message_thread_id: m.topic });
+      if (!del.ok) {
+        console.warn('deleteForumTopic', del.description);
+        await botApi(token, 'editMessageText', { chat_id: m.chat, message_id: cb.message?.message_id, parse_mode: 'HTML', text: doneText(done, changes) + '\n\n📸 Матч в стафф-группе («Скрины матчей»). Ветку не удалось удалить: дай боту право «Удалять сообщения».' });
+        await botApi(token, 'editMessageCaption', { chat_id: m.chat, message_id: m.msg, caption: captionOf(done), parse_mode: 'HTML' });
+        await botApi(token, 'closeForumTopic', { chat_id: m.chat, message_thread_id: m.topic });
+        await botApi(token, 'editForumTopic', { chat_id: m.chat, message_thread_id: m.topic, name: `✅ Матч #${id}` });
+      }
+    } else {
+      await botApi(token, 'editMessageText', { chat_id: m.chat, message_id: cb.message?.message_id, parse_mode: 'HTML', text: doneText(done, changes) });
+      await refreshPhoto(token, done);
+      await botApi(token, 'editForumTopic', { chat_id: m.chat, message_thread_id: m.topic, name: `✅ Матч #${id}` });
+    }
     // The result card goes to «История игр» and, with each player's own caption, to their private chat.
     const dms = await notifyPlayers(h, done, changes);
     const nc = await h.nickColors(done.roster.filter((p) => p.tg).map((p) => p.tg!));
@@ -392,4 +410,65 @@ async function notifyPlayers(h: HubStub, m: MatchRow, changes: EloChange[]): Pro
     });
   }
   return dms;
+}
+
+
+/* ---------------- staff group: registered and cancelled matches ---------------- */
+
+async function senderOf(h: HubStub, m: MatchRow): Promise<string> {
+  const ids = await h.matchReporters(m.id);
+  const b = ids.length ? (await h.brief([ids[0]]))[ids[0]] : null;
+  return b ? `${b.nick} (${ids[0]})` : '—';
+}
+
+/** «Скрины матчей»: the screenshot with the result and an undo button. */
+async function postShot(env: Env, h: HubStub, m: MatchRow, changes: EloChange[]): Promise<boolean> {
+  const elo: Record<string, { after: number; delta: number; calib: boolean }> = {};
+  for (const c of changes) elo[c.key] = { after: c.after, delta: c.delta, calib: c.calib };
+  const caption = shotCaption(m, await senderOf(h, m), elo);
+  const markup = { inline_keyboard: [[{ text: '↩️ Отменить регистрацию', callback_data: 'su:' + m.id }]] };
+  const r = m.fileId ? await staffPhoto(env, h, 'shots', m.fileId, caption, markup) : await staffSend(env, h, 'shots', caption, markup);
+  if (r) await h.setSetting('shot_msg:' + m.id, `${r.chat}:${r.msg}`);
+  return !!r;
+}
+
+async function staffAction(env: Env, h: HubStub, cb: CbQuery, act: string, m: MatchRow, answer: (t: string, alert?: boolean) => Promise<unknown>): Promise<void> {
+  const token = env.BOT_TOKEN!;
+  const role = await roleFor(env, h, cb.from.id);
+  const by = nameOf(cb.from);
+  if (act === 'su') {
+    if (!role || !['admin', 'owner'].includes(role) && !(role === 'game_reg' && m.taker === cb.from.id)) { await answer('Отменить регистрацию может админ или гейм-рег, который её сделал.', true); return; }
+    const score = m.score;
+    const back = await h.matchUndo(m.id);
+    if (!back) { await answer('Нечего отменять', true); return; }
+    await answer('Регистрация отменена, ELO возвращён');
+    const card = await h.postForget('history:' + m.id);
+    if (card) await botApi(token, 'deleteMessage', { chat_id: card.chat, message_id: card.msg });
+    if (cb.message) await botApi(token, 'editMessageReplyMarkup', { chat_id: cb.message.chat.id, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [[{ text: `↩️ Отменено · ${by}`.slice(0, 60), callback_data: 'noop' }]] } });
+    const t = (await h.matchGet(m.id))!;
+    const players = await h.ratingOf(t.roster.filter((p) => p.tg).map((p) => p.tg!));
+    await staffSend(env, h, 'cancelled', cancelText(t, score, 'Регистрация отменена — ELO возвращён', by, players),
+      { inline_keyboard: [[{ text: '🔄 Перерегистрировать', callback_data: 'rr:' + m.id }]] });
+    for (const b of back) {
+      await botApi(token, 'sendMessage', { chat_id: b.tg, parse_mode: 'HTML', text: `↩️ Регистрация матча <b>#${m.id}</b> отменена модератором. ELO возвращён (${b.delta > 0 ? '−' + b.delta : '+' + -b.delta}).` });
+    }
+    return;
+  }
+  // rr: a new topic in the registrars' group, the match starts over from «Беру».
+  if (!role || !['game_reg', 'admin', 'owner'].includes(role)) { await answer('Перерегистрировать может Game Reg или админ.', true); return; }
+  if (m.status === 'done') { await answer('Матч уже зарегистрирован', true); return; }
+  const chat = await h.getSetting('games_chat');
+  if (!chat) { await answer('Беседа гейм-регов не привязана', true); return; }
+  const topic = await botApi<{ message_thread_id: number }>(token, 'createForumTopic', { chat_id: chat, name: `🔄 Матч #${m.id} · Default`, icon_color: 16478047 });
+  if (!topic.ok) { await answer('Не получилось создать ветку: ' + (topic.description || '?'), true); return; }
+  const thread = topic.result!.message_thread_id;
+  const caption = m.caption + `\n\n🔄 <b>Перерегистрация</b> · ${esc(by)}`;
+  const sent = m.fileId
+    ? await botApi<{ message_id: number }>(token, 'sendPhoto', { chat_id: chat, message_thread_id: thread, photo: m.fileId, caption, parse_mode: 'HTML', reply_markup: firstButtons(m.id) })
+    : await botApi<{ message_id: number }>(token, 'sendMessage', { chat_id: chat, message_thread_id: thread, text: caption, parse_mode: 'HTML', reply_markup: firstButtons(m.id) });
+  if (!sent.ok) { await answer('Не получилось отправить в ветку', true); return; }
+  const t = await h.matchReopen(m.id, chat, thread, sent.result!.message_id);
+  if (!t) { await answer('Уже нельзя', true); return; }
+  await answer('Матч снова у гейм-регов');
+  if (cb.message) await botApi(token, 'editMessageReplyMarkup', { chat_id: cb.message.chat.id, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [[{ text: `🔄 Отправлен на перерегистрацию · ${by}`.slice(0, 60), callback_data: 'noop' }]] } });
 }

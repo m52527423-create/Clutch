@@ -4,6 +4,7 @@
 // If an order can't be applied after payment (nick taken in between), the Stars are refunded.
 import { botApi, webhookSecret, type TgUser } from './telegram';
 import { dm } from './botui';
+import { logPurchase } from './staff';
 import type { Env } from './worker';
 import type { Hub } from './hub';
 
@@ -93,7 +94,10 @@ export async function onPaid(env: Env, h: HubStub, host: string, from: TgUser, p
   const id = orderId(p.invoice_payload);
   const r = await h.orderPay(id, from.id, p.total_amount, p.telegram_payment_charge_id);
   if (r.ok) {
-    if (!r.dup) await dm(token, host, from.id, r.text, { text: 'Открыть Clutch', icon: 'game' });
+    if (!r.dup) {
+      await dm(token, host, from.id, r.text, { text: 'Открыть Clutch', icon: 'game' });
+      await logPurchase(env, h, from.id, r.title, p.total_amount, r.text.replace(/<[^>]+>/g, '').replace(/^✅ /, ''));
+    }
     return;
   }
   console.warn('paid order not applied, refunding', id, r.error);

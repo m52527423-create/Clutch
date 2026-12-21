@@ -14,13 +14,14 @@ import {
   type RankedData, type ResultData, type ResultPlayer, type WinData, type CardPlayer, type CardSize,
 } from './cards';
 
-export type PostKind = 'ranked' | 'history' | 'wins';
+export type PostKind = 'ranked' | 'history' | 'wins' | 'punish'; // punish: text posts only, never queued
 const TOPICS: { kind: PostKind; name: string; icons: string[] }[] = [
   { kind: 'ranked', name: 'Ranked', icons: ['⚡', '⚡️', '🔥'] },
   { kind: 'history', name: 'История игр', icons: ['🌐', '🏆', '📊', '📈'] },
   { kind: 'wins', name: 'Выигрыши', icons: ['🎉', '🎁', '💎'] },
+  { kind: 'punish', name: 'Наказание', icons: ['‼️', '❗', '⚠️'] },
 ];
-const KIND_ARG: Record<string, PostKind> = { ranked: 'ranked', history: 'history', история: 'history', wins: 'wins', выигрыши: 'wins' };
+const KIND_ARG: Record<string, PostKind> = { ranked: 'ranked', history: 'history', история: 'history', wins: 'wins', выигрыши: 'wins', punish: 'punish', наказание: 'punish', наказания: 'punish' };
 
 export const POST_GAP_MS = 11_000; // Browser Run Free: one quick action every 10 s
 const DAILY_RENDERS = 110; // ≈ 10 minutes of browser time; after that cards go out as text
@@ -68,6 +69,7 @@ function kindByName(name: string): PostKind | null {
   if (n.includes('ranked') || n.includes('ранкед')) return 'ranked';
   if (n.includes('истори') || n.includes('history')) return 'history';
   if (n.includes('выигр') || n.includes('win')) return 'wins';
+  if (n.includes('наказ') || n.includes('punish') || n.includes('бан')) return 'punish';
   return null;
 }
 
@@ -108,9 +110,9 @@ export async function hubCommand(env: Env, h: DurableObjectStub<Hub>, host: stri
   // Inside an existing topic: "/hub" (the topic is recognised by its name) or "/hub ranked|history|wins".
   if (m.message_thread_id) {
     const kind = KIND_ARG[arg] || kindByName(m.reply_to_message?.forum_topic_created?.name || '');
-    if (!kind) { await reply('Не понял, что это за тема. Напиши здесь <code>/hub ranked</code>, <code>/hub history</code> или <code>/hub wins</code>.'); return; }
+    if (!kind) { await reply('Не понял, что это за тема. Напиши здесь <code>/hub ranked</code>, <code>/hub history</code>, <code>/hub wins</code> или <code>/hub punish</code>.'); return; }
     await h.setSetting('hub_' + kind, String(m.message_thread_id));
-    await reply(`✅ Сюда будут приходить карточки «${TOPICS.find((t) => t.kind === kind)!.name}».`);
+    await reply(kind === 'punish' ? '✅ Сюда будут приходить наказания: варны, муты и баны.' : `✅ Сюда будут приходить карточки «${TOPICS.find((t) => t.kind === kind)!.name}».`);
     return;
   }
   if (KIND_ARG[arg]) { await reply('Напиши эту команду внутри нужной темы.'); return; }

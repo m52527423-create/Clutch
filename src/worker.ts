@@ -8,6 +8,7 @@ import { E, em, esc, dm } from './botui';
 import { buildRanked, buildWin, hubCommand, readyText, mapEm, type DmTarget } from './hubposts';
 import { handleAdmin, perms, roleFor } from './admin';
 import { onPaid, onPreCheckout, prices, shopBuy, type Paid, type PreCheckout } from './shop';
+import { onCron, postPicks, postRegistration, staffCommand, type PickRow } from './staff';
 
 export { Hub };
 
@@ -116,6 +117,10 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
   const body = await readJson(req);
   if (!body) return json({ ok: false, error: 'bad_body' }, 400);
   // Local testing only: DEV_OWNER exists only in .dev.vars, never in the deployed Worker.
+  if (route === 'dev/report' && env.DEV_OWNER && String(user.id) === env.DEV_OWNER) {
+    await onCron(env, h, Date.now());
+    return json({ ok: true });
+  }
   if (route === 'dev/setting' && env.DEV_OWNER && String(user.id) === env.DEV_OWNER) {
     await h.setSetting(String(body.k), body.v == null ? null : String(body.v));
     return json({ ok: true });
@@ -128,7 +133,9 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
     case 'register': {
       const subs = await subsOf(env, user.id);
       if (!subs[0] || !subs[1]) return json({ ok: false, error: 'not_subscribed', subs });
-      return json(await h.register(user, body));
+      const r = await h.register(user, body);
+      if (r.ok && r.fresh) ctx.waitUntil(postRegistration(env, h, user, r.profile));
+      return json(r);
     }
     case 'avatar':
       return json(await h.setAvatar(user, body.av));
@@ -168,6 +175,13 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
       const dms: DmTarget[] = (await h.prefsOf(user.id)).ntfMatch
         ? [{ tg: user.id, text: readyText(id, card.map, card.host.nick, String(body.sid ?? '')), button: { text: 'Открыть матч', icon: 'game' } }] : [];
       const queued = await h.postAdd('ranked', { card, dms, host: url.host }, 'ranked:' + id);
+      // «Пики» in the staff group: teams, map, host (once per match).
+      if (await h.once('picks:' + id)) {
+        const rows = (side: 'ct' | 't'): PickRow[] => (Array.isArray(body[side]) ? (body[side] as Record<string, unknown>[]).slice(0, 5) : []).map((p) => p && p.me
+          ? { nick: me!.nick, tg: user.id, elo: me!.elo, played: me!.played, cap: !!p.cap }
+          : { nick: String(p?.nick ?? '—').replace(/[<>\[\]]/g, '').slice(0, 24), tg: null, elo: Math.max(100, Math.min(5000, Math.round(Number(p?.elo)) || 1000)), played: null, cap: !!p?.cap });
+        ctx.waitUntil(postPicks(env, h, id, card.map, rows('ct'), rows('t'), card.host.nick, String(body.sid ?? '')));
+      }
       if (!queued && dms.length) ctx.waitUntil(dm(env.BOT_TOKEN!, url.host, user.id, dms[0].text, dms[0].button));
       return json({ ok: true, queued });
     }
@@ -250,6 +264,7 @@ async function sendMatchResult(env: Env, url: URL, user: TgUser, b: Record<strin
 
   // A second player sending the same match: the screenshot goes into the existing topic.
   const known = await h.matchGet(id);
+  if (known && known.status === 'done') { await h.reportUndo(id, user.id); return { ok: false, error: 'done', text: 'Этот матч уже зарегистрирован' }; }
   if (known) {
     const more = await botApiForm(token, 'sendPhoto', {
       chat_id: known.chat, message_thread_id: String(known.topic), parse_mode: 'HTML',
@@ -419,7 +434,20 @@ async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionCon
   }
   const gm = upd?.message;
   if (gm && (gm.chat.type === 'supergroup' || gm.chat.type === 'group') && gm.from && /^\/hub(@\w+)?(\s|$)/.test(gm.text || '')) {
-    ctx.waitUntil(hubCommand(env, hub(env), url.host, gm as Parameters<typeof hubCommand>[3]).catch((e) => console.error('hub command failed', e)));
+    const from = gm.from;
+    ctx.waitUntil((async () => {
+      const role = await roleFor(env, hub(env), from.id);
+      if (!role || !['owner', 'admin'].includes(role)) {
+        await botApi(env.BOT_TOKEN!, 'sendMessage', { chat_id: gm.chat.id, message_thread_id: gm.message_thread_id, text: 'Настроить группу может только владелец или админ проекта.', reply_parameters: { message_id: gm.message_id, allow_sending_without_reply: true } });
+        return;
+      }
+      await hubCommand(env, hub(env), url.host, gm as Parameters<typeof hubCommand>[3]);
+    })().catch((e) => console.error('hub command failed', e)));
+    return new Response('ok');
+  }
+  if (gm && (gm.chat.type === 'supergroup' || gm.chat.type === 'group') && gm.from && /^\/staff(@\w+)?(\s|$)/.test(gm.text || '')) {
+    const from = gm.from;
+    ctx.waitUntil((async () => staffCommand(env, hub(env), gm as Parameters<typeof staffCommand>[2], await roleFor(env, hub(env), from.id)))().catch((e) => console.error('staff command failed', e)));
     return new Response('ok');
   }
   if (gm && (gm.chat.type === 'supergroup' || gm.chat.type === 'group') && gm.from && /^\/(bind|unbind)(@\w+)?\b/.test(gm.text || '')) {
@@ -545,5 +573,9 @@ export default {
       return json({ ok: false, error: 'server' }, 500);
     }
     return env.ASSETS.fetch(req);
+  },
+  // Cron 21:00 UTC (00:00 МСК): reports for the staff group.
+  async scheduled(ev: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(onCron(env, hub(env), ev.scheduledTime).catch((e) => console.error('cron failed', e)));
   },
 } satisfies ExportedHandler<Env>;

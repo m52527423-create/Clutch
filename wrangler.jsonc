@@ -13,6 +13,8 @@
   // Browser Run draws the cards for the public group. The deployed Worker also has an AI binding
   // (Workers AI reads match screenshots); it is added at deploy time because it can't run locally here.
   "browser": { "binding": "BROWSER" },
+  // 00:00 МСК: daily (and on Mondays weekly) report for the staff group. Set on deploy via PUT …/workers/scripts/clutch/schedules.
+  "triggers": { "crons": ["0 21 * * *"] },
   "durable_objects": {
     "bindings": [{ "name": "HUB", "class_name": "Hub" }]
   },

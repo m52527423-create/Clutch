@@ -1,6 +1,6 @@
 {
  "worker": "dist/worker.js",
- "worker_sha": "167b013afd5ab373",
+ "worker_sha": "3a24e25c7e892e84",
  "headers": "public/_headers",
  "files": [
   {

@@ -1,0 +1,293 @@
+// Staff group: a private forum where the bot writes everything the team needs to see.
+//   logs                     — punishments, roles, ELO edits, Stars purchases, automatic punishments
+//   Выплата голды / скинов   — skin withdrawal requests (buttons «Выдано» / «Отклонить»)
+//   Челы регаются            — every new registration
+//   Пики                     — teams, map and host when a match starts
+//   Отчет                    — daily report at 00:00 МСК, weekly one on Mondays
+//   Скрины матчей            — registered matches (screenshot + result, «Отменить регистрацию»)
+//   Отменённые матчи         — undone registrations («Перерегистрировать»)
+// `/staff` in the group (by the project owner or an admin) creates the topics and closes them: only the bot writes there.
+import type { Env } from './worker';
+import type { Hub, MatchRow, RosterPlayer, Punishment } from './hub';
+import { botApi, botApiForm, type TgUser } from './telegram';
+import { em, esc, PUNISH_NAME } from './botui';
+import { mapEm } from './hubposts';
+import { levelOf, CALIB_MATCHES } from './elo';
+
+type HubStub = DurableObjectStub<Hub>;
+export type StaffKind = 'logs' | 'payouts' | 'regs' | 'picks' | 'report' | 'shots' | 'cancelled';
+
+export const STAFF_TOPICS: { kind: StaffKind; name: string; icons: string[] }[] = [
+  { kind: 'logs', name: 'logs', icons: ['⚙️', '⚙', '🛠', '🔧'] },
+  { kind: 'payouts', name: 'Выплата голды / скинов', icons: ['💲', '💵', '💰', '💸'] },
+  { kind: 'regs', name: 'Челы регаются', icons: ['🔥'] },
+  { kind: 'picks', name: 'Пики', icons: ['👀', '👁'] },
+  { kind: 'report', name: 'Отчет', icons: ['🌐', '📊', '📈'] },
+  { kind: 'shots', name: 'Скрины матчей', icons: ['📥', '📸', '📷'] },
+  { kind: 'cancelled', name: 'Отменённые матчи', icons: ['🚫', '⛔', '❌'] },
+];
+
+export const LINE = '━━━━━━━━━━━━━━';
+const plain = (html: string) => html.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, '$1');
+
+/** Level badge before a nick: 🔒 while calibrating, then the level as a keycap. */
+const KEYCAP = ['', '1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣', '🔟'];
+export function lvlBadge(elo: number, played: number | null): string {
+  if (played !== null && played < CALIB_MATCHES) return '🔒';
+  return KEYCAP[levelOf(elo)] || '▫️';
+}
+
+/** «nick (123)» with a link to the Telegram profile when the player has a username. */
+export function who(nick: string, tg: number | null, user?: string): string {
+  const n = esc(nick || '—');
+  const name = user ? `<a href="https://t.me/${esc(user)}">${n}</a>` : n;
+  return tg ? `${name} (<code>${tg}</code>)` : `${name} (демо)`;
+}
+
+export function mskFull(ts: number): string {
+  const d = new Date(ts + 3 * 3600_000), p = (n: number) => String(n).padStart(2, '0');
+  return `${p(d.getUTCDate())}.${p(d.getUTCMonth() + 1)}.${d.getUTCFullYear()} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+}
+const mskShort = (ts: number) => mskFull(ts).replace(/\.\d{4}/, '');
+
+/** Header of every log entry: the project, then what happened. */
+const head = (title: string) => `<blockquote>${em('shield')} <b>Clutch Faceit</b></blockquote>\n<blockquote>${title}</blockquote>\n`;
+
+/* ---------------- sending ---------------- */
+
+export async function staffTopic(h: Pick<Hub, 'getSetting'>, kind: StaffKind): Promise<{ chat: string; topic: number } | null> {
+  const chat = await h.getSetting('staff_chat');
+  const topic = await h.getSetting('staff_' + kind);
+  return chat && topic ? { chat, topic: Number(topic) } : null;
+}
+
+/** Text into a staff topic (plain emoji if Telegram refuses the animated ones). Returns the message id. */
+export async function staffSend(env: Env, h: Pick<Hub, 'getSetting'>, kind: StaffKind, html: string, markup?: unknown): Promise<{ chat: string; msg: number } | null> {
+  const t = await staffTopic(h, kind);
+  if (!t || !env.BOT_TOKEN) return null;
+  const body = { chat_id: t.chat, message_thread_id: t.topic, text: html, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, reply_markup: markup };
+  let r = await botApi<{ message_id: number }>(env.BOT_TOKEN, 'sendMessage', body);
+  if (!r.ok) r = await botApi<{ message_id: number }>(env.BOT_TOKEN, 'sendMessage', { ...body, text: plain(html) });
+  if (!r.ok) { console.warn('staff send failed', kind, r.description); return null; }
+  return { chat: t.chat, msg: r.result!.message_id };
+}
+
+/** Photo (a Telegram file_id) with a caption into a staff topic. */
+export async function staffPhoto(env: Env, h: Pick<Hub, 'getSetting'>, kind: StaffKind, fileId: string, html: string, markup?: unknown): Promise<{ chat: string; msg: number } | null> {
+  const t = await staffTopic(h, kind);
+  if (!t || !env.BOT_TOKEN) return null;
+  const body = { chat_id: t.chat, message_thread_id: t.topic, photo: fileId, caption: html, parse_mode: 'HTML', reply_markup: markup };
+  let r = await botApi<{ message_id: number }>(env.BOT_TOKEN, 'sendPhoto', body);
+  if (!r.ok) r = await botApi<{ message_id: number }>(env.BOT_TOKEN, 'sendPhoto', { ...body, caption: plain(html) });
+  if (!r.ok) { console.warn('staff photo failed', kind, r.description); return staffSend(env, h, kind, html, markup); }
+  return { chat: t.chat, msg: r.result!.message_id };
+}
+
+/* ---------------- /staff ---------------- */
+
+interface GroupMessage { message_id: number; message_thread_id?: number; chat: { id: number; is_forum?: boolean; title?: string }; from: TgUser; text?: string; reply_to_message?: { forum_topic_created?: { name?: string } } }
+
+export async function staffCommand(env: Env, h: HubStub, m: GroupMessage, projectRole: string | null): Promise<void> {
+  const token = env.BOT_TOKEN!, chat = m.chat.id;
+  const reply = (text: string) => botApi(token, 'sendMessage', { chat_id: chat, text, parse_mode: 'HTML', message_thread_id: m.message_thread_id, reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true } });
+  if (!projectRole || !['owner', 'admin'].includes(projectRole)) { await reply('Привязать стафф-группу может только владелец или админ проекта.'); return; }
+  const arg = ((m.text || '').trim().split(/\s+/)[1] || '').toLowerCase();
+  if (arg === 'off') {
+    for (const k of ['staff_chat', ...STAFF_TOPICS.map((t) => 'staff_' + t.kind)]) await h.setSetting(k, null);
+    await reply('Стафф-группа отвязана: логи сюда больше не приходят.');
+    return;
+  }
+  if (arg === 'status') { await reply(await staffStatus(h)); return; }
+  if (!m.chat.is_forum) { await reply('Включи в настройках группы «Темы» (Topics), потом снова напиши /staff.'); return; }
+  const me = await botApi<{ id: number }>(token, 'getMe', {});
+  const rights = me.ok ? await botApi<{ status: string; can_manage_topics?: boolean }>(token, 'getChatMember', { chat_id: chat, user_id: me.result!.id }) : null;
+  if (!rights || !rights.ok || rights.result!.status !== 'administrator' || !rights.result!.can_manage_topics) {
+    await reply('Сделай бота админом с правом «Управление темами», потом снова напиши /staff.');
+    return;
+  }
+  const prev = await h.getSetting('staff_chat');
+  if (prev !== String(chat)) for (const t of STAFF_TOPICS) await h.setSetting('staff_' + t.kind, null);
+  await h.setSetting('staff_chat', String(chat));
+
+  // Inside an existing topic: "/staff logs|payouts|regs|picks|report|shots|cancelled" binds it.
+  if (m.message_thread_id) {
+    const t = STAFF_TOPICS.find((x) => x.kind === arg) || STAFF_TOPICS.find((x) => x.name.toLowerCase() === (m.reply_to_message?.forum_topic_created?.name || '').toLowerCase());
+    if (!t) { await reply(`Напиши здесь <code>/staff</code> и тип темы: ${STAFF_TOPICS.map((x) => `<code>${x.kind}</code>`).join(', ')}.`); return; }
+    await h.setSetting('staff_' + t.kind, String(m.message_thread_id));
+    await reply(`✅ Сюда будет приходить «${esc(t.name)}».`);
+    return;
+  }
+  const icons = await botApi<{ emoji?: string; custom_emoji_id?: string }[]>(token, 'getForumTopicIconStickers', {});
+  const pick = (want: string[]) => {
+    for (const w of want) {
+      const s = (icons.result || []).find((x) => x.emoji && x.emoji.replace(/\uFE0F/g, '') === w.replace(/\uFE0F/g, ''));
+      if (s && s.custom_emoji_id) return s.custom_emoji_id;
+    }
+    return undefined;
+  };
+  const lines: string[] = [];
+  for (const t of STAFF_TOPICS) {
+    if (await h.getSetting('staff_' + t.kind)) { lines.push(`• ${esc(t.name)} — уже есть`); continue; }
+    const made = await botApi<{ message_thread_id: number }>(token, 'createForumTopic', { chat_id: chat, name: t.name, icon_custom_emoji_id: pick(t.icons) });
+    if (!made.ok) { lines.push(`• ${esc(t.name)} — не получилось: ${esc(made.description || '?')}`); continue; }
+    await h.setSetting('staff_' + t.kind, String(made.result!.message_thread_id));
+    await botApi(token, 'closeForumTopic', { chat_id: chat, message_thread_id: made.result!.message_thread_id });
+    lines.push(`• ${esc(t.name)} — создана`);
+  }
+  await reply(`<b>Стафф-группа подключена</b>\n${lines.join('\n')}\n\nТемы закрыты: пишет только бот. Отчёты — каждый день в 00:00 МСК.\n<code>/staff status</code> — проверить, <code>/staff off</code> — отвязать.`);
+}
+
+async function staffStatus(h: HubStub): Promise<string> {
+  const chat = await h.getSetting('staff_chat');
+  if (!chat) return 'Стафф-группа не подключена. Напиши /staff.';
+  const lines = [];
+  for (const t of STAFF_TOPICS) {
+    const id = await h.getSetting('staff_' + t.kind);
+    lines.push(`• ${esc(t.name)}: ${id ? `<a href="https://t.me/c/${chat.replace(/^-100/, '')}/${id}">тема #${id}</a>` : 'не привязана'}`);
+  }
+  return `📋 <b>Стафф-группа</b>\n${lines.join('\n')}`;
+}
+
+/* ---------------- logs ---------------- */
+
+type Brief = { nick: string; user: string; name: string; gid: string };
+async function briefOf(h: HubStub, tg: number): Promise<Brief> {
+  return (await h.brief([tg]))[tg] || { nick: String(tg), user: '', name: '', gid: '' };
+}
+
+const PUNISH_TITLE: Record<string, string> = { warn: '⚠️ <b>Выдача варна</b>', mm: '🤐 <b>Выдача мута</b>', ban: '⛔ <b>Выдача бана</b>' };
+function span(until: number | null, from: number): string {
+  if (!until) return 'навсегда';
+  const h = Math.round((until - from) / 3600_000);
+  return h < 24 ? `${Math.max(1, h)} ч.` : `${Math.round(h / 24)} д.`;
+}
+
+/** Punishment post, the same in the staff logs and in the public «Наказание» topic. */
+function punishHtml(p: Punishment, b: Brief, by: string, warns?: number): string {
+  const rows = [`👤 <b>Игрок:</b> ${who(b.nick, p.tg, b.user)}`];
+  if (p.type === 'warn') rows.push(`⚠️ <b>Варны:</b> ${warns ?? '?'}/3`);
+  else rows.push(`⏳ <b>Длительность:</b> ${span(p.until, p.at)}`);
+  if (p.type === 'mm') rows.push('🎮 <b>Запрет:</b> поиск матчей');
+  rows.push(`📝 <b>Причина:</b> ${esc(p.reason)}`, `🤖 <b>Исполнитель:</b> ${esc(by)}`);
+  return head(PUNISH_TITLE[p.type] || esc(p.type)) + `<blockquote>${rows.join('\n')}</blockquote>`;
+}
+
+/** Into the public group's «Наказание» topic (bound with /hub there). */
+async function hubPunish(env: Env, h: HubStub, html: string): Promise<void> {
+  const chat = await h.getSetting('hub_chat'), topic = await h.getSetting('hub_punish');
+  if (!chat || !topic || !env.BOT_TOKEN) return;
+  const body = { chat_id: chat, message_thread_id: Number(topic), text: html, parse_mode: 'HTML', link_preview_options: { is_disabled: true } };
+  const r = await botApi(env.BOT_TOKEN, 'sendMessage', body);
+  if (!r.ok) await botApi(env.BOT_TOKEN, 'sendMessage', { ...body, text: plain(html) });
+}
+
+export async function logPunish(env: Env, h: HubStub, p: Punishment, by: string, warns?: number): Promise<void> {
+  const html = punishHtml(p, await briefOf(h, p.tg), by, warns);
+  await staffSend(env, h, 'logs', html);
+  await hubPunish(env, h, html);
+}
+
+export async function logUnpunish(env: Env, h: HubStub, p: Punishment, by: string): Promise<void> {
+  const b = await briefOf(h, p.tg);
+  await staffSend(env, h, 'logs', head('✅ <b>Снятие наказания</b>') +
+    `<blockquote>👤 <b>Игрок:</b> ${who(b.nick, p.tg, b.user)}\n🔖 <b>Наказание:</b> ${esc(PUNISH_NAME[p.type] || p.type)}\n📝 <b>Было за:</b> ${esc(p.reason)}\n🤖 <b>Исполнитель:</b> ${esc(by)}</blockquote>`);
+}
+
+export async function logRole(env: Env, h: HubStub, target: number, roleName: string | null, by: string): Promise<void> {
+  const b = await briefOf(h, target);
+  await staffSend(env, h, 'logs', head(roleName ? '🛡 <b>Выдача роли</b>' : '🛡 <b>Снятие роли</b>') +
+    `<blockquote>👤 <b>Игрок:</b> ${who(b.nick, target, b.user)}\n🎖 <b>Роль:</b> ${esc(roleName || 'без роли')}\n🤖 <b>Исполнитель:</b> ${esc(by)}</blockquote>`);
+}
+
+export async function logElo(env: Env, h: HubStub, target: number, before: number, after: number, reason: string, by: string): Promise<void> {
+  const b = await briefOf(h, target);
+  await staffSend(env, h, 'logs', head('📈 <b>Изменение ELO</b>') +
+    `<blockquote>👤 <b>Игрок:</b> ${who(b.nick, target, b.user)}\n📊 <b>ELO:</b> ${before} → <b>${after}</b> (${after - before > 0 ? '+' : ''}${after - before})\n📝 <b>Причина:</b> ${esc(reason)}\n🤖 <b>Исполнитель:</b> ${esc(by)}</blockquote>`);
+}
+
+export async function logPurchase(env: Env, h: HubStub, tg: number, title: string, stars: number, detail: string): Promise<void> {
+  const b = await briefOf(h, tg);
+  await staffSend(env, h, 'logs', head('⭐ <b>Покупка за Stars</b>') +
+    `<blockquote>👤 <b>Игрок:</b> ${who(b.nick, tg, b.user)}\n🛒 <b>Товар:</b> ${esc(title)}\n💰 <b>Цена:</b> ${stars} ⭐${detail ? `\n📝 ${esc(detail)}` : ''}</blockquote>`);
+}
+
+export async function logBroadcast(env: Env, h: HubStub, by: string, count: number, text: string): Promise<void> {
+  await staffSend(env, h, 'logs', head('📣 <b>Рассылка</b>') +
+    `<blockquote>👥 <b>Получателей:</b> ${count}\n💬 ${esc(text.slice(0, 300))}\n🤖 <b>Исполнитель:</b> ${esc(by)}</blockquote>`);
+}
+
+/* ---------------- registrations ---------------- */
+
+export async function postRegistration(env: Env, h: HubStub, user: TgUser, p: { nick: string; gid: string; device: string; createdAt: number }): Promise<void> {
+  const name = [user.first_name, user.last_name].filter(Boolean).join(' ') || '—';
+  await staffSend(env, h, 'regs',
+    `${em('yes')} <b>НОВАЯ РЕГИСТРАЦИЯ</b>\n${LINE}\n` +
+    `👤 <b>Имя в TG:</b> ${esc(name)}\n` +
+    `🔗 <b>Username:</b> ${user.username ? '@' + esc(user.username) : '—'}\n` +
+    `🆔 <b>Telegram ID:</b> <code>${user.id}</code>\n${LINE}\n` +
+    `🎭 <b>Никнейм:</b> <code>${esc(p.nick)}</code>\n` +
+    `🎮 <b>WalkerX ID:</b> <code>${esc(p.gid)}</code>\n` +
+    `${p.device === 'pc' ? '💻 PC' : '📱 Mobile'}\n${LINE}\n` +
+    `🕐 <b>Время:</b> ${mskFull(p.createdAt)}`);
+}
+
+/* ---------------- picks (match start) ---------------- */
+
+export interface PickRow { nick: string; tg: number | null; elo: number; played: number | null; cap?: boolean }
+export async function postPicks(env: Env, h: HubStub, id: number, map: string, ct: PickRow[], t: PickRow[], host: string, sid: string): Promise<void> {
+  const row = (p: PickRow) => `${lvlBadge(p.elo, p.played)} ${p.cap ? '👑 ' : ''}${esc(p.nick)} — ID: ${p.tg ? `<code>${p.tg}</code>` : 'демо'} — <b>${p.played !== null && p.played < CALIB_MATCHES ? 'калибровка' : p.elo + ' ELO'}</b>`;
+  await staffSend(env, h, 'picks',
+    `📋 <b>ПИКИ МАТЧА</b>\n${em('shield')} <b>Лига:</b> Default\n${mapEm(map)} <b>Карта:</b> ${esc(map || '—')}\n🆔 <b>Match ID:</b> #${id}\n${LINE}\n` +
+    `💙 <b>Команда 1 — CT</b>\n${ct.map(row).join('\n')}\n${LINE}\n` +
+    `🧡 <b>Команда 2 — T</b>\n${t.map(row).join('\n')}\n${LINE}\n` +
+    `👤 <b>Хост:</b> <code>${esc(host || '—')}</code>\n🆔 <b>WalkerX ID хоста:</b> <code>${esc(sid || '—')}</code>`);
+}
+
+/* ---------------- registered and cancelled matches ---------------- */
+
+function teamBlock(m: MatchRow, side: 'ct' | 't', elo: Record<string, { after: number; delta: number; calib: boolean }>): string {
+  const stats = m.stats || {};
+  return m.roster.filter((p) => p.side === side).map((p: RosterPlayer) => {
+    const s = stats[p.key] || [0, 0, 0], c = elo[p.key];
+    const tail = c ? (c.calib ? 'калибровка' : `${c.after} ELO (${c.delta > 0 ? '+' : ''}${c.delta})`) : 'демо';
+    return `${p.cap ? '👑 ' : ''}${esc(p.nick)} · <code>${s.join('/')}</code> · ${tail}`;
+  }).join('\n');
+}
+
+export function shotCaption(m: MatchRow, from: string, elo: Record<string, { after: number; delta: number; calib: boolean }>): string {
+  const won = m.winner || 'ct';
+  return `📸 <b>МАТЧ ЗАРЕГИСТРИРОВАН</b>\n${LINE}\n` +
+    `🆔 <b>Match:</b> #${m.id}\n${em('shield')} <b>Лига:</b> Default\n${mapEm(m.map)} <b>Карта:</b> ${esc(m.map || '—')}\n` +
+    `📊 <b>Счёт:</b> ${m.score ? m.score.join(':') : '—'}\n👤 <b>От:</b> ${esc(from)}\n✅ <b>Зарегистрировал:</b> ${esc(m.takerName || '—')}\n${LINE}\n` +
+    `💙 <b>CT</b> (старт) ${won === 'ct' ? '🏆' : ''}\n${teamBlock(m, 'ct', elo)}\n\n🧡 <b>T</b> (старт) ${won === 't' ? '🏆' : ''}\n${teamBlock(m, 't', elo)}`;
+}
+
+export function cancelText(m: MatchRow, score: number[] | null, reason: string, by: string, players: Record<string, { elo: number; played: number }>): string {
+  const row = (p: RosterPlayer) => {
+    const r = p.tg ? players[p.tg] : undefined;
+    return `${r ? lvlBadge(r.elo, r.played) : '▫️'} ${esc(p.nick)} — ID: ${p.tg ? `<code>${p.tg}</code>` : 'демо'} — <b>${r ? (r.played < CALIB_MATCHES ? 'калибровка' : r.elo + ' ELO') : (p.elo ?? 1000) + ' ELO'}</b>`;
+  };
+  return `${em('no')} <b>МАТЧ ОТМЕНЁН</b>\n\n${em('shield')} <b>Лига:</b> Default\n🆔 <b>Match ID:</b> #${m.id}\n${mapEm(m.map)} <b>Карта:</b> ${esc(m.map || '—')}\n` +
+    `📊 <b>Счёт:</b> ${score ? score.join(':') : '—'}\n📝 <b>Причина:</b> ${esc(reason)}\n👤 <b>Отменил:</b> ${esc(by)}\n${LINE}\n` +
+    `💙 <b>Команда 1 — CT</b>\n${m.roster.filter((p) => p.side === 'ct').map(row).join('\n')}\n${LINE}\n` +
+    `🧡 <b>Команда 2 — T</b>\n${m.roster.filter((p) => p.side === 't').map(row).join('\n')}`;
+}
+
+/* ---------------- reports ---------------- */
+
+export async function postReport(env: Env, h: HubStub, kind: 'day' | 'week', now = Date.now()): Promise<void> {
+  const span = kind === 'day' ? 86_400_000 : 7 * 86_400_000;
+  const d = await h.reportData(now - span, now, kind === 'day' ? 5 : 10);
+  const recent = d.recent.length ? d.recent.map((r) => `  • <b>${esc(r.nick)}</b> — ${mskShort(r.at)}`).join('\n') : '  • никого';
+  await staffSend(env, h, 'report',
+    `${em('calendar')} <b>${kind === 'day' ? 'ЕЖЕДНЕВНЫЙ' : 'ЕЖЕНЕДЕЛЬНЫЙ'} ОТЧЁТ</b>\n${em('calendar')} <i>За последние ${kind === 'day' ? '24 часа' : '7 дней'}</i>\n${LINE}\n\n` +
+    `👥 <b>Новые регистрации:</b> +${d.regs}\n🎮 <b>Сыгранных матчей:</b> ${d.matches}\n⭐ <b>Покупок за Stars:</b> ${d.orders}${d.stars ? ` · ${d.stars} ⭐` : ''}\n\n${LINE}\n` +
+    `${em('chart')} <b>Всего в боте:</b>\n   👤 Игроков: <b>${d.players}</b>\n   ${em('trophy')} Матчей: <b>${d.total}</b>\n\n${LINE}\n` +
+    `🆕 <b>Последние регистрации:</b>\n${recent}\n\n${LINE}\n🤖 <i>Авто-отчёт | ${mskFull(now)}</i>`);
+}
+
+/** Cron at 21:00 UTC = 00:00 МСК: the daily report, and on Mondays the weekly one too. */
+export async function onCron(env: Env, h: HubStub, at: number): Promise<void> {
+  await postReport(env, h, 'day', at);
+  if (new Date(at + 3 * 3600_000).getUTCDay() === 1) await postReport(env, h, 'week', at);
+}
