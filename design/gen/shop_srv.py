@@ -90,6 +90,13 @@ def SHOP_PATCH(shop):
     shop = shop.replace('data-open=""', 'onClick="{{openNick}}"', 1).replace('data-open=""', 'onClick="{{openSrv}}"', 1)
     shop = shop.replace('>3 шт<span aria-hidden="true">·</span>', '>2 услуги<span aria-hidden="true">·</span>', 1)
     shop = shop.replace('>2 шт<span aria-hidden="true">·</span>', '>2 услуги<span aria-hidden="true">·</span>', 1)
+    # Баннеры: real count and the «new» badge (moved from Рамки)
+    new_badge = shop[shop.index('<span style="align-self: flex-start;'):shop.index('НОВЫХ</span>') + len('НОВЫХ</span>')]
+    shop = shop.replace(new_badge, '', 1)
+    i = shop.index('>6 шт<span aria-hidden="true">·</span>')
+    shop = shop[:i] + '>' + str(len(CAT_BANNERS)) + ' шт' + shop[i + len('>6 шт'):]
+    j = shop.index('</span></span></span></div>', i) + len('</span></span></span>')
+    shop = shop[:j] + new_badge.replace('+3 НОВЫХ', '+' + str(len(CAT_BANNERS) - 6) + ' НОВЫХ') + shop[j:]
     # Услуги preview: shield (unwarn) + reset instead of the team/hash tiles
     i = shop.index('{{openSrv}}'); a = shop.index('<div style="width: 128px', i); b = shop.index('</div></div>', a) + len('</div>')
     tile2 = lambda svg, ml, z: f'<div style="width: 46px; height: 46px; border-radius: 13px; background: linear-gradient(145deg, #222226, #121214); border: 1px solid rgba(255,255,255,0.10); box-shadow: 0 4px 10px rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; margin-left: {ml}px; z-index: {z}; flex-shrink: 0">{svg}</div>'

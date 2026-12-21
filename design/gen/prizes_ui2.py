@@ -31,7 +31,7 @@ TABS=f'<div style="display: flex; gap: 4px; padding: 4px; border-radius: 15px; b
 def wc_art(kind,html):
     return f'<div style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: {H("rk_"+kind)}">{html}</div>'
 WC_FRAME=f'<div style="position: relative; width: 92px; height: 92px"><div style="position: absolute; inset: 0; border-radius: 20px; overflow: hidden; background: linear-gradient(160deg, #2A2A30, #111113)"><img src="{H("avShow")}" alt="" style="width: 100%; height: 100%; object-fit: cover"></div><img src="{H("rvFrame")}" alt="" style="position: absolute; left: -24px; top: -24px; width: 140px; height: 140px"></div>'
-WC_BANNER=f'<div style="width: 300px; height: 92px; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,0.10)"><img src="{H("rvBanner")}" alt="" style="width: 100%; height: 100%; object-fit: cover; object-position: 85% center"></div>'
+WC_BANNER=f'<div style="width: 300px; height: 92px; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,0.10)"><img src="{H("rvBanner")}" alt="" style="width: 100%; height: 100%; object-fit: cover; object-position: {H("rvBPos")} center"></div>'
 WC_BOOST='<svg width="64" height="64" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="#FFC53D"></path></svg>'
 def wincard(ctx,top,origin,fill=False):
     return f'''<div role="dialog" aria-label="Получен предмет" style="position: absolute; left: 0; right: 0; top: {top}; {"bottom: 0; display: flex; flex-direction: column;" if fill else ""} z-index: 5; opacity: {H("wc"+ctx+"Op")}; transform: scale({H("wc"+ctx+"S")}); transform-origin: {origin}; pointer-events: {H("wc"+ctx+"Pe")}; transition: opacity 0.3s ease, transform 0.45s cubic-bezier(.2,.8,.2,1)">
@@ -68,10 +68,11 @@ FTILES='<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1f
 FRAMES_OV=overlay("fsX","fsPe",52,f'''{hdr("Рамки","10 рамок · за монеты","closeFS")}{mini_profile("pvBan","pvBanOp","fsPrev","fsPrevOp")}{selinfo("fs")}{sec("ВСЕ РАМКИ")}{FTILES}''')
 BTILES='<div style="display: flex; flex-direction: column; gap: 8px">'+"".join(f'''<button type="button" onClick="{H("sb"+str(i))}" style="position: relative; overflow: hidden; height: 78px; border-radius: 16px; padding: 0; background: #101012; border: 1.5px solid {H("bTB"+str(i))}; font-family: inherit; text-align: left">
 <img src="{u}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; {banner_style(i)}">
+<span aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(90deg, rgba(7,7,9,0.88), rgba(7,7,9,0.62) 30%, rgba(7,7,9,0) 62%), linear-gradient(0deg, rgba(7,7,9,0.55), rgba(7,7,9,0) 45%)"></span>
 <span aria-hidden="true" style="position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: {RAR[r][1]}"></span>
 <div style="position: absolute; left: 16px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 3px"><span style="{FC}; font-size: 15px; font-weight: 700; color: #FFFFFF">{n}</span><span style="{FC}; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; color: {RAR[r][1]}">{RAR[r][0]}</span></div>
 <span style="position: absolute; right: 10px; bottom: 8px; {SA}; font-size: 13px; color: {H("bTC"+str(i))}; background: rgba(0,0,0,0.55); border-radius: 7px; padding: 2px 8px">{H("bTP"+str(i))}</span></button>''' for i,(u,n,r,pr) in enumerate(CAT_BANNERS))+'</div>'
-BANNERS_OV=overlay("bsX","bsPe",52,f'''{hdr("Баннеры","6 баннеров · за монеты","closeBS")}{mini_profile("bsPrev","bsPrevOp","pvFr","pvFrOp")}{selinfo("bs")}{sec("ВСЕ БАННЕРЫ")}{BTILES}''')
+BANNERS_OV=overlay("bsX","bsPe",52,f'''{hdr("Баннеры",f"{len(CAT_BANNERS)} баннеров · за монеты","closeBS")}{mini_profile("bsPrev","bsPrevOp","pvFr","pvFrOp")}{selinfo("bs")}{sec("ВСЕ БАННЕРЫ")}{BTILES}''')
 # ---------------- cases ----------------
 CASE_LIST=[("crimson","Crimson",5000),("emerald","Emerald",5000),("cobalt","Cobalt",7500),("violet","Violet",9000),("onyx","Onyx",12000),("ember","Ember",15000),("gold","Gold",25000),("jack","Jack",25000),("wtfbob","WTFBOB",25000)]
 NAMED={"jack":("/_blob/c8bb632928c637701fa26087ee30935e","#3D6BFF"),"wtfbob":("/_blob/2f304e5b85ac9964016ba904c7931b04","#19D3B0")}
@@ -110,7 +111,7 @@ RARROW='<div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 6
 def dtile(j):
     p=f"dp{j}"
     return f'''<div style="display: {H(p+"D")}; flex-direction: column; align-items: center; gap: 3px; min-width: 0; padding: 8px 4px 7px; border-radius: 12px; background: linear-gradient(180deg, {H(p+"C")}24, #121215 72%); border: 1px solid rgba(255,255,255,0.06); border-bottom: 2px solid {H(p+"C")}"><div style="position: relative; width: 100%; height: 58px; display: flex; align-items: center; justify-content: center"><img src="{H(p+"I")}" alt="" style="width: {H(p+"W")}; height: {H(p+"H")}; object-fit: cover; object-position: {H(p+"P")} center; border-radius: {H(p+"R")}; opacity: {H(p+"IO")}"><div style="position: absolute; inset: 0; display: {H(p+"CD")}; align-items: center; justify-content: center">{coin(30)}</div></div><span style="max-width: 100%; {FC}; font-size: 11.5px; font-weight: 700; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{H(p+"N")}</span><span style="font-size: 9px; font-weight: 700; letter-spacing: 0.5px; color: {H(p+"C")}">{H(p+"T")}</span></div>'''
-DROPS='<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">'+"".join(dtile(j) for j in range(20))+'</div>'
+DROPS='<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">'+"".join(dtile(j) for j in range(32))+'</div>'
 OPEN_OV=overlay("coX","coPe",56,f'''{hdr(H("coName"),H("coSub"),"closeCO")}
 <div style="position: relative; display: flex; flex-direction: column; gap: 14px"><div style="position: relative; height: 200px; opacity: {H("coArtOp")}; transition: opacity 0.4s ease">{CASE_ARTS}</div>
 <div style="position: relative; height: 128px; margin: 0 -16px; overflow: hidden; background: linear-gradient(180deg, #0B0B0D, #121215 50%, #0B0B0D); border-top: 1px solid rgba(255,255,255,0.06); border-bottom: 1px solid rgba(255,255,255,0.06)">
@@ -164,7 +165,7 @@ REVEAL=f'''<div role="dialog" aria-modal="true" aria-label="Получен пр�
 TOPLAYER=REVEAL+"\n"+PAY
 import json as _j
 JS_DATA="FR = "+_j.dumps([[u,n,r,p] for u,n,r,p in CAT_FRAMES],ensure_ascii=False)+";\nBN = "+_j.dumps([[u,n,r,p] for u,n,r,p in CAT_BANNERS],ensure_ascii=False)+";\nRAR = "+_j.dumps(RAR,ensure_ascii=False)+";\nFRFIT = "+_j.dumps(FRFIT)+";\nBFOC = "+_j.dumps(BFOC)+";\nCASES = "+_j.dumps(CASE_LIST)+";\nSK = "+_j.dumps([[a,b,c,d] for a,b,c,d in SKINS],ensure_ascii=False)+";\nNAMEDK = "+_j.dumps({k:1 for k in NAMED})+";\nPACKS = [[1000, 100], [5500, 450], [12000, 900], [32000, 2200]];\n"
-STATE_ADD="sOwn: [0, 0, 0, 0], free: false, ptab: 0, claimed: false, bal: 5853, spins: 1, wRot: 0, wDur: 0, spinning: false, fs: false, bs: false, cs: false, co: false, fOwn: [false,false,false,false,false,false,false,false,false,false], bOwn: [false,false,false,false,false,false], fEq: -1, bEq: -1, fSel: 0, bSel: 0, coIdx: 0, slots: [], reelX: 0, reelDur: 0, opening: false, freeOpen: 0, rv: false, rvShow: false, rvWhere: '', coWin: false, fly: 0, rvKind: 'coin', rvIdx: 0, rvAmt: 0, rvSrc: '', pa: false, paIdx: 0, "
+STATE_ADD="sOwn: [0, 0, 0, 0], free: false, ptab: 0, claimed: false, bal: 5853, spins: 1, wRot: 0, wDur: 0, spinning: false, fs: false, bs: false, cs: false, co: false, fOwn: [false,false,false,false,false,false,false,false,false,false], bOwn: ["+",".join(["false"]*len(CAT_BANNERS))+"], fEq: -1, bEq: -1, fSel: 0, bSel: 0, coIdx: 0, slots: [], reelX: 0, reelDur: 0, opening: false, freeOpen: 0, rv: false, rvShow: false, rvWhere: '', coWin: false, fly: 0, rvKind: 'coin', rvIdx: 0, rvAmt: 0, rvSrc: '', pa: false, paIdx: 0, "
 JS_ADD=JS_DATA+r"""
 fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
 swipe() { const ac = this.audio(); if (!ac) return; try { const t = ac.currentTime, len = Math.floor(ac.sampleRate * 0.26), buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / len); const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = buf; f.type = 'bandpass'; f.Q.value = 1.4; f.frequency.setValueAtTime(2600, t); f.frequency.exponentialRampToValueAtTime(500, t + 0.24); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.26); src.connect(f); f.connect(g); g.connect(ac.destination); src.start(t); } catch (e) {} }
@@ -235,7 +236,7 @@ bsDo = () => this.buyOrEquip('b');
 buyPack(i) { this.click(); this.setState({ pa: true, paIdx: i }); }
 payOk = () => { const s = this.state, p = this.PACKS[s.paIdx]; this.click(); this.setState({ pa: false }); this.rvWhere_ = 'pay'; this.later_(() => this.showReveal({ rvKind: 'coin', rvAmt: p[0], rvRar: 'common', rvFrom: 'Покупка · ' + p[1] + ' ★' }), 300); };
 payNo = () => { this.click(); this.setState({ pa: false }); };
-"""+"".join(f"sf{i} = () => this.selF({i});\n" for i in range(10))+"".join(f"sb{i} = () => this.selB({i});\n" for i in range(6))+"".join(f"oc{i} = () => this.openCase({i});\n" for i in range(len(CASE_LIST)))+"".join(f"buyPack{i} = () => this.buyPack({i});\n" for i in range(4))
+"""+"".join(f"sf{i} = () => this.selF({i});\n" for i in range(10))+"".join(f"sb{i} = () => this.selB({i});\n" for i in range(len(CAT_BANNERS)))+"".join(f"oc{i} = () => this.openCase({i});\n" for i in range(len(CASE_LIST)))+"".join(f"buyPack{i} = () => this.buyPack({i});\n" for i in range(4))
 RENDER_FN=r"""
 cosmVals(s) {
   const v = {}, F = this.FR, B = this.BN, R = this.RAR, f = this.fmt.bind(this), LOGO = '/_blob/dadc7e09f421ca78c354b6ee3d7a2775';
@@ -255,7 +256,7 @@ cosmVals(s) {
   for (let i = 0; i < this.CASES.length; i++) { v['oc' + i] = this['oc' + i]; v['ca' + i] = s.coIdx === i ? 1 : 0; }
   for (let i = 0; i < 4; i++) v['buyPack' + i] = this['buyPack' + i];
   const C = this.CASES[s.coIdx]; v.coName = 'Кейс ' + C[1]; v.coSub = this.NAMEDK[C[0]] ? 'Именной · скины · баннеры · монеты' : 'Рамки · баннеры · монеты';
-  { const D = this.caseDrops_(s.coIdx); v.dpCnt = D.length + ' предметов'; for (let j = 0; j < 20; j++) { const it = D[j], p = 'dp' + j; v[p + 'D'] = it ? 'flex' : 'none'; const rr2 = R[it ? it[2] : 'common']; v[p + 'C'] = rr2[1]; v[p + 'T'] = rr2[0]; v[p + 'P'] = '50%'; v[p + 'IO'] = 1; v[p + 'CD'] = 'none';
+  { const D = this.caseDrops_(s.coIdx); v.dpCnt = D.length + ' предметов'; for (let j = 0; j < 32; j++) { const it = D[j], p = 'dp' + j; v[p + 'D'] = it ? 'flex' : 'none'; const rr2 = R[it ? it[2] : 'common']; v[p + 'C'] = rr2[1]; v[p + 'T'] = rr2[0]; v[p + 'P'] = '50%'; v[p + 'IO'] = 1; v[p + 'CD'] = 'none';
     if (!it) { v[p + 'I'] = F[0][0]; v[p + 'W'] = '1px'; v[p + 'H'] = '1px'; v[p + 'R'] = '0px'; v[p + 'N'] = ''; continue; }
     if (it[0] === 'frame') { v[p + 'I'] = F[it[1]][0]; v[p + 'W'] = '56px'; v[p + 'H'] = '56px'; v[p + 'R'] = '0px'; v[p + 'N'] = F[it[1]][1]; }
     else if (it[0] === 'banner') { v[p + 'I'] = B[it[1]][0]; v[p + 'W'] = '92px'; v[p + 'H'] = '50px'; v[p + 'R'] = '8px'; v[p + 'P'] = this.BFOC[it[1]] + '%'; v[p + 'N'] = B[it[1]][1]; }

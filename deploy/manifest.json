@@ -1,6 +1,6 @@
 {
  "worker": "dist/worker.js",
- "worker_sha": "b78b13d0393a48e2",
+ "worker_sha": "167b013afd5ab373",
  "headers": "public/_headers",
  "files": [
   {
@@ -14,7 +14,7 @@
   {
    "path": "/index.html",
    "src": "public/index.html",
-   "hash": "5654399ca631db64313c3fe555634abf",
+   "hash": "c7738a3faee84aed635c0f51f2109be4",
    "size": 1458,
    "type": "text/html",
    "binary": false
@@ -28,10 +28,10 @@
    "binary": false
   },
   {
-   "path": "/screen-fb05dfc65f.html",
-   "src": "public/screen-fb05dfc65f.html",
-   "hash": "bb1a87d5ccc372e37e65cc3e1ea2ff90",
-   "size": 1552512,
+   "path": "/screen-d02e6530dc.html",
+   "src": "public/screen-d02e6530dc.html",
+   "hash": "4508940a6c5cc33b9cc8d21f6d68f78c",
+   "size": 1583106,
    "type": "text/html",
    "binary": false
   },
@@ -46,7 +46,7 @@
   {
    "path": "/version.json",
    "src": "public/version.json",
-   "hash": "59048ccb578e0fc08f87f1a472342304",
+   "hash": "0dc1baa8f43a21f48efcb2f0c6535b7a",
    "size": 24,
    "type": "application/json",
    "binary": false
@@ -54,48 +54,104 @@
   {
    "path": "/img/banner0.webp",
    "src": "public/img/banner0.webp",
-   "hash": "0a274e39dd2c6018958dcb0618ab28a0",
-   "size": 11118,
+   "hash": "657dfbaaa2ef3109cc6c96ebca149dc4",
+   "size": 43642,
    "type": "image/webp",
    "binary": true
   },
   {
    "path": "/img/banner1.webp",
    "src": "public/img/banner1.webp",
-   "hash": "2485ef8dc71c5de31240dab560673bd8",
-   "size": 10802,
+   "hash": "5445f11824e7310c6566ca7e15fe56dc",
+   "size": 43934,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/img/banner10.webp",
+   "src": "public/img/banner10.webp",
+   "hash": "55a7480c92bd5b2dca1b4d2c37bf0ada",
+   "size": 58562,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/img/banner11.webp",
+   "src": "public/img/banner11.webp",
+   "hash": "deb8a3543226b5574129206c3b0d196e",
+   "size": 31260,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/img/banner12.webp",
+   "src": "public/img/banner12.webp",
+   "hash": "b6e6d9b2fb9fce4e14d0683dd2b2f920",
+   "size": 56364,
    "type": "image/webp",
    "binary": true
   },
   {
    "path": "/img/banner2.webp",
    "src": "public/img/banner2.webp",
-   "hash": "4f478838c1367cb7caeb4ec46ad863b2",
-   "size": 16300,
+   "hash": "7e8afb87c9e7cb714e7eca1e5faf4240",
+   "size": 69642,
    "type": "image/webp",
    "binary": true
   },
   {
    "path": "/img/banner3.webp",
    "src": "public/img/banner3.webp",
-   "hash": "bf27dfb30439020d6d55ae36971184c4",
-   "size": 15666,
+   "hash": "10c16517f6e2248370c001ea6e7340af",
+   "size": 70080,
    "type": "image/webp",
    "binary": true
   },
   {
    "path": "/img/banner4.webp",
    "src": "public/img/banner4.webp",
-   "hash": "8191452f1072c1aa821361548cc8ff56",
-   "size": 15416,
+   "hash": "ac0b89c1c958a57145aa256740b9da43",
+   "size": 69762,
    "type": "image/webp",
    "binary": true
   },
   {
    "path": "/img/banner5.webp",
    "src": "public/img/banner5.webp",
-   "hash": "3889bb816b777481cfe3060cefa7d12e",
-   "size": 9336,
+   "hash": "5aeb62cbe1394164f17e899d534f5a90",
+   "size": 34008,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/img/banner6.webp",
+   "src": "public/img/banner6.webp",
+   "hash": "67b0ef35e437b1a5765a3be2f42cc871",
+   "size": 39428,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/img/banner7.webp",
+   "src": "public/img/banner7.webp",
+   "hash": "c7a4e9af0a21f027522b3244893fa833",
+   "size": 26390,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/img/banner8.webp",
+   "src": "public/img/banner8.webp",
+   "hash": "f4d0c5d96b1253f425376f6443b24980",
+   "size": 18396,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/img/banner9.webp",
+   "src": "public/img/banner9.webp",
+   "hash": "f09e91d68e0334244b419c6033e2b62f",
+   "size": 56880,
    "type": "image/webp",
    "binary": true
   },

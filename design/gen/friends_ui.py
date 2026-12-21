@@ -109,7 +109,7 @@ frSearch_(q, s) { const pool = []; this.PLF.forEach((_, i) => { if (!s.frL.inclu
 plFrAcc(r) { const s = this.state; this.click(); this.beep(660, 990, 0.15, 0.05, 'triangle'); this.setState({ rin: s.rin.filter(x => x !== r), frL: s.frL.includes(r) ? s.frL : s.frL.concat([r]) }); this.showToast(this.frP_(r).nick + ' теперь в друзьях'); }
 plFrDec(r) { const s = this.state; this.click(); this.setState({ rin: s.rin.filter(x => x !== r) }); this.showToast('Заявка отклонена'); }
 plFrCancel(r) { const s = this.state; this.click(); this.setState({ rout: s.rout.filter(x => x !== r) }); this.showToast('Заявка отменена'); }
-frPd_(r) { const i = +String(r).slice(1) || 0; if (r[0] === 'p') { const p = this.PLP[i] || this.PLP[0]; return { r, k: 'p', i, nick: p[0], tag: p[1], elo: p[3], st: 'online', fr: i % 3 === 1 ? -1 : (i * 7) % 10, bn: i % 4 === 0 ? -1 : (i * 5) % 6, kd: p[4], avg: p[5], wr: p[6], mt: 60 + i * 23, id: this.frId_(p[0]) }; }
+frPd_(r) { const i = +String(r).slice(1) || 0; if (r[0] === 'p') { const p = this.PLP[i] || this.PLP[0]; return { r, k: 'p', i, nick: p[0], tag: p[1], elo: p[3], st: 'online', fr: i % 3 === 1 ? -1 : (i * 7) % 10, bn: i % 4 === 0 ? -1 : (i * 5) % this.BN.length, kd: p[4], avg: p[5], wr: p[6], mt: 60 + i * 23, id: this.frId_(p[0]) }; }
   const f = this.PLF[i] || this.PLF[0]; return { r, k: 'f', i, nick: f[0], tag: f[1], elo: f[3], st: f[4], fr: f[5], bn: f[6], kd: '1.' + (10 + i * 7), avg: (15 + i).toFixed(1), wr: 52 + i, mt: 140 + i * 37, id: this.frId_(f[0]) }; }
 frSt_(P) { const s = this.state, G = '#2BD46A', O = '#FFB020', D = 'rgba(255,255,255,0.45)';
   if (P.k === 'u') return P.st === 'online' ? ['В сети', G, 1] : ['Был в сети ' + this.frAgo_(P.seen), D, 0];

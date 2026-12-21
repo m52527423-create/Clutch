@@ -84,6 +84,7 @@ export interface CardPlayer {
   kd: string;
   avg: string;
   banner?: string | null; // url of the player's banner, if any
+  bpos?: number; // its horizontal focus, %
   cap?: boolean;
   nc?: string; // paid gradient nick
 }
@@ -109,7 +110,7 @@ export function rankedCard(base: string, d: RankedData): string {
     const col = side === 'ct' ? CT : TT;
     const rows = list.map((p) => `
       <div class="pc">
-        ${p.banner ? `<div class="pban" style="background-image:url(${esc(p.banner)})"></div>` : ''}
+        ${p.banner ? `<div class="pban" style="background-image:url(${esc(p.banner)});background-position:${Math.round(p.bpos ?? 70)}% center"></div>` : ''}
         <div class="pt">${lvlImg(base, p.elo, p.calib, 54)}<div class="pnw"><div class="nick pn">${nickHtml(p.nick, p.nc)}</div>${p.cap ? `<span class="cap" style="color:${col};border-color:${col}66">КАПИТАН</span>` : ''}</div>
           <span class="pe"><small class="lab">ELO</small>${p.calib ? '<em class="cal">Калибровка</em>' : `<em>${p.elo}</em>`}</span></div>
         <div class="ps"><div><small class="lab">Матчи</small><b>${p.played}</b></div><div><small class="lab">K/D</small><b>${esc(p.kd)}</b></div><div><small class="lab">AVG</small><b>${esc(p.avg)}</b></div></div>
@@ -324,6 +325,7 @@ export interface WinData {
   sub: string;
   img: string; // url
   kind: 'coin' | 'frame' | 'banner' | 'skin';
+  pos?: number; // banner: horizontal focus, %
 }
 
 export const WIN_SIZE: CardSize = { width: 900, height: 750, scale: 4 / 3 };
@@ -334,7 +336,7 @@ export const RARITY: Record<WinData['rarity'], [string, string]> = {
 
 export function winCard(base: string, d: WinData): string {
   const [rn, rc] = RARITY[d.rarity] || RARITY.common;
-  const imgCss = d.kind === 'banner' ? 'width:330px;height:150px;border-radius:14px;object-fit:cover;border:1px solid rgba(255,255,255,.14);box-shadow:0 16px 40px rgba(0,0,0,.6)'
+  const imgCss = d.kind === 'banner' ? `width:400px;height:150px;border-radius:14px;object-fit:cover;object-position:${Math.round(d.pos ?? 70)}% center;border:1px solid rgba(255,255,255,.14);box-shadow:0 16px 40px rgba(0,0,0,.6)`
     : d.kind === 'frame' ? 'width:170px;height:170px;object-fit:contain'
       : d.kind === 'skin' ? 'width:330px;height:170px;object-fit:contain;filter:drop-shadow(0 14px 26px rgba(0,0,0,.6))'
         : 'width:236px;height:196px;object-fit:contain';

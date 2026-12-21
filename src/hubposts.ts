@@ -174,7 +174,7 @@ export function buildRanked(host: string, user: TgUser, me: CardStats, b: Record
         nick: me.nick, elo: me.elo, calib: me.played < 10, played: me.played, nc: me.nc || undefined,
         kd: me.kills || me.deaths ? (me.kills / Math.max(1, me.deaths)).toFixed(2) : '—',
         avg: me.sp ? (me.kills / me.sp).toFixed(1) : '—',
-        banner: me.banner >= 0 && me.banner < 6 ? `https://${host}/img/banner${me.banner}.webp` : null, cap: !!p.cap,
+        banner: me.banner >= 0 && me.banner < BANNERS.length ? `https://${host}/img/banner${me.banner}.webp` : null, bpos: BANNER_FOCUS[me.banner] ?? 70, cap: !!p.cap,
       };
     }
     const nick = cleanNick(p?.nick);
@@ -218,7 +218,10 @@ export function buildResult(m: MatchRow, changes: EloChange[], nc: Record<string
 
 // Case items, in the same order as the app's tables (FR, BN, SK, CASES).
 const FRAMES: [string, WinData['rarity']][] = [['Ледяной кристалл', 'epic'], ['Аметист', 'rare'], ['Рубиновое золото', 'legend'], ['Иней', 'rare'], ['Некромант', 'legend'], ['Пламя', 'common'], ['Óни', 'legend'], ['Синее пламя', 'epic'], ['Лазурь', 'epic'], ['Неон', 'rare']];
-const BANNERS: [string, WinData['rarity']][] = [['Глубина', 'rare'], ['Кицунэ', 'epic'], ['Позывной', 'epic'], ['Взгляд', 'rare'], ['Самоцвет', 'legend'], ['Скульптор', 'common']];
+const BANNERS: [string, WinData['rarity']][] = [['Глубина', 'rare'], ['Кицунэ', 'epic'], ['Позывной', 'epic'], ['Взгляд', 'rare'], ['Самоцвет', 'legend'], ['Скульптор', 'common'],
+  ['Проклятие', 'epic'], ['Приговор', 'legend'], ['Тень', 'rare'], ['Гуль', 'epic'], ['Бензопила', 'legend'], ['Странник', 'rare'], ['Змей', 'epic']];
+// Horizontal focus (%) of each banner picture, same as the app's BFOC (catalog.py).
+export const BANNER_FOCUS = [75, 75, 55, 70, 65, 45, 65, 85, 60, 80, 70, 85, 80];
 const SKINS: [string, WinData['rarity'], string][] = [['Butterfly «Legacy»', 'legend', 'butterfly'], ['M4A1 «Bubblegum»', 'epic', 'm4'], ['Karambit «Scratch»', 'legend', 'karambit'], ['AKR «Necromancer»', 'epic', 'akr']];
 const CASE_NAMES = ['Crimson', 'Emerald', 'Cobalt', 'Violet', 'Onyx', 'Ember', 'Gold', 'Jack', 'WTFBOB'];
 
@@ -238,7 +241,7 @@ export function buildWin(user: TgUser, nick: string, b: Record<string, unknown>)
     return { ...base, amount: amt, kind: 'coin', rarity: rar, title: `${amt} Clutch Coins`, sub: 'Coins добавлены на баланс', img: 'card/coins.png' };
   }
   if (kind === 'frame' && FRAMES[idx]) return { ...base, kind: 'frame', rarity: FRAMES[idx][1], title: `Рамка «${FRAMES[idx][0]}»`, sub: 'Награда ждёт тебя в инвентаре', img: `img/frame${idx}.webp` };
-  if (kind === 'banner' && BANNERS[idx]) return { ...base, kind: 'banner', rarity: BANNERS[idx][1], title: `Баннер «${BANNERS[idx][0]}»`, sub: 'Награда ждёт тебя в инвентаре', img: `img/banner${idx}.webp` };
+  if (kind === 'banner' && BANNERS[idx]) return { ...base, kind: 'banner', rarity: BANNERS[idx][1], title: `Баннер «${BANNERS[idx][0]}»`, sub: 'Награда ждёт тебя в инвентаре', img: `img/banner${idx}.webp`, pos: BANNER_FOCUS[idx] };
   if (kind === 'skin' && SKINS[idx]) return { ...base, kind: 'skin', rarity: SKINS[idx][1], title: SKINS[idx][0], sub: 'Награда ждёт тебя в инвентаре', img: `card/${SKINS[idx][2]}.webp` };
   return null;
 }

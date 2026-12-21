@@ -10,19 +10,26 @@ CAT_FRAMES=[ # url, name, rarity, price
 ("/_blob/00434e38cd6656c1489845b30db76e0b","Лазурь","epic",14000),
 ("/_blob/b5aee1dd51e650d1ac37c5845ffad97c","Неон","rare",9000),
 ]
-CAT_BANNERS=[
-("/_blob/3d9e7bfba0ff47e3e8079497c6c47ada","Глубина","rare",9000),
-("/_blob/e1ca6505e1a0d5ac2259036e01fa850b","Кицунэ","epic",14000),
-("/_blob/0db3612dd6deb30c70185df430361ca8","Позывной","epic",12500),
-("/_blob/d831b4d48fe84a2429ff5bdffaf7dc05","Взгляд","rare",9000),
-("/_blob/15b1b9f37d6202023b45b85fd355e609","Самоцвет","legend",20000),
-("/_blob/ba3766c551ada9f695f93d291b346b15","Скульптор","common",6000),
+CAT_BANNERS=[ # 1600x400, upscaled x4 (Real-ESRGAN), subject on the right
+("/_blob/f46e60b12adee3bea05fdc9a65ede604","Глубина","rare",9000),
+("/_blob/63b2bf74ce7d0d1da0d492a93f8b4854","Кицунэ","epic",14000),
+("/_blob/ec8598c66c8faecc6df776597fbe3539","Позывной","epic",12500),
+("/_blob/e8fbfbfeeb376f653ce1875c05933c56","Взгляд","rare",9000),
+("/_blob/9933d0b6ecca077737d81de4a2afb504","Самоцвет","legend",20000),
+("/_blob/49a4a59daa829181b504358a5162e452","Скульптор","common",6000),
+("/_blob/86e2a61c8bb3b158f282a70e4e63de5d","Проклятие","epic",14000),
+("/_blob/97e3f5d1755af522fe0f634749f24b9f","Приговор","legend",20000),
+("/_blob/7f6d5dcafc3e32f1ac53a99861e08c12","Тень","rare",9000),
+("/_blob/af850be886d6fc1c9561b69e539a6cfb","Гуль","epic",14000),
+("/_blob/ca032e76c7c2f78277ebb500434f1731","Бензопила","legend",22000),
+("/_blob/1ec3e679f02322c2d4ebe5a0ed4e9556","Странник","rare",9500),
+("/_blob/c1d01cf5e4ee13649f735b4a957d20fd","Змей","epic",15000),
 ]
 RAR={"common":("ОБЫЧНАЯ","#A8B0C0"),"rare":("РЕДКАЯ","#4A8CFF"),"epic":("ЭПИЧЕСКАЯ","#A35CFF"),"legend":("ЛЕГЕНДАРНАЯ","#FFB020")}
 # avatar opening of each frame image (360x360): side, centre x, centre y
 FRFIT=[[261.4,179.5,178.5],[243.0,180.0,181.0],[225.7,179.5,175.5],[272.2,179.0,179.0],[210.6,180.5,177.5],[233.3,172.0,167.0],[216.0,172.5,191.5],[222.5,180.0,178.0],[283.0,179.0,178.0],[200.3,181.5,161.0]]
-# horizontal focus of each banner (object-position x %) and zoom to hide baked edges
-BFOC=[78,86,74,80,70,76]
+# horizontal focus of each banner (object-position x %)
+BFOC=[75,75,55,70,65,45,65,85,60,80,70,85,80]
 def frame_geo(i,A):
     s,cx,cy=FRFIT[i]; W=A*360/s
     return round(A/2-cx/360*W,1), round(A/2-cy/360*W,1), round(W,1)
@@ -30,4 +37,4 @@ def frame_img(i,A,extra=""):
     l,t,w=frame_geo(i,A)
     return f'<img src="{CAT_FRAMES[i][0]}" alt="" style="position: absolute; left: {l}px; top: {t}px; width: {w}px; height: {w}px; pointer-events: none; {extra}">'
 def banner_style(i):
-    return f"object-fit: cover; object-position: {BFOC[i]}% center; transform: scale(1.04); transform-origin: {BFOC[i]}% center"
+    return f"object-fit: cover; object-position: {BFOC[i]}% center"

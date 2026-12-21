@@ -260,7 +260,7 @@ function rankedCard(base, d) {
     const col = side === "ct" ? CT : TT;
     const rows = list.map((p) => `
       <div class="pc">
-        ${p.banner ? `<div class="pban" style="background-image:url(${esc2(p.banner)})"></div>` : ""}
+        ${p.banner ? `<div class="pban" style="background-image:url(${esc2(p.banner)});background-position:${Math.round(p.bpos ?? 70)}% center"></div>` : ""}
         <div class="pt">${lvlImg(base, p.elo, p.calib, 54)}<div class="pnw"><div class="nick pn">${nickHtml(p.nick, p.nc)}</div>${p.cap ? `<span class="cap" style="color:${col};border-color:${col}66">\u041A\u0410\u041F\u0418\u0422\u0410\u041D</span>` : ""}</div>
           <span class="pe"><small class="lab">ELO</small>${p.calib ? '<em class="cal">\u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430</em>' : `<em>${p.elo}</em>`}</span></div>
         <div class="ps"><div><small class="lab">\u041C\u0430\u0442\u0447\u0438</small><b>${p.played}</b></div><div><small class="lab">K/D</small><b>${esc2(p.kd)}</b></div><div><small class="lab">AVG</small><b>${esc2(p.avg)}</b></div></div>
@@ -445,7 +445,7 @@ var RARITY = {
 };
 function winCard(base, d) {
   const [rn, rc] = RARITY[d.rarity] || RARITY.common;
-  const imgCss = d.kind === "banner" ? "width:330px;height:150px;border-radius:14px;object-fit:cover;border:1px solid rgba(255,255,255,.14);box-shadow:0 16px 40px rgba(0,0,0,.6)" : d.kind === "frame" ? "width:170px;height:170px;object-fit:contain" : d.kind === "skin" ? "width:330px;height:170px;object-fit:contain;filter:drop-shadow(0 14px 26px rgba(0,0,0,.6))" : "width:236px;height:196px;object-fit:contain";
+  const imgCss = d.kind === "banner" ? `width:400px;height:150px;border-radius:14px;object-fit:cover;object-position:${Math.round(d.pos ?? 70)}% center;border:1px solid rgba(255,255,255,.14);box-shadow:0 16px 40px rgba(0,0,0,.6)` : d.kind === "frame" ? "width:170px;height:170px;object-fit:contain" : d.kind === "skin" ? "width:330px;height:170px;object-fit:contain;filter:drop-shadow(0 14px 26px rgba(0,0,0,.6))" : "width:236px;height:196px;object-fit:contain";
   const css = `
 .head{display:flex;justify-content:space-between;align-items:flex-start;padding:40px 42px 0}
 .kick{font-size:11px;color:${ORANGE};letter-spacing:.32em;opacity:.85}
@@ -646,7 +646,8 @@ function buildRanked(host, user, me, b) {
         nc: me.nc || void 0,
         kd: me.kills || me.deaths ? (me.kills / Math.max(1, me.deaths)).toFixed(2) : "\u2014",
         avg: me.sp ? (me.kills / me.sp).toFixed(1) : "\u2014",
-        banner: me.banner >= 0 && me.banner < 6 ? `https://${host}/img/banner${me.banner}.webp` : null,
+        banner: me.banner >= 0 && me.banner < BANNERS.length ? `https://${host}/img/banner${me.banner}.webp` : null,
+        bpos: BANNER_FOCUS[me.banner] ?? 70,
         cap: !!p.cap
       };
     }
@@ -709,7 +710,22 @@ function buildResult(m, changes, nc = {}) {
 }
 __name(buildResult, "buildResult");
 var FRAMES = [["\u041B\u0435\u0434\u044F\u043D\u043E\u0439 \u043A\u0440\u0438\u0441\u0442\u0430\u043B\u043B", "epic"], ["\u0410\u043C\u0435\u0442\u0438\u0441\u0442", "rare"], ["\u0420\u0443\u0431\u0438\u043D\u043E\u0432\u043E\u0435 \u0437\u043E\u043B\u043E\u0442\u043E", "legend"], ["\u0418\u043D\u0435\u0439", "rare"], ["\u041D\u0435\u043A\u0440\u043E\u043C\u0430\u043D\u0442", "legend"], ["\u041F\u043B\u0430\u043C\u044F", "common"], ["\xD3\u043D\u0438", "legend"], ["\u0421\u0438\u043D\u0435\u0435 \u043F\u043B\u0430\u043C\u044F", "epic"], ["\u041B\u0430\u0437\u0443\u0440\u044C", "epic"], ["\u041D\u0435\u043E\u043D", "rare"]];
-var BANNERS = [["\u0413\u043B\u0443\u0431\u0438\u043D\u0430", "rare"], ["\u041A\u0438\u0446\u0443\u043D\u044D", "epic"], ["\u041F\u043E\u0437\u044B\u0432\u043D\u043E\u0439", "epic"], ["\u0412\u0437\u0433\u043B\u044F\u0434", "rare"], ["\u0421\u0430\u043C\u043E\u0446\u0432\u0435\u0442", "legend"], ["\u0421\u043A\u0443\u043B\u044C\u043F\u0442\u043E\u0440", "common"]];
+var BANNERS = [
+  ["\u0413\u043B\u0443\u0431\u0438\u043D\u0430", "rare"],
+  ["\u041A\u0438\u0446\u0443\u043D\u044D", "epic"],
+  ["\u041F\u043E\u0437\u044B\u0432\u043D\u043E\u0439", "epic"],
+  ["\u0412\u0437\u0433\u043B\u044F\u0434", "rare"],
+  ["\u0421\u0430\u043C\u043E\u0446\u0432\u0435\u0442", "legend"],
+  ["\u0421\u043A\u0443\u043B\u044C\u043F\u0442\u043E\u0440", "common"],
+  ["\u041F\u0440\u043E\u043A\u043B\u044F\u0442\u0438\u0435", "epic"],
+  ["\u041F\u0440\u0438\u0433\u043E\u0432\u043E\u0440", "legend"],
+  ["\u0422\u0435\u043D\u044C", "rare"],
+  ["\u0413\u0443\u043B\u044C", "epic"],
+  ["\u0411\u0435\u043D\u0437\u043E\u043F\u0438\u043B\u0430", "legend"],
+  ["\u0421\u0442\u0440\u0430\u043D\u043D\u0438\u043A", "rare"],
+  ["\u0417\u043C\u0435\u0439", "epic"]
+];
+var BANNER_FOCUS = [75, 75, 55, 70, 65, 45, 65, 85, 60, 80, 70, 85, 80];
 var SKINS = [["Butterfly \xABLegacy\xBB", "legend", "butterfly"], ["M4A1 \xABBubblegum\xBB", "epic", "m4"], ["Karambit \xABScratch\xBB", "legend", "karambit"], ["AKR \xABNecromancer\xBB", "epic", "akr"]];
 var CASE_NAMES = ["Crimson", "Emerald", "Cobalt", "Violet", "Onyx", "Ember", "Gold", "Jack", "WTFBOB"];
 function buildWin(user, nick, b) {
@@ -726,7 +742,7 @@ function buildWin(user, nick, b) {
     return { ...base, amount: amt, kind: "coin", rarity: rar, title: `${amt} Clutch Coins`, sub: "Coins \u0434\u043E\u0431\u0430\u0432\u043B\u0435\u043D\u044B \u043D\u0430 \u0431\u0430\u043B\u0430\u043D\u0441", img: "card/coins.png" };
   }
   if (kind === "frame" && FRAMES[idx]) return { ...base, kind: "frame", rarity: FRAMES[idx][1], title: `\u0420\u0430\u043C\u043A\u0430 \xAB${FRAMES[idx][0]}\xBB`, sub: "\u041D\u0430\u0433\u0440\u0430\u0434\u0430 \u0436\u0434\u0451\u0442 \u0442\u0435\u0431\u044F \u0432 \u0438\u043D\u0432\u0435\u043D\u0442\u0430\u0440\u0435", img: `img/frame${idx}.webp` };
-  if (kind === "banner" && BANNERS[idx]) return { ...base, kind: "banner", rarity: BANNERS[idx][1], title: `\u0411\u0430\u043D\u043D\u0435\u0440 \xAB${BANNERS[idx][0]}\xBB`, sub: "\u041D\u0430\u0433\u0440\u0430\u0434\u0430 \u0436\u0434\u0451\u0442 \u0442\u0435\u0431\u044F \u0432 \u0438\u043D\u0432\u0435\u043D\u0442\u0430\u0440\u0435", img: `img/banner${idx}.webp` };
+  if (kind === "banner" && BANNERS[idx]) return { ...base, kind: "banner", rarity: BANNERS[idx][1], title: `\u0411\u0430\u043D\u043D\u0435\u0440 \xAB${BANNERS[idx][0]}\xBB`, sub: "\u041D\u0430\u0433\u0440\u0430\u0434\u0430 \u0436\u0434\u0451\u0442 \u0442\u0435\u0431\u044F \u0432 \u0438\u043D\u0432\u0435\u043D\u0442\u0430\u0440\u0435", img: `img/banner${idx}.webp`, pos: BANNER_FOCUS[idx] };
   if (kind === "skin" && SKINS[idx]) return { ...base, kind: "skin", rarity: SKINS[idx][1], title: SKINS[idx][0], sub: "\u041D\u0430\u0433\u0440\u0430\u0434\u0430 \u0436\u0434\u0451\u0442 \u0442\u0435\u0431\u044F \u0432 \u0438\u043D\u0432\u0435\u043D\u0442\u0430\u0440\u0435", img: `card/${SKINS[idx][2]}.webp` };
   return null;
 }
