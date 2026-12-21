@@ -103,7 +103,7 @@ JS_ADD = JS_ADD + "\nFUSH = " + _fj.dumps({str(k): v for k, v in _FU_SH.items()}
 frId_(n) { let h = 7; for (const ch of n) h = (h * 131 + ch.charCodeAt(0)) >>> 0; return String(100000000 + h % 900000000); }
 frP_(r) { return String(r)[0] === 'u' ? this.frU_(r) : this.frPd_(r); }
 frU_(r) { const u = (this.RU || {})[r] || { nick: 'Игрок', gid: '—', online: false, seen: 0, fEq: -1, bEq: -1, av: false }; const ok = (x, L) => typeof x === 'number' && x >= 0 && x < L.length ? x : -1;
-  const pl = u.played || 0; return { r, k: 'u', i: -1, nick: u.nick, tag: '', elo: u.elo || 1000, st: u.online ? 'online' : 'off', fr: ok(u.fEq, this.FR), bn: ok(u.bEq, this.BN), kd: u.kd || '—', avg: '—', wr: pl ? Math.round((u.wins || 0) / pl * 100) : 0, mt: pl, id: u.gid, av: u.av ? '/api/av/' + r : '', seen: u.seen || 0, cal: pl < 10 }; }
+  const pl = u.played || 0; return { r, k: 'u', i: -1, nick: u.nick, tag: u.ct || '', tagNc: u.cc ? 'nc nc-' + u.cc : '', elo: u.elo || 1000, st: u.online ? 'online' : 'off', fr: ok(u.fEq, this.FR), bn: ok(u.bEq, this.BN), kd: u.kd || '—', avg: '—', wr: pl ? Math.round((u.wins || 0) / pl * 100) : 0, mt: pl, id: u.gid, av: u.av ? '/api/av/' + r : '', seen: u.seen || 0, cal: pl < 10 }; }
 frAgo_(t) { const m = Math.max(1, Math.round((Date.now() - t) / 60000)); if (!t) return 'давно'; if (m < 60) return m + ' мин назад'; const h = Math.round(m / 60); if (h < 24) return h + ' ч назад'; const d = Math.round(h / 24); return d === 1 ? 'вчера' : d + ' дн. назад'; }
 frSearch_(q, s) { const pool = []; this.PLF.forEach((_, i) => { if (!s.frL.includes('f' + i)) pool.push('f' + i); }); this.PLP.forEach((_, i) => { if (!s.frL.includes('p' + i)) pool.push('p' + i); }); return pool.map(r => this.frP_(r)).filter(P => P.nick.toLowerCase().includes(q) || P.id.includes(q)).slice(0, 8); }
 plFrAcc(r) { const s = this.state; this.click(); this.beep(660, 990, 0.15, 0.05, 'triangle'); this.setState({ rin: s.rin.filter(x => x !== r), frL: s.frL.includes(r) ? s.frL : s.frL.concat([r]) }); this.showToast(this.frP_(r).nick + ' теперь в друзьях'); }
@@ -141,14 +141,14 @@ plVals4(s) {
   const B = q ? this.frSearch_(q, s) : [];
   const R = (s.rin || []).map(r => this.frP_(r));
   v.fqHR = 'ЗАЯВКИ В ДРУЗЬЯ'; v.fqCR = String(R.length); v.fqSRD = R.length && !q ? 'flex' : 'none'; v.frBdg = R.length > 9 ? '9+' : String(R.length); v.frBdgD = R.length ? 'flex' : 'none';
-  for (let j = 0; j < 6; j++) { const P = R[j], p = 'fqr' + j; v[p + 'D'] = P && !q ? 'flex' : 'none'; v[p + 'N'] = P ? P.nick : ''; v[p + 'T'] = P ? P.tag : ''; v[p + 'TD'] = P && P.tag ? 'inline' : 'none'; v[p + 'TC'] = P ? TC[P.tag] || '#FF7A33' : '#FF7A33'; v[p + 'Id'] = P ? P.id : ''; v[p + 'Av'] = P && P.av ? P.av : ''; v[p + 'AvD'] = P && P.av ? 'block' : 'none';
+  for (let j = 0; j < 6; j++) { const P = R[j], p = 'fqr' + j; v[p + 'D'] = P && !q ? 'flex' : 'none'; v[p + 'N'] = P ? P.nick : ''; v[p + 'T'] = P ? P.tag : ''; v[p + 'TD'] = P && P.tag ? 'inline' : 'none'; v[p + 'TC'] = P ? (P.k === 'u' ? '#FFFFFF' : TC[P.tag] || '#FF7A33') : '#FF7A33'; v[p + 'Id'] = P ? P.id : ''; v[p + 'Av'] = P && P.av ? P.av : ''; v[p + 'AvD'] = P && P.av ? 'block' : 'none';
     v[p + 'Op'] = P ? () => this.plPfOpen(P.r) : () => {}; v[p + 'Ac'] = P ? () => this.plFrAcc(P.r) : () => {}; v[p + 'Dc'] = P ? () => this.plFrDec(P.r) : () => {}; }
   v.fqH1 = q ? 'ДРУЗЬЯ' : 'СПИСОК'; v.fqC1 = String(A.length); v.fqS1D = q && !A.length ? 'none' : 'flex'; v.fqNoFr = !q && !A.length && !(s.rin || []).length ? 'flex' : 'none';
   v.fqH2 = 'ИГРОКИ'; v.fqC2 = String(B.length); v.fqS2D = q && B.length ? 'flex' : 'none'; v.fqED = q && !A.length && !B.length ? 'flex' : 'none';
   const room = this.frRoom_();
   const fill = (pre, n, L, fr) => { for (let j = 0; j < n; j++) { const P = L[j], p = pre + j; v[p + 'D'] = P ? 'flex' : 'none';
     if (!P) { v[p + 'N'] = ''; v[p + 'T'] = ''; v[p + 'TD'] = 'none'; v[p + 'TC'] = '#FF7A33'; v[p + 'S'] = ''; v[p + 'STC'] = '#FFFFFF'; v[p + 'SC'] = 'transparent'; v[p + 'SD'] = 'none'; v[p + 'Id'] = ''; v[p + 'Av'] = ''; v[p + 'AvD'] = 'none'; v[p + 'Op'] = () => {}; v[p + 'Iv'] = () => {}; v[p + 'IvD'] = 'none'; v[p + 'IvL'] = ''; v[p + 'IvB'] = 'transparent'; v[p + 'IvF'] = '#FFFFFF'; v[p + 'IvBd'] = '0'; continue; }
-    const t = this.frSt_(P); v[p + 'N'] = P.nick; v[p + 'T'] = P.tag; v[p + 'TD'] = P.tag ? 'inline' : 'none'; v[p + 'TC'] = TC[P.tag] || '#FF7A33'; v[p + 'S'] = t[0]; v[p + 'STC'] = t[2] ? t[1] : 'rgba(255,255,255,0.42)'; v[p + 'SC'] = t[1]; v[p + 'SD'] = t[2] ? 'inline-block' : 'none'; v[p + 'Id'] = P.id; v[p + 'Av'] = P.av || ''; v[p + 'AvD'] = P.av ? 'block' : 'none'; v[p + 'Op'] = () => this.plPfOpen(P.r);
+    const t = this.frSt_(P); v[p + 'N'] = P.nick; v[p + 'T'] = P.tag; v[p + 'TD'] = P.tag ? 'inline' : 'none'; v[p + 'TC'] = (P.k === 'u' ? '#FFFFFF' : TC[P.tag] || '#FF7A33'); v[p + 'S'] = t[0]; v[p + 'STC'] = t[2] ? t[1] : 'rgba(255,255,255,0.42)'; v[p + 'SC'] = t[1]; v[p + 'SD'] = t[2] ? 'inline-block' : 'none'; v[p + 'Id'] = P.id; v[p + 'Av'] = P.av || ''; v[p + 'AvD'] = P.av ? 'block' : 'none'; v[p + 'Op'] = () => this.plPfOpen(P.r);
     let L2 = '', B2 = 'transparent', F2 = '#FFFFFF', Bd2 = '0', D2 = 'none', fn = () => {};
     if (!fr && s.rin.includes(P.r)) { D2 = 'block'; L2 = 'ПРИНЯТЬ'; B2 = '#2BD46A'; F2 = '#0B0B0C'; fn = () => this.plFrAcc(P.r); }
     else if (!fr && s.rout.includes(P.r)) { D2 = 'block'; L2 = 'ОТПРАВЛЕНО'; F2 = 'rgba(255,255,255,0.55)'; Bd2 = '1px solid rgba(255,255,255,0.14)'; fn = () => { this.click(); this.showToast('Ждём ответа от ' + P.nick); }; }
@@ -160,7 +160,7 @@ plVals4(s) {
   // profile
   const P = this.frP_(s.pf || 'f0'), isF = s.frL.includes(P.r), t = this.frSt_(P);
   v.pfX = s.pf ? '0%' : '105%'; v.pfPe = s.pf ? 'auto' : 'none'; v.plPfClose = this.plPfClose; v.plPfCopy = this.plPfCopy;
-  v.pfN = P.nick; v.pfT = P.tag; v.pfTD = P.tag ? 'inline' : 'none'; v.pfTC = TC[P.tag] || '#FF7A33'; v.pfId = P.id; v.pfSt = t[0]; v.pfStC = t[2] ? t[1] : '#8E8E95'; v.pfDot = t[2] ? t[1] : '#55555C';
+  v.pfN = P.nick; v.pfT = P.tag; v.pfTD = P.tag ? 'inline' : 'none'; v.pfTC = (P.k === 'u' ? '#FFFFFF' : TC[P.tag] || '#FF7A33'); v.pfId = P.id; v.pfSt = t[0]; v.pfStC = t[2] ? t[1] : '#8E8E95'; v.pfDot = t[2] ? t[1] : '#55555C';
   const fr = P.fr, g = this.fg(fr >= 0 ? fr : 0, 88); v.pfFr = this.FR[fr >= 0 ? fr : 0][0]; v.pfFrOp = fr >= 0 ? 1 : 0; v.pfFrL = g[0]; v.pfFrT = g[1]; v.pfFrW = g[2]; v.pfPL = fr >= 0 ? '34px' : '16px'; v.pfGap = fr >= 0 ? '30px' : '14px';
   const bn = P.bn; v.pfBan = this.BN[bn >= 0 ? bn : 0][0]; v.pfBanOp = bn >= 0 ? 1 : 0; v.pfBanPos = this.BFOC[bn >= 0 ? bn : 0] + '%';
   const e = P.elo, L = P.k === 'u' ? this.lvOf_(e) : e > 2000 ? 10 : e > 1850 ? 9 : e > 1700 ? 8 : e > 1550 ? 7 : e > 1400 ? 6 : 5, SH = this.FUSH[String(L)], LB = P.k === 'u' ? Object.fromEntries(this.LVF.map((x, i) => [i + 1, x])) : { 5: 1250, 6: 1401, 7: 1551, 8: 1701, 9: 1851, 10: 2001 };
@@ -199,4 +199,5 @@ exec(open('/home/claude/gen/shop_srv.py').read())
 exec(open('/home/claude/gen/econ_ui.py').read())
 exec(open('/home/claude/gen/admin2_ui.py').read())
 exec(open('/home/claude/gen/profile_ui.py').read())
+exec(open('/home/claude/gen/clan_ui.py').read())
 exec(open('/home/claude/gen/nav_ui.py').read())

@@ -66,7 +66,8 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
   const route = url.pathname.slice('/api/'.length);
   if (route === 'health') return json({ ok: true, token: !!env.BOT_TOKEN });
   if (route.startsWith('av/') && req.method === 'GET') {
-    const data = await hub(env).avatarOf(route.slice(3));
+    const k = route.slice(3);
+    const data = /^c\d+$/.test(k) ? await hub(env).clanAvatar(Number(k.slice(1))) : await hub(env).avatarOf(k);
     const m = data && /^data:(image\/[a-z]+);base64,(.+)$/.exec(data);
     if (!m) return new Response('no avatar', { status: 404 });
     const bin = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
@@ -141,6 +142,25 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
     }
     case 'avatar':
       return json(await h.setAvatar(user, body.av));
+    // Clans (hub.ts «clans», prices and limits in clans.ts)
+    case 'clan/list':
+      return json(await h.clanList(user.id, body.q));
+    case 'clan/get':
+      return json(await h.clanGet(user.id, body.id));
+    case 'clan/create':
+      return json(await h.clanCreate(user, body));
+    case 'clan/join':
+      return json(await h.clanJoin(user, body.id));
+    case 'clan/unask':
+      return json(await h.clanUnask(user, body.id));
+    case 'clan/leave':
+      return json(await h.clanLeave(user));
+    case 'clan/member':
+      return json(await h.clanMember(user, body.act, body.key));
+    case 'clan/set':
+      return json(await h.clanSet(user, body));
+    case 'clan/delete':
+      return json(await h.clanDelete(user));
     case 'ping':
       await h.ping(user);
       return json({ ok: true });

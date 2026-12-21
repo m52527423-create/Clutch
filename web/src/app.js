@@ -277,6 +277,10 @@
     // Paid gradient nick (always set, so the canvas demo values never leak into a real account).
     var pr = m.profile || {};
     o.myNc = pr.nc || ''; o.myNcSel = pr.ncSel || pr.nc || ''; o.myNcUntil = pr.ncUntil || 0;
+    // Clan: always set, so the canvas demo clans never show in a real account.
+    var cl = m.clan || {};
+    o.myClan = cl.clan || null; o.myClR = cl.role || ''; o.myClReq = cl.reqs || 0; o.clAsked = cl.asked || [];
+    if (m.clanCfg) o.clCfg = m.clanCfg;
     var e = m.econ;
     if (e) {
       o.bal = e.bal; o.spins = e.spins; o.freeOpen = e.freeOpen; o.fOwn = e.fOwn; o.bOwn = e.bOwn; o.sOwn = e.sOwn; o.bagL = e.inv || []; o.ckeys = e.keys || [e.freeOpen]; o.vch = e.vouch || {}; if (e.tOwn) o.tOwn = e.tOwn;
@@ -289,7 +293,7 @@
   var MATCH_KEYS = ['mLive', 'M', 'tA', 'tB', 'caps', 'mMap', 'mId', 'mHost', 'mSid', 'cnV', 'cnMy', 'mCan', 'chat'];
 
   // State keys whose change slides a whole screen (tabs, Play, shop pages, friends, profile).
-  var SLIDE_KEYS = ['tab', 'pl', 'plv', 'cs', 'fs', 'bs', 'fr', 'pf', 'co', 'free', 'pa', 'nk', 'sv', 'bag', 'pb', 'mv', 'ap', 'pe', 'thm'];
+  var SLIDE_KEYS = ['tab', 'pl', 'plv', 'cs', 'fs', 'bs', 'fr', 'pf', 'co', 'free', 'pa', 'nk', 'sv', 'bag', 'pb', 'mv', 'ap', 'pe', 'thm', 'cln', 'clc', 'clf'];
   var fxTimer = 0, fxOn = false;
   // Pause the sparks, gradient nicks and SVG animations for the length of a slide, so the phone only moves the screen.
   function pauseFx(ms) {
@@ -343,7 +347,7 @@
   var fxSoon = 0;
   function fxGuardSoon() { clearTimeout(fxSoon); fxSoon = setTimeout(fxGuard, 120); }
   // While a page covers the main screen, the sparks behind it are not drawn.
-  var COVER_KEYS = ['free', 'fs', 'bs', 'cs', 'co', 'pl', 'fr', 'pf', 'more', 'mv', 'nt', 'ap', 'nk', 'sv', 'bag', 'pb', 'pe', 'thm'];
+  var COVER_KEYS = ['free', 'fs', 'bs', 'cs', 'co', 'pl', 'fr', 'pf', 'more', 'mv', 'nt', 'ap', 'nk', 'sv', 'bag', 'pb', 'pe', 'thm', 'cln', 'clc', 'clf'];
 
   function extend(Base) {
     return class App extends Base {
