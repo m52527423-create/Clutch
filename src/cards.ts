@@ -68,8 +68,16 @@ const ICON = {
   clock: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
 };
 
-/** Nick text, painted with the player's paid gradient if they have one. */
-function nickHtml(nick: string, nc?: string): string {
+/** Nick text, painted with the player's paid gradient if they have one, after the clan tag (white or the clan's gradient). */
+function nickHtml(nick: string, nc?: string, tag?: string, tc?: string): string {
+  let pre = '';
+  if (tag) {
+    const tg = tc ? ncGradient(tc) : null;
+    pre = (tg ? `<span style="background-image:${tg};-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;padding-right:.08em">[${esc(tag)}]</span>` : `<span style="color:#FFFFFF">[${esc(tag)}]</span>`) + ' ';
+  }
+  return pre + nickOnly(nick, nc);
+}
+function nickOnly(nick: string, nc?: string): string {
   const g = nc ? ncGradient(nc) : null;
   return g ? `<span style="background-image:${g};-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;padding-right:.08em">${esc(nick)}</span>` : esc(nick);
 }
@@ -87,6 +95,8 @@ export interface CardPlayer {
   bpos?: number; // its horizontal focus, %
   cap?: boolean;
   nc?: string; // paid gradient nick
+  tag?: string; // clan tag
+  tc?: string; // its gradient id ('' = white)
 }
 
 export interface RankedData {
@@ -97,7 +107,7 @@ export interface RankedData {
   t: CardPlayer[];
   ctWr: number; // % of wins of the team's players
   tWr: number;
-  host: { nick: string; avatar: string | null; nc?: string };
+  host: { nick: string; avatar: string | null; nc?: string; tag?: string; tc?: string };
 }
 
 export const RANKED_SIZE: CardSize = { width: 1000, height: 760, scale: 2 };
@@ -111,7 +121,7 @@ export function rankedCard(base: string, d: RankedData): string {
     const rows = list.map((p) => `
       <div class="pc">
         ${p.banner ? `<div class="pban" style="background-image:url(${esc(p.banner)});background-position:${Math.round(p.bpos ?? 70)}% center"></div>` : ''}
-        <div class="pt">${lvlImg(base, p.elo, p.calib, 54)}<div class="pnw"><div class="nick pn">${nickHtml(p.nick, p.nc)}</div>${p.cap ? `<span class="cap" style="color:${col};border-color:${col}66">КАПИТАН</span>` : ''}</div>
+        <div class="pt">${lvlImg(base, p.elo, p.calib, 54)}<div class="pnw"><div class="nick pn">${nickHtml(p.nick, p.nc, p.tag, p.tc)}</div>${p.cap ? `<span class="cap" style="color:${col};border-color:${col}66">КАПИТАН</span>` : ''}</div>
           <span class="pe"><small class="lab">ELO</small>${p.calib ? '<em class="cal">Калибровка</em>' : `<em>${p.elo}</em>`}</span></div>
         <div class="ps"><div><small class="lab">Матчи</small><b>${p.played}</b></div><div><small class="lab">K/D</small><b>${esc(p.kd)}</b></div><div><small class="lab">AVG</small><b>${esc(p.avg)}</b></div></div>
       </div>`).join('');
@@ -178,7 +188,7 @@ export function rankedCard(base: string, d: RankedData): string {
       <div class="ch panel"><img src="${base}card/league-default.png" style="width:30px;height:30px;margin:-4px" alt=""><div><small>Лига</small><b>${esc(d.league)}</b></div></div>
       <div class="ch panel">${ICON.clock}<div><small>На подключение</small><b>5 минут</b></div></div>
     </div>
-    <div class="host panel">${avatar(base, d.host.avatar, 52)}<div class="hn"><small>Хост матча</small><div class="nick">${nickHtml(d.host.nick, d.host.nc)}</div></div><div class="hr">Хост создаёт<br>лобби в игре</div></div>
+    <div class="host panel">${avatar(base, d.host.avatar, 52)}<div class="hn"><small>Хост матча</small><div class="nick"${d.host.tag ? ' style="font-size:18px"' : ''}>${nickHtml(d.host.nick, d.host.nc, d.host.tag, d.host.tc)}</div></div><div class="hr">Хост создаёт<br>лобби в игре</div></div>
     <div class="elo panel"><div class="er"><b style="color:${CT}">${aCt}</b><span>TEAM ELO</span><b style="color:${TT}">${aT}</b></div>
       <div class="eb"><div style="width:${(aCt / sum) * 100}%;background:linear-gradient(90deg,#3F6FE0,${CT})"></div><div style="width:2px;background:#09090B"></div><div style="flex:1;background:linear-gradient(90deg,${TT},${ORANGE2})"></div></div>
       <div class="ec">Средний рейтинг команд</div></div>
@@ -204,6 +214,8 @@ export interface ResultPlayer {
   delta: number | null; // ELO change, null for demo players
   mvp: boolean;
   nc?: string;
+  tag?: string;
+  tc?: string;
   banner?: number; // equipped banner index
   bpos?: number; // its horizontal focus, %
 }
@@ -246,7 +258,7 @@ export function resultCard(base: string, d: ResultData): string {
     const list = d.players.filter((p) => half2(p) === h2).sort((x, y) => y.rating - x.rating || y.k - x.k || x.d - y.d);
     const tint = h2 === 'ct' ? 'rgba(111,162,255,.10)' : 'rgba(255,154,74,.09)';
     return `<div class="tb"><div class="tr hd"><div class="pl">Игрок</div><div>K</div><div>A</div><div>D</div><div>K/D</div><div>RTG</div></div>
-      ${list.map((p) => `<div class="tr row${p.mvp ? ' mv' : ''}">${p.banner != null && p.banner >= 0 ? `<div class="rban" style="background-image:url(${base}img/banner${p.banner}.webp);background-position:${Math.round(p.bpos ?? 70)}% center"></div>` : ''}<div class="pl">${lvlImg(base, p.elo, hidden(p), 52)}<div class="pn"><div class="nick">${nickHtml(p.nick, p.nc)}${p.mvp ? ' <i class="st">★</i>' : ''}</div><div class="ps">${sub(p)}</div></div></div>
+      ${list.map((p) => `<div class="tr row${p.mvp ? ' mv' : ''}">${p.banner != null && p.banner >= 0 ? `<div class="rban" style="background-image:url(${base}img/banner${p.banner}.webp);background-position:${Math.round(p.bpos ?? 70)}% center"></div>` : ''}<div class="pl">${lvlImg(base, p.elo, hidden(p), 52)}<div class="pn"><div class="nick">${nickHtml(p.nick, p.nc, p.tag, p.tc)}${p.mvp ? ' <i class="st">★</i>' : ''}</div><div class="ps">${sub(p)}</div></div></div>
         <div class="nums" style="background:${tint}"><div style="color:#9DBBFF">${p.k}</div><div>${p.a}</div><div style="color:#FF7F8E">${p.d}</div><div>${(p.k / Math.max(1, p.d)).toFixed(2)}</div><div class="rt">${p.rating.toFixed(2)}</div></div></div>`).join('')}</div>`;
   };
   const css = `
@@ -314,7 +326,7 @@ export function resultCard(base: string, d: ResultData): string {
 <div class="tabs">${table('ct')}${table('t')}</div>
 <div class="bot">
   <div class="bp panel">${slug ? `<div class="mi" style="background-image:url(${base}maps/${slug}.webp)"></div>` : ''}<div><small class="lab">Карта</small><div class="big">${esc(d.map || '—')}</div></div><div class="rt2">${esc(d.league)}<br>5 × 5 · BO1</div></div>
-  <div class="bp panel">${mvp ? `${lvlImg(base, mvp.elo, hidden(mvp), 74)}<div style="min-width:0"><small class="lab" style="color:#FFC53D">★ MVP матча</small><div class="big nick" style="max-width:150px">${nickHtml(mvp.nick, mvp.nc)}</div></div>
+  <div class="bp panel">${mvp ? `${lvlImg(base, mvp.elo, hidden(mvp), 74)}<div style="min-width:0"><small class="lab" style="color:#FFC53D">★ MVP матча${mvp.tag ? `<br>${nickHtml('', undefined, mvp.tag, mvp.tc).trim()}` : ''}</small><div class="big nick" style="max-width:150px">${nickOnly(mvp.nick, mvp.nc)}</div></div>
     <div class="mvs"><div><small class="lab">RTG</small><b>${mvp.rating.toFixed(2)}</b></div><div><small class="lab">K/D</small><b>${(mvp.k / Math.max(1, mvp.d)).toFixed(2)}</b></div><div><small class="lab">K/A/D</small><b>${mvp.k}/${mvp.a}/${mvp.d}</b></div></div>` : ''}</div>
 </div>
 <div class="foot"><span>Стороны второй половины · K / A / D · изменение ELO</span>${FOOT_BRAND}</div>`;

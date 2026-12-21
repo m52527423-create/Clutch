@@ -195,6 +195,11 @@ fxHold_(on) { if (on === !!this.fxHeld_) return; this.fxHeld_ = on; if (this.fxP
 renderVals() { const v = this.renderVals0(); const s = this.state; this.fxHold_(!!(s.rv || s.opening || (s.coWin && s.co)));
   const me = s.myNc && this.ncOn_() ? 'nc nc-' + s.myNc : '', nick = s.nick || ''; const K = this.NCK || [];
   for (let i = 0; i < K.length; i++) { const k = K[i], c = k + 'Nc'; if (v[c]) continue; const t = v[k]; v[c] = me && nick && typeof t === 'string' && (t === nick || t.indexOf(nick + ' ') === 0) ? me : ''; }
+  /* Clan tag before every nick (clan_ui.py): mine from myClan, real players from server lists, demo players from their pool. */
+  const TG = this.TGK || [], TB = this.TGB_ || (this.TGB_ = (this.TGB || []).reduce((o, k) => (o[k] = 1, o), {})), MC = s.myClan, TM = this.tagMap_ ? this.tagMap_(s) : {};
+  for (let i = 0; i < TG.length; i++) { const k = TG[i], t = v[k]; let e = null;
+    if (typeof t === 'string' && t) { if (MC && nick && (t === nick || t.indexOf(nick + ' ') === 0)) e = [MC.tag, MC.color || '', '']; else e = TM[t] || null; }
+    v[k + 'Tg'] = e ? '[' + e[0] + ']' : ''; v[k + 'TgD'] = e ? (TB[k] ? 'block' : 'inline') : 'none'; v[k + 'TgNc'] = e && e[1] ? 'nc nc-' + e[1] : ''; v[k + 'TgC'] = e && !e[1] && e[2] ? e[2] : '#FFFFFF'; }
   return v; }
 """
 RENDER_FN = RENDER_FN + r"""

@@ -246,11 +246,20 @@ var ICON = {
   swords: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l11 11M15 19l4-4M17 17l3 3M20 4L9 15M5 15l4 4M7 17l-3 3"/></svg>',
   clock: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>'
 };
-function nickHtml(nick, nc) {
+function nickHtml(nick, nc, tag, tc) {
+  let pre = "";
+  if (tag) {
+    const tg = tc ? ncGradient(tc) : null;
+    pre = (tg ? `<span style="background-image:${tg};-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;padding-right:.08em">[${esc2(tag)}]</span>` : `<span style="color:#FFFFFF">[${esc2(tag)}]</span>`) + " ";
+  }
+  return pre + nickOnly(nick, nc);
+}
+__name(nickHtml, "nickHtml");
+function nickOnly(nick, nc) {
   const g = nc ? ncGradient(nc) : null;
   return g ? `<span style="background-image:${g};-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;padding-right:.08em">${esc2(nick)}</span>` : esc2(nick);
 }
-__name(nickHtml, "nickHtml");
+__name(nickOnly, "nickOnly");
 var RANKED_SIZE = { width: 1e3, height: 760, scale: 2 };
 function rankedCard(base, d) {
   const avg = /* @__PURE__ */ __name((l) => l.length ? Math.round(l.reduce((n, p) => n + p.elo, 0) / l.length) : 0, "avg");
@@ -261,7 +270,7 @@ function rankedCard(base, d) {
     const rows = list.map((p) => `
       <div class="pc">
         ${p.banner ? `<div class="pban" style="background-image:url(${esc2(p.banner)});background-position:${Math.round(p.bpos ?? 70)}% center"></div>` : ""}
-        <div class="pt">${lvlImg(base, p.elo, p.calib, 54)}<div class="pnw"><div class="nick pn">${nickHtml(p.nick, p.nc)}</div>${p.cap ? `<span class="cap" style="color:${col};border-color:${col}66">\u041A\u0410\u041F\u0418\u0422\u0410\u041D</span>` : ""}</div>
+        <div class="pt">${lvlImg(base, p.elo, p.calib, 54)}<div class="pnw"><div class="nick pn">${nickHtml(p.nick, p.nc, p.tag, p.tc)}</div>${p.cap ? `<span class="cap" style="color:${col};border-color:${col}66">\u041A\u0410\u041F\u0418\u0422\u0410\u041D</span>` : ""}</div>
           <span class="pe"><small class="lab">ELO</small>${p.calib ? '<em class="cal">\u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430</em>' : `<em>${p.elo}</em>`}</span></div>
         <div class="ps"><div><small class="lab">\u041C\u0430\u0442\u0447\u0438</small><b>${p.played}</b></div><div><small class="lab">K/D</small><b>${esc2(p.kd)}</b></div><div><small class="lab">AVG</small><b>${esc2(p.avg)}</b></div></div>
       </div>`).join("");
@@ -328,7 +337,7 @@ function rankedCard(base, d) {
       <div class="ch panel"><img src="${base}card/league-default.png" style="width:30px;height:30px;margin:-4px" alt=""><div><small>\u041B\u0438\u0433\u0430</small><b>${esc2(d.league)}</b></div></div>
       <div class="ch panel">${ICON.clock}<div><small>\u041D\u0430 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435</small><b>5 \u043C\u0438\u043D\u0443\u0442</b></div></div>
     </div>
-    <div class="host panel">${avatar(base, d.host.avatar, 52)}<div class="hn"><small>\u0425\u043E\u0441\u0442 \u043C\u0430\u0442\u0447\u0430</small><div class="nick">${nickHtml(d.host.nick, d.host.nc)}</div></div><div class="hr">\u0425\u043E\u0441\u0442 \u0441\u043E\u0437\u0434\u0430\u0451\u0442<br>\u043B\u043E\u0431\u0431\u0438 \u0432 \u0438\u0433\u0440\u0435</div></div>
+    <div class="host panel">${avatar(base, d.host.avatar, 52)}<div class="hn"><small>\u0425\u043E\u0441\u0442 \u043C\u0430\u0442\u0447\u0430</small><div class="nick"${d.host.tag ? ' style="font-size:18px"' : ""}>${nickHtml(d.host.nick, d.host.nc, d.host.tag, d.host.tc)}</div></div><div class="hr">\u0425\u043E\u0441\u0442 \u0441\u043E\u0437\u0434\u0430\u0451\u0442<br>\u043B\u043E\u0431\u0431\u0438 \u0432 \u0438\u0433\u0440\u0435</div></div>
     <div class="elo panel"><div class="er"><b style="color:${CT}">${aCt}</b><span>TEAM ELO</span><b style="color:${TT}">${aT}</b></div>
       <div class="eb"><div style="width:${aCt / sum * 100}%;background:linear-gradient(90deg,#3F6FE0,${CT})"></div><div style="width:2px;background:#09090B"></div><div style="flex:1;background:linear-gradient(90deg,${TT},${ORANGE2})"></div></div>
       <div class="ec">\u0421\u0440\u0435\u0434\u043D\u0438\u0439 \u0440\u0435\u0439\u0442\u0438\u043D\u0433 \u043A\u043E\u043C\u0430\u043D\u0434</div></div>
@@ -363,7 +372,7 @@ function resultCard(base, d) {
     const list = d.players.filter((p) => half2(p) === h2).sort((x, y) => y.rating - x.rating || y.k - x.k || x.d - y.d);
     const tint = h2 === "ct" ? "rgba(111,162,255,.10)" : "rgba(255,154,74,.09)";
     return `<div class="tb"><div class="tr hd"><div class="pl">\u0418\u0433\u0440\u043E\u043A</div><div>K</div><div>A</div><div>D</div><div>K/D</div><div>RTG</div></div>
-      ${list.map((p) => `<div class="tr row${p.mvp ? " mv" : ""}">${p.banner != null && p.banner >= 0 ? `<div class="rban" style="background-image:url(${base}img/banner${p.banner}.webp);background-position:${Math.round(p.bpos ?? 70)}% center"></div>` : ""}<div class="pl">${lvlImg(base, p.elo, hidden(p), 52)}<div class="pn"><div class="nick">${nickHtml(p.nick, p.nc)}${p.mvp ? ' <i class="st">\u2605</i>' : ""}</div><div class="ps">${sub(p)}</div></div></div>
+      ${list.map((p) => `<div class="tr row${p.mvp ? " mv" : ""}">${p.banner != null && p.banner >= 0 ? `<div class="rban" style="background-image:url(${base}img/banner${p.banner}.webp);background-position:${Math.round(p.bpos ?? 70)}% center"></div>` : ""}<div class="pl">${lvlImg(base, p.elo, hidden(p), 52)}<div class="pn"><div class="nick">${nickHtml(p.nick, p.nc, p.tag, p.tc)}${p.mvp ? ' <i class="st">\u2605</i>' : ""}</div><div class="ps">${sub(p)}</div></div></div>
         <div class="nums" style="background:${tint}"><div style="color:#9DBBFF">${p.k}</div><div>${p.a}</div><div style="color:#FF7F8E">${p.d}</div><div>${(p.k / Math.max(1, p.d)).toFixed(2)}</div><div class="rt">${p.rating.toFixed(2)}</div></div></div>`).join("")}</div>`;
   }, "table");
   const css = `
@@ -431,7 +440,7 @@ function resultCard(base, d) {
 <div class="tabs">${table("ct")}${table("t")}</div>
 <div class="bot">
   <div class="bp panel">${slug ? `<div class="mi" style="background-image:url(${base}maps/${slug}.webp)"></div>` : ""}<div><small class="lab">\u041A\u0430\u0440\u0442\u0430</small><div class="big">${esc2(d.map || "\u2014")}</div></div><div class="rt2">${esc2(d.league)}<br>5 \xD7 5 \xB7 BO1</div></div>
-  <div class="bp panel">${mvp ? `${lvlImg(base, mvp.elo, hidden(mvp), 74)}<div style="min-width:0"><small class="lab" style="color:#FFC53D">\u2605 MVP \u043C\u0430\u0442\u0447\u0430</small><div class="big nick" style="max-width:150px">${nickHtml(mvp.nick, mvp.nc)}</div></div>
+  <div class="bp panel">${mvp ? `${lvlImg(base, mvp.elo, hidden(mvp), 74)}<div style="min-width:0"><small class="lab" style="color:#FFC53D">\u2605 MVP \u043C\u0430\u0442\u0447\u0430${mvp.tag ? `<br>${nickHtml("", void 0, mvp.tag, mvp.tc).trim()}` : ""}</small><div class="big nick" style="max-width:150px">${nickOnly(mvp.nick, mvp.nc)}</div></div>
     <div class="mvs"><div><small class="lab">RTG</small><b>${mvp.rating.toFixed(2)}</b></div><div><small class="lab">K/D</small><b>${(mvp.k / Math.max(1, mvp.d)).toFixed(2)}</b></div><div><small class="lab">K/A/D</small><b>${mvp.k}/${mvp.a}/${mvp.d}</b></div></div>` : ""}</div>
 </div>
 <div class="foot"><span>\u0421\u0442\u043E\u0440\u043E\u043D\u044B \u0432\u0442\u043E\u0440\u043E\u0439 \u043F\u043E\u043B\u043E\u0432\u0438\u043D\u044B \xB7 K / A / D \xB7 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0435 ELO</span>${FOOT_BRAND}</div>`;
@@ -634,6 +643,7 @@ var hashOf = /* @__PURE__ */ __name((s) => {
   for (const c of s) x = x * 31 + c.charCodeAt(0) >>> 0;
   return x;
 }, "hashOf");
+var tagNick = /* @__PURE__ */ __name((nick, tag) => (tag ? `[${tag}] ` : "") + nick, "tagNick");
 function buildRanked(host, user, me, b) {
   const id = Math.floor(Number(b.id));
   if (!Number.isSafeInteger(id) || id <= 0) return null;
@@ -648,6 +658,8 @@ function buildRanked(host, user, me, b) {
         calib: me.played < 10,
         played: me.played,
         nc: me.nc || void 0,
+        tag: me.tag || void 0,
+        tc: me.tc || void 0,
         kd: me.kills || me.deaths ? (me.kills / Math.max(1, me.deaths)).toFixed(2) : "\u2014",
         avg: me.sp ? (me.kills / me.sp).toFixed(1) : "\u2014",
         banner: me.banner >= 0 && me.banner < BANNERS.length ? `https://${host}/img/banner${me.banner}.webp` : null,
@@ -681,11 +693,11 @@ function buildRanked(host, user, me, b) {
     t,
     ctWr: Math.round(wrSum.ct / ct.length),
     tWr: Math.round(wrSum.t / t.length),
-    host: { nick: hostIsMe ? me.nick : hostNick, avatar: hostIsMe && me.avatar ? `https://${host}/api/av/u${user.id}` : null, nc: hostIsMe && me.nc ? me.nc : void 0 }
+    host: { nick: hostIsMe ? me.nick : hostNick, avatar: hostIsMe && me.avatar ? `https://${host}/api/av/u${user.id}` : null, nc: hostIsMe && me.nc ? me.nc : void 0, tag: hostIsMe && me.tag ? me.tag : void 0, tc: hostIsMe && me.tc ? me.tc : void 0 }
   };
 }
 __name(buildRanked, "buildRanked");
-function buildResult(m, changes, nc = {}, banners = {}) {
+function buildResult(m, changes, nc = {}, banners = {}, tags = {}) {
   const byKey = new Map(changes.map((c) => [c.key, c]));
   const stats = m.stats || {};
   const sc = m.score && m.score.length === 2 ? [m.score[0], m.score[1]] : null;
@@ -706,6 +718,8 @@ function buildResult(m, changes, nc = {}, banners = {}) {
       delta: c ? c.delta : null,
       mvp: false,
       nc: p.tg ? nc[p.tg] : void 0,
+      tag: p.tg && tags[p.tg] ? tags[p.tg].t : void 0,
+      tc: p.tg && tags[p.tg] ? tags[p.tg].c || void 0 : void 0,
       banner: p.tg && banners[p.tg] >= 0 && banners[p.tg] < BANNERS.length ? banners[p.tg] : void 0,
       bpos: p.tg ? BANNER_FOCUS[banners[p.tg]] ?? 70 : 70
     };
@@ -759,7 +773,7 @@ function captionOf(kind, d) {
     return `${em("game")} <b>\u041C\u0430\u0442\u0447:</b> #${r.id}
 ${em("shield")} <b>\u041B\u0438\u0433\u0430:</b> ${esc(r.league)}
 ${mapEm(r.map)} <b>\u041A\u0430\u0440\u0442\u0430:</b> ${esc(r.map || "\u2014")}
-${em("user")} <b>\u0425\u043E\u0441\u0442:</b> ${esc(r.host.nick)}
+${em("user")} <b>\u0425\u043E\u0441\u0442:</b> ${esc(tagNick(r.host.nick, r.host.tag))}
 
 ${em("timer")} \u0418\u0433\u0440\u0430 \u0438\u0434\u0451\u0442 \u0434\u043E 13 \u0440\u0430\u0443\u043D\u0434\u043E\u0432.`;
   }
@@ -770,7 +784,7 @@ ${em("timer")} \u0418\u0433\u0440\u0430 \u0438\u0434\u0451\u0442 \u0434\u043E 13
     const sc = r.score ? `${winH2 === "ct" ? r.score[0] : r.score[1]}:${winH2 === "t" ? r.score[0] : r.score[1]}` : "\u2014";
     return `${em("shield")} <b>\u041B\u0438\u0433\u0430:</b> ${esc(r.league)}
 ${em("game")} <b>\u041C\u0430\u0442\u0447:</b> #${r.id}
-${em("trophy")} <b>MVP:</b> ${esc(mvp ? mvp.nick : "\u2014")}
+${em("trophy")} <b>MVP:</b> ${esc(mvp ? tagNick(mvp.nick, mvp.tag) : "\u2014")}
 ${mapEm(r.map)} <b>\u041A\u0430\u0440\u0442\u0430:</b> ${esc(r.map || "\u2014")}
 ${em("chart")} <b>\u0421\u0447\u0451\u0442 CT:T:</b> ${sc}
 <i>\u0421\u0442\u043E\u0440\u043E\u043D\u044B \u0432\u0442\u043E\u0440\u043E\u0439 \u043F\u043E\u043B\u043E\u0432\u0438\u043D\u044B</i>`;
@@ -2513,7 +2527,11 @@ var Hub = class extends DurableObject {
       if (Number.isInteger(p.bEq)) banner = p.bEq;
     } catch {
     }
-    return { nick: String(r.nick), elo: Number(r.elo), played: Number(r.played), sp: spOf(r), wins: winsOf(r), kills: Number(r.kills), deaths: Number(r.deaths), avatar: !!r.avatar, banner, nc: ncOf(r) };
+    return { nick: String(r.nick), elo: Number(r.elo), played: Number(r.played), sp: spOf(r), wins: winsOf(r), kills: Number(r.kills), deaths: Number(r.deaths), avatar: !!r.avatar, banner, nc: ncOf(r), ...this.tagOf(tgId) };
+  }
+  tagOf(tg) {
+    const t = this.clanTags([tg]).get(tg);
+    return { tag: t ? t.t : "", tc: t ? t.c : "" };
   }
   /* ---------- cards for the public group ---------- */
   winAt = /* @__PURE__ */ new Map();
@@ -3635,6 +3653,14 @@ var Hub = class extends DurableObject {
     this.sql.exec(`SELECT m.tg_id, c.tag, c.color FROM clan_members m JOIN clans c ON c.id = m.clan_id WHERE m.tg_id IN (${ids.map(() => "?").join(",")})`, ...ids).toArray().forEach((r) => out.set(Number(r.tg_id), { t: String(r.tag), c: String(r.color ?? "") }));
     return out;
   }
+  /** Clan tags of players, for cards and captions: { tgId: { t: tag, c: colour id } }. */
+  async clanTagMap(ids) {
+    const out = {};
+    this.clanTags(ids.filter((x) => Number.isSafeInteger(x))).forEach((v, k) => {
+      out[k] = v;
+    });
+    return out;
+  }
   /** My clan for the profile: the clan, my role, how many requests wait (leader), where I asked to join. */
   myClan(tg) {
     const m = this.memberOf(tg);
@@ -4379,7 +4405,8 @@ async function onCallback(env, h, cb) {
     const dms = await notifyPlayers(h, done, changes);
     const nc = await h.nickColors(done.roster.filter((p) => p.tg).map((p) => p.tg));
     const bn = await h.bannersOf(done.roster.filter((p) => p.tg).map((p) => p.tg));
-    const queued = await h.postAdd("history", { card: buildResult(done, changes, nc, bn), dms, host: await appHost(h) }, "history:" + id);
+    const tg = await h.clanTagMap(done.roster.filter((p) => p.tg).map((p) => p.tg));
+    const queued = await h.postAdd("history", { card: buildResult(done, changes, nc, bn, tg), dms, host: await appHost(h) }, "history:" + id);
     if (!queued) for (const d of dms) await botApi(token, "sendMessage", { chat_id: d.tg, parse_mode: "HTML", text: d.text });
     return;
   }
@@ -4936,7 +4963,7 @@ __name(handleApi, "handleApi");
 async function postWin(env, h, user, src, drop, ci) {
   if (!["coin", "frame", "banner", "skin"].includes(drop[0])) return;
   const me = await h.cardStats(user.id);
-  const card = me && buildWin(user, me.nick, { src, kind: drop[0], idx: drop[0] === "coin" ? 0 : drop[1], amt: drop[0] === "coin" ? drop[1] : 0, rar: drop[2], ci });
+  const card = me && buildWin(user, tagNick(me.nick, me.tag), { src, kind: drop[0], idx: drop[0] === "coin" ? 0 : drop[1], amt: drop[0] === "coin" ? drop[1] : 0, rar: drop[2], ci });
   if (!card || !await h.winAllowed(user.id)) return;
   await h.postAdd("wins", card, null);
 }

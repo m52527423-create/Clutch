@@ -615,7 +615,12 @@ export class Hub extends DurableObject<Env> {
     if (!r) return null;
     let banner = -1;
     try { const p = JSON.parse(String(r.progress || '{}')); if (Number.isInteger(p.bEq)) banner = p.bEq; } catch { /* no progress yet */ }
-    return { nick: String(r.nick), elo: Number(r.elo), played: Number(r.played), sp: spOf(r), wins: winsOf(r), kills: Number(r.kills), deaths: Number(r.deaths), avatar: !!r.avatar, banner, nc: ncOf(r) };
+    return { nick: String(r.nick), elo: Number(r.elo), played: Number(r.played), sp: spOf(r), wins: winsOf(r), kills: Number(r.kills), deaths: Number(r.deaths), avatar: !!r.avatar, banner, nc: ncOf(r), ...this.tagOf(tgId) };
+  }
+
+  private tagOf(tg: number): { tag: string; tc: string } {
+    const t = this.clanTags([tg]).get(tg);
+    return { tag: t ? t.t : '', tc: t ? t.c : '' };
   }
 
   /* ---------- cards for the public group ---------- */
@@ -1716,6 +1721,13 @@ export class Hub extends DurableObject<Env> {
     if (!ids.length) return out;
     this.sql.exec(`SELECT m.tg_id, c.tag, c.color FROM clan_members m JOIN clans c ON c.id = m.clan_id WHERE m.tg_id IN (${ids.map(() => '?').join(',')})`, ...ids)
       .toArray().forEach((r) => out.set(Number(r.tg_id), { t: String(r.tag), c: String(r.color ?? '') }));
+    return out;
+  }
+
+  /** Clan tags of players, for cards and captions: { tgId: { t: tag, c: colour id } }. */
+  async clanTagMap(ids: number[]): Promise<Record<number, { t: string; c: string }>> {
+    const out: Record<number, { t: string; c: string }> = {};
+    this.clanTags(ids.filter((x) => Number.isSafeInteger(x))).forEach((v, k) => { out[k] = v; });
     return out;
   }
 

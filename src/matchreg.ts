@@ -174,7 +174,8 @@ export async function onCallback(env: Env, h: HubStub, cb: CbQuery): Promise<voi
     const dms = await notifyPlayers(h, done, changes);
     const nc = await h.nickColors(done.roster.filter((p) => p.tg).map((p) => p.tg!));
     const bn = await h.bannersOf(done.roster.filter((p) => p.tg).map((p) => p.tg!));
-    const queued = await h.postAdd('history', { card: buildResult(done, changes, nc, bn), dms, host: await appHost(h) }, 'history:' + id);
+    const tg = await h.clanTagMap(done.roster.filter((p) => p.tg).map((p) => p.tg!));
+    const queued = await h.postAdd('history', { card: buildResult(done, changes, nc, bn, tg), dms, host: await appHost(h) }, 'history:' + id);
     if (!queued) for (const d of dms) await botApi(token, 'sendMessage', { chat_id: d.tg, parse_mode: 'HTML', text: d.text });
     return;
   }

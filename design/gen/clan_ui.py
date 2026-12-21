@@ -18,7 +18,7 @@ def cl_av(size, p, radius=None, fs=None):
     r = radius if radius is not None else round(size * 0.26)
     fs = fs or round(size * 0.3)
     return f'''<span style="position: relative; width: {size}px; height: {size}px; border-radius: {r}px; flex-shrink: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; background: {H(p + "Bg")}; border: 1.5px solid {H(p + "Bd")}; box-sizing: border-box">
-<span class="{H(p + "TNc")}" style="display: {H(p + "TD")}; {MR}; font-size: {fs}px; color: #FFFFFF; letter-spacing: 0.5px">{H(p + "T")}</span>
+<span class="{H(p + "TNc")}" style="display: {H(p + "TD")}; {MR}; font-size: {fs}px; color: #FFFFFF; letter-spacing: 0.5px; white-space: nowrap; transform: scale({H(p + "TSc")})">{H(p + "T")}</span>
 <span style="display: {H(p + "ID")}; line-height: 0">{ico(I_CLAN, round(size * 0.46), "#FF9A5C", 1.8)}</span>
 <img src="{H(p + "Img")}" alt="" style="display: {H(p + "ImgD")}; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover"></span>'''
 
@@ -27,7 +27,7 @@ def cl_av_item(size, x, radius=None, fs=None):
     r = radius if radius is not None else round(size * 0.26)
     fs = fs or round(size * 0.3)
     return f'''<span style="position: relative; width: {size}px; height: {size}px; border-radius: {r}px; flex-shrink: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; background: {H(x + ".avBg")}; border: 1.5px solid {H(x + ".avBd")}; box-sizing: border-box">
-<span class="{H(x + ".tagNc")}" style="display: {H(x + ".avTD")}; {MR}; font-size: {fs}px; color: #FFFFFF">{H(x + ".avT")}</span>
+<span class="{H(x + ".tagNc")}" style="display: {H(x + ".avTD")}; {MR}; font-size: {fs}px; color: #FFFFFF; white-space: nowrap; transform: scale({H(x + ".avSc")})">{H(x + ".avT")}</span>
 <img src="{H(x + ".img")}" alt="" style="display: {H(x + ".imgD")}; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover"></span>'''
 
 CL_TAGNAME = lambda x, fs: f'''<span style="display: flex; align-items: baseline; gap: 6px; min-width: 0"><span class="{H(x + ".tagNc")}" style="{MR}; font-size: {fs}px; color: #FFFFFF; flex-shrink: 0">[{H(x + ".tag")}]</span><span style="{MF}; font-size: {fs}px; font-weight: 700; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{H(x + ".name")}</span></span>'''
@@ -180,14 +180,15 @@ JS_ADD = JS_ADD + "\nCLNC = " + _cj.dumps([[g["id"], g["name"]] for g in CL_NC],
 CLE = { no_coins: 'Не хватает монет', bad_tag: 'Тег: 2–5 английских букв или цифр', bad_clan_name: 'Название: 3–20 символов, буквы и цифры', clan_name_taken: 'Такое название уже занято', tag_taken: 'Такой тег уже занят', in_clan: 'Ты уже в клане', low_elo: 'Не хватает ELO для вступления', clan_full: 'В клане нет свободных мест', too_many_reqs: 'Слишком много заявок — дождись ответа', leader_leave: 'Сначала передай лидерство или удали клан', not_leader: 'Это может только лидер', no_clan: 'Клан не найден', bad_descr: 'Описание до 120 символов', bad_avatar: 'Картинка не подошла', bad_slots: 'Больше мест взять нельзя', in_other_clan: 'Игрок уже вступил в другой клан', same: 'Ничего не изменилось', bad_elo: 'ELO от 0 до 5000', not_member: 'Игрок уже не в клане', no_req: 'Заявка уже не актуальна', banned: 'Доступ закрыт' };
 clErr_(r) { this.showToast(this.CLE[r && r.error] || 'Не получилось, попробуй ещё раз'); }
 clCoins_(r) { if (r && r.state) this.econApply_(r.state, 0); else if (r && r.demoBal != null) this.setState({ bal: r.demoBal }); }
+clTSc_(t) { const n = String(t || '').length; return n >= 5 ? '0.72' : n === 4 ? '0.86' : '1'; }
 clNc_(c) { return c ? 'nc nc-' + c : ''; }
 clAvV_(c, p, v) { const has = c && c.av > 0, pic = has ? (c.img || '/api/av/c' + c.id + '?v=' + c.av) : '';
-  v[p + 'Img'] = pic; v[p + 'ImgD'] = has ? 'block' : 'none'; v[p + 'T'] = c ? c.tag : ''; v[p + 'TD'] = c && !has ? 'block' : 'none'; v[p + 'ID'] = c ? 'none' : 'block'; v[p + 'TNc'] = c ? this.clNc_(c.color) : '';
+  v[p + 'Img'] = pic; v[p + 'ImgD'] = has ? 'block' : 'none'; v[p + 'T'] = c ? c.tag : ''; v[p + 'TSc'] = this.clTSc_(c ? c.tag : ''); v[p + 'TD'] = c && !has ? 'block' : 'none'; v[p + 'ID'] = c ? 'none' : 'block'; v[p + 'TNc'] = c ? this.clNc_(c.color) : '';
   v[p + 'Bg'] = c ? 'linear-gradient(145deg, #2A2A30, #121214)' : 'radial-gradient(circle at 30% 25%, rgba(255,122,51,0.28), rgba(255,85,0,0.08))'; v[p + 'Bd'] = c ? 'rgba(255,255,255,0.14)' : 'rgba(255,122,51,0.30)'; }
 clItem_(c, mine) { const f = this.fmt.bind(this), has = c.av > 0, R = ['#FFC53D', '#D8DEE9', '#E0915A'];
   return { id: c.id, tag: c.tag, name: c.name, tagNc: this.clNc_(c.color), rank: '#' + c.rank, rc: c.rank <= 3 ? R[c.rank - 1] : 'rgba(255,255,255,0.45)', elo: f(c.elo),
     sub: c.members + '/' + c.slots + ' · ' + (c.open ? (c.minElo ? 'набор от ' + f(c.minElo) + ' ELO' : 'набор открыт') : 'набор по заявкам'),
-    img: has ? (c.img || '/api/av/c' + c.id + '?v=' + c.av) : '', imgD: has ? 'block' : 'none', avT: c.tag, avTD: has ? 'none' : 'block', avBg: 'linear-gradient(145deg, #2A2A30, #121214)', avBd: 'rgba(255,255,255,0.14)',
+    img: has ? (c.img || '/api/av/c' + c.id + '?v=' + c.av) : '', imgD: has ? 'block' : 'none', avT: c.tag, avSc: this.clTSc_(c.tag), avTD: has ? 'none' : 'block', avBg: 'linear-gradient(145deg, #2A2A30, #121214)', avBd: 'rgba(255,255,255,0.14)',
     bg: mine ? 'linear-gradient(120deg, rgba(255,85,0,0.16), rgba(255,255,255,0.02) 60%)' : 'linear-gradient(180deg, rgba(255,255,255,0.055), rgba(255,255,255,0.02))', bd: mine ? 'rgba(255,122,51,0.45)' : 'rgba(255,255,255,0.08)', go: () => this.clOpen_(c.id) }; }
 clLoadList_(q) { const n = (this.clLN_ = (this.clLN_ || 0) + 1);
   this.srv_('clan/list', { q: q || '' }).then(r => { if (n !== this.clLN_ || !r || !r.ok) return; const up = { clfL: r.list }; if (!q) up.clTop = r.list; if (r.cfg) up.clCfg = r.cfg; if (r.mine) Object.assign(up, this.clMine_(r.mine)); this.setState(up); }); }
@@ -252,6 +253,12 @@ clColPick_(id, inCreate) { const s = this.state; this.click(); if (inCreate) { t
   const owned = !id || (c.colors || []).indexOf(id) >= 0; if (!owned && s.bal < s.clCfg.color) { this.showToast('Не хватает монет — пополни в магазине'); return; } this.clSet_('color', id, owned ? 'Цвет тега изменён' : 'Цвет тега куплен'); }
 clsDel = () => { const s = this.state; if (this.clBusy_) return; if (s.clConf !== 'del') { this.click(); this.setState({ clConf: 'del' }); this.later_(() => { if (this.state.clConf === 'del') this.setState({ clConf: '' }); }, 4000); return; }
   this.clBusy_ = true; this.srv_('clan/delete', {}).then(r => { this.clBusy_ = false; if (!r || !r.ok) { this.clErr_(r); return; } this.setState({ cln: false, clConf: '', myClan: null, myClR: '', clV: null }); this.showToast('Клан удалён'); this.clLoadList_(''); }); };
+/* nick → [tag, gradient id, colour] for the tag before every nick (shop_srv renderVals) */
+tagMap_(s) { const RU = this.RU || {}, n = Object.keys(RU).length; if (this.tmV_ && this.tmK_[0] === n && this.tmK_[1] === s.clV && this.tmK_[2] === this.RU) return this.tmV_;
+  const M = {}, TC = this.TAGC || {}; (this.PLP || []).concat(this.PLF || []).forEach(p => { if (p && p[1]) M[p[0]] = [p[1], '', TC[p[1]] || '#FFFFFF']; });
+  const add = (u) => { if (u && u.nick && u.ct) M[u.nick] = [u.ct, u.cc || '', '']; };
+  Object.keys(RU).forEach(k => add(RU[k])); if (s.clV) (s.clV.members || []).forEach(add);
+  this.tmK_ = [n, s.clV, this.RU]; this.tmV_ = M; return M; }
 /* rating tabs */
 rt0 = () => { if (this.state.rtab === 0) return; this.click(); this.setState({ rtab: 0 }); };
 rt1 = () => { this.click(); this.showToast('Рейтинг Qual откроется вместе с лигой Qual'); };
@@ -319,10 +326,21 @@ clanVals(s) {
   [0, 1, 2].forEach(i => { const a = s.rtab === i; v['rt' + i] = this['rt' + i]; v['rtBg' + i] = a ? on : off; v['rtBd' + i] = a ? (i === 2 ? '#FF7A33' : '#AEB7C8') : 'rgba(255,255,255,0.07)';
     v['rtSh' + i] = a ? '0 0 16px ' + (i === 2 ? 'rgba(255,122,51,0.25)' : '#AEB7C833') + ', inset 0 1px 0 rgba(255,255,255,0.08)' : 'none'; v['rtC' + i] = a ? '#FFFFFF' : 'rgba(255,255,255,0.5)'; v['rtO' + i] = a ? 1 : 0.6; });
   v.rtPD = s.rtab === 2 ? 'none' : 'flex'; v.rtCD = s.rtab === 2 ? 'flex' : 'none'; v.rtMy = this.rtMy; v.rtAll = this.rtAll;
-  this.clAvV_(MC, 'rtm', v); v.rtmTag = MC ? '[' + MC.tag + ']' : ''; v.rtmNc = MC ? this.clNc_(MC.color) : ''; v.rtmName = MC ? MC.name : 'Создай свой клан';
-  v.rtmSub = MC ? MC.members + '/' + MC.slots + ' участников · ' + f(MC.elo) + ' ELO' : 'Создание — ' + f(C.create) + ' монет. Тег 2–5 символов'; v.rtmRank = MC ? '#' + MC.rank : ''; v.rtmRankD = MC ? 'flex' : 'none'; v.rtmTagD = MC ? 'inline' : 'none';
-  v.rtmL = MC ? 'ТВОЙ КЛАН' : 'КЛАН'; v.rtmGoD = MC ? 'none' : 'flex';
-  v.clTopL = (s.clTop || []).slice(0, 50).map(c => this.clItem_(c, MC && MC.id === c.id)); v.clTopEmD = (s.clTop || []).length ? 'none' : 'block';
+  this.clAvV_(MC, 'rtm', v); this.clAvV_(null, 'rtn', v); v.rtmTag = MC ? '[' + MC.tag + ']' : ''; v.rtmNc = MC ? this.clNc_(MC.color) : ''; v.rtmName = MC ? MC.name : '';
+  const TOP = s.clTop || [], myI = MC ? TOP.findIndex(c => c.id === MC.id) : -1;
+  v.rtpD = MC ? 'flex' : 'none'; v.rtcD = MC ? 'none' : 'flex'; v.rtnSub = 'Создание — ' + f(C.create) + ' монет · тег 2–5 символов';
+  v.rtpPos = MC ? '#' + MC.rank : '—'; v.rtpElo = MC ? f(MC.elo) : '—'; v.rtpBg = MC ? MC.tag : '';
+  const above = myI > 0 ? TOP[myI - 1] : (MC && MC.rank > 1 ? { elo: MC.elo } : null);
+  v.rtpBar = MC ? (MC.rank === 1 ? '100%' : Math.max(4, Math.min(100, Math.round(MC.elo / Math.max(1, above ? above.elo : MC.elo) * 100))) + '%') : '0%';
+  v.rtpR = MC ? (MC.rank === 1 ? 'Лидер топа' : above && myI > 0 ? 'до #' + (MC.rank - 1) + ' — ' + f(Math.max(1, above.elo - MC.elo + 1)) + ' ELO' : MC.members + '/' + MC.slots) : '';
+  v.cpD = TOP.length ? 'flex' : 'none';
+  [0, 1, 2].forEach(i => { const c = TOP[i], p = 'cp' + i; this.clAvV_(c || null, p + 'a', v);
+    v[p + 'Tag'] = c ? '[' + c.tag + ']' : '—'; v[p + 'Nc'] = c ? this.clNc_(c.color) : ''; v[p + 'Name'] = c ? c.name : 'Свободно'; v[p + 'Elo'] = c ? f(c.elo) : '0';
+    v[p + 'Sub'] = c ? c.members + ' ' + this.plural_(c.members, 'игрок', 'игрока', 'игроков') : 'место ждёт клан'; v[p + 'Go'] = c ? () => this.clOpen_(c.id) : () => this.rtMy(); });
+  v.clTopL = TOP.slice(3, 50).map((c, j) => { const it = this.clItem_(c, MC && MC.id === c.id); it.n = String(j + 4);
+    it.rbg = MC && MC.id === c.id ? 'linear-gradient(120deg, rgba(255,85,0,0.16), #0F0F11 60%)' : '#0F0F11'; it.rbd = MC && MC.id === c.id ? 'rgba(255,122,51,0.45)' : 'rgba(255,255,255,0.07)';
+    it.sub = c.members + '/' + c.slots + ' · ' + (c.open ? 'набор открыт' : 'по заявкам'); return it; });
+  v.clTopEmD = TOP.length ? 'none' : 'block';
   /* list of clans */
   v.clfX = s.clf ? '0%' : '105%'; v.clfPe = s.clf ? 'auto' : 'none'; v.clfClose = this.clfClose; v.clfIn = this.clfIn; v.clfQ = s.clfQ; v.clfSub = 'Топ по сумме ELO участников';
   v.clfL = (s.clfL || []).map(c => this.clItem_(c, MC && MC.id === c.id)); v.clfNew = this.clfNew; v.clfNewD = MC ? 'none' : 'flex'; v.clfNewS = 'За ' + f(C.create) + ' монет · тег 2–5 символов';
@@ -404,16 +422,52 @@ def _bal_end(s, start, tag='div'):
             return start + m.end()
     raise AssertionError('unbalanced ' + tag)
 
-CL_RT_CLANS = f'''<div style="display: {H("rtCD")}; flex-direction: column; gap: 12px">
-<span style="font-size: 12.5px; line-height: 1.45; color: rgba(255,255,255,0.5); margin-top: -2px">Место клана — сумма ELO всех участников. Создать клан или вступить можно в профиле.</span>
-<button type="button" onClick="{H("rtMy")}" style="position: relative; overflow: hidden; display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px; border-radius: 24px; background: linear-gradient(120deg, rgba(255,85,0,0.22), rgba(255,255,255,0.02) 70%); border: 1px solid rgba(255,122,51,0.45); text-align: left; font-family: inherit">
-{cl_av(58, "rtm")}<span style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px"><span style="{MF}; font-size: 11px; font-weight: 700; letter-spacing: 2px; color: rgba(255,255,255,0.55)">{H("rtmL")}</span>
-<span style="display: flex; align-items: baseline; gap: 6px; min-width: 0"><span class="{H("rtmNc")}" style="display: {H("rtmTagD")}; {MR}; font-size: 17px; color: #FFFFFF; flex-shrink: 0">{H("rtmTag")}</span><span style="{MF}; font-size: 17px; font-weight: 700; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{H("rtmName")}</span></span>
-<span style="font-size: 12px; color: rgba(255,255,255,0.55)">{H("rtmSub")}</span></span>
-<span style="display: {H("rtmRankD")}; {MS}; font-size: 30px; color: #FFFFFF; flex-shrink: 0">{H("rtmRank")}</span><span style="display: {H("rtmGoD")}; line-height: 0; flex-shrink: 0">{ico(I_PLUS, 24, "#FF9A5C", 2.2)}</span></button>
-{CL_LIST.replace(H("LIST"), H("clTopL"))}
+CL_CROWN = '<svg width="34" height="24" viewBox="0 0 34 24" aria-hidden="true" style="position: absolute; top: 6px; left: 50%; transform: translateX(-50%); filter: drop-shadow(0 0 8px rgba(255,197,61,0.6))"><path d="M3 20 L2 6 L10 12 L17 2 L24 12 L32 6 L31 20 Z" fill="#FFC53D" stroke="#FFE7A0" stroke-width="1.2" stroke-linejoin="round"></path><rect x="3" y="19" width="28" height="4" rx="1.5" fill="#E0A21A"></rect></svg>'
+
+# podium places: [hole prefix, flex, card height, border, glow, step height, step gradient, step font, step glow, number]
+CL_POD = {
+    0: ("cp0", "1.15", 268, "#FFC53Daa", "0 0 26px rgba(255,197,61,0.18), ", 70, "linear-gradient(180deg, #FFE08A, #E0A21A 60%, #A8740A)", 40, "rgba(255,197,61,0.55)", "1", "rgba(255,197,61,0.30)"),
+    1: ("cp1", "1", 236, "#D9DDE366", "", 52, "linear-gradient(180deg, #F4F6F8, #B9BEC6 60%, #8A9099)", 30, "rgba(220,226,235,0.45)", "2", "rgba(220,226,235,0.20)"),
+    2: ("cp2", "1", 222, "#E0894A66", "", 40, "linear-gradient(180deg, #F7C49A, #D07A3A 60%, #9A5222)", 30, "rgba(240,150,90,0.5)", "3", "rgba(240,150,90,0.22)"),
+}
+def cl_pod(i):
+    p, fl, h, bd, sh, sth, stg, stf, stgl, num, top = CL_POD[i]
+    crown = CL_CROWN if i == 0 else ''
+    return f"""<div style="flex: {fl}; min-width: 0; display: flex; flex-direction: column; gap: 12px; position: relative">
+<button type="button" class="podf" onClick="{H(p + "Go")}" style="--lift: {'-11px' if i == 0 else '-8px'}; animation-delay: {['0s', '-2.4s', '-4.7s'][i]}; position: relative; height: {h}px; border-radius: 22px; overflow: hidden; background: radial-gradient(ellipse 90% 55% at 50% 0%, {top}, rgba(0,0,0,0) 70%), linear-gradient(180deg, #17171B, #0E0E10); border: 1px solid {bd}; box-shadow: {sh}inset 0 1px 0 rgba(255,255,255,0.14); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; padding: 0 8px 12px; box-sizing: border-box; width: 100%; font-family: inherit; color: inherit">
+{crown}<div style="position: absolute; top: {38 if i == 0 else 26}px; left: 50%; transform: translateX(-50%)">{cl_av(68 if i == 0 else 60, p + "a")}</div>
+<span class="{H(p + "Nc")}" style="position: relative; {MR}; font-size: 16px; line-height: 1.1; color: #FFFFFF; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis">{H(p + "Tag")}</span>
+<span style="position: relative; {MF}; font-size: 12.5px; font-weight: 700; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%">{H(p + "Name")}</span>
+<span style="position: relative; display: flex; align-items: baseline; gap: 4px; margin-top: 4px; white-space: nowrap"><span style="font-family: 'Saira Condensed', sans-serif; font-weight: 800; font-size: {26 if i == 0 else 21}px; line-height: 1; color: #FFFFFF">{H(p + "Elo")}</span><span style="{MF}; font-size: 9.5px; font-weight: 700; letter-spacing: 1px; color: rgba(255,255,255,0.45)">ELO</span></span>
+<span style="position: relative; font-size: 10.5px; color: rgba(255,255,255,0.6); white-space: nowrap">{H(p + "Sub")}</span></button>
+<div style="position: relative; height: {sth}px; border-radius: 12px 12px 6px 6px; background: {stg}; box-shadow: inset 0 2px 0 rgba(255,255,255,0.55), inset 0 -6px 12px rgba(0,0,0,0.25), 0 10px 26px rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center"><span style="font-family: 'Russo One', 'Chakra Petch', sans-serif; font-size: {stf}px; color: rgba(0,0,0,0.38); text-shadow: 0 1px 0 rgba(255,255,255,0.5)">{num}</span><span class="podg" aria-hidden="true" style="position: absolute; left: 4%; right: 4%; top: -16px; height: 22px; border-radius: 50%; background: radial-gradient(ellipse at center, {stgl}, rgba(0,0,0,0) 70%); animation-delay: {['0s', '-2.4s', '-4.7s'][i]}; pointer-events: none"></span><span class="pods" aria-hidden="true" style="position: absolute; left: 14%; right: 14%; top: -5px; height: 12px; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(0,0,0,0.6), rgba(0,0,0,0) 72%); animation-delay: {['0s', '-2.4s', '-4.7s'][i]}; pointer-events: none"></span></div></div>"""
+
+# a list row in the style of the players' rating
+CL_RROW = f"""<button type="button" onClick="{H("c.go")}" style="position: relative; overflow: hidden; width: 100%; border-radius: 16px; background: {H("c.rbg")}; border: 1px solid {H("c.rbd")}; box-shadow: inset 0 1px 0 rgba(255,255,255,0.05); display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 8px; text-align: left; font-family: inherit; color: inherit">
+<span style="width: 30px; flex-shrink: 0; text-align: center; font-family: 'Saira Condensed', sans-serif; font-weight: 800; font-size: 20px; color: rgba(255,255,255,0.6)">{H("c.n")}</span>
+{cl_av_item(42, "c")}
+<span style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">{CL_TAGNAME("c", 15)}<span style="font-size: 11px; color: rgba(255,255,255,0.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{H("c.sub")}</span></span>
+<span style="display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0"><span style="font-family: 'Saira Condensed', sans-serif; font-weight: 800; font-size: 24px; line-height: 1; color: #FFFFFF">{H("c.elo")}</span><span style="{MF}; font-size: 9.5px; font-weight: 700; letter-spacing: 1.5px; color: rgba(255,255,255,0.4)">ELO</span></span></button>"""
+
+# «Место клана»: the same card as «Твоё место»
+CL_PLACE = f"""<button type="button" onClick="{H("rtMy")}" style="display: {H("rtpD")}; position: relative; overflow: hidden; width: 100%; border-radius: 24px; padding: 18px; background: linear-gradient(120deg, rgba(255,85,0,0.22), rgba(255,255,255,0.03) 55%); border: 1px solid rgba(255,85,0,0.45); box-shadow: inset 0 1px 0 rgba(255,255,255,0.10); flex-direction: column; text-align: left; font-family: inherit; color: inherit">
+<span aria-hidden="true" style="position: absolute; right: -8px; bottom: -26px; font-family: 'Russo One', 'Chakra Petch', sans-serif; font-size: 110px; color: rgba(255,255,255,0.035); line-height: 1">{H("rtpBg")}</span>
+<span style="position: relative; display: flex; align-items: flex-end; gap: 22px; width: 100%">
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 11px; font-weight: 600; letter-spacing: 2px; color: rgba(255,255,255,0.55)">МЕСТО КЛАНА</span><span style="font-family: 'Saira Condensed', sans-serif; font-weight: 800; font-size: 50px; line-height: 0.9; color: #FFFFFF">{H("rtpPos")}</span></span>
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 11px; font-weight: 600; letter-spacing: 2px; color: rgba(255,255,255,0.55)">ELO КЛАНА</span><span style="font-family: 'Saira Condensed', sans-serif; font-weight: 800; font-size: 36px; line-height: 1; color: #FFFFFF">{H("rtpElo")}</span></span>
+<span style="margin-left: auto">{cl_av(56, "rtm")}</span></span>
+<span style="position: relative; display: block; width: 100%; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.08); margin-top: 14px; overflow: hidden"><span style="display: block; width: {H("rtpBar")}; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #FF5500, #FFC53D); box-shadow: 0 0 10px rgba(255,140,40,0.7)"></span></span>
+<span style="position: relative; display: flex; justify-content: space-between; gap: 10px; width: 100%; margin-top: 10px; font-size: 13px; color: rgba(255,255,255,0.6)"><span style="display: flex; align-items: baseline; gap: 5px; min-width: 0; white-space: nowrap; overflow: hidden"><span class="{H("rtmNc")}" style="{MR}; color: #FFFFFF; flex-shrink: 0">{H("rtmTag")}</span><b style="color: #FFFFFF; overflow: hidden; text-overflow: ellipsis">{H("rtmName")}</b></span><span style="color: #FF9A5C; font-weight: 700; white-space: nowrap; flex-shrink: 0">{H("rtpR")}</span></span></button>"""
+
+CL_RT_CLANS = f"""<div style="display: {H("rtCD")}; flex-direction: column; gap: 14px">
+<span style="font-size: 12.5px; line-height: 1.45; color: rgba(255,255,255,0.5); margin-top: -2px">Место клана — сумма ELO всех его игроков.</span>
+{CL_PLACE}
+<button type="button" onClick="{H("rtMy")}" style="display: {H("rtcD")}; position: relative; overflow: hidden; align-items: center; gap: 14px; width: 100%; padding: 16px; border-radius: 24px; background: linear-gradient(120deg, rgba(255,85,0,0.22), rgba(255,255,255,0.02) 70%); border: 1px solid rgba(255,122,51,0.45); text-align: left; font-family: inherit">
+{cl_av(58, "rtn")}<span style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px"><span style="{MF}; font-size: 11px; font-weight: 700; letter-spacing: 2px; color: rgba(255,255,255,0.55)">КЛАН</span><span style="{MF}; font-size: 17px; font-weight: 700; color: #FFFFFF">Создай свой клан</span><span style="font-size: 12px; color: rgba(255,255,255,0.55)">{H("rtnSub")}</span></span><span style="line-height: 0; flex-shrink: 0">{ico(I_PLUS, 24, "#FF9A5C", 2.2)}</span></button>
+<div style="display: {H("cpD")}; align-items: flex-end; gap: 8px; margin-top: 10px">{cl_pod(1)}{cl_pod(0)}{cl_pod(2)}</div>
+<div style="display: flex; flex-direction: column; gap: 8px; margin-top: 6px"><sc-for list="{H("clTopL")}" as="c">{CL_RROW}</sc-for></div>
 <span style="display: {H("clTopEmD")}; text-align: center; padding: 26px 10px; font-size: 13px; color: rgba(255,255,255,0.45)">Кланов пока нет — создай первый</span>
-<button type="button" onClick="{H("rtAll")}" style="{BTN2}; height: 54px; width: 100%">ВСЕ КЛАНЫ И ПОИСК</button></div>'''
+<button type="button" onClick="{H("rtAll")}" style="{BTN2}; height: 54px; width: 100%">ВСЕ КЛАНЫ И ПОИСК</button></div>"""
 
 def CLAN_PATCH(s):
     # 1. the clan row is the first thing under the profile card
@@ -423,7 +477,11 @@ def CLAN_PATCH(s):
     # 2. the clan tag before my nick on the profile card
     a = '{{nickT}}<span class="caret" style="color: #FF5500; display: {{nickCaret}}">'
     assert s.count(a) == 1, ('profile nick', s.count(a))
-    s = s.replace(a, '<span class="{{myTagNc}}" style="display: {{myTagD}}; margin-right: 7px">{{myTag}}</span>' + a, 1)
+    s = s.replace(a, '<span class="{{myTagNc}}" style="display: {{myTagD}}; margin-right: 0.3em">{{myTag}}</span>' + a, 1)
+    # the line «[TAG] nick» never cuts: the font shrinks to fit (app.js fitText)
+    d0 = s.rindex('<div style="', 0, s.index(a)); d1 = s.index('>', d0)
+    assert 'text-overflow: ellipsis' in s[d0:d1] and 'font-size: 22px' in s[d0:d1], s[d0:d1]
+    s = s[:d0] + '<div data-fit="22"' + s[d0 + 4:]
     # 3. rating: tabs Default · Qual · Кланы, and the clan top in place of the players' rating
     r0 = s.index('transform: translateX({{nvR}})')
     t0 = s.index('<div style="display: flex; gap: 6px"><span style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; height: 46px;', r0)

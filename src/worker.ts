@@ -5,7 +5,7 @@ import { firstButtons, onCallback, onGroupText, type CbQuery, type GroupMsg } fr
 import type { RosterPlayer } from './hub';
 import { CALIB_MATCHES, levelOf } from './elo';
 import { E, em, esc, dm } from './botui';
-import { appHost, buildRanked, buildWin, hubCommand, readyText, mapEm, type DmTarget } from './hubposts';
+import { appHost, buildRanked, buildWin, hubCommand, readyText, mapEm, tagNick, type DmTarget } from './hubposts';
 import { handleAdmin, perms, roleFor } from './admin';
 import { onPaid, onPreCheckout, prices, shopBuy, type Paid, type PreCheckout } from './shop';
 import { onCron, postPicks, postRegistration, staffCommand, staffSend, mskFull, type PickRow, personLink, logPromoUse } from './staff';
@@ -263,7 +263,7 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
 async function postWin(env: Env, h: ReturnType<typeof hub>, user: TgUser, src: 'case' | 'wheel', drop: Drop, ci: number): Promise<void> {
   if (!['coin', 'frame', 'banner', 'skin'].includes(drop[0])) return;
   const me = await h.cardStats(user.id);
-  const card = me && buildWin(user, me.nick, { src, kind: drop[0], idx: drop[0] === 'coin' ? 0 : drop[1], amt: drop[0] === 'coin' ? drop[1] : 0, rar: drop[2], ci });
+  const card = me && buildWin(user, tagNick(me.nick, me.tag), { src, kind: drop[0], idx: drop[0] === 'coin' ? 0 : drop[1], amt: drop[0] === 'coin' ? drop[1] : 0, rar: drop[2], ci });
   if (!card || !(await h.winAllowed(user.id))) return;
   await h.postAdd('wins', card, null);
 }

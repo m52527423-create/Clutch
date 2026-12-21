@@ -161,7 +161,10 @@ const cleanNick = (v: unknown) => String(v ?? '').replace(/[\u0000-\u001f<>[\]]/
 const numStr = (v: unknown, re: RegExp) => { const s = String(v ?? '').trim(); return re.test(s) ? s : '—'; };
 const hashOf = (s: string) => { let x = 7; for (const c of s) x = (x * 31 + c.charCodeAt(0)) >>> 0; return x; };
 
-export interface CardStats { nick: string; elo: number; played: number; sp: number; wins: number; kills: number; deaths: number; avatar: boolean; banner: number; nc: string }
+export interface CardStats { nick: string; elo: number; played: number; sp: number; wins: number; kills: number; deaths: number; avatar: boolean; banner: number; nc: string; tag?: string; tc?: string }
+
+/** «[TAG] nick» for captions. */
+export const tagNick = (nick: string, tag?: string) => (tag ? `[${tag}] ` : '') + nick;
 
 /** Ranked card from what the player's app knows about the match (other players are demo for now). */
 export function buildRanked(host: string, user: TgUser, me: CardStats, b: Record<string, unknown>): RankedData | null {
@@ -173,7 +176,7 @@ export function buildRanked(host: string, user: TgUser, me: CardStats, b: Record
     if (p && p.me) {
       wrSum[s] += me.sp ? Math.round((me.wins / me.sp) * 100) : 0;
       return {
-        nick: me.nick, elo: me.elo, calib: me.played < 10, played: me.played, nc: me.nc || undefined,
+        nick: me.nick, elo: me.elo, calib: me.played < 10, played: me.played, nc: me.nc || undefined, tag: me.tag || undefined, tc: me.tc || undefined,
         kd: me.kills || me.deaths ? (me.kills / Math.max(1, me.deaths)).toFixed(2) : '—',
         avg: me.sp ? (me.kills / me.sp).toFixed(1) : '—',
         banner: me.banner >= 0 && me.banner < BANNERS.length ? `https://${host}/img/banner${me.banner}.webp` : null, bpos: BANNER_FOCUS[me.banner] ?? 70, cap: !!p.cap,
@@ -194,12 +197,12 @@ export function buildRanked(host: string, user: TgUser, me: CardStats, b: Record
   return {
     id, league: 'Default', map, ct, t,
     ctWr: Math.round(wrSum.ct / ct.length), tWr: Math.round(wrSum.t / t.length),
-    host: { nick: hostIsMe ? me.nick : hostNick, avatar: hostIsMe && me.avatar ? `https://${host}/api/av/u${user.id}` : null, nc: hostIsMe && me.nc ? me.nc : undefined },
+    host: { nick: hostIsMe ? me.nick : hostNick, avatar: hostIsMe && me.avatar ? `https://${host}/api/av/u${user.id}` : null, nc: hostIsMe && me.nc ? me.nc : undefined, tag: hostIsMe && me.tag ? me.tag : undefined, tc: hostIsMe && me.tc ? me.tc : undefined },
   };
 }
 
 /** Result card from a registered match. */
-export function buildResult(m: MatchRow, changes: EloChange[], nc: Record<string, string> = {}, banners: Record<string, number> = {}): ResultData {
+export function buildResult(m: MatchRow, changes: EloChange[], nc: Record<string, string> = {}, banners: Record<string, number> = {}, tags: Record<number, { t: string; c: string }> = {}): ResultData {
   const byKey = new Map(changes.map((c) => [c.key, c]));
   const stats = m.stats || {};
   const sc: [number, number] | null = m.score && m.score.length === 2 ? [m.score[0], m.score[1]] : null;
@@ -210,7 +213,7 @@ export function buildResult(m: MatchRow, changes: EloChange[], nc: Record<string
     const c = byKey.get(p.key);
     return {
       nick: p.nick, side: p.side, k: s[0], a: s[1], d: s[2], rating: ratingOf(s[0], s[1], s[2], rounds),
-      elo: c ? c.after : p.elo ?? 1000, calib: c ? c.calib : false, delta: c ? c.delta : null, mvp: false, nc: p.tg ? nc[p.tg] : undefined,
+      elo: c ? c.after : p.elo ?? 1000, calib: c ? c.calib : false, delta: c ? c.delta : null, mvp: false, nc: p.tg ? nc[p.tg] : undefined, tag: p.tg && tags[p.tg] ? tags[p.tg].t : undefined, tc: p.tg && tags[p.tg] ? tags[p.tg].c || undefined : undefined,
       banner: p.tg && banners[p.tg] >= 0 && banners[p.tg] < BANNERS.length ? banners[p.tg] : undefined, bpos: p.tg ? BANNER_FOCUS[banners[p.tg]] ?? 70 : 70,
     };
   });
@@ -254,14 +257,14 @@ export function buildWin(user: TgUser, nick: string, b: Record<string, unknown>)
 function captionOf(kind: PostKind, d: unknown): string {
   if (kind === 'ranked') {
     const r = d as RankedData;
-    return `${em('game')} <b>Матч:</b> #${r.id}\n${em('shield')} <b>Лига:</b> ${esc(r.league)}\n${mapEm(r.map)} <b>Карта:</b> ${esc(r.map || '—')}\n${em('user')} <b>Хост:</b> ${esc(r.host.nick)}\n\n${em('timer')} Игра идёт до 13 раундов.`;
+    return `${em('game')} <b>Матч:</b> #${r.id}\n${em('shield')} <b>Лига:</b> ${esc(r.league)}\n${mapEm(r.map)} <b>Карта:</b> ${esc(r.map || '—')}\n${em('user')} <b>Хост:</b> ${esc(tagNick(r.host.nick, r.host.tag))}\n\n${em('timer')} Игра идёт до 13 раундов.`;
   }
   if (kind === 'history') {
     const r = d as ResultData;
     const mvp = r.players.find((p) => p.mvp);
     const winH2 = r.winner === 'ct' ? 't' : 'ct';
     const sc = r.score ? `${winH2 === 'ct' ? r.score[0] : r.score[1]}:${winH2 === 't' ? r.score[0] : r.score[1]}` : '—';
-    return `${em('shield')} <b>Лига:</b> ${esc(r.league)}\n${em('game')} <b>Матч:</b> #${r.id}\n${em('trophy')} <b>MVP:</b> ${esc(mvp ? mvp.nick : '—')}\n${mapEm(r.map)} <b>Карта:</b> ${esc(r.map || '—')}\n${em('chart')} <b>Счёт CT:T:</b> ${sc}\n<i>Стороны второй половины</i>`;
+    return `${em('shield')} <b>Лига:</b> ${esc(r.league)}\n${em('game')} <b>Матч:</b> #${r.id}\n${em('trophy')} <b>MVP:</b> ${esc(mvp ? tagNick(mvp.nick, mvp.tag) : '—')}\n${mapEm(r.map)} <b>Карта:</b> ${esc(r.map || '—')}\n${em('chart')} <b>Счёт CT:T:</b> ${sc}\n<i>Стороны второй половины</i>`;
   }
   const w = d as WinJob;
   const who = `<a href="tg://user?id=${w.tg}">${esc(w.nick)}</a>`;

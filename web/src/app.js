@@ -72,9 +72,10 @@
     if (!force && w === fit.w && (h < fit.h && typing)) return;
     fit.w = w; fit.h = h;
     // Phones: the 390px design fills the width. Tablets and computers: at most 1.3× (no giant buttons),
-    // never shorter than 640 design px, and the column grows wider (up to WMAX design px) instead of
+    // never shorter than 640 design px (844 on wide screens), and the column grows wider (up to WMAX design px) instead of
     // leaving empty sides.
-    var s = Math.min(w / 390, 1.3, h / 640), W = Math.max(390, Math.min(WMAX, Math.floor(w / s)));
+    // Wide screens (tablets lying down) show at least the phone's full height (844 design px), smaller.
+    var s = Math.min(w / 390, 1.3, h / (w >= 560 ? 844 : 640)), W = Math.max(390, Math.min(WMAX, Math.floor(w / s)));
     var H = Math.round(h / s), x = Math.max(0, (w - W * s) / 2);
     document.documentElement.classList.toggle('wide', x > 4);
     var wasW = window.__W;
@@ -87,6 +88,31 @@
   }
   layout(true);
   window.addEventListener('resize', function () { layout(false); });
+
+  /* ---------- text that must fit one line (profile «[TAG] nick»): the font shrinks until it fits ---------- */
+  var fitRaf = 0;
+  function fitText() {
+    fitRaf = 0;
+    var L = appEl.querySelectorAll('[data-fit]');
+    for (var i = 0; i < L.length; i++) {
+      var el = L[i], mx = Number(el.getAttribute('data-fit')) || 22, cw = el.clientWidth;
+      if (!cw) continue;
+      var key = el.textContent + '|' + cw;
+      if (el.__fk === key) continue;
+      el.__fk = key; el.style.fontSize = mx + 'px';
+      var sw = el.scrollWidth;
+      if (sw > cw + 1) {
+        var f = Math.max(11, Math.floor(mx * cw / sw * 2) / 2);
+        el.style.fontSize = f + 'px';
+        while (el.scrollWidth > el.clientWidth + 1 && f > 11) { f -= 0.5; el.style.fontSize = f + 'px'; }
+      }
+    }
+  }
+  function fitSoon() { if (!fitRaf) fitRaf = requestAnimationFrame(fitText); }
+  try { new MutationObserver(fitSoon).observe(appEl, { subtree: true, childList: true, characterData: true }); } catch (e) {}
+  window.addEventListener('resize', function () { setTimeout(fitSoon, 60); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { L0(); });
+  function L0() { var L = appEl.querySelectorAll('[data-fit]'); for (var i = 0; i < L.length; i++) L[i].__fk = ''; fitSoon(); }
   if (tg) tgCall(function () { tg.onEvent('viewportChanged', function (e) { if (!e || e.isStateStable) layout(false); }); });
 
   /* ---------- colour themes ---------- */

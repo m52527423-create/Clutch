@@ -250,15 +250,25 @@ assert s.count(_ea)==1
 s=s.replace(_ea,"editAcc = () => { if (this.state.phase === 5) { this.peOpen(); return; } this.click();",1)
 # --- gradient nicks (paid): wrap nick holes in a span whose class the renderer fills (21.12) ---
 _NCRE = re.compile(r'\{\{((?:fq[abr]|iu|mr[AB]|tm[AB]|cn|lv|dp|ch|lc\d+_|pb\d+r)\d+N|pfN|nickT|nickShow|pcNick0|plPartyN)\}\}')
-_nck = []
+_nck = []; _tgk = []; _tgb = []
+_TGBLK = re.compile(r'^(lv\d+N|lc\d+_\d+N|dp\d+N|cn\d+N)$')
+# these show their tag in a hole of their own (friends, profile popup, my card, party, podium) or are not nicks
+_TGSKIP = re.compile(r'^(fq[abr]\d+N|pfN|nickT|pcNick0|pb\d+r\d+N|plPartyN)$')
 def _wrap(m):
     st = m.string; i = m.start()
     if st.rfind('>', 0, i) < st.rfind('<', 0, i): return m.group(0)  # inside a tag: leave it
     _nck.append(m.group(1))
-    return '<span class="{{' + m.group(1) + 'Nc}}">' + m.group(0) + '</span>'
+    k = m.group(1); tg = ''
+    if not _TGSKIP.match(k):  # clan tag before the nick (clan_ui.py fills kTg / kTgD / kTgNc / kTgC)
+        _tgk.append(k)
+        if _TGBLK.match(k):  # narrow cards (lobby slots, lobby chips, picks, captains): the tag is a small line above the nick
+            _tgb.append(k); tg = '<span class="{{%sTgNc}}" style="display: {{%sTgD}}; color: {{%sTgC}}; font-size: 0.8em; line-height: 1.15; overflow: hidden; text-overflow: ellipsis">{{%sTg}}</span>' % (k, k, k, k)
+        else:
+            tg = '<span class="{{%sTgNc}}" style="display: {{%sTgD}}; color: {{%sTgC}}; margin-right: 0.28em">{{%sTg}}</span>' % (k, k, k, k)
+    return tg + '<span class="{{' + k + 'Nc}}">' + m.group(0) + '</span>'
 _x0 = s.index('<x-dc>'); _x1 = s.index('</x-dc>')
 s = s[:_x0] + _NCRE.sub(_wrap, s[_x0:_x1]) + s[_x1:]
-_rep('\nrenderVals() {\n', '\nNCK = ' + json.dumps(sorted(set(_nck))) + ';\nrenderVals0() {\n')
+_rep('\nrenderVals() {\n', '\nNCK = ' + json.dumps(sorted(set(_nck))) + ';\nTGK = ' + json.dumps(sorted(set(_tgk))) + ';\nTGB = ' + json.dumps(sorted(set(_tgb))) + ';\nrenderVals0() {\n')
 print('nick holes wrapped:', len(_nck))
 s_new=s.replace(_cdm,"componentDidMount() { try { document.addEventListener('touchstart', () => {}, { passive: true }); } catch (e) {} this.startEmbers(); try { localStorage.removeItem('clutch_reg'); } catch (e) {} }",1)
 s=s.replace(_cdm,"componentDidMount() { try { document.addEventListener('touchstart', () => {}, { passive: true }); } catch (e) {} this.startEmbers(); const r = this.loadReg_(); if (r && r.done) { this.setState({ nick: r.nick || '', nickT: r.nick || '', gid: r.gid || '', device: r.device || 'mobile', avUrl: r.av || '' }); this.later_(() => this.dealIn(), 250); } }",1)
