@@ -137,7 +137,7 @@ export function rankedCard(base: string, d: RankedData): string {
 .ta{text-align:right}.ta small{display:block;font-size:9.5px;color:rgba(255,255,255,.55);letter-spacing:.1em}
 .ta em{font-weight:900;font-style:italic;font-size:30px;line-height:1.05}
 .pc{position:relative;flex:1;min-height:0;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);overflow:hidden;display:flex;flex-direction:column}
-.pban{position:absolute;right:0;top:0;width:62%;height:58%;background-size:cover;background-position:center;opacity:.5;-webkit-mask-image:linear-gradient(90deg,transparent,#000 60%);mask-image:linear-gradient(90deg,transparent,#000 60%)}
+.pban{position:absolute;right:0;top:0;width:62%;height:58%;background-size:cover;background-position:center;opacity:.72;-webkit-mask-image:linear-gradient(90deg,transparent,#000 60%);mask-image:linear-gradient(90deg,transparent,#000 60%)}
 .pt{position:relative;display:flex;align-items:center;gap:8px;padding:2px 10px 0 6px;flex:1.25;min-height:0}
 .pnw{flex:1;min-width:0}
 .pn{font-size:20px;line-height:1.1}
@@ -204,6 +204,8 @@ export interface ResultPlayer {
   delta: number | null; // ELO change, null for demo players
   mvp: boolean;
   nc?: string;
+  banner?: number; // equipped banner index
+  bpos?: number; // its horizontal focus, %
 }
 
 export interface ResultData {
@@ -244,7 +246,7 @@ export function resultCard(base: string, d: ResultData): string {
     const list = d.players.filter((p) => half2(p) === h2).sort((x, y) => y.rating - x.rating || y.k - x.k || x.d - y.d);
     const tint = h2 === 'ct' ? 'rgba(111,162,255,.10)' : 'rgba(255,154,74,.09)';
     return `<div class="tb"><div class="tr hd"><div class="pl">Игрок</div><div>K</div><div>A</div><div>D</div><div>K/D</div><div>RTG</div></div>
-      ${list.map((p) => `<div class="tr row${p.mvp ? ' mv' : ''}"><div class="pl">${lvlImg(base, p.elo, hidden(p), 52)}<div class="pn"><div class="nick">${nickHtml(p.nick, p.nc)}${p.mvp ? ' <i class="st">★</i>' : ''}</div><div class="ps">${sub(p)}</div></div></div>
+      ${list.map((p) => `<div class="tr row${p.mvp ? ' mv' : ''}">${p.banner != null && p.banner >= 0 ? `<div class="rban" style="background-image:url(${base}img/banner${p.banner}.webp);background-position:${Math.round(p.bpos ?? 70)}% center"></div>` : ''}<div class="pl">${lvlImg(base, p.elo, hidden(p), 52)}<div class="pn"><div class="nick">${nickHtml(p.nick, p.nc)}${p.mvp ? ' <i class="st">★</i>' : ''}</div><div class="ps">${sub(p)}</div></div></div>
         <div class="nums" style="background:${tint}"><div style="color:#9DBBFF">${p.k}</div><div>${p.a}</div><div style="color:#FF7F8E">${p.d}</div><div>${(p.k / Math.max(1, p.d)).toFixed(2)}</div><div class="rt">${p.rating.toFixed(2)}</div></div></div>`).join('')}</div>`;
   };
   const css = `
@@ -274,7 +276,9 @@ export function resultCard(base: string, d: ResultData): string {
 .tr{display:grid;grid-template-columns:1fr 225px;align-items:center}
 .tr.hd{grid-template-columns:1fr repeat(5,45px);font-size:10.5px;font-weight:700;color:rgba(255,255,255,.55);padding:0 0 0 12px;text-transform:uppercase;letter-spacing:.06em}
 .tr.hd>div:not(.pl){text-align:center}
-.row{flex:1;min-height:0;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);overflow:hidden}
+.row{flex:1;min-height:0;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);overflow:hidden;position:relative}
+.rban{position:absolute;left:0;top:0;bottom:0;width:calc(100% - 225px);background-size:cover;opacity:.6;-webkit-mask-image:linear-gradient(90deg,transparent 15%,#000 75%);mask-image:linear-gradient(90deg,transparent 15%,#000 75%)}
+.row .pl,.row .nums{position:relative}
 .row.mv{border-color:rgba(255,122,51,.6);box-shadow:inset 0 0 0 1px rgba(255,122,51,.18)}
 .pl{display:flex;align-items:center;gap:8px;padding-left:6px;min-width:0}
 .pn{min-width:0}.pn .nick{font-size:19px;line-height:1.1}.st{color:#FFC53D;font-style:normal;font-size:15px}

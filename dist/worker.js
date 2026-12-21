@@ -287,7 +287,7 @@ function rankedCard(base, d) {
 .ta{text-align:right}.ta small{display:block;font-size:9.5px;color:rgba(255,255,255,.55);letter-spacing:.1em}
 .ta em{font-weight:900;font-style:italic;font-size:30px;line-height:1.05}
 .pc{position:relative;flex:1;min-height:0;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);overflow:hidden;display:flex;flex-direction:column}
-.pban{position:absolute;right:0;top:0;width:62%;height:58%;background-size:cover;background-position:center;opacity:.5;-webkit-mask-image:linear-gradient(90deg,transparent,#000 60%);mask-image:linear-gradient(90deg,transparent,#000 60%)}
+.pban{position:absolute;right:0;top:0;width:62%;height:58%;background-size:cover;background-position:center;opacity:.72;-webkit-mask-image:linear-gradient(90deg,transparent,#000 60%);mask-image:linear-gradient(90deg,transparent,#000 60%)}
 .pt{position:relative;display:flex;align-items:center;gap:8px;padding:2px 10px 0 6px;flex:1.25;min-height:0}
 .pnw{flex:1;min-width:0}
 .pn{font-size:20px;line-height:1.1}
@@ -363,7 +363,7 @@ function resultCard(base, d) {
     const list = d.players.filter((p) => half2(p) === h2).sort((x, y) => y.rating - x.rating || y.k - x.k || x.d - y.d);
     const tint = h2 === "ct" ? "rgba(111,162,255,.10)" : "rgba(255,154,74,.09)";
     return `<div class="tb"><div class="tr hd"><div class="pl">\u0418\u0433\u0440\u043E\u043A</div><div>K</div><div>A</div><div>D</div><div>K/D</div><div>RTG</div></div>
-      ${list.map((p) => `<div class="tr row${p.mvp ? " mv" : ""}"><div class="pl">${lvlImg(base, p.elo, hidden(p), 52)}<div class="pn"><div class="nick">${nickHtml(p.nick, p.nc)}${p.mvp ? ' <i class="st">\u2605</i>' : ""}</div><div class="ps">${sub(p)}</div></div></div>
+      ${list.map((p) => `<div class="tr row${p.mvp ? " mv" : ""}">${p.banner != null && p.banner >= 0 ? `<div class="rban" style="background-image:url(${base}img/banner${p.banner}.webp);background-position:${Math.round(p.bpos ?? 70)}% center"></div>` : ""}<div class="pl">${lvlImg(base, p.elo, hidden(p), 52)}<div class="pn"><div class="nick">${nickHtml(p.nick, p.nc)}${p.mvp ? ' <i class="st">\u2605</i>' : ""}</div><div class="ps">${sub(p)}</div></div></div>
         <div class="nums" style="background:${tint}"><div style="color:#9DBBFF">${p.k}</div><div>${p.a}</div><div style="color:#FF7F8E">${p.d}</div><div>${(p.k / Math.max(1, p.d)).toFixed(2)}</div><div class="rt">${p.rating.toFixed(2)}</div></div></div>`).join("")}</div>`;
   }, "table");
   const css = `
@@ -393,7 +393,9 @@ function resultCard(base, d) {
 .tr{display:grid;grid-template-columns:1fr 225px;align-items:center}
 .tr.hd{grid-template-columns:1fr repeat(5,45px);font-size:10.5px;font-weight:700;color:rgba(255,255,255,.55);padding:0 0 0 12px;text-transform:uppercase;letter-spacing:.06em}
 .tr.hd>div:not(.pl){text-align:center}
-.row{flex:1;min-height:0;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);overflow:hidden}
+.row{flex:1;min-height:0;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);overflow:hidden;position:relative}
+.rban{position:absolute;left:0;top:0;bottom:0;width:calc(100% - 225px);background-size:cover;opacity:.6;-webkit-mask-image:linear-gradient(90deg,transparent 15%,#000 75%);mask-image:linear-gradient(90deg,transparent 15%,#000 75%)}
+.row .pl,.row .nums{position:relative}
 .row.mv{border-color:rgba(255,122,51,.6);box-shadow:inset 0 0 0 1px rgba(255,122,51,.18)}
 .pl{display:flex;align-items:center;gap:8px;padding-left:6px;min-width:0}
 .pn{min-width:0}.pn .nick{font-size:19px;line-height:1.1}.st{color:#FFC53D;font-style:normal;font-size:15px}
@@ -683,7 +685,7 @@ function buildRanked(host, user, me, b) {
   };
 }
 __name(buildRanked, "buildRanked");
-function buildResult(m, changes, nc = {}) {
+function buildResult(m, changes, nc = {}, banners = {}) {
   const byKey = new Map(changes.map((c) => [c.key, c]));
   const stats = m.stats || {};
   const sc = m.score && m.score.length === 2 ? [m.score[0], m.score[1]] : null;
@@ -703,7 +705,9 @@ function buildResult(m, changes, nc = {}) {
       calib: c ? c.calib : false,
       delta: c ? c.delta : null,
       mvp: false,
-      nc: p.tg ? nc[p.tg] : void 0
+      nc: p.tg ? nc[p.tg] : void 0,
+      banner: p.tg && banners[p.tg] >= 0 && banners[p.tg] < BANNERS.length ? banners[p.tg] : void 0,
+      bpos: p.tg ? BANNER_FOCUS[banners[p.tg]] ?? 70 : 70
     };
   });
   const best = players.filter((p) => p.side === winner).sort((x, y) => y.rating - x.rating || y.k - x.k)[0];
@@ -1128,6 +1132,16 @@ ${lines.map((l) => "\u2022 " + esc(l)).join("\n")}`);
   await staffSend(env, h, "logs", head(title) + `<blockquote>${body.join("\n")}</blockquote>`);
 }
 __name(logPromo, "logPromo");
+async function logPromoUse(env, h, tg, code, lines, used, max, via) {
+  const b = await briefOf(h, tg);
+  await staffSend(env, h, "logs", head("\u{1F39F} <b>\u0410\u043A\u0442\u0438\u0432\u0430\u0446\u0438\u044F \u043F\u0440\u043E\u043C\u043E\u043A\u043E\u0434\u0430</b>") + `<blockquote>\u{1F464} <b>\u0418\u0433\u0440\u043E\u043A:</b> ${who(b.nick, tg, b.user)}
+\u{1F511} <b>\u041A\u043E\u0434:</b> <code>${esc(code)}</code>
+\u{1F381} <b>\u041F\u043E\u043B\u0443\u0447\u0438\u043B:</b>
+${lines.map((l) => "\u2022 " + esc(l)).join("\n")}
+\u{1F465} <b>\u0410\u043A\u0442\u0438\u0432\u0430\u0446\u0438\u0439:</b> ${used}${max ? " \u0438\u0437 " + max : ""}
+\u{1F4F2} <b>\u0427\u0435\u0440\u0435\u0437:</b> ${esc(via)}</blockquote>`);
+}
+__name(logPromoUse, "logPromoUse");
 async function logEcon(env, h, target, give, what, reason, by) {
   const b = await briefOf(h, target);
   await staffSend(env, h, "logs", head(give ? "\u{1F381} <b>\u0412\u044B\u0434\u0430\u0447\u0430 \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u0435\u0439</b>" : "\u2796 <b>\u0421\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u0435\u0439</b>") + `<blockquote>\u{1F464} <b>\u0418\u0433\u0440\u043E\u043A:</b> ${who(b.nick, target, b.user)}
@@ -2407,6 +2421,20 @@ var Hub = class extends DurableObject {
     const r = this.sql.exec("SELECT tg_id FROM match_issued WHERE id = ?", id).toArray()[0];
     return r ? Number(r.tg_id) : null;
   }
+  /** Equipped banners of real players (for the result card). */
+  async bannersOf(ids) {
+    const out = {};
+    for (const id of ids.slice(0, 20)) {
+      const r = this.row(id);
+      if (!r) continue;
+      try {
+        const p = JSON.parse(String(r.progress || "{}"));
+        if (Number.isInteger(p.bEq) && p.bEq >= 0) out[id] = p.bEq;
+      } catch {
+      }
+    }
+    return out;
+  }
   /** What a card shows about a real player. */
   async cardStats(tgId) {
     const r = this.row(tgId);
@@ -3169,7 +3197,7 @@ var Hub = class extends DurableObject {
       got = this.grantRewards(tg, p.rewards, `\u041F\u0440\u043E\u043C\u043E\u043A\u043E\u0434 ${p.code}`);
       this.sql.exec("INSERT INTO notifs (tg_id, kind, title, body, at) VALUES (?, ?, ?, ?, ?)", tg, "shop", `\u041F\u0440\u043E\u043C\u043E\u043A\u043E\u0434 ${p.code} \u0430\u043A\u0442\u0438\u0432\u0438\u0440\u043E\u0432\u0430\u043D`, p.rewards.map((x) => rewardText(x, ncName)).join("\n"), now);
     });
-    return { ok: true, code: p.code, got, text: p.rewards.map((x) => rewardText(x, ncName)), state: this.econState(tg) };
+    return { ok: true, code: p.code, got, text: p.rewards.map((x) => rewardText(x, ncName)), used: p.used + 1, max: p.max, state: this.econState(tg) };
   }
   /* ---------- player economy in the admin panel ---------- */
   async adminEcon(tg) {
@@ -3992,7 +4020,8 @@ async function onCallback(env, h, cb) {
     }
     const dms = await notifyPlayers(h, done, changes);
     const nc = await h.nickColors(done.roster.filter((p) => p.tg).map((p) => p.tg));
-    const queued = await h.postAdd("history", { card: buildResult(done, changes, nc), dms, host: await appHost(h) }, "history:" + id);
+    const bn = await h.bannersOf(done.roster.filter((p) => p.tg).map((p) => p.tg));
+    const queued = await h.postAdd("history", { card: buildResult(done, changes, nc, bn), dms, host: await appHost(h) }, "history:" + id);
     if (!queued) for (const d of dms) await botApi(token, "sendMessage", { chat_id: d.tg, parse_mode: "HTML", text: d.text });
     return;
   }
@@ -4495,8 +4524,11 @@ async function handleApi(req, env, url, ctx) {
     }
     case "daily/claim":
       return json2(await h.econDaily(user.id));
-    case "promo/activate":
-      return json2(await h.promoActivate(user.id, String(body.code ?? "")));
+    case "promo/activate": {
+      const r = await h.promoActivate(user.id, String(body.code ?? ""));
+      if (r.ok) ctx.waitUntil(logPromoUse(env, h, user.id, r.code, r.text, r.used, r.max, "\u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435"));
+      return json2(r);
+    }
     case "econ/case": {
       const r = await h.econCase(user.id, Math.floor(Number(body.ci)));
       if (r.ok) ctx.waitUntil(postWin(env, h, user, "case", r.drop, Math.floor(Number(body.ci))));
@@ -4883,6 +4915,7 @@ ${r.text.map((t) => "\u{1F381} " + esc(t)).join("\n")}
 ${em("right")} \u0412\u0441\u0451 \u0443\u0436\u0435 \u043D\u0430 \u0442\u0432\u043E\u0451\u043C \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0435.` : `<blockquote>${em("no")} <b>\u041F\u0420\u041E\u041C\u041E\u041A\u041E\u0414 \u041D\u0415 \u0421\u0420\u0410\u0411\u041E\u0422\u0410\u041B</b></blockquote>
 ${esc(PROMO_ERR[r.error] || "\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C, \u043F\u043E\u043F\u0440\u043E\u0431\u0443\u0439 \u0435\u0449\u0451 \u0440\u0430\u0437")}`;
   await dm(token, url.host, from.id, text, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", icon: "game" });
+  if (r.ok) await logPromoUse(env, h, from.id, r.code, r.text, r.used, r.max, "\u0441\u0441\u044B\u043B\u043A\u0430 \u0432 \u0431\u043E\u0442\u0435");
 }
 __name(promoFromBot, "promoFromBot");
 async function sendEmojiIds(env, chat, text, emojis, sticker) {

@@ -591,6 +591,17 @@ export class Hub extends DurableObject<Env> {
     return r ? Number(r.tg_id) : null;
   }
 
+  /** Equipped banners of real players (for the result card). */
+  async bannersOf(ids: number[]): Promise<Record<string, number>> {
+    const out: Record<string, number> = {};
+    for (const id of ids.slice(0, 20)) {
+      const r = this.row(id);
+      if (!r) continue;
+      try { const p = JSON.parse(String(r.progress || '{}')); if (Number.isInteger(p.bEq) && p.bEq >= 0) out[id] = p.bEq; } catch { /* no progress */ }
+    }
+    return out;
+  }
+
   /** What a card shows about a real player. */
   async cardStats(tgId: number): Promise<CardStats | null> {
     const r = this.row(tgId);
@@ -1294,7 +1305,7 @@ export class Hub extends DurableObject<Env> {
   }
 
   /** A player enters a code: checks it, gives the rewards once. 10 wrong codes an hour, then a pause. */
-  async promoActivate(tg: number, rawCode: string): Promise<Res<{ code: string; got: { r: Reward; dup?: boolean; nc?: { id: string; until: number } }[]; text: string[]; state: EconState }>> {
+  async promoActivate(tg: number, rawCode: string): Promise<Res<{ code: string; got: { r: Reward; dup?: boolean; nc?: { id: string; until: number } }[]; text: string[]; used: number; max: number | null; state: EconState }>> {
     const r = this.row(tg);
     if (!r) return { ok: false, error: 'not_registered' };
     const now = Date.now();
@@ -1316,7 +1327,7 @@ export class Hub extends DurableObject<Env> {
       got = this.grantRewards(tg, p.rewards, `Промокод ${p.code}`);
       this.sql.exec('INSERT INTO notifs (tg_id, kind, title, body, at) VALUES (?, ?, ?, ?, ?)', tg, 'shop', `Промокод ${p.code} активирован`, p.rewards.map((x) => rewardText(x, ncName)).join('\n'), now);
     });
-    return { ok: true, code: p.code, got, text: p.rewards.map((x) => rewardText(x, ncName)), state: this.econState(tg)! };
+    return { ok: true, code: p.code, got, text: p.rewards.map((x) => rewardText(x, ncName)), used: p.used + 1, max: p.max, state: this.econState(tg)! };
   }
 
   /* ---------- player economy in the admin panel ---------- */

@@ -8,7 +8,7 @@ import { E, em, esc, dm } from './botui';
 import { appHost, buildRanked, buildWin, hubCommand, readyText, mapEm, type DmTarget } from './hubposts';
 import { handleAdmin, perms, roleFor } from './admin';
 import { onPaid, onPreCheckout, prices, shopBuy, type Paid, type PreCheckout } from './shop';
-import { onCron, postPicks, postRegistration, staffCommand, staffSend, mskFull, type PickRow, personLink } from './staff';
+import { onCron, postPicks, postRegistration, staffCommand, staffSend, mskFull, type PickRow, personLink, logPromoUse } from './staff';
 import { C as ECON, RARITY_RU, type Drop, type EconCfg } from './econ';
 
 export { Hub };
@@ -207,8 +207,11 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
     }
     case 'daily/claim':
       return json(await h.econDaily(user.id));
-    case 'promo/activate':
-      return json(await h.promoActivate(user.id, String(body.code ?? '')));
+    case 'promo/activate': {
+      const r = await h.promoActivate(user.id, String(body.code ?? ''));
+      if (r.ok) ctx.waitUntil(logPromoUse(env, h, user.id, r.code, r.text as string[], r.used, r.max, 'приложение'));
+      return json(r);
+    }
     case 'econ/case': {
       const r = await h.econCase(user.id, Math.floor(Number(body.ci)));
       if (r.ok) ctx.waitUntil(postWin(env, h, user, 'case', r.drop as Drop, Math.floor(Number(body.ci))));
@@ -559,6 +562,7 @@ async function promoFromBot(env: Env, url: URL, from: TgUser, code: string): Pro
     ? `<blockquote>${em('rocket')} <b>ПРОМОКОД АКТИВИРОВАН</b></blockquote>\nКод <code>${esc(r.code)}</code>\n\n${(r.text as string[]).map((t) => '🎁 ' + esc(t)).join('\n')}\n\n${em('right')} Всё уже на твоём аккаунте.`
     : `<blockquote>${em('no')} <b>ПРОМОКОД НЕ СРАБОТАЛ</b></blockquote>\n${esc(PROMO_ERR[r.error] || 'Не получилось, попробуй ещё раз')}`;
   await dm(token, url.host, from.id, text, { text: 'Открыть Clutch', icon: 'game' });
+  if (r.ok) await logPromoUse(env, h, from.id, r.code, r.text as string[], r.used, r.max, 'ссылка в боте');
 }
 
 /** Replies with the ids of animated emoji (one line each, in the order they were sent). */

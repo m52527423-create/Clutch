@@ -233,6 +233,12 @@ export async function logPromo(env: Env, h: HubStub, action: 'create' | 'on' | '
   await staffSend(env, h, 'logs', head(title) + `<blockquote>${body.join('\n')}</blockquote>`);
 }
 
+export async function logPromoUse(env: Env, h: HubStub, tg: number, code: string, lines: string[], used: number, max: number | null, via: string): Promise<void> {
+  const b = await briefOf(h, tg);
+  await staffSend(env, h, 'logs', head('🎟 <b>Активация промокода</b>') +
+    `<blockquote>👤 <b>Игрок:</b> ${who(b.nick, tg, b.user)}\n🔑 <b>Код:</b> <code>${esc(code)}</code>\n🎁 <b>Получил:</b>\n${lines.map((l) => '• ' + esc(l)).join('\n')}\n👥 <b>Активаций:</b> ${used}${max ? ' из ' + max : ''}\n📲 <b>Через:</b> ${esc(via)}</blockquote>`);
+}
+
 export async function logEcon(env: Env, h: HubStub, target: number, give: boolean, what: string, reason: string, by: Actor): Promise<void> {
   const b = await briefOf(h, target);
   await staffSend(env, h, 'logs', head(give ? '🎁 <b>Выдача администрацией</b>' : '➖ <b>Списание администрацией</b>') +

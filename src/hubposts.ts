@@ -199,7 +199,7 @@ export function buildRanked(host: string, user: TgUser, me: CardStats, b: Record
 }
 
 /** Result card from a registered match. */
-export function buildResult(m: MatchRow, changes: EloChange[], nc: Record<string, string> = {}): ResultData {
+export function buildResult(m: MatchRow, changes: EloChange[], nc: Record<string, string> = {}, banners: Record<string, number> = {}): ResultData {
   const byKey = new Map(changes.map((c) => [c.key, c]));
   const stats = m.stats || {};
   const sc: [number, number] | null = m.score && m.score.length === 2 ? [m.score[0], m.score[1]] : null;
@@ -211,6 +211,7 @@ export function buildResult(m: MatchRow, changes: EloChange[], nc: Record<string
     return {
       nick: p.nick, side: p.side, k: s[0], a: s[1], d: s[2], rating: ratingOf(s[0], s[1], s[2], rounds),
       elo: c ? c.after : p.elo ?? 1000, calib: c ? c.calib : false, delta: c ? c.delta : null, mvp: false, nc: p.tg ? nc[p.tg] : undefined,
+      banner: p.tg && banners[p.tg] >= 0 && banners[p.tg] < BANNERS.length ? banners[p.tg] : undefined, bpos: p.tg ? BANNER_FOCUS[banners[p.tg]] ?? 70 : 70,
     };
   });
   const best = players.filter((p) => p.side === winner).sort((x, y) => y.rating - x.rating || y.k - x.k)[0];

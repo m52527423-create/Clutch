@@ -453,6 +453,13 @@ adm2Vals(s) {
   if (vc.nick > 0) { const typed = (s.nkIn || '').trim(); freeBtn('nkBuy', 'СМЕНИТЬ НИК · КУПОН', Array.from(typed).length >= 2 && typed !== s.nick); }
   if (vc.unwarn > 0 && (s.warns || 0) > 0) freeBtn('unwarn', 'СНЯТЬ · КУПОН', true);
   if (vc.reset > 0 && this.statsLeft_ && this.statsLeft_()) freeBtn('reset', 'СБРОСИТЬ · КУПОН', true);
+  /* «Играть»: league card, or the search ban with its end */
+  const mm = s.mm && (!s.mm.until || s.mm.until > Date.now()) ? s.mm : null;
+  if (mm) { const left = mm.until ? Math.max(0, mm.until - Date.now()) : 0, hh = Math.floor(left / 3600e3), mi = Math.floor(left % 3600e3 / 60e3);
+    v.plLgT = 'ДОСТУП К ИГРАМ ЗАКРЫТ'; v.plLgTC = '#FF7A7A'; v.plLgFs = '13px'; v.plLgLs = '0.4px'; v.plLgS = mm.until ? 'До ' + new Date(mm.until).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' · ' + (mm.reason || '') : 'Навсегда · ' + (mm.reason || '');
+    v.plLgN = mm.until ? (hh >= 24 ? Math.floor(hh / 24) + 'д ' + (hh % 24) + 'ч' : hh + ':' + String(mi).padStart(2, '0')) : '∞'; v.plLgNL = 'осталось'; v.plLgNC = '#FF7A7A';
+    v.plLgBd = 'rgba(255,90,90,0.45)'; v.plLgBg = 'linear-gradient(120deg, rgba(255,59,69,0.14), rgba(255,255,255,0.02) 60%)'; v.plLgID = 'none'; v.plLgLD = 'flex'; }
+  else { v.plLgT = 'DEFAULT'; v.plLgTC = '#FFFFFF'; v.plLgFs = '15px'; v.plLgLs = '1.5px'; v.plLgS = 'Твоя лига · Qual и FPL откроются по ELO'; v.plLgN = this.fmt(s.plOn || 0); v.plLgNL = 'онлайн'; v.plLgNC = '#FFFFFF'; v.plLgBd = 'rgba(255,255,255,0.08)'; v.plLgBg = 'rgba(255,255,255,0.03)'; v.plLgID = 'block'; v.plLgLD = 'none'; }
   /* «Ещё» → promo code */
   v.moPromo = this.moPromo; const pc = s.more && s.mv === 'pc'; v.prmX = on(pc); v.prmPe = pe(pc); v.prmClose = this.mvBack;
   v.prmSub = 'Награды за коды'; v.prmIn = s.prmIn || ''; v.prmInIn = this.prmInIn; v.prmGo = this.prmGo; v.prmBag = this.prmBag;
