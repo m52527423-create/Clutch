@@ -13,13 +13,18 @@ type HubStub = DurableObjectStub<Hub>;
 export { NICK_COLORS, ncById, ncGradient } from './nickcolor';
 import { ncById } from './nickcolor';
 
-export type ItemId = 'nick' | 'unwarn' | 'reset' | 'nc30' | 'nc90';
-export const ITEMS: Record<ItemId, { stars: number; title: string; desc: string; days?: number }> = {
+import { C as CAT } from './econ';
+
+export type ItemId = 'nick' | 'unwarn' | 'reset' | 'nc30' | 'nc90' | 'pack0' | 'pack1' | 'pack2' | 'pack3';
+const fmt = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+export const ITEMS: Record<ItemId, { stars: number; title: string; desc: string; days?: number; coins?: number }> = {
   nick: { stars: 29, title: 'Смена никнейма', desc: 'Новый ник в Clutch Faceit.' },
   nc30: { stars: 29, title: 'Цветной ник · 30 дней', desc: 'Градиентный ник на 30 дней. Цвет меняешь сколько угодно, пока идёт срок.', days: 30 },
   nc90: { stars: 69, title: 'Цветной ник · 90 дней', desc: 'Градиентный ник на 90 дней. Цвет меняешь сколько угодно, пока идёт срок.', days: 90 },
   unwarn: { stars: 35, title: 'Снятие предупреждения', desc: 'Снимает одно активное предупреждение.' },
   reset: { stars: 99, title: 'Сброс статистики', desc: 'K/D, AVG, победы и винрейт — в ноль. Матчи, история, ELO и уровень остаются.' },
+  // Clutch Coins packs (catalog.json → packs: coins, stars, tag).
+  ...(Object.fromEntries(CAT.packs.map(([coins, stars], i) => [`pack${i}`, { stars, title: `${fmt(coins)} Clutch Coins`, desc: `${fmt(coins)} Clutch Coins на баланс в Clutch Faceit.`, coins }])) as Record<'pack0' | 'pack1' | 'pack2' | 'pack3', { stars: number; title: string; desc: string; coins: number }>),
 };
 export const isItem = (v: unknown): v is ItemId => typeof v === 'string' && v in ITEMS;
 export const prices = () => Object.fromEntries(Object.entries(ITEMS).map(([k, v]) => [k, v.stars])) as Record<ItemId, number>;

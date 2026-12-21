@@ -103,8 +103,8 @@
     banned: 'Аккаунт заблокирован'
   };
 
-  // Progress kept between visits until the shop moves fully to the server.
-  var PERSIST = ['bal', 'sOwn', 'fOwn', 'bOwn', 'fEq', 'bEq', 'freeOpen', 'spins'];
+  // Kept between visits by the app: only what is worn. Coins, items, spins and the daily reward live on the server (econ).
+  var PERSIST = ['fEq', 'bEq'];
   function pick(o) {
     var r = {};
     PERSIST.forEach(function (k) { if (o && o[k] !== undefined) r[k] = o[k]; });
@@ -148,7 +148,11 @@
     // Paid gradient nick (always set, so the canvas demo values never leak into a real account).
     var pr = m.profile || {};
     o.myNc = pr.nc || ''; o.myNcSel = pr.ncSel || pr.nc || ''; o.myNcUntil = pr.ncUntil || 0;
-    if (m.daily && m.daily === mskDay()) o.claimed = true;
+    var e = m.econ;
+    if (e) {
+      o.bal = e.bal; o.spins = e.spins; o.freeOpen = e.freeOpen; o.fOwn = e.fOwn; o.bOwn = e.bOwn; o.sOwn = e.sOwn; o.bagL = e.inv || [];
+      if (e.daily) { o.claimed = !!e.daily.claimed; o.dayN = e.daily.n; }
+    } else if (m.daily && m.daily === mskDay()) o.claimed = true;
     return o;
   }
   function mskDay() { return new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10); }
@@ -156,7 +160,7 @@
   var MATCH_KEYS = ['mLive', 'M', 'tA', 'tB', 'caps', 'mMap', 'mId', 'mHost', 'mSid', 'cnV', 'cnMy', 'mCan', 'chat'];
 
   // State keys whose change slides a whole screen (tabs, Play, shop pages, friends, profile).
-  var SLIDE_KEYS = ['tab', 'pl', 'plv', 'cs', 'fs', 'bs', 'fr', 'pf', 'co', 'free', 'pa', 'nk', 'sv'];
+  var SLIDE_KEYS = ['tab', 'pl', 'plv', 'cs', 'fs', 'bs', 'fr', 'pf', 'co', 'free', 'pa', 'nk', 'sv', 'bag'];
   var fxTimer = 0, fxOn = false;
   // Pause looping CSS/SVG animations and the sparks for the length of a slide, so the phone only moves the screen.
   function pauseFx(ms) {
@@ -181,26 +185,11 @@
     return class App extends Base {
       constructor(props) {
         super(props);
-        if (online && BOOT.progress) this.state = Object.assign({}, this.state, fitProgress(BOOT.progress, this.state));
-        // Real accounts: friends come from the server, not from the demo list.
+        // Real accounts: friends and the economy come from the server, not from the demo values.
         this.RU = {};
-        if (online) this.state = Object.assign({}, this.state, { frL: [], rin: [], rout: [], rq: [], meR: BOOT.profile || null }, meState(BOOT.me));
+        if (online) this.state = Object.assign({}, this.state, { frL: [], rin: [], rout: [], rq: [], bagL: [], meR: BOOT.profile || null }, meState(BOOT.me));
+        if (online && BOOT.progress) this.state = Object.assign({}, this.state, fitProgress(BOOT.progress, this.state));
         this.savedProg_ = JSON.stringify(pick(this.state));
-        // Daily reward: once per day, checked by the server (it used to come back after every restart).
-        var origClaim = this.claim;
-        if (online && typeof origClaim === 'function') {
-          var me0 = this;
-          this.claim = function () {
-            if (me0.state.claimed || me0.claimBusy_) return;
-            me0.claimBusy_ = true;
-            api('daily/claim', {}).then(function (r) {
-              me0.claimBusy_ = false;
-              if (r.ok) { origClaim(); return; }
-              if (r.error === 'already') { me0.setState({ claimed: true }); me0.showToast('Награда дня уже забрана — приходи завтра'); return; }
-              me0.showToast(ERR_TEXT[r.error] || 'Не получилось, попробуй ещё раз');
-            });
-          };
-        }
         var origToProfile = this.toProfile;
         var self = this;
         if (online && typeof origToProfile === 'function') {
@@ -260,17 +249,6 @@
         fetch('/api/progress', { method: 'POST', keepalive: !!keep, headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData }, body: body }).catch(function () {});
       }
       click() { haptic('light'); return super.click(); }
-
-      // A case or prize-wheel drop goes to «Выигрыши» in the public group.
-      grant(item, from, where) {
-        var ci = this.state.coIdx;
-        super.grant(item, from, where);
-        var src = where || 'case';
-        if (!online || (src !== 'case' && src !== 'wheel') || !item) return;
-        var kind = item[0];
-        if (['coin', 'frame', 'banner', 'skin'].indexOf(kind) < 0) return;
-        api('win', { src: src, kind: kind, idx: kind === 'coin' ? 0 : item[1], amt: kind === 'coin' ? item[1] : 0, rar: item[2], ci: ci });
-      }
 
       srv_(path, body) {
         if (!online) return super.srv_(path, body);
@@ -336,6 +314,9 @@
           BOOT.profile = r.profile;
           var st = meState(r);
           if (self.state.claimed) delete st.claimed;
+          // A case, the wheel or a reveal is running: its own numbers finish first.
+          var t = self.state;
+          if (t.opening || t.spinning || t.rv) ['bal', 'spins', 'freeOpen', 'fOwn', 'bOwn', 'sOwn', 'bagL'].forEach(function (k) { delete st[k]; });
           if (r.profile.nick && r.profile.nick !== self.state.nick) { st.nick = r.profile.nick; st.nickT = r.profile.nick; }
           self.setState(Object.assign({ meR: r.profile }, st));
         });

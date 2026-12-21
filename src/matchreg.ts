@@ -12,7 +12,7 @@ import { botApi, type TgUser } from './telegram';
 import { CALIB_MATCHES, levelOf, matchChanges, nextLevelAt, START_ELO, type EloChange } from './elo';
 import { roleFor } from './admin';
 import { buildResult, appHost, type DmTarget } from './hubposts';
-import { cancelText, shotCaption, staffPhoto, staffSend, staffTopic } from './staff';
+import { type Actor, actor, cancelText, shotCaption, staffPhoto, staffSend, staffTopic, who } from './staff';
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -418,7 +418,7 @@ async function notifyPlayers(h: HubStub, m: MatchRow, changes: EloChange[]): Pro
 async function senderOf(h: HubStub, m: MatchRow): Promise<string> {
   const ids = await h.matchReporters(m.id);
   const b = ids.length ? (await h.brief([ids[0]]))[ids[0]] : null;
-  return b ? `${b.nick} (${ids[0]})` : '—';
+  return b ? who(b.nick, ids[0], b.user) : '—';
 }
 
 /** «Скрины матчей»: the screenshot with the result and an undo button. */
@@ -436,6 +436,7 @@ async function staffAction(env: Env, h: HubStub, cb: CbQuery, act: string, m: Ma
   const token = env.BOT_TOKEN!;
   const role = await roleFor(env, h, cb.from.id);
   const by = nameOf(cb.from);
+  const me: Actor = { nick: by, tg: cb.from.id, user: cb.from.username };
   if (act === 'su') {
     if (!role || !['admin', 'owner'].includes(role) && !(role === 'game_reg' && m.taker === cb.from.id)) { await answer('Отменить регистрацию может админ или гейм-рег, который её сделал.', true); return; }
     const score = m.score;
@@ -447,7 +448,7 @@ async function staffAction(env: Env, h: HubStub, cb: CbQuery, act: string, m: Ma
     if (cb.message) await botApi(token, 'editMessageReplyMarkup', { chat_id: cb.message.chat.id, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [[{ text: `↩️ Отменено · ${by}`.slice(0, 60), callback_data: 'noop' }]] } });
     const t = (await h.matchGet(m.id))!;
     const players = await h.ratingOf(t.roster.filter((p) => p.tg).map((p) => p.tg!));
-    await staffSend(env, h, 'cancelled', cancelText(t, score, 'Регистрация отменена — ELO возвращён', by, players),
+    await staffSend(env, h, 'cancelled', cancelText(t, score, 'Регистрация отменена — ELO возвращён', me, players),
       { inline_keyboard: [[{ text: '🔄 Перерегистрировать', callback_data: 'rr:' + m.id }]] });
     for (const b of back) {
       await botApi(token, 'sendMessage', { chat_id: b.tg, parse_mode: 'HTML', text: `↩️ Регистрация матча <b>#${m.id}</b> отменена модератором. ELO возвращён (${b.delta > 0 ? '−' + b.delta : '+' + -b.delta}).` });
@@ -462,7 +463,7 @@ async function staffAction(env: Env, h: HubStub, cb: CbQuery, act: string, m: Ma
   const topic = await botApi<{ message_thread_id: number }>(token, 'createForumTopic', { chat_id: chat, name: `🔄 Матч #${m.id} · Default`, icon_color: 16478047 });
   if (!topic.ok) { await answer('Не получилось создать ветку: ' + (topic.description || '?'), true); return; }
   const thread = topic.result!.message_thread_id;
-  const caption = m.caption + `\n\n🔄 <b>Перерегистрация</b> · ${esc(by)}`;
+  const caption = m.caption + `\n\n🔄 <b>Перерегистрация</b> · ${actor(me)}`;
   const sent = m.fileId
     ? await botApi<{ message_id: number }>(token, 'sendPhoto', { chat_id: chat, message_thread_id: thread, photo: m.fileId, caption, parse_mode: 'HTML', reply_markup: firstButtons(m.id) })
     : await botApi<{ message_id: number }>(token, 'sendMessage', { chat_id: chat, message_thread_id: thread, text: caption, parse_mode: 'HTML', reply_markup: firstButtons(m.id) });

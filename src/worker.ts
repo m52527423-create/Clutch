@@ -5,10 +5,11 @@ import { firstButtons, onCallback, onGroupText, type CbQuery, type GroupMsg } fr
 import type { RosterPlayer } from './hub';
 import { CALIB_MATCHES, levelOf } from './elo';
 import { E, em, esc, dm } from './botui';
-import { buildRanked, buildWin, hubCommand, readyText, mapEm, type DmTarget } from './hubposts';
+import { appHost, buildRanked, buildWin, hubCommand, readyText, mapEm, type DmTarget } from './hubposts';
 import { handleAdmin, perms, roleFor } from './admin';
 import { onPaid, onPreCheckout, prices, shopBuy, type Paid, type PreCheckout } from './shop';
-import { onCron, postPicks, postRegistration, staffCommand, type PickRow } from './staff';
+import { onCron, postPicks, postRegistration, staffCommand, staffSend, mskFull, type PickRow, personLink } from './staff';
+import { C as ECON, RARITY_RU, type Drop } from './econ';
 
 export { Hub };
 
@@ -104,6 +105,7 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
   if (route === 'friends' && req.method === 'GET') return json(await h.friends(user));
   if (route === 'search' && req.method === 'GET') return json(await h.search(user, url.searchParams.get('q') || ''));
   if (route === 'shop' && req.method === 'GET') return json({ ok: true, prices: prices() });
+  if (route === 'econ' && req.method === 'GET') return json({ ok: true, state: await h.econState(user.id) });
   if (route === 'shop/order' && req.method === 'GET') return json(await h.orderStatus(Number(url.searchParams.get('id')), user.id));
 
   if (req.method !== 'POST') return json({ ok: false, error: 'not_found' }, 404);
@@ -185,14 +187,9 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
       if (!queued && dms.length) ctx.waitUntil(dm(env.BOT_TOKEN!, url.host, user.id, dms[0].text, dms[0].button));
       return json({ ok: true, queued });
     }
-    case 'win': {
-      // Case drop card for «Выигрыши».
-      const me = await h.cardStats(user.id);
-      const card = me && buildWin(user, me.nick, body);
-      if (!card) return json({ ok: false, error: 'bad_item' });
-      if (!(await h.winAllowed(user.id))) return json({ ok: true, queued: false });
-      return json({ ok: true, queued: await h.postAdd('wins', card, null) });
-    }
+    case 'win':
+      // Old app versions reported drops themselves; the server decides drops now and posts the card itself.
+      return json({ ok: true, queued: false });
     case 'notifs/read':
       await h.notifsRead(user.id);
       return json({ ok: true });
@@ -208,9 +205,24 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
       if (r.ok) ctx.waitUntil(supportAlert(env, h, r.id, topic, text, user));
       return json(r);
     }
-    case 'daily/claim': {
-      const today = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10); // Moscow day
-      return json(await h.dailyClaim(user.id, today));
+    case 'daily/claim':
+      return json(await h.econDaily(user.id));
+    case 'econ/case': {
+      const r = await h.econCase(user.id, Math.floor(Number(body.ci)));
+      if (r.ok) ctx.waitUntil(postWin(env, h, user, 'case', r.drop as Drop, Math.floor(Number(body.ci))));
+      return json(r);
+    }
+    case 'econ/spin': {
+      const r = await h.econSpin(user.id);
+      if (r.ok) ctx.waitUntil(postWin(env, h, user, 'wheel', r.drop as Drop, 0));
+      return json(r);
+    }
+    case 'econ/buy':
+      return json(await h.econBuy(user.id, String(body.kind), Math.floor(Number(body.idx))));
+    case 'econ/withdraw': {
+      const r = await h.econWithdraw(user.id, Math.floor(Number(body.id)));
+      if (r.ok) ctx.waitUntil(postPayout(env, h, user, r.item));
+      return json(r);
     }
     case 'notify/match':
       ctx.waitUntil(matchNotice(env, url, h, user, body));
@@ -219,6 +231,47 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
       return json(await h.setProgress(user, body.progress));
   }
   return json({ ok: false, error: 'not_found' }, 404);
+}
+
+/* ---------------- economy: drops to «Выигрыши», withdrawals to the staff group ---------------- */
+
+async function postWin(env: Env, h: ReturnType<typeof hub>, user: TgUser, src: 'case' | 'wheel', drop: Drop, ci: number): Promise<void> {
+  if (!['coin', 'frame', 'banner', 'skin'].includes(drop[0])) return;
+  const me = await h.cardStats(user.id);
+  const card = me && buildWin(user, me.nick, { src, kind: drop[0], idx: drop[0] === 'coin' ? 0 : drop[1], amt: drop[0] === 'coin' ? drop[1] : 0, rar: drop[2], ci });
+  if (!card || !(await h.winAllowed(user.id))) return;
+  await h.postAdd('wins', card, null);
+}
+
+async function postPayout(env: Env, h: ReturnType<typeof hub>, user: TgUser, it: { id: number; idx: number; src: string; at: number; legacy: boolean }): Promise<void> {
+  const b = (await h.brief([user.id]))[user.id];
+  const skin = ECON.skins[it.idx];
+  const html = `🛒 <b>ЗАЯВКА НА ВЫВОД СКИНА</b>\n\n<blockquote>👤 <b>Пользователь:</b> ${user.username ? '@' + esc(user.username) : personLink(b?.name || b?.nick || 'профиль', user.id)}\n🆔 <b>Telegram ID:</b> <code>${user.id}</code>\n🎭 <b>Ник:</b> <code>${esc(b?.nick || '—')}</code> · WalkerX ID <code>${esc(b?.gid || '—')}</code>\n\n` +
+    `🎮 <b>Скин:</b> ${esc(skin ? skin[0] : '?')} (${skin ? RARITY_RU[skin[1]] : '?'})\n📦 <b>Откуда:</b> ${esc(it.src || '—')} · ${mskFull(it.at)}${it.legacy ? '\n⚠️ <b>Выбит до серверной экономики</b> — проверь честность' : ''}\n🧾 <b>Заявка:</b> #${it.id}</blockquote>\n\n` +
+    `⚠️ <b>ТРЕБУЕТСЯ ВЫВОД СКИНА</b>\nСвяжитесь с пользователем и выдайте награду через голду в игре или передачей самого скина.`;
+  const r = await staffSend(env, h, 'payouts', html, { inline_keyboard: [[{ text: '✅ Выдано', callback_data: `po:ok:${it.id}` }, { text: '❌ Отклонить', callback_data: `po:no:${it.id}` }]] });
+  if (r) await h.econPayMsg(it.id, r.chat, r.msg);
+  else await botApi(env.BOT_TOKEN!, 'sendMessage', { chat_id: user.id, text: 'Заявка на вывод принята. Администрация свяжется с тобой в Telegram.' });
+}
+
+/** «Выдано» / «Отклонить» under a withdrawal request (owner and admins). */
+async function payoutAction(env: Env, h: ReturnType<typeof hub>, cb: CbQuery): Promise<void> {
+  const token = env.BOT_TOKEN!;
+  const answer = (text: string, alert = false) => botApi(token, 'answerCallbackQuery', { callback_query_id: cb.id, text, show_alert: alert });
+  const [, act, idStr] = String(cb.data).split(':');
+  const role = await roleFor(env, h, cb.from.id);
+  if (!role || !['owner', 'admin'].includes(role)) { await answer('Выводы подтверждает владелец или админ.', true); return; }
+  const by = cb.from.username ? '@' + cb.from.username : cb.from.first_name || String(cb.from.id);
+  const r = await h.econPayout(Number(idStr), act === 'ok', by);
+  if (!r.ok) { await answer('Заявка уже обработана', true); return; }
+  await answer(act === 'ok' ? 'Отмечено: выдано' : 'Заявка отклонена, скин вернулся игроку');
+  const skin = ECON.skins[r.idx]?.[0] || 'скин';
+  if (cb.message) await botApi(token, 'editMessageReplyMarkup', { chat_id: cb.message.chat.id, message_id: cb.message.message_id,
+    reply_markup: { inline_keyboard: [[{ text: (act === 'ok' ? `✅ Выдано · ${by}` : `❌ Отклонено · ${by}`).slice(0, 60), callback_data: 'noop' }]] } });
+  await h.notify(r.tg, 'shop', act === 'ok' ? `Скин выдан: ${skin}` : `Вывод отклонён: ${skin}`, act === 'ok' ? 'Проверь игру — награда у тебя.' : 'Скин вернулся в инвентарь. Вопросы — в поддержку.');
+  await dm(token, await appHost(h), r.tg, act === 'ok'
+    ? `<blockquote>${em('yes')} <b>СКИН ВЫДАН</b></blockquote>\n${esc(skin)} — награда у тебя в игре. Удачной игры!`
+    : `<blockquote>${em('no')} <b>ВЫВОД ОТКЛОНЁН</b></blockquote>\n${esc(skin)} вернулся в инвентарь. Вопросы — «Ещё» → «Поддержка».`, { text: 'Открыть Clutch', icon: 'game' });
 }
 
 /* ---------------- match results → game registrars' group ---------------- */
@@ -427,6 +480,10 @@ async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionCon
     return new Response('ok');
   }
   const cb = upd?.callback_query;
+  if (cb && String(cb.data || '').startsWith('po:')) {
+    try { await payoutAction(env, hub(env), cb as CbQuery); } catch (e) { console.error('payout failed', e); }
+    return new Response('ok');
+  }
   if (cb) {
     // Awaited, not waitUntil: reading a screenshot can take longer than waitUntil allows.
     try { await onCallback(env, hub(env), cb as CbQuery); } catch (e) { console.error('callback failed', cb.data, e); }

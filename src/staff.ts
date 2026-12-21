@@ -37,11 +37,23 @@ export function lvlBadge(elo: number, played: number | null): string {
   return KEYCAP[levelOf(elo)] || '▫️';
 }
 
-/** «nick (123)» with a link to the Telegram profile when the player has a username. */
+/** A name that opens the person's Telegram chat: by @username, else by id. */
+export function personLink(name: string, tg: number | null | undefined, user?: string): string {
+  const n = esc(name || '—');
+  if (user) return `<a href="https://t.me/${esc(user)}">${n}</a>`;
+  return tg ? `<a href="tg://user?id=${tg}">${n}</a>` : n;
+}
+
+/** «nick (123)», the nick opens the player's chat. */
 export function who(nick: string, tg: number | null, user?: string): string {
-  const n = esc(nick || '—');
-  const name = user ? `<a href="https://t.me/${esc(user)}">${n}</a>` : n;
+  const name = personLink(nick, tg, user);
   return tg ? `${name} (<code>${tg}</code>)` : `${name} (демо)`;
+}
+
+/** Who did it: a staff member (clickable) or the bot itself. */
+export type Actor = string | { nick: string; tg: number; user?: string };
+export function actor(by: Actor): string {
+  return typeof by === 'string' ? esc(by) : personLink(by.nick, by.tg, by.user);
 }
 
 export function mskFull(ts: number): string {
@@ -163,12 +175,12 @@ function span(until: number | null, from: number): string {
 }
 
 /** Punishment post, the same in the staff logs and in the public «Наказание» topic. */
-function punishHtml(p: Punishment, b: Brief, by: string, warns?: number): string {
+function punishHtml(p: Punishment, b: Brief, by: Actor, warns?: number): string {
   const rows = [`👤 <b>Игрок:</b> ${who(b.nick, p.tg, b.user)}`];
   if (p.type === 'warn') rows.push(`⚠️ <b>Варны:</b> ${warns ?? '?'}/3`);
   else rows.push(`⏳ <b>Длительность:</b> ${span(p.until, p.at)}`);
   if (p.type === 'mm') rows.push('🎮 <b>Запрет:</b> поиск матчей');
-  rows.push(`📝 <b>Причина:</b> ${esc(p.reason)}`, `🤖 <b>Исполнитель:</b> ${esc(by)}`);
+  rows.push(`📝 <b>Причина:</b> ${esc(p.reason)}`, `🤖 <b>Исполнитель:</b> ${actor(by)}`);
   return head(PUNISH_TITLE[p.type] || esc(p.type)) + `<blockquote>${rows.join('\n')}</blockquote>`;
 }
 
@@ -181,28 +193,28 @@ async function hubPunish(env: Env, h: HubStub, html: string): Promise<void> {
   if (!r.ok) await botApi(env.BOT_TOKEN, 'sendMessage', { ...body, text: plain(html) });
 }
 
-export async function logPunish(env: Env, h: HubStub, p: Punishment, by: string, warns?: number): Promise<void> {
+export async function logPunish(env: Env, h: HubStub, p: Punishment, by: Actor, warns?: number): Promise<void> {
   const html = punishHtml(p, await briefOf(h, p.tg), by, warns);
   await staffSend(env, h, 'logs', html);
   await hubPunish(env, h, html);
 }
 
-export async function logUnpunish(env: Env, h: HubStub, p: Punishment, by: string): Promise<void> {
+export async function logUnpunish(env: Env, h: HubStub, p: Punishment, by: Actor): Promise<void> {
   const b = await briefOf(h, p.tg);
   await staffSend(env, h, 'logs', head('✅ <b>Снятие наказания</b>') +
-    `<blockquote>👤 <b>Игрок:</b> ${who(b.nick, p.tg, b.user)}\n🔖 <b>Наказание:</b> ${esc(PUNISH_NAME[p.type] || p.type)}\n📝 <b>Было за:</b> ${esc(p.reason)}\n🤖 <b>Исполнитель:</b> ${esc(by)}</blockquote>`);
+    `<blockquote>👤 <b>Игрок:</b> ${who(b.nick, p.tg, b.user)}\n🔖 <b>Наказание:</b> ${esc(PUNISH_NAME[p.type] || p.type)}\n📝 <b>Было за:</b> ${esc(p.reason)}\n🤖 <b>Исполнитель:</b> ${actor(by)}</blockquote>`);
 }
 
-export async function logRole(env: Env, h: HubStub, target: number, roleName: string | null, by: string): Promise<void> {
+export async function logRole(env: Env, h: HubStub, target: number, roleName: string | null, by: Actor): Promise<void> {
   const b = await briefOf(h, target);
   await staffSend(env, h, 'logs', head(roleName ? '🛡 <b>Выдача роли</b>' : '🛡 <b>Снятие роли</b>') +
-    `<blockquote>👤 <b>Игрок:</b> ${who(b.nick, target, b.user)}\n🎖 <b>Роль:</b> ${esc(roleName || 'без роли')}\n🤖 <b>Исполнитель:</b> ${esc(by)}</blockquote>`);
+    `<blockquote>👤 <b>Игрок:</b> ${who(b.nick, target, b.user)}\n🎖 <b>Роль:</b> ${esc(roleName || 'без роли')}\n🤖 <b>Исполнитель:</b> ${actor(by)}</blockquote>`);
 }
 
-export async function logElo(env: Env, h: HubStub, target: number, before: number, after: number, reason: string, by: string): Promise<void> {
+export async function logElo(env: Env, h: HubStub, target: number, before: number, after: number, reason: string, by: Actor): Promise<void> {
   const b = await briefOf(h, target);
   await staffSend(env, h, 'logs', head('📈 <b>Изменение ELO</b>') +
-    `<blockquote>👤 <b>Игрок:</b> ${who(b.nick, target, b.user)}\n📊 <b>ELO:</b> ${before} → <b>${after}</b> (${after - before > 0 ? '+' : ''}${after - before})\n📝 <b>Причина:</b> ${esc(reason)}\n🤖 <b>Исполнитель:</b> ${esc(by)}</blockquote>`);
+    `<blockquote>👤 <b>Игрок:</b> ${who(b.nick, target, b.user)}\n📊 <b>ELO:</b> ${before} → <b>${after}</b> (${after - before > 0 ? '+' : ''}${after - before})\n📝 <b>Причина:</b> ${esc(reason)}\n🤖 <b>Исполнитель:</b> ${actor(by)}</blockquote>`);
 }
 
 export async function logPurchase(env: Env, h: HubStub, tg: number, title: string, stars: number, detail: string): Promise<void> {
@@ -211,9 +223,9 @@ export async function logPurchase(env: Env, h: HubStub, tg: number, title: strin
     `<blockquote>👤 <b>Игрок:</b> ${who(b.nick, tg, b.user)}\n🛒 <b>Товар:</b> ${esc(title)}\n💰 <b>Цена:</b> ${stars} ⭐${detail ? `\n📝 ${esc(detail)}` : ''}</blockquote>`);
 }
 
-export async function logBroadcast(env: Env, h: HubStub, by: string, count: number, text: string): Promise<void> {
+export async function logBroadcast(env: Env, h: HubStub, by: Actor, count: number, text: string): Promise<void> {
   await staffSend(env, h, 'logs', head('📣 <b>Рассылка</b>') +
-    `<blockquote>👥 <b>Получателей:</b> ${count}\n💬 ${esc(text.slice(0, 300))}\n🤖 <b>Исполнитель:</b> ${esc(by)}</blockquote>`);
+    `<blockquote>👥 <b>Получателей:</b> ${count}\n💬 ${esc(text.slice(0, 300))}\n🤖 <b>Исполнитель:</b> ${actor(by)}</blockquote>`);
 }
 
 /* ---------------- registrations ---------------- */
@@ -254,21 +266,22 @@ function teamBlock(m: MatchRow, side: 'ct' | 't', elo: Record<string, { after: n
   }).join('\n');
 }
 
+/** `from` is ready HTML (who sent the result). */
 export function shotCaption(m: MatchRow, from: string, elo: Record<string, { after: number; delta: number; calib: boolean }>): string {
   const won = m.winner || 'ct';
   return `📸 <b>МАТЧ ЗАРЕГИСТРИРОВАН</b>\n${LINE}\n` +
     `🆔 <b>Match:</b> #${m.id}\n${em('shield')} <b>Лига:</b> Default\n${mapEm(m.map)} <b>Карта:</b> ${esc(m.map || '—')}\n` +
-    `📊 <b>Счёт:</b> ${m.score ? m.score.join(':') : '—'}\n👤 <b>От:</b> ${esc(from)}\n✅ <b>Зарегистрировал:</b> ${esc(m.takerName || '—')}\n${LINE}\n` +
+    `📊 <b>Счёт:</b> ${m.score ? m.score.join(':') : '—'}\n👤 <b>От:</b> ${from}\n✅ <b>Зарегистрировал:</b> ${m.takerName ? personLink(m.takerName, m.taker) : '—'}\n${LINE}\n` +
     `💙 <b>CT</b> (старт) ${won === 'ct' ? '🏆' : ''}\n${teamBlock(m, 'ct', elo)}\n\n🧡 <b>T</b> (старт) ${won === 't' ? '🏆' : ''}\n${teamBlock(m, 't', elo)}`;
 }
 
-export function cancelText(m: MatchRow, score: number[] | null, reason: string, by: string, players: Record<string, { elo: number; played: number }>): string {
+export function cancelText(m: MatchRow, score: number[] | null, reason: string, by: Actor, players: Record<string, { elo: number; played: number }>): string {
   const row = (p: RosterPlayer) => {
     const r = p.tg ? players[p.tg] : undefined;
     return `${r ? lvlBadge(r.elo, r.played) : '▫️'} ${esc(p.nick)} — ID: ${p.tg ? `<code>${p.tg}</code>` : 'демо'} — <b>${r ? (r.played < CALIB_MATCHES ? 'калибровка' : r.elo + ' ELO') : (p.elo ?? 1000) + ' ELO'}</b>`;
   };
   return `${em('no')} <b>МАТЧ ОТМЕНЁН</b>\n\n${em('shield')} <b>Лига:</b> Default\n🆔 <b>Match ID:</b> #${m.id}\n${mapEm(m.map)} <b>Карта:</b> ${esc(m.map || '—')}\n` +
-    `📊 <b>Счёт:</b> ${score ? score.join(':') : '—'}\n📝 <b>Причина:</b> ${esc(reason)}\n👤 <b>Отменил:</b> ${esc(by)}\n${LINE}\n` +
+    `📊 <b>Счёт:</b> ${score ? score.join(':') : '—'}\n📝 <b>Причина:</b> ${esc(reason)}\n👤 <b>Отменил:</b> ${actor(by)}\n${LINE}\n` +
     `💙 <b>Команда 1 — CT</b>\n${m.roster.filter((p) => p.side === 'ct').map(row).join('\n')}\n${LINE}\n` +
     `🧡 <b>Команда 2 — T</b>\n${m.roster.filter((p) => p.side === 't').map(row).join('\n')}`;
 }

@@ -8,6 +8,7 @@ import { msk, PUNISH_NAME } from './botui';
 import { runPost, tgLink, POST_GAP_MS, type PostKind, type CardStats } from './hubposts';
 import { ITEMS, isItem, type ItemId } from './shop';
 import { ncById } from './nickcolor';
+import { C as CAT, rollCase, rollWheel, dailyReward, type Drop } from './econ';
 
 export interface Profile {
   nick: string;
@@ -30,6 +31,13 @@ export interface Profile {
   ncSel: string; // last chosen gradient, kept after the term ends
   ncUntil: number; // end of the paid term (0 = never bought)
 }
+
+export interface EconState {
+  bal: number; spins: number; freeOpen: number; fOwn: boolean[]; bOwn: boolean[]; sOwn: number[];
+  inv: { id: number; idx: number; src: string; at: number; status: string; legacy: boolean }[];
+  daily: { n: number; claimed: boolean };
+}
+const mskDay = (ts: number) => new Date(ts + 3 * 3600_000).toISOString().slice(0, 10);
 
 export interface MatchHist { id: number; map: string; win: boolean; k: number; a: number; d: number; before: number; after: number; at: number }
 
@@ -243,6 +251,15 @@ export class Hub extends DurableObject<Env> {
       status TEXT NOT NULL, charge TEXT, note TEXT, at INTEGER NOT NULL, paid_at INTEGER)`);
     this.sql.exec('CREATE INDEX IF NOT EXISTS orders_tg ON orders (tg_id, id)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS once_keys (k TEXT PRIMARY KEY, at INTEGER NOT NULL)');
+    // Economy on the server: coins, spins, free case opens, the daily cycle; frames, banners and skins as items.
+    const ecols = new Set(this.sql.exec('PRAGMA table_info(players)').toArray().map((c) => String(c.name)));
+    for (const c of ['bal', 'spins', 'free_open', 'daily_n', 'econ_init'])
+      if (!ecols.has(c)) this.sql.exec(`ALTER TABLE players ADD COLUMN ${c} INTEGER NOT NULL DEFAULT 0`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER NOT NULL, kind TEXT NOT NULL, idx INTEGER NOT NULL, src TEXT,
+      legacy INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'own', at INTEGER NOT NULL,
+      done_at INTEGER, done_by TEXT, pay_chat TEXT, pay_msg INTEGER)`);
+    this.sql.exec('CREATE INDEX IF NOT EXISTS items_tg ON items (tg_id, kind)');
   }
 
   private row(tgId: number): Record<string, SqlStorageValue> | null {
@@ -285,14 +302,14 @@ export class Hub extends DurableObject<Env> {
       .map((x) => ({ id: Number(x.match_id), map: String(x.map ?? ''), win: !!Number(x.win), k: Number(x.k), a: Number(x.a), d: Number(x.d), before: Number(x.before), after: Number(x.after), at: Number(x.created_at) }));
   }
 
-  async me(user: TgUser): Promise<Res<{ profile: Profile | null; progress: Record<string, unknown> | null; unread?: number; prefs?: Prefs; daily?: string; punish?: { ban: Punishment | null; mm: Punishment | null; warns: number }; role?: string | null }>> {
+  async me(user: TgUser): Promise<Res<{ profile: Profile | null; progress: Record<string, unknown> | null; unread?: number; prefs?: Prefs; daily?: string; punish?: { ban: Punishment | null; mm: Punishment | null; warns: number }; role?: string | null; econ?: EconState }>> {
     const r = this.row(user.id);
     if (!r) return { ok: true, profile: null, progress: null };
     this.sql.exec('UPDATE players SET seen_at = ?, tg_username = ?, tg_name = ? WHERE tg_id = ?',
       Date.now(), user.username ?? null, tgName(user), user.id);
     let progress: Record<string, unknown> | null = null;
     try { progress = r.progress ? JSON.parse(String(r.progress)) : null; } catch { progress = null; }
-    return { ok: true, profile: this.profileOf(r), progress, unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ''), punish: await this.activePunish(user.id), role: await this.roleOf(user.id) };
+    return { ok: true, profile: this.profileOf(r), progress, unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ''), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id) };
   }
 
   async register(user: TgUser, body: { nick?: unknown; gid?: unknown; device?: unknown }): Promise<Res<{ profile: Profile; fresh?: boolean }>> {
@@ -331,8 +348,13 @@ export class Hub extends DurableObject<Env> {
   }
 
   async setProgress(user: TgUser, raw: unknown): Promise<Res> {
-    const p = cleanProgress(raw);
-    if (!p) return { ok: false, error: 'bad_progress' };
+    const all = cleanProgress(raw);
+    if (!all) return { ok: false, error: 'bad_progress' };
+    if (!this.row(user.id)) return { ok: false, error: 'not_registered' };
+    // Coins and items live on the server now: the app may only say what is worn, and only if it is owned.
+    this.econEnsure(user.id);
+    const owns = (kind: string, i: unknown) => typeof i === 'number' && i >= 0 && !!this.sql.exec("SELECT 1 FROM items WHERE tg_id = ? AND kind = ? AND idx = ? AND status = 'own'", user.id, kind, i).toArray().length;
+    const p = { fEq: owns('frame', all.fEq) ? all.fEq : -1, bEq: owns('banner', all.bEq) ? all.bEq : -1 };
     const json = JSON.stringify(p);
     if (json.length > MAX_PROGRESS) return { ok: false, error: 'bad_progress' };
     if (!this.row(user.id)) return { ok: false, error: 'not_registered' };
@@ -727,6 +749,12 @@ export class Hub extends DurableObject<Env> {
         const left = Number(this.sql.exec("SELECT COUNT(*) AS n FROM punishments WHERE tg_id = ? AND type = 'warn' AND lifted_at IS NULL", tg).one().n);
         text = `✅ Предупреждение снято. Осталось активных: <b>${left}</b>`;
         log = `warn #${w.id}`;
+      } else if (item.startsWith('pack')) {
+        const coins = ITEMS[item].coins!;
+        this.econEnsure(tg);
+        this.sql.exec('UPDATE players SET bal = bal + ? WHERE tg_id = ?', coins, tg);
+        text = `✅ На баланс зачислено <b>${coins}</b> Clutch Coins.`;
+        log = `+${coins} coins`;
       } else if (item === 'reset') {
         this.sql.exec('UPDATE players SET kills = 0, deaths = 0, assists = 0, base_played = played, base_wins = wins, updated_at = ? WHERE tg_id = ?', now, tg);
         text = '✅ Статистика сброшена: K/D, AVG, победы и винрейт считаются заново. Матчи, история и ELO на месте.';
@@ -778,8 +806,10 @@ export class Hub extends DurableObject<Env> {
     this.ctx.storage.transactionSync(() => {
       for (const c of changes) {
         if (!this.row(c.tg)) continue;
+        this.econEnsure(c.tg);
         this.sql.exec('UPDATE players SET elo = ?, played = played + 1, wins = wins + ?, kills = kills + ?, assists = assists + ?, deaths = deaths + ? WHERE tg_id = ?',
           c.after, c.win ? 1 : 0, c.k, c.a, c.d, c.tg);
+        this.sql.exec('UPDATE players SET spins = spins + 1 WHERE tg_id = ? AND played % 3 = 0', c.tg); // +1 prize-wheel spin every 3 matches
         this.sql.exec('INSERT OR REPLACE INTO elo_log (match_id, tg_id, win, k, a, d, before, after, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
           id, c.tg, c.win ? 1 : 0, c.k, c.a, c.d, c.before, c.after, now);
       }
@@ -873,6 +903,165 @@ export class Hub extends DurableObject<Env> {
     this.sql.exec("UPDATE matches SET chat = ?, topic = ?, msg = ?, status = 'new', taker = NULL, taker_name = NULL, tmpl_msg = NULL, stats = NULL, winner = NULL, score = NULL, updated_at = ? WHERE id = ?",
       chat, topic, msg, Date.now(), id);
     return this.matchGet(id);
+  }
+
+  /* ---------- economy ---------- */
+
+  /** First touch of the server economy: what the app kept so far is taken over once (coins capped). */
+  private econEnsure(tg: number): void {
+    const r = this.row(tg);
+    if (!r || Number(r.econ_init)) return;
+    let p: Record<string, unknown> = {};
+    try { p = r.progress ? JSON.parse(String(r.progress)) : {}; } catch { p = {}; }
+    const num = (v: unknown, d: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(hi, Math.round(v))) : d);
+    const had = r.progress != null;
+    const now = Date.now();
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec('UPDATE players SET bal = ?, spins = ?, free_open = ?, econ_init = 1 WHERE tg_id = ?',
+        had ? num(p.bal, CAT.startBal, CAT.importCap) : CAT.startBal, had ? num(p.spins, CAT.startSpins, 20) : CAT.startSpins, num(p.freeOpen, 0, 10), tg);
+      const own = (key: string, kind: string, max: number) => (Array.isArray(p[key]) ? (p[key] as unknown[]) : []).forEach((v, i) => {
+        if (v && i < max) this.sql.exec("INSERT INTO items (tg_id, kind, idx, src, legacy, at) VALUES (?, ?, ?, 'Перенесено из старой версии', 1, ?)", tg, kind, i, now);
+      });
+      own('fOwn', 'frame', CAT.frames.length);
+      own('bOwn', 'banner', CAT.banners.length);
+      (Array.isArray(p.sOwn) ? (p.sOwn as unknown[]) : []).forEach((v, i) => {
+        for (let k = 0; k < Math.min(3, num(v, 0, 3)) && i < CAT.skins.length; k++)
+          this.sql.exec("INSERT INTO items (tg_id, kind, idx, src, legacy, at) VALUES (?, 'skin', ?, 'Перенесено из старой версии', 1, ?)", tg, i, now);
+      });
+    });
+  }
+
+  private ownsItem(tg: number, kind: string, idx: number): boolean {
+    return !!this.sql.exec("SELECT 1 FROM items WHERE tg_id = ? AND kind = ? AND idx = ? AND status IN ('own', 'pending')", tg, kind, idx).toArray().length;
+  }
+
+  econState(tg: number): EconState | undefined {
+    this.econEnsure(tg);
+    const r = this.row(tg);
+    if (!r) return undefined;
+    const today = mskDay(Date.now()), yesterday = mskDay(Date.now() - 86_400_000);
+    const items = this.sql.exec("SELECT * FROM items WHERE tg_id = ? AND status IN ('own', 'pending', 'paid') ORDER BY id DESC", tg).toArray();
+    const fOwn = CAT.frames.map(() => false), bOwn = CAT.banners.map(() => false), sOwn = CAT.skins.map(() => 0);
+    const inv: EconState['inv'] = [];
+    for (const it of items) {
+      const i = Number(it.idx), st = String(it.status);
+      if (it.kind === 'frame' && i < fOwn.length) fOwn[i] = true;
+      else if (it.kind === 'banner' && i < bOwn.length) bOwn[i] = true;
+      else if (it.kind === 'skin' && i < sOwn.length) {
+        if (st !== 'paid') sOwn[i]++;
+        inv.push({ id: Number(it.id), idx: i, src: String(it.src ?? ''), at: Number(it.at), status: st, legacy: !!Number(it.legacy) });
+      }
+    }
+    const at = String(r.daily_at ?? ''), n = Number(r.daily_n || 0);
+    const daily = at === today ? { n: Math.max(1, n), claimed: true } : { n: at === yesterday && n ? (n % 7) + 1 : 1, claimed: false };
+    return { bal: Number(r.bal), spins: Number(r.spins), freeOpen: Number(r.free_open), fOwn, bOwn, sOwn, inv: inv.slice(0, 60), daily };
+  }
+
+  /** Gives a drop: coins, an item (a frame/banner already owned turns into coins), a free case. Returns the coins it added. */
+  private give(tg: number, d: Drop, src: string): { dup: boolean; credit: number; item?: number } {
+    const [kind, v] = d;
+    if (kind === 'coin') { this.sql.exec('UPDATE players SET bal = bal + ? WHERE tg_id = ?', v, tg); return { dup: false, credit: v }; }
+    if (kind === 'case') { this.sql.exec('UPDATE players SET free_open = free_open + 1 WHERE tg_id = ?', tg); return { dup: false, credit: 0 }; }
+    if ((kind === 'frame' || kind === 'banner') && this.ownsItem(tg, kind, v)) {
+      this.sql.exec('UPDATE players SET bal = bal + ? WHERE tg_id = ?', CAT.dupCoins, tg);
+      return { dup: true, credit: CAT.dupCoins };
+    }
+    if (kind === 'frame' || kind === 'banner' || kind === 'skin') {
+      this.sql.exec('INSERT INTO items (tg_id, kind, idx, src, at) VALUES (?, ?, ?, ?, ?)', tg, kind, v, src, Date.now());
+      return { dup: false, credit: 0, item: Number(this.sql.exec('SELECT last_insert_rowid() AS id').one().id) };
+    }
+    return { dup: false, credit: 0 }; // boost: nothing stored yet
+  }
+
+  async econCase(tg: number, ci: number): Promise<Res<{ drop: Drop; dup: boolean; credit: number; free: boolean; state: EconState }>> {
+    if (!Number.isInteger(ci) || !CAT.cases[ci]) return { ok: false, error: 'bad_case' };
+    this.econEnsure(tg);
+    const r = this.row(tg);
+    if (!r) return { ok: false, error: 'not_registered' };
+    const [, name, price] = CAT.cases[ci];
+    const free = ci === 0 && Number(r.free_open) > 0;
+    if (!free && Number(r.bal) < price) return { ok: false, error: 'no_coins' };
+    const drop = rollCase(ci);
+    let got = { dup: false, credit: 0 };
+    this.ctx.storage.transactionSync(() => {
+      if (free) this.sql.exec('UPDATE players SET free_open = free_open - 1 WHERE tg_id = ?', tg);
+      else this.sql.exec('UPDATE players SET bal = bal - ? WHERE tg_id = ?', price, tg);
+      got = this.give(tg, drop, `Кейс ${name}`);
+    });
+    return { ok: true, drop, dup: got.dup, credit: got.credit, free, state: this.econState(tg)! };
+  }
+
+  async econSpin(tg: number): Promise<Res<{ k: number; drop: Drop; dup: boolean; credit: number; state: EconState }>> {
+    this.econEnsure(tg);
+    const r = this.row(tg);
+    if (!r) return { ok: false, error: 'not_registered' };
+    if (Number(r.spins) <= 0) return { ok: false, error: 'no_spins' };
+    const st = this.econState(tg)!;
+    const { k, drop } = rollWheel(st.fOwn);
+    let got = { dup: false, credit: 0 };
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec('UPDATE players SET spins = spins - 1 WHERE tg_id = ?', tg);
+      got = this.give(tg, drop, 'Колесо призов');
+    });
+    return { ok: true, k, drop, dup: got.dup, credit: got.credit, state: this.econState(tg)! };
+  }
+
+  async econBuy(tg: number, kind: string, idx: number): Promise<Res<{ state: EconState }>> {
+    const list = kind === 'frame' ? CAT.frames : kind === 'banner' ? CAT.banners : null;
+    if (!list || !Number.isInteger(idx) || !list[idx]) return { ok: false, error: 'bad_item' };
+    this.econEnsure(tg);
+    const r = this.row(tg);
+    if (!r) return { ok: false, error: 'not_registered' };
+    if (this.ownsItem(tg, kind, idx)) return { ok: false, error: 'owned' };
+    const price = list[idx][2];
+    if (Number(r.bal) < price) return { ok: false, error: 'no_coins' };
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec('UPDATE players SET bal = bal - ? WHERE tg_id = ?', price, tg);
+      this.sql.exec("INSERT INTO items (tg_id, kind, idx, src, at) VALUES (?, ?, ?, 'Магазин', ?)", tg, kind, idx, Date.now());
+    });
+    return { ok: true, state: this.econState(tg)! };
+  }
+
+  /** Daily reward: day n of the 7-day cycle; missing a day starts again from day 1. */
+  async econDaily(tg: number): Promise<Res<{ n: number; drop: Drop; credit: number; state: EconState }>> {
+    this.econEnsure(tg);
+    const st = this.econState(tg);
+    if (!st) return { ok: false, error: 'not_registered' };
+    if (st.daily.claimed) return { ok: false, error: 'already' };
+    const n = st.daily.n, drop = dailyReward(n);
+    let got = { dup: false, credit: 0 };
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec('UPDATE players SET daily_at = ?, daily_n = ? WHERE tg_id = ?', mskDay(Date.now()), n, tg);
+      got = this.give(tg, drop, 'Награда дня');
+    });
+    return { ok: true, n, drop, credit: got.credit, state: this.econState(tg)! };
+  }
+
+  /** Coins bought for Stars. */
+  econAddCoins(tg: number, amount: number): void {
+    this.econEnsure(tg);
+    this.sql.exec('UPDATE players SET bal = bal + ? WHERE tg_id = ?', amount, tg);
+  }
+
+  /** A skin goes to «На выводе»: the staff hands it out in the game, then marks it. */
+  async econWithdraw(tg: number, id: number): Promise<Res<{ item: { id: number; idx: number; src: string; at: number; legacy: boolean }; state: EconState }>> {
+    const it = this.sql.exec("SELECT * FROM items WHERE id = ? AND tg_id = ? AND kind = 'skin'", id, tg).toArray()[0];
+    if (!it) return { ok: false, error: 'no_item' };
+    if (it.status !== 'own') return { ok: false, error: it.status === 'pending' ? 'pending' : 'no_item' };
+    this.sql.exec("UPDATE items SET status = 'pending' WHERE id = ?", id);
+    return { ok: true, item: { id, idx: Number(it.idx), src: String(it.src ?? ''), at: Number(it.at), legacy: !!Number(it.legacy) }, state: this.econState(tg)! };
+  }
+
+  async econPayMsg(id: number, chat: string, msg: number): Promise<void> {
+    this.sql.exec('UPDATE items SET pay_chat = ?, pay_msg = ? WHERE id = ?', chat, msg, id);
+  }
+
+  /** Staff answer to a withdrawal: paid (the skin leaves the inventory) or declined (it comes back). */
+  async econPayout(id: number, ok: boolean, by: string): Promise<Res<{ tg: number; idx: number }>> {
+    const it = this.sql.exec("SELECT * FROM items WHERE id = ? AND kind = 'skin'", id).toArray()[0];
+    if (!it || it.status !== 'pending') return { ok: false, error: 'not_pending' };
+    this.sql.exec('UPDATE items SET status = ?, done_at = ?, done_by = ? WHERE id = ?', ok ? 'paid' : 'own', Date.now(), by, id);
+    return { ok: true, tg: Number(it.tg_id), idx: Number(it.idx) };
   }
 
   /** True only the first time a key is seen (one staff post per match and so on). */

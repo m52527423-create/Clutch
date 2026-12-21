@@ -914,12 +914,21 @@ function lvlBadge(elo, played) {
   return KEYCAP[levelOf2(elo)] || "\u25AB\uFE0F";
 }
 __name(lvlBadge, "lvlBadge");
+function personLink(name, tg, user) {
+  const n = esc(name || "\u2014");
+  if (user) return `<a href="https://t.me/${esc(user)}">${n}</a>`;
+  return tg ? `<a href="tg://user?id=${tg}">${n}</a>` : n;
+}
+__name(personLink, "personLink");
 function who(nick, tg, user) {
-  const n = esc(nick || "\u2014");
-  const name = user ? `<a href="https://t.me/${esc(user)}">${n}</a>` : n;
+  const name = personLink(nick, tg, user);
   return tg ? `${name} (<code>${tg}</code>)` : `${name} (\u0434\u0435\u043C\u043E)`;
 }
 __name(who, "who");
+function actor(by) {
+  return typeof by === "string" ? esc(by) : personLink(by.nick, by.tg, by.user);
+}
+__name(actor, "actor");
 function mskFull(ts) {
   const d = new Date(ts + 3 * 36e5), p = /* @__PURE__ */ __name((n) => String(n).padStart(2, "0"), "p");
   return `${p(d.getUTCDate())}.${p(d.getUTCMonth() + 1)}.${d.getUTCFullYear()} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
@@ -1059,7 +1068,7 @@ function punishHtml(p, b, by, warns) {
   if (p.type === "warn") rows.push(`\u26A0\uFE0F <b>\u0412\u0430\u0440\u043D\u044B:</b> ${warns ?? "?"}/3`);
   else rows.push(`\u23F3 <b>\u0414\u043B\u0438\u0442\u0435\u043B\u044C\u043D\u043E\u0441\u0442\u044C:</b> ${span(p.until, p.at)}`);
   if (p.type === "mm") rows.push("\u{1F3AE} <b>\u0417\u0430\u043F\u0440\u0435\u0442:</b> \u043F\u043E\u0438\u0441\u043A \u043C\u0430\u0442\u0447\u0435\u0439");
-  rows.push(`\u{1F4DD} <b>\u041F\u0440\u0438\u0447\u0438\u043D\u0430:</b> ${esc(p.reason)}`, `\u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${esc(by)}`);
+  rows.push(`\u{1F4DD} <b>\u041F\u0440\u0438\u0447\u0438\u043D\u0430:</b> ${esc(p.reason)}`, `\u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${actor(by)}`);
   return head(PUNISH_TITLE[p.type] || esc(p.type)) + `<blockquote>${rows.join("\n")}</blockquote>`;
 }
 __name(punishHtml, "punishHtml");
@@ -1082,14 +1091,14 @@ async function logUnpunish(env, h, p, by) {
   await staffSend(env, h, "logs", head("\u2705 <b>\u0421\u043D\u044F\u0442\u0438\u0435 \u043D\u0430\u043A\u0430\u0437\u0430\u043D\u0438\u044F</b>") + `<blockquote>\u{1F464} <b>\u0418\u0433\u0440\u043E\u043A:</b> ${who(b.nick, p.tg, b.user)}
 \u{1F516} <b>\u041D\u0430\u043A\u0430\u0437\u0430\u043D\u0438\u0435:</b> ${esc(PUNISH_NAME[p.type] || p.type)}
 \u{1F4DD} <b>\u0411\u044B\u043B\u043E \u0437\u0430:</b> ${esc(p.reason)}
-\u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${esc(by)}</blockquote>`);
+\u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${actor(by)}</blockquote>`);
 }
 __name(logUnpunish, "logUnpunish");
 async function logRole(env, h, target, roleName, by) {
   const b = await briefOf(h, target);
   await staffSend(env, h, "logs", head(roleName ? "\u{1F6E1} <b>\u0412\u044B\u0434\u0430\u0447\u0430 \u0440\u043E\u043B\u0438</b>" : "\u{1F6E1} <b>\u0421\u043D\u044F\u0442\u0438\u0435 \u0440\u043E\u043B\u0438</b>") + `<blockquote>\u{1F464} <b>\u0418\u0433\u0440\u043E\u043A:</b> ${who(b.nick, target, b.user)}
 \u{1F396} <b>\u0420\u043E\u043B\u044C:</b> ${esc(roleName || "\u0431\u0435\u0437 \u0440\u043E\u043B\u0438")}
-\u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${esc(by)}</blockquote>`);
+\u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${actor(by)}</blockquote>`);
 }
 __name(logRole, "logRole");
 async function logElo(env, h, target, before, after, reason, by) {
@@ -1097,7 +1106,7 @@ async function logElo(env, h, target, before, after, reason, by) {
   await staffSend(env, h, "logs", head("\u{1F4C8} <b>\u0418\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0435 ELO</b>") + `<blockquote>\u{1F464} <b>\u0418\u0433\u0440\u043E\u043A:</b> ${who(b.nick, target, b.user)}
 \u{1F4CA} <b>ELO:</b> ${before} \u2192 <b>${after}</b> (${after - before > 0 ? "+" : ""}${after - before})
 \u{1F4DD} <b>\u041F\u0440\u0438\u0447\u0438\u043D\u0430:</b> ${esc(reason)}
-\u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${esc(by)}</blockquote>`);
+\u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${actor(by)}</blockquote>`);
 }
 __name(logElo, "logElo");
 async function logPurchase(env, h, tg, title, stars, detail) {
@@ -1111,7 +1120,7 @@ __name(logPurchase, "logPurchase");
 async function logBroadcast(env, h, by, count, text) {
   await staffSend(env, h, "logs", head("\u{1F4E3} <b>\u0420\u0430\u0441\u0441\u044B\u043B\u043A\u0430</b>") + `<blockquote>\u{1F465} <b>\u041F\u043E\u043B\u0443\u0447\u0430\u0442\u0435\u043B\u0435\u0439:</b> ${count}
 \u{1F4AC} ${esc(text.slice(0, 300))}
-\u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${esc(by)}</blockquote>`);
+\u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${actor(by)}</blockquote>`);
 }
 __name(logBroadcast, "logBroadcast");
 async function postRegistration(env, h, user, p) {
@@ -1173,8 +1182,8 @@ ${LINE}
 ${em("shield")} <b>\u041B\u0438\u0433\u0430:</b> Default
 ${mapEm(m.map)} <b>\u041A\u0430\u0440\u0442\u0430:</b> ${esc(m.map || "\u2014")}
 \u{1F4CA} <b>\u0421\u0447\u0451\u0442:</b> ${m.score ? m.score.join(":") : "\u2014"}
-\u{1F464} <b>\u041E\u0442:</b> ${esc(from)}
-\u2705 <b>\u0417\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043B:</b> ${esc(m.takerName || "\u2014")}
+\u{1F464} <b>\u041E\u0442:</b> ${from}
+\u2705 <b>\u0417\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043B:</b> ${m.takerName ? personLink(m.takerName, m.taker) : "\u2014"}
 ${LINE}
 \u{1F499} <b>CT</b> (\u0441\u0442\u0430\u0440\u0442) ${won === "ct" ? "\u{1F3C6}" : ""}
 ${teamBlock(m, "ct", elo)}
@@ -1195,7 +1204,7 @@ ${em("shield")} <b>\u041B\u0438\u0433\u0430:</b> Default
 ${mapEm(m.map)} <b>\u041A\u0430\u0440\u0442\u0430:</b> ${esc(m.map || "\u2014")}
 \u{1F4CA} <b>\u0421\u0447\u0451\u0442:</b> ${score ? score.join(":") : "\u2014"}
 \u{1F4DD} <b>\u041F\u0440\u0438\u0447\u0438\u043D\u0430:</b> ${esc(reason)}
-\u{1F464} <b>\u041E\u0442\u043C\u0435\u043D\u0438\u043B:</b> ${esc(by)}
+\u{1F464} <b>\u041E\u0442\u043C\u0435\u043D\u0438\u043B:</b> ${actor(by)}
 ${LINE}
 \u{1F499} <b>\u041A\u043E\u043C\u0430\u043D\u0434\u0430 1 \u2014 CT</b>
 ${m.roster.filter((p) => p.side === "ct").map(row).join("\n")}
@@ -1240,13 +1249,361 @@ async function onCron(env, h, at) {
 }
 __name(onCron, "onCron");
 
+// src/catalog.json
+var catalog_default = {
+  frames: [
+    [
+      "\u041B\u0435\u0434\u044F\u043D\u043E\u0439 \u043A\u0440\u0438\u0441\u0442\u0430\u043B\u043B",
+      "epic",
+      12e3
+    ],
+    [
+      "\u0410\u043C\u0435\u0442\u0438\u0441\u0442",
+      "rare",
+      7500
+    ],
+    [
+      "\u0420\u0443\u0431\u0438\u043D\u043E\u0432\u043E\u0435 \u0437\u043E\u043B\u043E\u0442\u043E",
+      "legend",
+      2e4
+    ],
+    [
+      "\u0418\u043D\u0435\u0439",
+      "rare",
+      7500
+    ],
+    [
+      "\u041D\u0435\u043A\u0440\u043E\u043C\u0430\u043D\u0442",
+      "legend",
+      2e4
+    ],
+    [
+      "\u041F\u043B\u0430\u043C\u044F",
+      "common",
+      5e3
+    ],
+    [
+      "\xD3\u043D\u0438",
+      "legend",
+      22e3
+    ],
+    [
+      "\u0421\u0438\u043D\u0435\u0435 \u043F\u043B\u0430\u043C\u044F",
+      "epic",
+      12e3
+    ],
+    [
+      "\u041B\u0430\u0437\u0443\u0440\u044C",
+      "epic",
+      14e3
+    ],
+    [
+      "\u041D\u0435\u043E\u043D",
+      "rare",
+      9e3
+    ]
+  ],
+  banners: [
+    [
+      "\u0413\u043B\u0443\u0431\u0438\u043D\u0430",
+      "rare",
+      9e3
+    ],
+    [
+      "\u041A\u0438\u0446\u0443\u043D\u044D",
+      "epic",
+      14e3
+    ],
+    [
+      "\u041F\u043E\u0437\u044B\u0432\u043D\u043E\u0439",
+      "epic",
+      12500
+    ],
+    [
+      "\u0412\u0437\u0433\u043B\u044F\u0434",
+      "rare",
+      9e3
+    ],
+    [
+      "\u0421\u0430\u043C\u043E\u0446\u0432\u0435\u0442",
+      "legend",
+      2e4
+    ],
+    [
+      "\u0421\u043A\u0443\u043B\u044C\u043F\u0442\u043E\u0440",
+      "common",
+      6e3
+    ],
+    [
+      "\u041F\u0440\u043E\u043A\u043B\u044F\u0442\u0438\u0435",
+      "epic",
+      14e3
+    ],
+    [
+      "\u041F\u0440\u0438\u0433\u043E\u0432\u043E\u0440",
+      "legend",
+      2e4
+    ],
+    [
+      "\u0422\u0435\u043D\u044C",
+      "rare",
+      9e3
+    ],
+    [
+      "\u0413\u0443\u043B\u044C",
+      "epic",
+      14e3
+    ],
+    [
+      "\u0411\u0435\u043D\u0437\u043E\u043F\u0438\u043B\u0430",
+      "legend",
+      22e3
+    ],
+    [
+      "\u0421\u0442\u0440\u0430\u043D\u043D\u0438\u043A",
+      "rare",
+      9500
+    ],
+    [
+      "\u0417\u043C\u0435\u0439",
+      "epic",
+      15e3
+    ]
+  ],
+  skins: [
+    [
+      "Butterfly \xABLegacy\xBB",
+      "legend",
+      "jack"
+    ],
+    [
+      "M4A1 \xABBubblegum\xBB",
+      "epic",
+      "jack"
+    ],
+    [
+      "Karambit \xABScratch\xBB",
+      "legend",
+      "wtfbob"
+    ],
+    [
+      "AKR \xABNecromancer\xBB",
+      "epic",
+      "wtfbob"
+    ]
+  ],
+  cases: [
+    [
+      "crimson",
+      "Crimson",
+      5e3
+    ],
+    [
+      "emerald",
+      "Emerald",
+      5e3
+    ],
+    [
+      "cobalt",
+      "Cobalt",
+      7500
+    ],
+    [
+      "violet",
+      "Violet",
+      9e3
+    ],
+    [
+      "onyx",
+      "Onyx",
+      12e3
+    ],
+    [
+      "ember",
+      "Ember",
+      15e3
+    ],
+    [
+      "gold",
+      "Gold",
+      25e3
+    ],
+    [
+      "jack",
+      "Jack",
+      25e3
+    ],
+    [
+      "wtfbob",
+      "WTFBOB",
+      25e3
+    ]
+  ],
+  named: [
+    "jack",
+    "wtfbob"
+  ],
+  rarityWeights: {
+    common: 55,
+    rare: 28,
+    epic: 13,
+    legend: 4
+  },
+  coinMult: {
+    common: 0.3,
+    rare: 0.7,
+    epic: 1.4,
+    legend: 3
+  },
+  dupCoins: 2e3,
+  wheel: {
+    prizes: [
+      [
+        "coin",
+        50,
+        "common"
+      ],
+      [
+        "case",
+        0,
+        "epic"
+      ],
+      [
+        "coin",
+        100,
+        "common"
+      ],
+      [
+        "boost",
+        0,
+        "rare"
+      ],
+      [
+        "coin",
+        25,
+        "common"
+      ],
+      [
+        "frame",
+        -1,
+        "rare"
+      ],
+      [
+        "coin",
+        200,
+        "rare"
+      ],
+      [
+        "coin",
+        500,
+        "epic"
+      ]
+    ],
+    weights: [
+      25,
+      1,
+      18,
+      10,
+      30,
+      5,
+      8,
+      3
+    ]
+  },
+  daily: [
+    25,
+    50,
+    75,
+    100,
+    150,
+    200
+  ],
+  packs: [
+    [
+      1e3,
+      100,
+      ""
+    ],
+    [
+      5500,
+      450,
+      "+10%"
+    ],
+    [
+      12e3,
+      900,
+      "+20%"
+    ],
+    [
+      32e3,
+      2200,
+      "\u0412\u042B\u0413\u041E\u0414\u041D\u041E"
+    ]
+  ],
+  startBal: 1e3,
+  startSpins: 1,
+  importCap: 1e5
+};
+
+// src/econ.ts
+var C = catalog_default;
+var pickWeighted = /* @__PURE__ */ __name((weights, rnd) => {
+  let r = rnd() * weights.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < weights.length; i++) {
+    if (r < weights[i]) return i;
+    r -= weights[i];
+  }
+  return weights.length - 1;
+}, "pickWeighted");
+function rollCase(ci, rnd = Math.random) {
+  const [key, , price] = C.cases[ci];
+  const named = C.named.includes(key);
+  const rars = ["common", "rare", "epic", "legend"];
+  const rar = rars[pickWeighted(rars.map((r) => C.rarityWeights[r]), rnd)];
+  const pool = [];
+  if (!named) C.frames.forEach((f, i) => {
+    if (f[1] === rar) pool.push(["frame", i]);
+  });
+  C.banners.forEach((b, i) => {
+    if (b[1] === rar) pool.push(["banner", i]);
+  });
+  C.skins.forEach((s, i) => {
+    if (s[2] === key && s[1] === rar) {
+      pool.push(["skin", i]);
+      pool.push(["skin", i]);
+    }
+  });
+  if (rar === "common" || !pool.length || rnd() < 0.35) return ["coin", Math.round(price * C.coinMult[rar] / 100) * 100, rar];
+  const p = pool[Math.floor(rnd() * pool.length)];
+  return [p[0], p[1], rar];
+}
+__name(rollCase, "rollCase");
+function rollWheel(fOwn, rnd = Math.random) {
+  const k = pickWeighted(C.wheel.weights, rnd);
+  let drop = C.wheel.prizes[k].slice();
+  if (drop[0] === "frame") {
+    const cand = C.frames.map((_, i) => i).filter((i) => !fOwn[i] && C.frames[i][1] === "rare");
+    drop = ["frame", cand.length ? cand[Math.floor(rnd() * cand.length)] : C.frames.findIndex((f) => f[1] === "rare"), "rare"];
+  }
+  return { k, drop };
+}
+__name(rollWheel, "rollWheel");
+function dailyReward(n) {
+  return n >= 7 ? ["case", 0, "epic"] : ["coin", C.daily[Math.max(1, n) - 1], "common"];
+}
+__name(dailyReward, "dailyReward");
+var RARITY_RU = { common: "\u043E\u0431\u044B\u0447\u043D\u044B\u0439", rare: "\u0440\u0435\u0434\u043A\u0438\u0439", epic: "\u044D\u043F\u0438\u0447\u0435\u0441\u043A\u0438\u0439", legend: "\u043B\u0435\u0433\u0435\u043D\u0434\u0430\u0440\u043D\u044B\u0439" };
+
 // src/shop.ts
+var fmt = /* @__PURE__ */ __name((n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " "), "fmt");
 var ITEMS = {
   nick: { stars: 29, title: "\u0421\u043C\u0435\u043D\u0430 \u043D\u0438\u043A\u043D\u0435\u0439\u043C\u0430", desc: "\u041D\u043E\u0432\u044B\u0439 \u043D\u0438\u043A \u0432 Clutch Faceit." },
   nc30: { stars: 29, title: "\u0426\u0432\u0435\u0442\u043D\u043E\u0439 \u043D\u0438\u043A \xB7 30 \u0434\u043D\u0435\u0439", desc: "\u0413\u0440\u0430\u0434\u0438\u0435\u043D\u0442\u043D\u044B\u0439 \u043D\u0438\u043A \u043D\u0430 30 \u0434\u043D\u0435\u0439. \u0426\u0432\u0435\u0442 \u043C\u0435\u043D\u044F\u0435\u0448\u044C \u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0443\u0433\u043E\u0434\u043D\u043E, \u043F\u043E\u043A\u0430 \u0438\u0434\u0451\u0442 \u0441\u0440\u043E\u043A.", days: 30 },
   nc90: { stars: 69, title: "\u0426\u0432\u0435\u0442\u043D\u043E\u0439 \u043D\u0438\u043A \xB7 90 \u0434\u043D\u0435\u0439", desc: "\u0413\u0440\u0430\u0434\u0438\u0435\u043D\u0442\u043D\u044B\u0439 \u043D\u0438\u043A \u043D\u0430 90 \u0434\u043D\u0435\u0439. \u0426\u0432\u0435\u0442 \u043C\u0435\u043D\u044F\u0435\u0448\u044C \u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0443\u0433\u043E\u0434\u043D\u043E, \u043F\u043E\u043A\u0430 \u0438\u0434\u0451\u0442 \u0441\u0440\u043E\u043A.", days: 90 },
   unwarn: { stars: 35, title: "\u0421\u043D\u044F\u0442\u0438\u0435 \u043F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u044F", desc: "\u0421\u043D\u0438\u043C\u0430\u0435\u0442 \u043E\u0434\u043D\u043E \u0430\u043A\u0442\u0438\u0432\u043D\u043E\u0435 \u043F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u0435." },
-  reset: { stars: 99, title: "\u0421\u0431\u0440\u043E\u0441 \u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0438", desc: "K/D, AVG, \u043F\u043E\u0431\u0435\u0434\u044B \u0438 \u0432\u0438\u043D\u0440\u0435\u0439\u0442 \u2014 \u0432 \u043D\u043E\u043B\u044C. \u041C\u0430\u0442\u0447\u0438, \u0438\u0441\u0442\u043E\u0440\u0438\u044F, ELO \u0438 \u0443\u0440\u043E\u0432\u0435\u043D\u044C \u043E\u0441\u0442\u0430\u044E\u0442\u0441\u044F." }
+  reset: { stars: 99, title: "\u0421\u0431\u0440\u043E\u0441 \u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0438", desc: "K/D, AVG, \u043F\u043E\u0431\u0435\u0434\u044B \u0438 \u0432\u0438\u043D\u0440\u0435\u0439\u0442 \u2014 \u0432 \u043D\u043E\u043B\u044C. \u041C\u0430\u0442\u0447\u0438, \u0438\u0441\u0442\u043E\u0440\u0438\u044F, ELO \u0438 \u0443\u0440\u043E\u0432\u0435\u043D\u044C \u043E\u0441\u0442\u0430\u044E\u0442\u0441\u044F." },
+  // Clutch Coins packs (catalog.json → packs: coins, stars, tag).
+  ...Object.fromEntries(C.packs.map(([coins, stars], i) => [`pack${i}`, { stars, title: `${fmt(coins)} Clutch Coins`, desc: `${fmt(coins)} Clutch Coins \u043D\u0430 \u0431\u0430\u043B\u0430\u043D\u0441 \u0432 Clutch Faceit.`, coins }]))
 };
 var isItem = /* @__PURE__ */ __name((v) => typeof v === "string" && v in ITEMS, "isItem");
 var prices = /* @__PURE__ */ __name(() => Object.fromEntries(Object.entries(ITEMS).map(([k, v]) => [k, v.stars])), "prices");
@@ -1330,6 +1687,7 @@ async function onPaid(env, h, host, from, p) {
 __name(onPaid, "onPaid");
 
 // src/hub.ts
+var mskDay = /* @__PURE__ */ __name((ts) => new Date(ts + 3 * 36e5).toISOString().slice(0, 10), "mskDay");
 var MAX_AVATAR = 22e4;
 var MAX_PROGRESS = 4e3;
 var ONLINE_MS = 3 * 6e4;
@@ -1511,6 +1869,14 @@ var Hub = class extends DurableObject {
       status TEXT NOT NULL, charge TEXT, note TEXT, at INTEGER NOT NULL, paid_at INTEGER)`);
     this.sql.exec("CREATE INDEX IF NOT EXISTS orders_tg ON orders (tg_id, id)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS once_keys (k TEXT PRIMARY KEY, at INTEGER NOT NULL)");
+    const ecols = new Set(this.sql.exec("PRAGMA table_info(players)").toArray().map((c) => String(c.name)));
+    for (const c of ["bal", "spins", "free_open", "daily_n", "econ_init"])
+      if (!ecols.has(c)) this.sql.exec(`ALTER TABLE players ADD COLUMN ${c} INTEGER NOT NULL DEFAULT 0`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER NOT NULL, kind TEXT NOT NULL, idx INTEGER NOT NULL, src TEXT,
+      legacy INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'own', at INTEGER NOT NULL,
+      done_at INTEGER, done_by TEXT, pay_chat TEXT, pay_msg INTEGER)`);
+    this.sql.exec("CREATE INDEX IF NOT EXISTS items_tg ON items (tg_id, kind)");
   }
   row(tgId) {
     const rows = this.sql.exec("SELECT * FROM players WHERE tg_id = ?", tgId).toArray();
@@ -1563,7 +1929,7 @@ var Hub = class extends DurableObject {
     } catch {
       progress = null;
     }
-    return { ok: true, profile: this.profileOf(r), progress, unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ""), punish: await this.activePunish(user.id), role: await this.roleOf(user.id) };
+    return { ok: true, profile: this.profileOf(r), progress, unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ""), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id) };
   }
   async register(user, body) {
     const nick = cleanNick2(body.nick);
@@ -1610,8 +1976,12 @@ var Hub = class extends DurableObject {
     return { ok: true };
   }
   async setProgress(user, raw) {
-    const p = cleanProgress(raw);
-    if (!p) return { ok: false, error: "bad_progress" };
+    const all = cleanProgress(raw);
+    if (!all) return { ok: false, error: "bad_progress" };
+    if (!this.row(user.id)) return { ok: false, error: "not_registered" };
+    this.econEnsure(user.id);
+    const owns = /* @__PURE__ */ __name((kind, i) => typeof i === "number" && i >= 0 && !!this.sql.exec("SELECT 1 FROM items WHERE tg_id = ? AND kind = ? AND idx = ? AND status = 'own'", user.id, kind, i).toArray().length, "owns");
+    const p = { fEq: owns("frame", all.fEq) ? all.fEq : -1, bEq: owns("banner", all.bEq) ? all.bEq : -1 };
     const json3 = JSON.stringify(p);
     if (json3.length > MAX_PROGRESS) return { ok: false, error: "bad_progress" };
     if (!this.row(user.id)) return { ok: false, error: "not_registered" };
@@ -1995,6 +2365,12 @@ var Hub = class extends DurableObject {
         const left = Number(this.sql.exec("SELECT COUNT(*) AS n FROM punishments WHERE tg_id = ? AND type = 'warn' AND lifted_at IS NULL", tg).one().n);
         text = `\u2705 \u041F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u0435 \u0441\u043D\u044F\u0442\u043E. \u041E\u0441\u0442\u0430\u043B\u043E\u0441\u044C \u0430\u043A\u0442\u0438\u0432\u043D\u044B\u0445: <b>${left}</b>`;
         log = `warn #${w.id}`;
+      } else if (item.startsWith("pack")) {
+        const coins = ITEMS[item].coins;
+        this.econEnsure(tg);
+        this.sql.exec("UPDATE players SET bal = bal + ? WHERE tg_id = ?", coins, tg);
+        text = `\u2705 \u041D\u0430 \u0431\u0430\u043B\u0430\u043D\u0441 \u0437\u0430\u0447\u0438\u0441\u043B\u0435\u043D\u043E <b>${coins}</b> Clutch Coins.`;
+        log = `+${coins} coins`;
       } else if (item === "reset") {
         this.sql.exec("UPDATE players SET kills = 0, deaths = 0, assists = 0, base_played = played, base_wins = wins, updated_at = ? WHERE tg_id = ?", now, tg);
         text = "\u2705 \u0421\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0430 \u0441\u0431\u0440\u043E\u0448\u0435\u043D\u0430: K/D, AVG, \u043F\u043E\u0431\u0435\u0434\u044B \u0438 \u0432\u0438\u043D\u0440\u0435\u0439\u0442 \u0441\u0447\u0438\u0442\u0430\u044E\u0442\u0441\u044F \u0437\u0430\u043D\u043E\u0432\u043E. \u041C\u0430\u0442\u0447\u0438, \u0438\u0441\u0442\u043E\u0440\u0438\u044F \u0438 ELO \u043D\u0430 \u043C\u0435\u0441\u0442\u0435.";
@@ -2045,6 +2421,7 @@ var Hub = class extends DurableObject {
     this.ctx.storage.transactionSync(() => {
       for (const c of changes) {
         if (!this.row(c.tg)) continue;
+        this.econEnsure(c.tg);
         this.sql.exec(
           "UPDATE players SET elo = ?, played = played + 1, wins = wins + ?, kills = kills + ?, assists = assists + ?, deaths = deaths + ? WHERE tg_id = ?",
           c.after,
@@ -2054,6 +2431,7 @@ var Hub = class extends DurableObject {
           c.d,
           c.tg
         );
+        this.sql.exec("UPDATE players SET spins = spins + 1 WHERE tg_id = ? AND played % 3 = 0", c.tg);
         this.sql.exec(
           "INSERT OR REPLACE INTO elo_log (match_id, tg_id, win, k, a, d, before, after, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
           id,
@@ -2167,6 +2545,167 @@ var Hub = class extends DurableObject {
       id
     );
     return this.matchGet(id);
+  }
+  /* ---------- economy ---------- */
+  /** First touch of the server economy: what the app kept so far is taken over once (coins capped). */
+  econEnsure(tg) {
+    const r = this.row(tg);
+    if (!r || Number(r.econ_init)) return;
+    let p = {};
+    try {
+      p = r.progress ? JSON.parse(String(r.progress)) : {};
+    } catch {
+      p = {};
+    }
+    const num = /* @__PURE__ */ __name((v, d, hi) => typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(hi, Math.round(v))) : d, "num");
+    const had = r.progress != null;
+    const now = Date.now();
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec(
+        "UPDATE players SET bal = ?, spins = ?, free_open = ?, econ_init = 1 WHERE tg_id = ?",
+        had ? num(p.bal, C.startBal, C.importCap) : C.startBal,
+        had ? num(p.spins, C.startSpins, 20) : C.startSpins,
+        num(p.freeOpen, 0, 10),
+        tg
+      );
+      const own = /* @__PURE__ */ __name((key, kind, max) => (Array.isArray(p[key]) ? p[key] : []).forEach((v, i) => {
+        if (v && i < max) this.sql.exec("INSERT INTO items (tg_id, kind, idx, src, legacy, at) VALUES (?, ?, ?, '\u041F\u0435\u0440\u0435\u043D\u0435\u0441\u0435\u043D\u043E \u0438\u0437 \u0441\u0442\u0430\u0440\u043E\u0439 \u0432\u0435\u0440\u0441\u0438\u0438', 1, ?)", tg, kind, i, now);
+      }), "own");
+      own("fOwn", "frame", C.frames.length);
+      own("bOwn", "banner", C.banners.length);
+      (Array.isArray(p.sOwn) ? p.sOwn : []).forEach((v, i) => {
+        for (let k = 0; k < Math.min(3, num(v, 0, 3)) && i < C.skins.length; k++)
+          this.sql.exec("INSERT INTO items (tg_id, kind, idx, src, legacy, at) VALUES (?, 'skin', ?, '\u041F\u0435\u0440\u0435\u043D\u0435\u0441\u0435\u043D\u043E \u0438\u0437 \u0441\u0442\u0430\u0440\u043E\u0439 \u0432\u0435\u0440\u0441\u0438\u0438', 1, ?)", tg, i, now);
+      });
+    });
+  }
+  ownsItem(tg, kind, idx) {
+    return !!this.sql.exec("SELECT 1 FROM items WHERE tg_id = ? AND kind = ? AND idx = ? AND status IN ('own', 'pending')", tg, kind, idx).toArray().length;
+  }
+  econState(tg) {
+    this.econEnsure(tg);
+    const r = this.row(tg);
+    if (!r) return void 0;
+    const today = mskDay(Date.now()), yesterday = mskDay(Date.now() - 864e5);
+    const items = this.sql.exec("SELECT * FROM items WHERE tg_id = ? AND status IN ('own', 'pending', 'paid') ORDER BY id DESC", tg).toArray();
+    const fOwn = C.frames.map(() => false), bOwn = C.banners.map(() => false), sOwn = C.skins.map(() => 0);
+    const inv = [];
+    for (const it of items) {
+      const i = Number(it.idx), st = String(it.status);
+      if (it.kind === "frame" && i < fOwn.length) fOwn[i] = true;
+      else if (it.kind === "banner" && i < bOwn.length) bOwn[i] = true;
+      else if (it.kind === "skin" && i < sOwn.length) {
+        if (st !== "paid") sOwn[i]++;
+        inv.push({ id: Number(it.id), idx: i, src: String(it.src ?? ""), at: Number(it.at), status: st, legacy: !!Number(it.legacy) });
+      }
+    }
+    const at = String(r.daily_at ?? ""), n = Number(r.daily_n || 0);
+    const daily = at === today ? { n: Math.max(1, n), claimed: true } : { n: at === yesterday && n ? n % 7 + 1 : 1, claimed: false };
+    return { bal: Number(r.bal), spins: Number(r.spins), freeOpen: Number(r.free_open), fOwn, bOwn, sOwn, inv: inv.slice(0, 60), daily };
+  }
+  /** Gives a drop: coins, an item (a frame/banner already owned turns into coins), a free case. Returns the coins it added. */
+  give(tg, d, src) {
+    const [kind, v] = d;
+    if (kind === "coin") {
+      this.sql.exec("UPDATE players SET bal = bal + ? WHERE tg_id = ?", v, tg);
+      return { dup: false, credit: v };
+    }
+    if (kind === "case") {
+      this.sql.exec("UPDATE players SET free_open = free_open + 1 WHERE tg_id = ?", tg);
+      return { dup: false, credit: 0 };
+    }
+    if ((kind === "frame" || kind === "banner") && this.ownsItem(tg, kind, v)) {
+      this.sql.exec("UPDATE players SET bal = bal + ? WHERE tg_id = ?", C.dupCoins, tg);
+      return { dup: true, credit: C.dupCoins };
+    }
+    if (kind === "frame" || kind === "banner" || kind === "skin") {
+      this.sql.exec("INSERT INTO items (tg_id, kind, idx, src, at) VALUES (?, ?, ?, ?, ?)", tg, kind, v, src, Date.now());
+      return { dup: false, credit: 0, item: Number(this.sql.exec("SELECT last_insert_rowid() AS id").one().id) };
+    }
+    return { dup: false, credit: 0 };
+  }
+  async econCase(tg, ci) {
+    if (!Number.isInteger(ci) || !C.cases[ci]) return { ok: false, error: "bad_case" };
+    this.econEnsure(tg);
+    const r = this.row(tg);
+    if (!r) return { ok: false, error: "not_registered" };
+    const [, name, price] = C.cases[ci];
+    const free = ci === 0 && Number(r.free_open) > 0;
+    if (!free && Number(r.bal) < price) return { ok: false, error: "no_coins" };
+    const drop = rollCase(ci);
+    let got = { dup: false, credit: 0 };
+    this.ctx.storage.transactionSync(() => {
+      if (free) this.sql.exec("UPDATE players SET free_open = free_open - 1 WHERE tg_id = ?", tg);
+      else this.sql.exec("UPDATE players SET bal = bal - ? WHERE tg_id = ?", price, tg);
+      got = this.give(tg, drop, `\u041A\u0435\u0439\u0441 ${name}`);
+    });
+    return { ok: true, drop, dup: got.dup, credit: got.credit, free, state: this.econState(tg) };
+  }
+  async econSpin(tg) {
+    this.econEnsure(tg);
+    const r = this.row(tg);
+    if (!r) return { ok: false, error: "not_registered" };
+    if (Number(r.spins) <= 0) return { ok: false, error: "no_spins" };
+    const st = this.econState(tg);
+    const { k, drop } = rollWheel(st.fOwn);
+    let got = { dup: false, credit: 0 };
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec("UPDATE players SET spins = spins - 1 WHERE tg_id = ?", tg);
+      got = this.give(tg, drop, "\u041A\u043E\u043B\u0435\u0441\u043E \u043F\u0440\u0438\u0437\u043E\u0432");
+    });
+    return { ok: true, k, drop, dup: got.dup, credit: got.credit, state: this.econState(tg) };
+  }
+  async econBuy(tg, kind, idx) {
+    const list = kind === "frame" ? C.frames : kind === "banner" ? C.banners : null;
+    if (!list || !Number.isInteger(idx) || !list[idx]) return { ok: false, error: "bad_item" };
+    this.econEnsure(tg);
+    const r = this.row(tg);
+    if (!r) return { ok: false, error: "not_registered" };
+    if (this.ownsItem(tg, kind, idx)) return { ok: false, error: "owned" };
+    const price = list[idx][2];
+    if (Number(r.bal) < price) return { ok: false, error: "no_coins" };
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec("UPDATE players SET bal = bal - ? WHERE tg_id = ?", price, tg);
+      this.sql.exec("INSERT INTO items (tg_id, kind, idx, src, at) VALUES (?, ?, ?, '\u041C\u0430\u0433\u0430\u0437\u0438\u043D', ?)", tg, kind, idx, Date.now());
+    });
+    return { ok: true, state: this.econState(tg) };
+  }
+  /** Daily reward: day n of the 7-day cycle; missing a day starts again from day 1. */
+  async econDaily(tg) {
+    this.econEnsure(tg);
+    const st = this.econState(tg);
+    if (!st) return { ok: false, error: "not_registered" };
+    if (st.daily.claimed) return { ok: false, error: "already" };
+    const n = st.daily.n, drop = dailyReward(n);
+    let got = { dup: false, credit: 0 };
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec("UPDATE players SET daily_at = ?, daily_n = ? WHERE tg_id = ?", mskDay(Date.now()), n, tg);
+      got = this.give(tg, drop, "\u041D\u0430\u0433\u0440\u0430\u0434\u0430 \u0434\u043D\u044F");
+    });
+    return { ok: true, n, drop, credit: got.credit, state: this.econState(tg) };
+  }
+  /** Coins bought for Stars. */
+  econAddCoins(tg, amount) {
+    this.econEnsure(tg);
+    this.sql.exec("UPDATE players SET bal = bal + ? WHERE tg_id = ?", amount, tg);
+  }
+  /** A skin goes to «На выводе»: the staff hands it out in the game, then marks it. */
+  async econWithdraw(tg, id) {
+    const it = this.sql.exec("SELECT * FROM items WHERE id = ? AND tg_id = ? AND kind = 'skin'", id, tg).toArray()[0];
+    if (!it) return { ok: false, error: "no_item" };
+    if (it.status !== "own") return { ok: false, error: it.status === "pending" ? "pending" : "no_item" };
+    this.sql.exec("UPDATE items SET status = 'pending' WHERE id = ?", id);
+    return { ok: true, item: { id, idx: Number(it.idx), src: String(it.src ?? ""), at: Number(it.at), legacy: !!Number(it.legacy) }, state: this.econState(tg) };
+  }
+  async econPayMsg(id, chat, msg) {
+    this.sql.exec("UPDATE items SET pay_chat = ?, pay_msg = ? WHERE id = ?", chat, msg, id);
+  }
+  /** Staff answer to a withdrawal: paid (the skin leaves the inventory) or declined (it comes back). */
+  async econPayout(id, ok, by) {
+    const it = this.sql.exec("SELECT * FROM items WHERE id = ? AND kind = 'skin'", id).toArray()[0];
+    if (!it || it.status !== "pending") return { ok: false, error: "not_pending" };
+    this.sql.exec("UPDATE items SET status = ?, done_at = ?, done_by = ? WHERE id = ?", ok ? "paid" : "own", Date.now(), by, id);
+    return { ok: true, tg: Number(it.tg_id), idx: Number(it.idx) };
   }
   /** True only the first time a key is seen (one staff post per match and so on). */
   async once(key) {
@@ -2487,6 +3026,7 @@ async function handleAdmin(req, env, url, ctx, h, user, route, body) {
   if (!can(role, "view")) return json({ ok: false, error: "forbidden" }, 403);
   const me = await h.reporter(user);
   const myNick = me ? me.nick : String(user.id);
+  const meAct = { nick: myNick, tg: user.id, user: user.username };
   const deny = /* @__PURE__ */ __name(() => json({ ok: false, error: "forbidden" }, 403), "deny");
   const id = /* @__PURE__ */ __name((v) => {
     const n = Number(v);
@@ -2520,7 +3060,7 @@ async function handleAdmin(req, env, url, ctx, h, user, route, body) {
       if (r.ok) {
         const text = newRole ? `\u0422\u0435\u0431\u0435 \u0432\u044B\u0434\u0430\u043D\u0430 \u0440\u043E\u043B\u044C ${ROLE_NAME[newRole]}` : "\u0422\u0432\u043E\u044F \u0440\u043E\u043B\u044C \u0432 \u043A\u043E\u043C\u0430\u043D\u0434\u0435 \u043F\u0440\u043E\u0435\u043A\u0442\u0430 \u0441\u043D\u044F\u0442\u0430";
         await h.notify(target, "role", text, newRole ? "\u0410\u0434\u043C\u0438\u043D-\u043F\u0430\u043D\u0435\u043B\u044C \u2014 \u0432 \u0440\u0430\u0437\u0434\u0435\u043B\u0435 \xAB\u0415\u0449\u0451\xBB." : "");
-        ctx.waitUntil(logRole(env, h, target, newRole ? ROLE_NAME[newRole] : null, myNick));
+        ctx.waitUntil(logRole(env, h, target, newRole ? ROLE_NAME[newRole] : null, meAct));
         ctx.waitUntil(dm(env.BOT_TOKEN, url.host, target, newRole ? `<blockquote>${em("shield")} <b>\u041D\u041E\u0412\u0410\u042F \u0420\u041E\u041B\u042C</b></blockquote>
 \u0422\u0435\u0431\u0435 \u0432\u044B\u0434\u0430\u043D\u0430 \u0440\u043E\u043B\u044C <b>${esc(ROLE_NAME[newRole])}</b> \u0432 Clutch Faceit.
 
@@ -2544,7 +3084,7 @@ ${em("right")} \u0410\u0434\u043C\u0438\u043D-\u043F\u0430\u043D\u0435\u043B\u04
       const r = await h.punish(user.id, myNick, target, type, until, reason);
       if (r.ok) ctx.waitUntil((async () => {
         await punishNotice(env, h, url.host, target, type, until, reason);
-        await logPunish(env, h, r.p, myNick, r.warns);
+        await logPunish(env, h, r.p, meAct, r.warns);
         if (r.auto) {
           await punishNotice(env, h, url.host, target, "mm", r.auto.until, r.auto.reason);
           await logPunish(env, h, r.auto, SYSTEM_NICK);
@@ -2555,7 +3095,7 @@ ${em("right")} \u0410\u0434\u043C\u0438\u043D-\u043F\u0430\u043D\u0435\u043B\u04
     case "admin/unpunish": {
       if (!can(role, "punish") || !body) return deny();
       const r = await h.unpunish(user.id, myNick, id(body.pid));
-      if (r.ok) ctx.waitUntil(logUnpunish(env, h, r.p, myNick));
+      if (r.ok) ctx.waitUntil(logUnpunish(env, h, r.p, meAct));
       if (r.ok && r.p.type !== "warn") {
         await h.notify(r.p.tg, "punish", `${PUNISH_NAME[r.p.type]} \u0441\u043D\u044F\u0442`, "\u041D\u0430\u043A\u0430\u0437\u0430\u043D\u0438\u0435 \u0441\u043D\u044F\u0442\u043E \u0434\u043E\u0441\u0440\u043E\u0447\u043D\u043E.");
         ctx.waitUntil(dm(env.BOT_TOKEN, url.host, r.p.tg, `<blockquote>${em("yes")} <b>\u041D\u0410\u041A\u0410\u0417\u0410\u041D\u0418\u0415 \u0421\u041D\u042F\u0422\u041E</b></blockquote>
@@ -2571,7 +3111,7 @@ ${esc(PUNISH_NAME[r.p.type])} \u0441\u043D\u044F\u0442 \u0434\u043E\u0441\u0440\
       const r = await h.setElo(user.id, myNick, target, elo, reason);
       if (r.ok) {
         await h.notify(target, "elo", `ELO \u0438\u0437\u043C\u0435\u043D\u0451\u043D: ${r.before} \u2192 ${elo}`, `\u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${reason}`);
-        ctx.waitUntil(logElo(env, h, target, r.before, elo, reason, myNick));
+        ctx.waitUntil(logElo(env, h, target, r.before, elo, reason, meAct));
       }
       return json(r);
     }
@@ -2611,7 +3151,7 @@ ${esc(text)}`,
       if (text.length < 5) return json({ ok: false, error: "empty" });
       const ids = await h.botUserIds();
       await h.logAction(user.id, myNick, "broadcast", null, `${ids.length} \u043F\u043E\u043B\u0443\u0447\u0430\u0442\u0435\u043B\u0435\u0439 \xB7 ${text.slice(0, 120)}`);
-      ctx.waitUntil(logBroadcast(env, h, myNick, ids.length, text));
+      ctx.waitUntil(logBroadcast(env, h, meAct, ids.length, text));
       ctx.waitUntil((async () => {
         for (let i = 0; i < ids.length; i++) {
           await dm(env.BOT_TOKEN, url.host, ids[i], `<blockquote>${em("rocket")} <b>CLUTCH FACEIT</b></blockquote>
@@ -3050,7 +3590,7 @@ __name(notifyPlayers, "notifyPlayers");
 async function senderOf(h, m) {
   const ids = await h.matchReporters(m.id);
   const b = ids.length ? (await h.brief([ids[0]]))[ids[0]] : null;
-  return b ? `${b.nick} (${ids[0]})` : "\u2014";
+  return b ? who(b.nick, ids[0], b.user) : "\u2014";
 }
 __name(senderOf, "senderOf");
 async function postShot(env, h, m, changes) {
@@ -3067,6 +3607,7 @@ async function staffAction(env, h, cb, act, m, answer) {
   const token = env.BOT_TOKEN;
   const role = await roleFor(env, h, cb.from.id);
   const by = nameOf(cb.from);
+  const me = { nick: by, tg: cb.from.id, user: cb.from.username };
   if (act === "su") {
     if (!role || !["admin", "owner"].includes(role) && !(role === "game_reg" && m.taker === cb.from.id)) {
       await answer("\u041E\u0442\u043C\u0435\u043D\u0438\u0442\u044C \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E \u043C\u043E\u0436\u0435\u0442 \u0430\u0434\u043C\u0438\u043D \u0438\u043B\u0438 \u0433\u0435\u0439\u043C-\u0440\u0435\u0433, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0435\u0451 \u0441\u0434\u0435\u043B\u0430\u043B.", true);
@@ -3088,7 +3629,7 @@ async function staffAction(env, h, cb, act, m, answer) {
       env,
       h,
       "cancelled",
-      cancelText(t2, score, "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u0430 \u2014 ELO \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0451\u043D", by, players),
+      cancelText(t2, score, "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u0430 \u2014 ELO \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0451\u043D", me, players),
       { inline_keyboard: [[{ text: "\u{1F504} \u041F\u0435\u0440\u0435\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C", callback_data: "rr:" + m.id }]] }
     );
     for (const b of back) {
@@ -3117,7 +3658,7 @@ async function staffAction(env, h, cb, act, m, answer) {
   const thread = topic.result.message_thread_id;
   const caption = m.caption + `
 
-\u{1F504} <b>\u041F\u0435\u0440\u0435\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F</b> \xB7 ${esc3(by)}`;
+\u{1F504} <b>\u041F\u0435\u0440\u0435\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F</b> \xB7 ${actor(me)}`;
   const sent = m.fileId ? await botApi(token, "sendPhoto", { chat_id: chat, message_thread_id: thread, photo: m.fileId, caption, parse_mode: "HTML", reply_markup: firstButtons(m.id) }) : await botApi(token, "sendMessage", { chat_id: chat, message_thread_id: thread, text: caption, parse_mode: "HTML", reply_markup: firstButtons(m.id) });
   if (!sent.ok) {
     await answer("\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0432 \u0432\u0435\u0442\u043A\u0443", true);
@@ -3210,6 +3751,7 @@ async function handleApi(req, env, url, ctx) {
   if (route === "friends" && req.method === "GET") return json2(await h.friends(user));
   if (route === "search" && req.method === "GET") return json2(await h.search(user, url.searchParams.get("q") || ""));
   if (route === "shop" && req.method === "GET") return json2({ ok: true, prices: prices() });
+  if (route === "econ" && req.method === "GET") return json2({ ok: true, state: await h.econState(user.id) });
   if (route === "shop/order" && req.method === "GET") return json2(await h.orderStatus(Number(url.searchParams.get("id")), user.id));
   if (req.method !== "POST") return json2({ ok: false, error: "not_found" }, 404);
   const pun = await h.activePunish(user.id);
@@ -3283,13 +3825,8 @@ async function handleApi(req, env, url, ctx) {
       if (!queued && dms.length) ctx.waitUntil(dm(env.BOT_TOKEN, url.host, user.id, dms[0].text, dms[0].button));
       return json2({ ok: true, queued });
     }
-    case "win": {
-      const me = await h.cardStats(user.id);
-      const card = me && buildWin(user, me.nick, body);
-      if (!card) return json2({ ok: false, error: "bad_item" });
-      if (!await h.winAllowed(user.id)) return json2({ ok: true, queued: false });
-      return json2({ ok: true, queued: await h.postAdd("wins", card, null) });
-    }
+    case "win":
+      return json2({ ok: true, queued: false });
     case "notifs/read":
       await h.notifsRead(user.id);
       return json2({ ok: true });
@@ -3305,9 +3842,24 @@ async function handleApi(req, env, url, ctx) {
       if (r.ok) ctx.waitUntil(supportAlert(env, h, r.id, topic, text, user));
       return json2(r);
     }
-    case "daily/claim": {
-      const today = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);
-      return json2(await h.dailyClaim(user.id, today));
+    case "daily/claim":
+      return json2(await h.econDaily(user.id));
+    case "econ/case": {
+      const r = await h.econCase(user.id, Math.floor(Number(body.ci)));
+      if (r.ok) ctx.waitUntil(postWin(env, h, user, "case", r.drop, Math.floor(Number(body.ci))));
+      return json2(r);
+    }
+    case "econ/spin": {
+      const r = await h.econSpin(user.id);
+      if (r.ok) ctx.waitUntil(postWin(env, h, user, "wheel", r.drop, 0));
+      return json2(r);
+    }
+    case "econ/buy":
+      return json2(await h.econBuy(user.id, String(body.kind), Math.floor(Number(body.idx))));
+    case "econ/withdraw": {
+      const r = await h.econWithdraw(user.id, Math.floor(Number(body.id)));
+      if (r.ok) ctx.waitUntil(postPayout(env, h, user, r.item));
+      return json2(r);
     }
     case "notify/match":
       ctx.waitUntil(matchNotice(env, url, h, user, body));
@@ -3318,6 +3870,62 @@ async function handleApi(req, env, url, ctx) {
   return json2({ ok: false, error: "not_found" }, 404);
 }
 __name(handleApi, "handleApi");
+async function postWin(env, h, user, src, drop, ci) {
+  if (!["coin", "frame", "banner", "skin"].includes(drop[0])) return;
+  const me = await h.cardStats(user.id);
+  const card = me && buildWin(user, me.nick, { src, kind: drop[0], idx: drop[0] === "coin" ? 0 : drop[1], amt: drop[0] === "coin" ? drop[1] : 0, rar: drop[2], ci });
+  if (!card || !await h.winAllowed(user.id)) return;
+  await h.postAdd("wins", card, null);
+}
+__name(postWin, "postWin");
+async function postPayout(env, h, user, it) {
+  const b = (await h.brief([user.id]))[user.id];
+  const skin = C.skins[it.idx];
+  const html = `\u{1F6D2} <b>\u0417\u0410\u042F\u0412\u041A\u0410 \u041D\u0410 \u0412\u042B\u0412\u041E\u0414 \u0421\u041A\u0418\u041D\u0410</b>
+
+<blockquote>\u{1F464} <b>\u041F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044C:</b> ${user.username ? "@" + esc(user.username) : personLink(b?.name || b?.nick || "\u043F\u0440\u043E\u0444\u0438\u043B\u044C", user.id)}
+\u{1F194} <b>Telegram ID:</b> <code>${user.id}</code>
+\u{1F3AD} <b>\u041D\u0438\u043A:</b> <code>${esc(b?.nick || "\u2014")}</code> \xB7 WalkerX ID <code>${esc(b?.gid || "\u2014")}</code>
+
+\u{1F3AE} <b>\u0421\u043A\u0438\u043D:</b> ${esc(skin ? skin[0] : "?")} (${skin ? RARITY_RU[skin[1]] : "?"})
+\u{1F4E6} <b>\u041E\u0442\u043A\u0443\u0434\u0430:</b> ${esc(it.src || "\u2014")} \xB7 ${mskFull(it.at)}${it.legacy ? "\n\u26A0\uFE0F <b>\u0412\u044B\u0431\u0438\u0442 \u0434\u043E \u0441\u0435\u0440\u0432\u0435\u0440\u043D\u043E\u0439 \u044D\u043A\u043E\u043D\u043E\u043C\u0438\u043A\u0438</b> \u2014 \u043F\u0440\u043E\u0432\u0435\u0440\u044C \u0447\u0435\u0441\u0442\u043D\u043E\u0441\u0442\u044C" : ""}
+\u{1F9FE} <b>\u0417\u0430\u044F\u0432\u043A\u0430:</b> #${it.id}</blockquote>
+
+\u26A0\uFE0F <b>\u0422\u0420\u0415\u0411\u0423\u0415\u0422\u0421\u042F \u0412\u042B\u0412\u041E\u0414 \u0421\u041A\u0418\u041D\u0410</b>
+\u0421\u0432\u044F\u0436\u0438\u0442\u0435\u0441\u044C \u0441 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u0435\u043C \u0438 \u0432\u044B\u0434\u0430\u0439\u0442\u0435 \u043D\u0430\u0433\u0440\u0430\u0434\u0443 \u0447\u0435\u0440\u0435\u0437 \u0433\u043E\u043B\u0434\u0443 \u0432 \u0438\u0433\u0440\u0435 \u0438\u043B\u0438 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0435\u0439 \u0441\u0430\u043C\u043E\u0433\u043E \u0441\u043A\u0438\u043D\u0430.`;
+  const r = await staffSend(env, h, "payouts", html, { inline_keyboard: [[{ text: "\u2705 \u0412\u044B\u0434\u0430\u043D\u043E", callback_data: `po:ok:${it.id}` }, { text: "\u274C \u041E\u0442\u043A\u043B\u043E\u043D\u0438\u0442\u044C", callback_data: `po:no:${it.id}` }]] });
+  if (r) await h.econPayMsg(it.id, r.chat, r.msg);
+  else await botApi(env.BOT_TOKEN, "sendMessage", { chat_id: user.id, text: "\u0417\u0430\u044F\u0432\u043A\u0430 \u043D\u0430 \u0432\u044B\u0432\u043E\u0434 \u043F\u0440\u0438\u043D\u044F\u0442\u0430. \u0410\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u0441\u0432\u044F\u0436\u0435\u0442\u0441\u044F \u0441 \u0442\u043E\u0431\u043E\u0439 \u0432 Telegram." });
+}
+__name(postPayout, "postPayout");
+async function payoutAction(env, h, cb) {
+  const token = env.BOT_TOKEN;
+  const answer = /* @__PURE__ */ __name((text, alert = false) => botApi(token, "answerCallbackQuery", { callback_query_id: cb.id, text, show_alert: alert }), "answer");
+  const [, act, idStr] = String(cb.data).split(":");
+  const role = await roleFor(env, h, cb.from.id);
+  if (!role || !["owner", "admin"].includes(role)) {
+    await answer("\u0412\u044B\u0432\u043E\u0434\u044B \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0430\u0435\u0442 \u0432\u043B\u0430\u0434\u0435\u043B\u0435\u0446 \u0438\u043B\u0438 \u0430\u0434\u043C\u0438\u043D.", true);
+    return;
+  }
+  const by = cb.from.username ? "@" + cb.from.username : cb.from.first_name || String(cb.from.id);
+  const r = await h.econPayout(Number(idStr), act === "ok", by);
+  if (!r.ok) {
+    await answer("\u0417\u0430\u044F\u0432\u043A\u0430 \u0443\u0436\u0435 \u043E\u0431\u0440\u0430\u0431\u043E\u0442\u0430\u043D\u0430", true);
+    return;
+  }
+  await answer(act === "ok" ? "\u041E\u0442\u043C\u0435\u0447\u0435\u043D\u043E: \u0432\u044B\u0434\u0430\u043D\u043E" : "\u0417\u0430\u044F\u0432\u043A\u0430 \u043E\u0442\u043A\u043B\u043E\u043D\u0435\u043D\u0430, \u0441\u043A\u0438\u043D \u0432\u0435\u0440\u043D\u0443\u043B\u0441\u044F \u0438\u0433\u0440\u043E\u043A\u0443");
+  const skin = C.skins[r.idx]?.[0] || "\u0441\u043A\u0438\u043D";
+  if (cb.message) await botApi(token, "editMessageReplyMarkup", {
+    chat_id: cb.message.chat.id,
+    message_id: cb.message.message_id,
+    reply_markup: { inline_keyboard: [[{ text: (act === "ok" ? `\u2705 \u0412\u044B\u0434\u0430\u043D\u043E \xB7 ${by}` : `\u274C \u041E\u0442\u043A\u043B\u043E\u043D\u0435\u043D\u043E \xB7 ${by}`).slice(0, 60), callback_data: "noop" }]] }
+  });
+  await h.notify(r.tg, "shop", act === "ok" ? `\u0421\u043A\u0438\u043D \u0432\u044B\u0434\u0430\u043D: ${skin}` : `\u0412\u044B\u0432\u043E\u0434 \u043E\u0442\u043A\u043B\u043E\u043D\u0451\u043D: ${skin}`, act === "ok" ? "\u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0438\u0433\u0440\u0443 \u2014 \u043D\u0430\u0433\u0440\u0430\u0434\u0430 \u0443 \u0442\u0435\u0431\u044F." : "\u0421\u043A\u0438\u043D \u0432\u0435\u0440\u043D\u0443\u043B\u0441\u044F \u0432 \u0438\u043D\u0432\u0435\u043D\u0442\u0430\u0440\u044C. \u0412\u043E\u043F\u0440\u043E\u0441\u044B \u2014 \u0432 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u0443.");
+  await dm(token, await appHost(h), r.tg, act === "ok" ? `<blockquote>${em("yes")} <b>\u0421\u041A\u0418\u041D \u0412\u042B\u0414\u0410\u041D</b></blockquote>
+${esc(skin)} \u2014 \u043D\u0430\u0433\u0440\u0430\u0434\u0430 \u0443 \u0442\u0435\u0431\u044F \u0432 \u0438\u0433\u0440\u0435. \u0423\u0434\u0430\u0447\u043D\u043E\u0439 \u0438\u0433\u0440\u044B!` : `<blockquote>${em("no")} <b>\u0412\u042B\u0412\u041E\u0414 \u041E\u0422\u041A\u041B\u041E\u041D\u0401\u041D</b></blockquote>
+${esc(skin)} \u0432\u0435\u0440\u043D\u0443\u043B\u0441\u044F \u0432 \u0438\u043D\u0432\u0435\u043D\u0442\u0430\u0440\u044C. \u0412\u043E\u043F\u0440\u043E\u0441\u044B \u2014 \xAB\u0415\u0449\u0451\xBB \u2192 \xAB\u041F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u0430\xBB.`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", icon: "game" });
+}
+__name(payoutAction, "payoutAction");
 async function sendMatchResult(env, url, user, b) {
   const h = hub(env), token = env.BOT_TOKEN;
   const chat = await h.getSetting("games_chat");
@@ -3530,6 +4138,14 @@ async function handleWebhook(req, env, url, ctx) {
     return new Response("ok");
   }
   const cb = upd?.callback_query;
+  if (cb && String(cb.data || "").startsWith("po:")) {
+    try {
+      await payoutAction(env, hub(env), cb);
+    } catch (e) {
+      console.error("payout failed", e);
+    }
+    return new Response("ok");
+  }
   if (cb) {
     try {
       await onCallback(env, hub(env), cb);
