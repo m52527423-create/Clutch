@@ -9,6 +9,7 @@ Owner writes in Russian from a phone. Reply in Russian, short.
   1. `npm run build:web`, `npx wrangler deploy --dry-run --outdir dist` (delete dist/*.map, dist/README.md), `python3 tools/deploy_manifest.py`, commit, push.
   2. Cloudflare connector `execute`: import the repo into Artifacts (namespace `clutch`, new repo name per deploy, e.g. `app-<short sha>`, POST .../repos/<name>/import {url: https://github.com/m52527423-create/Clutch.git, branch: main, depth: 1}).
   3. Read deploy/manifest.json via .../raw/main/..., assets-upload-session, upload buckets (base64 FormData), PUT /workers/scripts/clutch with bindings HUB (DO class Hub) + ASSETS + AI (type ai, reads match screenshots) + BROWSER (type browser, draws group cards), migrations v1 new_sqlite_classes [Hub] (only on first deploy; later omit or use old_tag), assets.config.run_worker_first [/api/*, /tg/*] and assets.config._headers = contents of public/_headers (manifest `headers`; the file itself is not uploaded), keep_bindings [secret_text, secret_key].
+- Artifacts free tier holds 100 MB: delete the imported repo (DELETE …/repos/app-<sha>) at the end of every deploy, or the next import fails with 10308.
 - Account 3c74e31444201b5c35224d0abf5d2d3d, zone clutchfaceit.com b3754a228cd804aae5fb11fd348ebc81, custom domain app.clutchfaceit.com -> Worker clutch.
 
 ## Layout
