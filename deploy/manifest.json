@@ -14,7 +14,7 @@
   {
    "path": "/index.html",
    "src": "public/index.html",
-   "hash": "c1a662a5420f8c72bd6e8aeefb1a747b",
+   "hash": "11e092b2e9c25fb0b8f661937546f4ea",
    "size": 1458,
    "type": "text/html",
    "binary": false
@@ -28,10 +28,10 @@
    "binary": false
   },
   {
-   "path": "/screen-fc5b158818.html",
-   "src": "public/screen-fc5b158818.html",
-   "hash": "3b57e519206dd65cf15b2aeb419cb7e9",
-   "size": 1921258,
+   "path": "/screen-a4c70ff51d.html",
+   "src": "public/screen-a4c70ff51d.html",
+   "hash": "a8d8c6022b95912a828508762cb7e1a4",
+   "size": 1922250,
    "type": "text/html",
    "binary": false
   },
@@ -46,7 +46,7 @@
   {
    "path": "/version.json",
    "src": "public/version.json",
-   "hash": "c4e1cd80382b68e137f1b3e34c610081",
+   "hash": "da8f05d25f365086dd22e9b1da3e6a65",
    "size": 24,
    "type": "application/json",
    "binary": false

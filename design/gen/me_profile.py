@@ -106,7 +106,7 @@ meVals(s) {
   v.mehLt = SH[0]; v.mehMd = SH[1]; v.mehDk = SH[2]; v.mehGl = SH[1] + '66'; v.mehN = String(L); v.meLvA = 'Уровень ' + L + ', ' + e + ' ELO'; v.meElo = String(e); v.meLvT = 'УРОВЕНЬ ' + L;
   if (L < 10) { const lo = this.LVF[L - 1], hi = this.LVF[L]; v.meBarW = Math.max(4, Math.min(100, Math.round((e - lo) / (hi - lo) * 100))) + '%'; v.meBarT = 'До ' + (L + 1) + ' уровня — ' + (hi - e) + ' ELO'; } else { v.meBarW = '100%'; v.meBarT = 'Максимальный уровень'; }
   const H = R.hist || [], last = H[0], d = last ? last.after - last.before : 0;
-  v.meLast = last ? (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d) + ' за последний' : ''; v.meLastC = d > 0 ? '#2BD46A' : d < 0 ? '#FF3B45' : '#8E8E95';
+  v.meLast = last ? (d > 0 ? '+' : d < 0 ? '−' : '') + (cal ? '?' : Math.abs(d)) + ' за последний' : ''; v.meLastC = d > 0 ? '#2BD46A' : d < 0 ? '#FF3B45' : '#8E8E95';
   v.meMt = String(pl); v.meWn = String(R.wins || 0); v.meWr = pl ? Math.round((R.wins || 0) / pl * 100) + '%' : '—';
   v.meKd = (R.kills || R.deaths) ? ((R.kills || 0) / Math.max(1, R.deaths || 0)).toFixed(2) : '—';
   // rating tab card
@@ -116,12 +116,13 @@ meVals(s) {
   else { const rk = R.rank || 0; v.mrPos = rk ? '#' + rk : '—'; v.mrBg = rk ? String(rk) : ''; v.mrElo = String(e);
     if (rk > 1 && R.toNext != null) { v.mrTa = 'до '; v.mrTb = '#' + (rk - 1); v.mrTc = ' осталось '; v.mrTd = R.toNext + ' ELO'; v.mrBarW = Math.max(6, Math.min(96, 100 - R.toNext)) + '%'; }
     else { v.mrTa = ''; v.mrTb = rk === 1 ? 'Ты первый' : ''; v.mrTc = rk === 1 ? ' в рейтинге' : ''; v.mrTd = ''; v.mrBarW = '100%'; } }
-  v.mrR = last ? (d > 0 ? '▲ ' : d < 0 ? '▼ ' : '') + Math.abs(d) + ' за матч' : ''; v.mrRC = d >= 0 ? '#2BD46A' : '#FF3B45';
+  v.mrR = last ? (d > 0 ? '▲ ' : d < 0 ? '▼ ' : '') + (cal ? '?' : Math.abs(d)) + ' за матч' : ''; v.mrRC = d >= 0 ? '#2BD46A' : '#FF3B45';
   v.meEmD = H.length ? 'none' : 'flex'; v.meMD = H.length ? 'flex' : 'none';
   for (let j = 0; j < 5; j++) { const m = H[j], p = 'mm' + j; v[p + 'D'] = m ? 'flex' : 'none'; if (!m) continue; const dd = m.after - m.before;
     v[p + 'R'] = m.win ? 'W' : 'L'; v[p + 'RC'] = m.win ? '#2BD46A' : '#FF3B45'; v[p + 'RB'] = m.win ? 'rgba(43,212,106,0.12)' : 'rgba(255,59,69,0.12)';
     v[p + 'Map'] = m.map || 'Матч'; v[p + 'Kd'] = 'K/A/D ' + m.k + '/' + m.a + '/' + m.d; v[p + 'T'] = this.meAgo_(m.at); v[p + 'Sc'] = '#' + m.id;
-    v[p + 'E'] = (dd > 0 ? '+' : dd < 0 ? '−' : '') + Math.abs(dd); v[p + 'EC'] = dd >= 0 ? '#2BD46A' : '#FF3B45'; }
+    /* calibration: only the sign shows, the numbers stay hidden until the level opens */
+    v[p + 'E'] = cal ? (dd > 0 ? '+?' : dd < 0 ? '−?' : '?') : (dd > 0 ? '+' : dd < 0 ? '−' : '') + Math.abs(dd); v[p + 'EC'] = dd >= 0 ? '#2BD46A' : '#FF3B45'; }
   return v;
 }
 """

@@ -208,6 +208,36 @@ _n1 = s.count('transition: transform 0.55s cubic-bezier(.77,0,.18,1)'); _n2 = s.
 assert _n1 >= 20 and _n2 == 2, (_n1, _n2)
 s = s.replace('transition: transform 0.55s cubic-bezier(.77,0,.18,1)', 'transition: transform 0.4s cubic-bezier(.25,.9,.3,1)')
 s = s.replace('transition: transform 0.6s cubic-bezier(.77,0,.18,1)', 'transition: transform 0.45s cubic-bezier(.25,.9,.3,1)')
+# --- one row of main screens (nav_ui.py): each screen moves on its own, the strip stays put ---
+import re as _re
+_so = 'transform: translateX({{stripX}}); transition: transform 0.45s cubic-bezier(.25,.9,.3,1); will-change: transform; transition: {{stripTr}}">'
+assert s.count(_so) == 1
+_rs = '<div class="scr" style="position: absolute; top: 0; left: 390px; width: 390px; height: 844px; overflow-y: auto; overflow-x: hidden; background: #070708; opacity: {{rOp}}; transform: scale({{rSc}}); transform-origin: 50% 40%; transition: opacity 0.5s ease, transform 0.6s cubic-bezier(.77,0,.18,1); pointer-events: {{rPe}}"'
+_ss = '<div class="scr" style="position: absolute; top: 0; left: 780px; width: 390px; height: 844px; overflow-y: auto; overflow-x: hidden; background: #070708; opacity: {{mOp}}; transform: scale({{mSc}}); transform-origin: 50% 40%; transition: opacity 0.5s ease, transform 0.6s cubic-bezier(.77,0,.18,1); pointer-events: {{mPe}}"'
+assert s.count(_rs) == 1 and s.count(_ss) == 1
+s = s.replace(_so, _so + '\n<div style="position: absolute; inset: 0; transform: translateX({{nvP}}); transition: {{nvPT}}">', 1)
+s = s.replace(_rs, '</div>\n<div class="scr" style="position: absolute; top: 0; left: 0; width: 390px; height: 844px; overflow-y: auto; overflow-x: hidden; background: #070708; transform: translateX({{nvR}}); transition: {{nvRT}}; pointer-events: {{rPe}}"', 1)
+s = s.replace(_ss, '<div class="scr" style="position: absolute; top: 0; left: 0; width: 390px; height: 844px; overflow-y: auto; overflow-x: hidden; background: #070708; transform: translateX({{nvS}}); transition: {{nvST}}; pointer-events: {{mPe}}"', 1)
+# every page gets its own transition hole, so it can leave with its screen and come back unseen
+_nv = []
+def _trh(m):
+    _nv.append(m.group(1)); return 'translateX({{%sX}}); transition: {{%sTr}}' % (m.group(1), m.group(1))
+s = _re.sub(r'translateX\(\{\{(\w+)X\}\}\); transition: transform 0\.4s cubic-bezier\(\.25,\.9,\.3,1\)', _trh, s)
+assert 'mo' in _nv and len(_nv) >= 20, _nv
+s = s.replace('NVSUB = [/*NVSUB*/];', 'NVSUB = ' + json.dumps([n for n in _nv if n != 'mo']) + ';', 1)
+_r1 = "  const hasAv = !!s.avUrl;\n  return {\n    setCv: this.setCv,"
+_r2 = "navTf: hShow(5) ? 'translateY(0px)' : 'translateY(150px)'\n  };\n}\n}\n</script>"
+assert s.count(_r1) == 1 and s.count(_r2) == 1
+s = s.replace(_r1, "  const hasAv = !!s.avUrl;\n  const __v = {\n    setCv: this.setCv,", 1)
+s = s.replace(_r2, "navTf: hShow(5) ? 'translateY(0px)' : 'translateY(150px)'\n  };\n  return this.navFix_(__v, s, live);\n}\n}\n</script>", 1)
+# --- pages scroll to their end: profile below the card scrolls, shop and rating grow with their content ---
+_hs = '<div style="position: absolute; left: 20px; right: 20px; top: 256px; display: flex; flex-direction: column; gap: 12px; pointer-events: {{homePe}}"'
+assert s.count(_hs) == 1
+s = s.replace(_hs, '<div class="scr" style="position: absolute; left: 0; right: 0; top: 256px; bottom: 0; overflow-y: auto; overflow-x: hidden; padding: 0 20px 130px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; pointer-events: {{homePe}}"', 1)
+for _h in ('height: 1820px', 'height: 1860px'):
+    _a = '<div style="width: 390px; %s; position: relative; overflow: hidden;' % _h
+    assert s.count(_a) == 1, _h
+    s = s.replace(_a, '<div style="width: 390px; min-height: 100%; position: relative; overflow: hidden;', 1)
 # --- a closed sound context (old screen after a theme switch) is made again ---
 _acx="if (!this.ac) { const A"
 assert s.count(_acx)==1
