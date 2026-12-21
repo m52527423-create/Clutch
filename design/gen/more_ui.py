@@ -57,6 +57,12 @@ PILL = lambda bg, col, txt: f'<span style="padding: 3px 8px; border-radius: 8px;
 
 # ---------------- «Ещё» menu ----------------
 MORE = ov("moX", "moPe", 56, f'''<div style="display: flex; flex-direction: column; gap: 2px; padding: 4px 2px 0"><span style="{MR}; font-size: 30px; color: #FFFFFF">Ещё</span><span style="font-size: 13px; color: rgba(255,255,255,0.5)">Правила, поддержка, настройки и друзья</span></div>
+<button type="button" onClick="{H("moAdm")}" style="display: {H("moStD")}; position: relative; overflow: hidden; align-items: center; gap: 14px; width: 100%; margin-top: 4px; padding: 16px 14px 16px 16px; border-radius: 22px; border: 1px solid rgba(255,197,61,0.45); background: radial-gradient(circle at 12% 30%, rgba(255,197,61,0.30), rgba(255,197,61,0) 55%), linear-gradient(120deg, #2A1E08, #141211 60%, #0F0F11); box-shadow: 0 12px 30px rgba(255,170,40,0.16), inset 0 1px 0 rgba(255,230,160,0.18); text-align: left; font-family: inherit; color: inherit">
+<span aria-hidden="true" style="position: absolute; left: 0; top: 16px; bottom: 16px; width: 3px; border-radius: 0 3px 3px 0; background: #FFC53D"></span>
+<span style="width: 54px; height: 54px; border-radius: 16px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: linear-gradient(145deg, #FFD66B, #E89B12); box-shadow: 0 6px 18px rgba(255,180,40,0.35)">{ico(I_SHIELD, 26, "#1A1205", 2.2)}</span>
+<span style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px"><span style="{MF}; font-size: 11px; font-weight: 700; letter-spacing: 2.5px; color: #FFC53D">КОМАНДА ПРОЕКТА</span><span style="{MR}; font-size: 20px; color: #FFFFFF">Админ-панель</span><span style="font-size: 12.5px; color: rgba(255,255,255,0.55)">{H("moStSub")}</span></span>
+<span style="display: {H("moAdBD")}; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px; background: #FF3B45; color: #FFFFFF; {MF}; font-size: 12px; font-weight: 700; align-items: center; justify-content: center; box-sizing: border-box">{H("moAdB")}</span>
+<span aria-hidden="true" style="width: 36px; height: 36px; border-radius: 11px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: rgba(255,197,61,0.14); border: 1px solid rgba(255,197,61,0.35)"><svg width="14" height="14" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="#FFC53D" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></span></button>
 {sect("ИНФОРМАЦИЯ")}
 {mrow(I_RULES, "Правила", "Правила проекта и наказания", "moRules")}
 {mrow(I_HELP, "Поддержка", "Жалоба на игрока или матч, ответы поддержки", "moHelp", badge="moTkB")}
@@ -65,8 +71,6 @@ MORE = ov("moX", "moPe", 56, f'''<div style="display: flex; flex-direction: colu
 {mrow(I_USERS, "Друзья", "Заявки, статус онлайн, приглашения в пати", "moFriends", badge="moFrB")}
 {mrow(I_SEARCH, "Найти игрока", "Профиль по нику или WalkerX ID", "moFind")}
 {mrow(I_INV, "Пригласи друга", "Твоя ссылка и список приглашённых", "moInv")}
-<div style="display: {H("moStD")}; flex-direction: column; gap: 14px">{sect("КОМАНДА ПРОЕКТА")}
-{mrow(I_SHIELD, "Админ-панель", H("moStSub"), "moAdm", badge="moAdB")}</div>
 <span style="margin-top: 6px; text-align: center; font-size: 11.5px; color: rgba(255,255,255,0.3)">Clutch Faceit · WalkerX 0.28.0</span>''')
 
 # ---------------- rules ----------------
