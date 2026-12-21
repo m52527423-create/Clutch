@@ -23,12 +23,77 @@ const pickWeighted = (weights: number[], rnd: () => number) => {
   return weights.length - 1;
 };
 
+/* ---------- project settings: prices, chances and rewards the owner can change from the admin panel ---------- */
+
+export type ServiceId = 'nick' | 'nc30' | 'nc90' | 'unwarn' | 'reset';
+export const SERVICES: ServiceId[] = ['nick', 'nc30', 'nc90', 'unwarn', 'reset'];
+export interface EconCfg {
+  frames: number[]; banners: number[]; cases: number[];
+  weights: Record<Rarity, number>;
+  daily: number[]; dupCoins: number; startBal: number; spinEvery: number;
+  stars: Record<ServiceId, number>;
+  packs: [number, number][];
+}
+
+export function defaultCfg(): EconCfg {
+  return {
+    frames: C.frames.map((f) => f[2]), banners: C.banners.map((b) => b[2]), cases: C.cases.map((c) => c[2]),
+    weights: { ...C.rarityWeights }, daily: C.daily.slice(), dupCoins: C.dupCoins, startBal: C.startBal, spinEvery: 3,
+    stars: { nick: 29, nc30: 29, nc90: 69, unwarn: 35, reset: 99 },
+    packs: C.packs.map((p) => [p[0], p[1]] as [number, number]),
+  };
+}
+
+const int = (v: unknown, lo: number, hi: number): number | null => {
+  const n = Number(v);
+  return Number.isInteger(n) && n >= lo && n <= hi ? n : null;
+};
+
+/** Stored settings over the defaults; anything broken in storage falls back to the default. */
+export function mergeCfg(stored: unknown): EconCfg {
+  const d = defaultCfg();
+  const v = validateCfg(stored, true);
+  return v.ok ? v.cfg : d;
+}
+
+/** Checks a whole settings object. `lenient` fills missing or broken parts from the defaults (for reading storage). */
+export function validateCfg(raw: unknown, lenient = false): { ok: true; cfg: EconCfg } | { ok: false; error: string } {
+  const d = defaultCfg();
+  const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const list = (key: 'frames' | 'banners' | 'cases' | 'daily', lo: number, hi: number): number[] | string => {
+    const a = Array.isArray(o[key]) ? (o[key] as unknown[]) : null;
+    return d[key].map((def, i) => { const n = a ? int(a[i], lo, hi) : null; if (n === null && !lenient) throw key; return n ?? def; });
+  };
+  try {
+    const frames = list('frames', 0, 10_000_000) as number[], banners = list('banners', 0, 10_000_000) as number[];
+    const cases = list('cases', 0, 10_000_000) as number[], daily = list('daily', 0, 1_000_000) as number[];
+    const w = (o.weights && typeof o.weights === 'object' ? o.weights : {}) as Record<string, unknown>;
+    const weights = {} as Record<Rarity, number>;
+    for (const r of ['common', 'rare', 'epic', 'legend'] as Rarity[]) { const n = int(w[r], 0, 100); if (n === null && !lenient) throw 'weights'; weights[r] = n ?? d.weights[r]; }
+    if (weights.common + weights.rare + weights.epic + weights.legend !== 100) { if (!lenient) throw 'weights_sum'; Object.assign(weights, d.weights); }
+    const one = (key: 'dupCoins' | 'startBal' | 'spinEvery', lo: number, hi: number) => { const n = int(o[key], lo, hi); if (n === null && !lenient) throw key; return n ?? d[key]; };
+    const st = (o.stars && typeof o.stars === 'object' ? o.stars : {}) as Record<string, unknown>;
+    const stars = {} as Record<ServiceId, number>;
+    for (const k of SERVICES) { const n = int(st[k], 1, 100_000); if (n === null && !lenient) throw 'stars'; stars[k] = n ?? d.stars[k]; }
+    const pk = Array.isArray(o.packs) ? (o.packs as unknown[]) : [];
+    const packs = d.packs.map((def, i) => {
+      const p = Array.isArray(pk[i]) ? (pk[i] as unknown[]) : [];
+      const c = int(p[0], 1, 100_000_000), s = int(p[1], 1, 100_000);
+      if ((c === null || s === null) && !lenient) throw 'packs';
+      return [c ?? def[0], s ?? def[1]] as [number, number];
+    });
+    return { ok: true, cfg: { frames, banners, cases, weights, daily, dupCoins: one('dupCoins', 0, 1_000_000), startBal: one('startBal', 0, 1_000_000), spinEvery: one('spinEvery', 1, 100), stars, packs } };
+  } catch (e) {
+    return { ok: false, error: 'bad_' + String(e) };
+  }
+}
+
 /** A case drop: rarity first, then an item of that rarity (or coins). Same rules as the app showed before. */
-export function rollCase(ci: number, rnd: () => number = Math.random): Drop {
-  const [key, , price] = C.cases[ci];
+export function rollCase(ci: number, cfg: EconCfg, rnd: () => number = Math.random): Drop {
+  const [key] = C.cases[ci], price = cfg.cases[ci];
   const named = C.named.includes(key);
   const rars: Rarity[] = ['common', 'rare', 'epic', 'legend'];
-  const rar = rars[pickWeighted(rars.map((r) => C.rarityWeights[r]), rnd)];
+  const rar = rars[pickWeighted(rars.map((r) => cfg.weights[r]), rnd)];
   const pool: [ItemKind, number][] = [];
   if (!named) C.frames.forEach((f, i) => { if (f[1] === rar) pool.push(['frame', i]); });
   C.banners.forEach((b, i) => { if (b[1] === rar) pool.push(['banner', i]); });
@@ -50,8 +115,8 @@ export function rollWheel(fOwn: boolean[], rnd: () => number = Math.random): { k
 }
 
 /** Daily reward for day n of the 7-day cycle: coins on days 1–6, a free case on day 7. */
-export function dailyReward(n: number): Drop {
-  return n >= 7 ? ['case', 0, 'epic'] : ['coin', C.daily[Math.max(1, n) - 1], 'common'];
+export function dailyReward(n: number, cfg: EconCfg): Drop {
+  return n >= 7 ? ['case', 0, 'epic'] : ['coin', cfg.daily[Math.max(1, n) - 1], 'common'];
 }
 
 export function itemName(kind: ItemKind, idx: number): string {
@@ -62,3 +127,40 @@ export function itemName(kind: ItemKind, idx: number): string {
 }
 
 export const RARITY_RU: Record<Rarity, string> = { common: 'обычный', rare: 'редкий', epic: 'эпический', legend: 'легендарный' };
+
+/* ---------- rewards: promo codes and admin grants use the same list ---------- */
+
+/** One reward line. coins/spins: n; case: ci + n; frame/banner/skin: i; nc: days + g (gradient id); v_*: a free service use. */
+export interface Reward { t: 'coins' | 'spins' | 'case' | 'frame' | 'banner' | 'skin' | 'nc' | 'v_nick' | 'v_unwarn' | 'v_reset'; n?: number; ci?: number; i?: number; days?: number; g?: string }
+export const VOUCHERS: Record<string, ServiceId> = { v_nick: 'nick', v_unwarn: 'unwarn', v_reset: 'reset' };
+
+export function cleanReward(raw: unknown, ncOk: (id: string) => boolean): Reward | null {
+  const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const t = String(o.t || '');
+  if (t === 'coins') { const n = int(o.n, 1, 100_000_000); return n === null ? null : { t, n }; }
+  if (t === 'spins') { const n = int(o.n, 1, 1000); return n === null ? null : { t, n }; }
+  if (t === 'case') { const ci = int(o.ci, 0, C.cases.length - 1), n = int(o.n, 1, 100); return ci === null || n === null ? null : { t, ci, n }; }
+  if (t === 'frame' || t === 'banner' || t === 'skin') {
+    const max = (t === 'frame' ? C.frames : t === 'banner' ? C.banners : C.skins).length - 1;
+    const i = int(o.i, 0, max); return i === null ? null : { t, i };
+  }
+  if (t === 'nc') { const days = int(o.days, 1, 3650), g = String(o.g || ''); return days === null || (g && !ncOk(g)) ? null : { t, days, g }; }
+  if (t in VOUCHERS) { const n = int(o.n, 1, 100); return n === null ? null : { t: t as Reward['t'], n }; }
+  return null;
+}
+
+const fmtN = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+/** Plain text of a reward line, for logs and messages. */
+export function rewardText(r: Reward, ncName: (id: string) => string = (x) => x): string {
+  switch (r.t) {
+    case 'coins': return `${fmtN(r.n!)} Clutch Coins`;
+    case 'spins': return `${r.n} ${r.n === 1 ? 'попытка' : r.n! < 5 ? 'попытки' : 'попыток'} рулетки`;
+    case 'case': return `Кейс ${C.cases[r.ci!]?.[1] ?? '?'}${r.n! > 1 ? ' ×' + r.n : ''}`;
+    case 'frame': case 'banner': case 'skin': return itemName(r.t, r.i!);
+    case 'nc': return `Цветной ник на ${r.days} дн.${r.g ? ' («' + ncName(r.g) + '»)' : ''}`;
+    case 'v_nick': return `Смена ника${r.n! > 1 ? ' ×' + r.n : ''}`;
+    case 'v_unwarn': return `Снятие варна${r.n! > 1 ? ' ×' + r.n : ''}`;
+    case 'v_reset': return `Сброс статистики${r.n! > 1 ? ' ×' + r.n : ''}`;
+  }
+  return r.t;
+}

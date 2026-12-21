@@ -12,7 +12,7 @@ def dcell(d, amt):
     return f'''<div style="position: relative; height: 112px; border-radius: 16px; background: {H(p+"Bg")}; border: {H(p+"Bd")}; box-shadow: {H(p+"Sh")}; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 9px 4px 9px; transition: background 0.4s ease, box-shadow 0.4s ease">
 <span style="{FC}; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; color: {H(p+"LabC")}">{H(p+"Lab")}</span>
 <span style="opacity: {H(p+"CoinOp")}; transition: opacity 0.4s ease">{coin(36)}</span>
-<span style="{SA}; font-size: 18px; line-height: 1; color: {H(p+"AmtC")}">+{amt}</span>
+<span style="{SA}; font-size: 18px; line-height: 1; color: {H(p+"AmtC")}">{H(p+"Amt")}</span>
 <span style="{FC}; font-size: 10px; font-weight: 700; letter-spacing: 1px; color: {H(p+"BotC")}; background: {H(p+"BotBg")}; border-radius: 6px; padding: 2px 7px; white-space: nowrap">{H(p+"Bot")}</span></div>'''
 DAY7 = f'''<div style="grid-column: span 2; position: relative; overflow: hidden; height: 112px; border-radius: 16px; background: radial-gradient(circle at 25% 50%, rgba(255,197,61,0.25), rgba(255,197,61,0) 60%), linear-gradient(120deg, #1E1406, #0F0F11); border: {H("d7Bd")}; box-shadow: {H("d7Sh")}; display: flex; align-items: center; gap: 10px; padding: 0 12px">
 <span style="position: absolute; top: 7px; right: 8px; opacity: {H("d7LockOp")}">{LOCK}</span>
@@ -49,6 +49,10 @@ INV_OV = overlay("bgX", "bgPe", 54, f'''{sh_hdr("Инвентарь", "Скин�
 <span style="font-size: 12px; line-height: 1.45; color: rgba(255,255,255,0.45); margin-top: -6px">Скин из кейса можно вывести: администрация выдаст его тебе в WalkerX.</span>
 <div style="display: flex; flex-direction: column; gap: 8px">{IV_SKINS}</div>
 {IV_EMPTY("bgSE", "Скинов пока нет. Они падают из именных кейсов JACK и WTFBOB.")}
+<div style="display: {H("bgKD")}; flex-direction: column; gap: 8px">{sect("КЕЙСЫ И КУПОНЫ")}<sc-for list="{H("bgK")}" as="k"><div style="display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 10px; border-radius: 18px; {MGL}">
+<span style="width: 46px; height: 46px; flex-shrink: 0; border-radius: 13px; display: flex; align-items: center; justify-content: center; background: {H("k.ib")}; border: 1px solid {H("k.ibd")}"><span style="display: {H("k.dC")}; line-height: 0">{ico('<rect x="3.5" y="8" width="17" height="11.5" rx="2.2"></rect><path d="M9 8V6.5A1.5 1.5 0 0 1 10.5 5h3A1.5 1.5 0 0 1 15 6.5V8M3.5 13.2h17M12 11.6v3.2"></path>', 24, "#FF7A33")}</span><span style="display: {H("k.dV")}; line-height: 0">{ico('<path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4z"></path><path d="M10 7v10" stroke-dasharray="2 2"></path>', 22, "#FFC53D")}</span></span>
+<span style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px"><span style="{MF}; font-size: 14.5px; font-weight: 700; color: #FFFFFF">{H("k.t")}</span><span style="font-size: 12px; color: rgba(255,255,255,0.5)">{H("k.s")}</span></span>
+<button type="button" onClick="{H("k.go")}" style="height: 38px; padding: 0 12px; border-radius: 12px; border: 0; background: #FF5500; color: #0B0B0C; {MF}; font-size: 11.5px; font-weight: 700; letter-spacing: 1px; white-space: nowrap; flex-shrink: 0">{H("k.l")}</button></div></sc-for></div>
 {sect("РАМКИ")}{IV_FR}{IV_EMPTY("bgFE", "Рамок пока нет — купи в магазине или выбей в кейсе.")}
 {sect("БАННЕРЫ")}{IV_BN}{IV_EMPTY("bgBE", "Баннеров пока нет — купи в магазине или выбей в кейсе.")}
 <span style="text-align: center; font-size: 11.5px; color: rgba(255,255,255,0.35)">Нажми на рамку или баннер, чтобы надеть или снять</span>''')
@@ -77,7 +81,7 @@ def SHOP_PATCH(shop):
 '''
     return shop[:a] + card + shop[a:]
 
-STATE_ADD = STATE_ADD + " bag: false, bgCf: 0, dayN: 3, bagL: [{ id: 2, idx: 0, src: 'Кейс Jack', at: 1797780000000, status: 'own', legacy: false }, { id: 1, idx: 3, src: 'Кейс WTFBOB', at: 1797700000000, status: 'pending', legacy: false }],"
+STATE_ADD = STATE_ADD + " bag: false, bgCf: 0, dayN: 3, ckeys: [0, 0, 0, 0, 0, 0, 0, 0, 0], vch: { nick: 0, unwarn: 0, reset: 0 }, bagL: [{ id: 2, idx: 0, src: 'Кейс Jack', at: 1797780000000, status: 'own', legacy: false }, { id: 1, idx: 3, src: 'Кейс WTFBOB', at: 1797700000000, status: 'pending', legacy: false }],"
 JS_ADD = JS_ADD.replace("nk: false, sv: false }; }", "nk: false, sv: false, bag: false, bgCf: 0 }; }", 1)
 assert "bag: false, bgCf: 0 }; }" in JS_ADD
 
@@ -102,7 +106,7 @@ _swap("grant(item, from, where) {", r"""grant(item, from, where, dup) { const [k
   if (kind === 'skin') { if (!srv) { const own = (s.sOwn || []).slice(); own[v] = (own[v] || 0) + 1; this.setState({ sOwn: own }); } this.showReveal({ rvKind: 'skin', rvIdx: v, rvRar: this.SK[v][1], rvFrom: from }); return; }
   if (kind === 'boost') { this.showReveal({ rvKind: 'boost', rvRar: 'rare', rvFrom: from }); } }""")
 
-_swap("openIt = () => {", r"""openIt = () => { if (this.state.rv) this.setState({ rv: false, rvShow: false, coWin: false }); const s = this.state; if (s.opening) return; const ci = s.coIdx, price = this.CASES[ci][2]; const free = s.freeOpen > 0 && ci === 0;
+_swap("openIt = () => {", r"""openIt = () => { if (this.state.rv) this.setState({ rv: false, rvShow: false, coWin: false }); const s = this.state; if (s.opening) return; const ci = s.coIdx, price = this.CASES[ci][2]; const free = ((s.ckeys || [])[ci] || 0) > 0;
   if (!free && s.bal < price) { this.click(); this.showToast('Не хватает монет — пополни в магазине'); return; }
   this.click(); this.whoosh(); this.fxPause_(true); this.setState({ opening: true, coWin: false, slots: this.mkSlots(ci, null), reelDur: 0, reelX: this.reelStart() });
   this.srv_('econ/case', { ci }).then(r => {
@@ -153,17 +157,17 @@ JS_ADD = JS_ADD.replace(_d, _d + "  if (/^(econ\\/|daily\\/claim)/.test(path)) r
 JS_ADD = JS_ADD + "\nAMTD = " + _ej.dumps(AMT_D) + ";\nWHW = " + _ej.dumps(WHEEL_W) + ";\n" + r"""
 /* ---------- economy (server) ---------- */
 ECE = { no_coins: 'Не хватает монет — пополни в магазине', no_spins: 'Попыток нет — +1 за каждые 3 матча', already: 'Награда дня уже забрана', owned: 'Уже куплено', pending: 'Заявка уже у администрации', not_registered: 'Сначала пройди регистрацию', banned: 'Аккаунт заблокирован', network: 'Нет связи с сервером' };
-econApply_(st, credit) { if (!st) return; this.setState({ bal: Math.max(0, st.bal - (credit || 0)), spins: st.spins, freeOpen: st.freeOpen, fOwn: st.fOwn, bOwn: st.bOwn, sOwn: st.sOwn, bagL: st.inv || [], claimed: st.daily ? st.daily.claimed : this.state.claimed, dayN: st.daily ? st.daily.n : this.state.dayN }); }
+econApply_(st, credit) { if (!st) return; this.setState({ bal: Math.max(0, st.bal - (credit || 0)), spins: st.spins, freeOpen: st.freeOpen, ckeys: st.keys || [st.freeOpen], vch: st.vouch || {}, fOwn: st.fOwn, bOwn: st.bOwn, sOwn: st.sOwn, bagL: st.inv || [], claimed: st.daily ? st.daily.claimed : this.state.claimed, dayN: st.daily ? st.daily.n : this.state.dayN }); }
 econLoad_(credit) { this.srv_('econ').then(r => { if (r && r.ok && r.state && !this.state.opening && !this.state.spinning) this.econApply_(r.state, this.state.rv ? (credit || 0) : 0); }); }
 /* Canvas demo: the same rules, worked out here. */
 econDemo_(path, b) {
-  const s = this.state, D = Date.now(); let bal = s.bal, spins = s.spins, freeOpen = s.freeOpen, fOwn = s.fOwn.slice(), bOwn = s.bOwn.slice(), inv = (s.bagL || []).slice(), daily = { n: s.dayN || 1, claimed: !!s.claimed };
-  const give = (d, src) => { const [k, v] = d; if (k === 'coin') { bal += v; return { dup: false, credit: v }; } if (k === 'case') { freeOpen++; return { dup: false, credit: 0 }; }
+  const s = this.state, D = Date.now(); let bal = s.bal, spins = s.spins, keys = this.CASES.map((c, i) => (s.ckeys || [])[i] || 0), vouch = Object.assign({}, s.vch || {}), fOwn = s.fOwn.slice(), bOwn = s.bOwn.slice(), inv = (s.bagL || []).slice(), daily = { n: s.dayN || 1, claimed: !!s.claimed };
+  const give = (d, src) => { const [k, v] = d; if (k === 'coin') { bal += v; return { dup: false, credit: v }; } if (k === 'case') { keys[0]++; return { dup: false, credit: 0 }; }
     if (k === 'frame' || k === 'banner') { const o = k === 'frame' ? fOwn : bOwn; if (o[v]) { bal += 2000; return { dup: true, credit: 2000 }; } o[v] = true; return { dup: false, credit: 0 }; }
     if (k === 'skin') inv.unshift({ id: D, idx: v, src, at: D, status: 'own', legacy: false }); return { dup: false, credit: 0 }; };
-  const st = () => ({ bal, spins, freeOpen, fOwn, bOwn, inv, daily, sOwn: this.SK.map((x, i) => inv.filter(it => it.idx === i && it.status !== 'paid').length) });
+  const st = () => ({ bal, spins, freeOpen: keys[0], keys, vouch, fOwn, bOwn, inv, daily, sOwn: this.SK.map((x, i) => inv.filter(it => it.idx === i && it.status !== 'paid').length) });
   const done = (o) => new Promise(res => setTimeout(() => res(Object.assign({ ok: true }, o, { state: st() })), 280));
-  if (path === 'econ/case') { const C = this.CASES[b.ci] || this.CASES[0], free = freeOpen > 0 && b.ci === 0; if (!free && bal < C[2]) return done({ ok: false, error: 'no_coins' }); if (free) freeOpen--; else bal -= C[2]; const drop = this.pickItem(b.ci); return done(Object.assign({ drop, free }, give(drop, 'Кейс ' + C[1]))); }
+  if (path === 'econ/case') { const C = this.CASES[b.ci] || this.CASES[0], free = keys[b.ci] > 0; if (!free && bal < C[2]) return done({ ok: false, error: 'no_coins' }); if (free) keys[b.ci]--; else bal -= C[2]; const drop = this.pickItem(b.ci); return done(Object.assign({ drop, free }, give(drop, 'Кейс ' + C[1]))); }
   if (path === 'econ/spin') { if (spins <= 0) return done({ ok: false, error: 'no_spins' }); spins--; let r = Math.random() * 100, k = 4; for (let i = 0; i < this.WHW.length; i++) { if (r < this.WHW[i]) { k = i; break; } r -= this.WHW[i]; } let p = this.PRZ[k].slice(); if (p[0] === 'frame') { const c = this.FR.map((f, i) => i).filter(i => !fOwn[i] && this.FR[i][2] === 'rare'); p = ['frame', c.length ? c[Math.floor(Math.random() * c.length)] : 1, 'rare']; } return done(Object.assign({ k, drop: p }, give(p, 'Колесо призов'))); }
   if (path === 'econ/buy') { const L = b.kind === 'frame' ? this.FR : this.BN, o = b.kind === 'frame' ? fOwn : bOwn, it = L[b.idx]; if (!it || o[b.idx]) return done({ ok: false, error: 'owned' }); if (bal < it[3]) return done({ ok: false, error: 'no_coins' }); bal -= it[3]; o[b.idx] = true; return done({}); }
   if (path === 'daily/claim') { if (daily.claimed) return done({ ok: false, error: 'already' }); const n = daily.n, drop = n >= 7 ? ['case', 0, 'epic'] : ['coin', this.AMTD[n - 1], 'common']; daily = { n, claimed: true }; return done(Object.assign({ n, drop }, give(drop, 'Награда дня'))); }
@@ -188,7 +192,7 @@ econVals(s) {
   for (let d = 1; d <= 6; d++) { const p = 'dc' + d, done = d < n || (d === n && cl), today = d === n && !cl;
     v[p + 'Bg'] = today ? 'radial-gradient(circle at 50% 30%, rgba(255,85,0,0.35), rgba(255,85,0,0.05) 70%)' : 'rgba(255,255,255,0.03)'; v[p + 'Bd'] = today ? '1.5px solid #FF5500' : '1px solid rgba(255,255,255,0.07)'; v[p + 'Sh'] = today ? '0 0 22px rgba(255,85,0,0.35)' : 'none';
     v[p + 'Lab'] = today ? 'СЕГОДНЯ' : 'ДЕНЬ ' + d; v[p + 'LabC'] = today ? '#FF9A5C' : 'rgba(255,255,255,0.45)'; v[p + 'CoinOp'] = today ? 1 : (done ? 0.4 : 0.7); v[p + 'AmtC'] = today ? '#FFFFFF' : (done ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.75)');
-    v[p + 'Bot'] = done ? '✓ ЗАБРАНО' : (today ? 'ЗАБРАТЬ' : 'СКОРО'); v[p + 'BotC'] = done ? '#2BD46A' : (today ? '#0B0B0C' : 'rgba(255,255,255,0.35)'); v[p + 'BotBg'] = today ? '#FF5500' : 'transparent'; }
+    v[p + 'Amt'] = '+' + this.fmt(this.AMTD[d - 1]); v[p + 'Bot'] = done ? '✓ ЗАБРАНО' : (today ? 'ЗАБРАТЬ' : 'СКОРО'); v[p + 'BotC'] = done ? '#2BD46A' : (today ? '#0B0B0C' : 'rgba(255,255,255,0.35)'); v[p + 'BotBg'] = today ? '#FF5500' : 'transparent'; }
   const t7 = n === 7 && !cl, d7 = n === 7 && cl;
   v.d7Bd = t7 ? '1.5px solid #FFC53D' : '1px solid rgba(255,197,61,0.5)'; v.d7Sh = t7 ? '0 0 26px rgba(255,197,61,0.35)' : 'none'; v.d7LockOp = t7 || d7 ? 0 : 1; v.d7ArtOp = d7 ? 0.45 : 1;
   v.d7Lab = t7 ? 'СЕГОДНЯ · ДЕНЬ 7' : (d7 ? '✓ ЗАБРАНО' : 'ДЕНЬ 7'); v.d7LabC = d7 ? '#2BD46A' : '#FFC53D'; v.d7Sub = t7 ? 'Забирай — откроешь бесплатно' : 'Главный приз недели';
@@ -204,6 +208,11 @@ econVals(s) {
     if (it.status === 'pending') { v[p + 'L'] = 'НА ВЫВОДЕ'; v[p + 'Bg'] = 'rgba(255,197,61,0.10)'; v[p + 'Fg'] = '#FFD66B'; v[p + 'Bd'] = '1px solid rgba(255,197,61,0.4)'; }
     else if (it.status === 'paid') { v[p + 'L'] = '✓ ВЫДАН'; v[p + 'Bg'] = 'transparent'; v[p + 'Fg'] = '#2BD46A'; v[p + 'Bd'] = '1px solid rgba(43,212,106,0.4)'; }
     else { v[p + 'L'] = 'ВЫВЕСТИ'; v[p + 'Bg'] = '#FF5500'; v[p + 'Fg'] = '#0B0B0C'; v[p + 'Bd'] = '0'; } }
+  const K = [];
+  (s.ckeys || []).forEach((n, i) => { if (n > 0) K.push({ t: 'Кейс ' + this.CASES[i][1] + (n > 1 ? ' ×' + n : ''), s: 'Бесплатное открытие', l: 'ОТКРЫТЬ', dC: 'block', dV: 'none', ib: 'rgba(255,85,0,0.10)', ibd: 'rgba(255,122,51,0.35)', go: () => { this.click(); this.setState(Object.assign(this.closeAll(), { cs: true, bag: false })); this.later_(() => this.openCase(i), 350); } }); });
+  const VN = { nick: ['Смена ника', 'openNick'], unwarn: ['Снятие варна', 'openSrv'], reset: ['Сброс статистики', 'openSrv'] };
+  Object.keys(VN).forEach(k => { const n = (s.vch || {})[k] || 0; if (n > 0) K.push({ t: VN[k][0] + (n > 1 ? ' ×' + n : ''), s: 'Купон · бесплатно в магазине', l: 'ИСПОЛЬЗОВАТЬ', dC: 'none', dV: 'block', ib: 'rgba(255,197,61,0.10)', ibd: 'rgba(255,197,61,0.35)', go: () => { this.setState({ bag: false }); this.later_(() => this[VN[k][1]](), 250); } }); });
+  v.bgK = K; v.bgKD = K.length ? 'flex' : 'none';
   v.bgSE = inv.length ? 'none' : 'block'; v.bgFE = fr ? 'none' : 'block'; v.bgBE = bn ? 'none' : 'block';
   this.FR.forEach((x, i) => { v['bgf' + i] = this['bgf' + i]; v['bgfD' + i] = s.fOwn[i] ? 'flex' : 'none'; v['bgfB' + i] = s.fEq === i ? '#FF5500' : 'rgba(255,255,255,0.07)'; v['bgfE' + i] = s.fEq === i ? 1 : 0; });
   this.BN.forEach((x, i) => { v['bgb' + i] = this['bgb' + i]; v['bgbD' + i] = s.bOwn[i] ? 'block' : 'none'; v['bgbB' + i] = s.bEq === i ? '#FF5500' : 'rgba(255,255,255,0.07)'; v['bgbE' + i] = s.bEq === i ? 1 : 0; });

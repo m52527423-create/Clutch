@@ -9,7 +9,7 @@ import { appHost, buildRanked, buildWin, hubCommand, readyText, mapEm, type DmTa
 import { handleAdmin, perms, roleFor } from './admin';
 import { onPaid, onPreCheckout, prices, shopBuy, type Paid, type PreCheckout } from './shop';
 import { onCron, postPicks, postRegistration, staffCommand, staffSend, mskFull, type PickRow, personLink } from './staff';
-import { C as ECON, RARITY_RU, type Drop } from './econ';
+import { C as ECON, RARITY_RU, type Drop, type EconCfg } from './econ';
 
 export { Hub };
 
@@ -104,7 +104,7 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
   if (route === 'subs' && req.method === 'GET') return json({ ok: true, subs: await subsOf(env, user.id) });
   if (route === 'friends' && req.method === 'GET') return json(await h.friends(user));
   if (route === 'search' && req.method === 'GET') return json(await h.search(user, url.searchParams.get('q') || ''));
-  if (route === 'shop' && req.method === 'GET') return json({ ok: true, prices: prices() });
+  if (route === 'shop' && req.method === 'GET') return json({ ok: true, prices: prices((await h.getEconCfg()).cfg as EconCfg) });
   if (route === 'econ' && req.method === 'GET') return json({ ok: true, state: await h.econState(user.id) });
   if (route === 'shop/order' && req.method === 'GET') return json(await h.orderStatus(Number(url.searchParams.get('id')), user.id));
 
@@ -207,6 +207,8 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
     }
     case 'daily/claim':
       return json(await h.econDaily(user.id));
+    case 'promo/activate':
+      return json(await h.promoActivate(user.id, String(body.code ?? '')));
     case 'econ/case': {
       const r = await h.econCase(user.id, Math.floor(Number(body.ci)));
       if (r.ok) ctx.waitUntil(postWin(env, h, user, 'case', r.drop as Drop, Math.floor(Number(body.ci))));
@@ -529,11 +531,34 @@ async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionCon
       }
       const ref = /^\/start\s+ref_(\d+)/.exec(text);
       if (ref) await hub(env).botRef(from.id, Number(ref[1]));
+      // t.me/<bot>?start=promo_CODE: the code is activated right in the chat.
+      const promo = /^\/start\s+promo_([A-Za-z0-9_-]{3,24})/.exec(text);
+      if (promo) { await promoFromBot(env, url, from, promo[1]); return; }
       if (text.startsWith('/start') || text.startsWith('/play') || text.startsWith('/help') || !text.startsWith('/'))
         await sendWelcome(env, url, msg.chat.id, from);
     })());
   }
   return new Response('ok');
+}
+
+export const PROMO_ERR: Record<string, string> = {
+  promo_not_found: 'Такого промокода нет — проверь, как он написан',
+  promo_expired: 'Срок этого промокода закончился',
+  promo_spent: 'Промокод закончился — его уже активировали все',
+  promo_used: 'Ты уже активировал этот промокод',
+  too_many: 'Слишком много попыток — попробуй через час',
+  not_registered: 'Сначала пройди регистрацию в приложении, потом активируй код',
+  banned: 'Аккаунт заблокирован',
+};
+
+async function promoFromBot(env: Env, url: URL, from: TgUser, code: string): Promise<void> {
+  const h = hub(env), token = env.BOT_TOKEN!;
+  const pun = await h.activePunish(from.id);
+  const r = pun.ban ? { ok: false as const, error: 'banned' } : await h.promoActivate(from.id, code);
+  const text = r.ok
+    ? `<blockquote>${em('rocket')} <b>ПРОМОКОД АКТИВИРОВАН</b></blockquote>\nКод <code>${esc(r.code)}</code>\n\n${(r.text as string[]).map((t) => '🎁 ' + esc(t)).join('\n')}\n\n${em('right')} Всё уже на твоём аккаунте.`
+    : `<blockquote>${em('no')} <b>ПРОМОКОД НЕ СРАБОТАЛ</b></blockquote>\n${esc(PROMO_ERR[r.error] || 'Не получилось, попробуй ещё раз')}`;
+  await dm(token, url.host, from.id, text, { text: 'Открыть Clutch', icon: 'game' });
 }
 
 /** Replies with the ids of animated emoji (one line each, in the order they were sent). */

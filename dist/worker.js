@@ -1113,10 +1113,37 @@ async function logPurchase(env, h, tg, title, stars, detail) {
   const b = await briefOf(h, tg);
   await staffSend(env, h, "logs", head("\u2B50 <b>\u041F\u043E\u043A\u0443\u043F\u043A\u0430 \u0437\u0430 Stars</b>") + `<blockquote>\u{1F464} <b>\u0418\u0433\u0440\u043E\u043A:</b> ${who(b.nick, tg, b.user)}
 \u{1F6D2} <b>\u0422\u043E\u0432\u0430\u0440:</b> ${esc(title)}
-\u{1F4B0} <b>\u0426\u0435\u043D\u0430:</b> ${stars} \u2B50${detail ? `
+\u{1F4B0} <b>\u0426\u0435\u043D\u0430:</b> ${stars ? stars + " \u2B50" : "\u043A\u0443\u043F\u043E\u043D \u0438\u0437 \u043F\u0440\u043E\u043C\u043E\u043A\u043E\u0434\u0430"}${detail ? `
 \u{1F4DD} ${esc(detail)}` : ""}</blockquote>`);
 }
 __name(logPurchase, "logPurchase");
+async function logPromo(env, h, action, code, by, lines = [], limit = "", until = "") {
+  const title = { create: "\u{1F39F} <b>\u041D\u043E\u0432\u044B\u0439 \u043F\u0440\u043E\u043C\u043E\u043A\u043E\u0434</b>", on: "\u{1F39F} <b>\u041F\u0440\u043E\u043C\u043E\u043A\u043E\u0434 \u0432\u043A\u043B\u044E\u0447\u0451\u043D</b>", off: "\u{1F39F} <b>\u041F\u0440\u043E\u043C\u043E\u043A\u043E\u0434 \u0432\u044B\u043A\u043B\u044E\u0447\u0435\u043D</b>", delete: "\u{1F5D1} <b>\u041F\u0440\u043E\u043C\u043E\u043A\u043E\u0434 \u0443\u0434\u0430\u043B\u0451\u043D</b>" }[action];
+  const body = [`\u{1F511} <b>\u041A\u043E\u0434:</b> <code>${esc(code)}</code>`];
+  if (lines.length) body.push(`\u{1F381} <b>\u041D\u0430\u0433\u0440\u0430\u0434\u0430:</b>
+${lines.map((l) => "\u2022 " + esc(l)).join("\n")}`);
+  if (limit) body.push(`\u{1F465} <b>\u0410\u043A\u0442\u0438\u0432\u0430\u0446\u0438\u0439:</b> ${esc(limit)}`);
+  if (until) body.push(`\u23F3 <b>\u0421\u0440\u043E\u043A:</b> ${esc(until)}`);
+  body.push(`\u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${actor(by)}`);
+  await staffSend(env, h, "logs", head(title) + `<blockquote>${body.join("\n")}</blockquote>`);
+}
+__name(logPromo, "logPromo");
+async function logEcon(env, h, target, give, what, reason, by) {
+  const b = await briefOf(h, target);
+  await staffSend(env, h, "logs", head(give ? "\u{1F381} <b>\u0412\u044B\u0434\u0430\u0447\u0430 \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u0435\u0439</b>" : "\u2796 <b>\u0421\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u0435\u0439</b>") + `<blockquote>\u{1F464} <b>\u0418\u0433\u0440\u043E\u043A:</b> ${who(b.nick, target, b.user)}
+${give ? "\u{1F381} <b>\u0412\u044B\u0434\u0430\u043D\u043E:</b>" : "\u2796 <b>\u0417\u0430\u0431\u0440\u0430\u043D\u043E:</b>"} ${esc(what)}
+\u{1F4DD} <b>\u041F\u0440\u0438\u0447\u0438\u043D\u0430:</b> ${esc(reason)}
+\u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${actor(by)}</blockquote>`);
+}
+__name(logEcon, "logEcon");
+async function logCfg(env, h, changes, by, reset) {
+  if (!changes.length) return;
+  const list = changes.slice(0, 25).map((c) => "\u2022 " + esc(c)).join("\n") + (changes.length > 25 ? `
+\u2026 \u0438 \u0435\u0449\u0451 ${changes.length - 25}` : "");
+  await staffSend(env, h, "logs", head(reset ? "\u2699\uFE0F <b>\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0441\u0431\u0440\u043E\u0448\u0435\u043D\u044B \u043A \u0441\u0442\u0430\u043D\u0434\u0430\u0440\u0442\u043D\u044B\u043C</b>" : "\u2699\uFE0F <b>\u0418\u0437\u043C\u0435\u043D\u0435\u043D\u044B \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u043F\u0440\u043E\u0435\u043A\u0442\u0430</b>") + `<blockquote>${list}
+\u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${actor(by)}</blockquote>`);
+}
+__name(logCfg, "logCfg");
 async function logBroadcast(env, h, by, count, text) {
   await staffSend(env, h, "logs", head("\u{1F4E3} <b>\u0420\u0430\u0441\u0441\u044B\u043B\u043A\u0430</b>") + `<blockquote>\u{1F465} <b>\u041F\u043E\u043B\u0443\u0447\u0430\u0442\u0435\u043B\u0435\u0439:</b> ${count}
 \u{1F4AC} ${esc(text.slice(0, 300))}
@@ -1555,11 +1582,87 @@ var pickWeighted = /* @__PURE__ */ __name((weights, rnd) => {
   }
   return weights.length - 1;
 }, "pickWeighted");
-function rollCase(ci, rnd = Math.random) {
-  const [key, , price] = C.cases[ci];
+var SERVICES = ["nick", "nc30", "nc90", "unwarn", "reset"];
+function defaultCfg() {
+  return {
+    frames: C.frames.map((f) => f[2]),
+    banners: C.banners.map((b) => b[2]),
+    cases: C.cases.map((c) => c[2]),
+    weights: { ...C.rarityWeights },
+    daily: C.daily.slice(),
+    dupCoins: C.dupCoins,
+    startBal: C.startBal,
+    spinEvery: 3,
+    stars: { nick: 29, nc30: 29, nc90: 69, unwarn: 35, reset: 99 },
+    packs: C.packs.map((p) => [p[0], p[1]])
+  };
+}
+__name(defaultCfg, "defaultCfg");
+var int = /* @__PURE__ */ __name((v, lo, hi) => {
+  const n = Number(v);
+  return Number.isInteger(n) && n >= lo && n <= hi ? n : null;
+}, "int");
+function mergeCfg(stored) {
+  const d = defaultCfg();
+  const v = validateCfg(stored, true);
+  return v.ok ? v.cfg : d;
+}
+__name(mergeCfg, "mergeCfg");
+function validateCfg(raw, lenient = false) {
+  const d = defaultCfg();
+  const o = raw && typeof raw === "object" ? raw : {};
+  const list = /* @__PURE__ */ __name((key, lo, hi) => {
+    const a = Array.isArray(o[key]) ? o[key] : null;
+    return d[key].map((def, i) => {
+      const n = a ? int(a[i], lo, hi) : null;
+      if (n === null && !lenient) throw key;
+      return n ?? def;
+    });
+  }, "list");
+  try {
+    const frames = list("frames", 0, 1e7), banners = list("banners", 0, 1e7);
+    const cases = list("cases", 0, 1e7), daily = list("daily", 0, 1e6);
+    const w = o.weights && typeof o.weights === "object" ? o.weights : {};
+    const weights = {};
+    for (const r of ["common", "rare", "epic", "legend"]) {
+      const n = int(w[r], 0, 100);
+      if (n === null && !lenient) throw "weights";
+      weights[r] = n ?? d.weights[r];
+    }
+    if (weights.common + weights.rare + weights.epic + weights.legend !== 100) {
+      if (!lenient) throw "weights_sum";
+      Object.assign(weights, d.weights);
+    }
+    const one = /* @__PURE__ */ __name((key, lo, hi) => {
+      const n = int(o[key], lo, hi);
+      if (n === null && !lenient) throw key;
+      return n ?? d[key];
+    }, "one");
+    const st = o.stars && typeof o.stars === "object" ? o.stars : {};
+    const stars = {};
+    for (const k of SERVICES) {
+      const n = int(st[k], 1, 1e5);
+      if (n === null && !lenient) throw "stars";
+      stars[k] = n ?? d.stars[k];
+    }
+    const pk = Array.isArray(o.packs) ? o.packs : [];
+    const packs = d.packs.map((def, i) => {
+      const p = Array.isArray(pk[i]) ? pk[i] : [];
+      const c = int(p[0], 1, 1e8), s = int(p[1], 1, 1e5);
+      if ((c === null || s === null) && !lenient) throw "packs";
+      return [c ?? def[0], s ?? def[1]];
+    });
+    return { ok: true, cfg: { frames, banners, cases, weights, daily, dupCoins: one("dupCoins", 0, 1e6), startBal: one("startBal", 0, 1e6), spinEvery: one("spinEvery", 1, 100), stars, packs } };
+  } catch (e) {
+    return { ok: false, error: "bad_" + String(e) };
+  }
+}
+__name(validateCfg, "validateCfg");
+function rollCase(ci, cfg, rnd = Math.random) {
+  const [key] = C.cases[ci], price = cfg.cases[ci];
   const named = C.named.includes(key);
   const rars = ["common", "rare", "epic", "legend"];
-  const rar = rars[pickWeighted(rars.map((r) => C.rarityWeights[r]), rnd)];
+  const rar = rars[pickWeighted(rars.map((r) => cfg.weights[r]), rnd)];
   const pool = [];
   if (!named) C.frames.forEach((f, i) => {
     if (f[1] === rar) pool.push(["frame", i]);
@@ -1588,11 +1691,75 @@ function rollWheel(fOwn, rnd = Math.random) {
   return { k, drop };
 }
 __name(rollWheel, "rollWheel");
-function dailyReward(n) {
-  return n >= 7 ? ["case", 0, "epic"] : ["coin", C.daily[Math.max(1, n) - 1], "common"];
+function dailyReward(n, cfg) {
+  return n >= 7 ? ["case", 0, "epic"] : ["coin", cfg.daily[Math.max(1, n) - 1], "common"];
 }
 __name(dailyReward, "dailyReward");
+function itemName(kind, idx) {
+  if (kind === "frame") return `\u0420\u0430\u043C\u043A\u0430 \xAB${C.frames[idx]?.[0] ?? "?"}\xBB`;
+  if (kind === "banner") return `\u0411\u0430\u043D\u043D\u0435\u0440 \xAB${C.banners[idx]?.[0] ?? "?"}\xBB`;
+  if (kind === "skin") return C.skins[idx]?.[0] ?? "\u0421\u043A\u0438\u043D";
+  return kind;
+}
+__name(itemName, "itemName");
 var RARITY_RU = { common: "\u043E\u0431\u044B\u0447\u043D\u044B\u0439", rare: "\u0440\u0435\u0434\u043A\u0438\u0439", epic: "\u044D\u043F\u0438\u0447\u0435\u0441\u043A\u0438\u0439", legend: "\u043B\u0435\u0433\u0435\u043D\u0434\u0430\u0440\u043D\u044B\u0439" };
+var VOUCHERS = { v_nick: "nick", v_unwarn: "unwarn", v_reset: "reset" };
+function cleanReward(raw, ncOk) {
+  const o = raw && typeof raw === "object" ? raw : {};
+  const t = String(o.t || "");
+  if (t === "coins") {
+    const n = int(o.n, 1, 1e8);
+    return n === null ? null : { t, n };
+  }
+  if (t === "spins") {
+    const n = int(o.n, 1, 1e3);
+    return n === null ? null : { t, n };
+  }
+  if (t === "case") {
+    const ci = int(o.ci, 0, C.cases.length - 1), n = int(o.n, 1, 100);
+    return ci === null || n === null ? null : { t, ci, n };
+  }
+  if (t === "frame" || t === "banner" || t === "skin") {
+    const max = (t === "frame" ? C.frames : t === "banner" ? C.banners : C.skins).length - 1;
+    const i = int(o.i, 0, max);
+    return i === null ? null : { t, i };
+  }
+  if (t === "nc") {
+    const days = int(o.days, 1, 3650), g = String(o.g || "");
+    return days === null || g && !ncOk(g) ? null : { t, days, g };
+  }
+  if (t in VOUCHERS) {
+    const n = int(o.n, 1, 100);
+    return n === null ? null : { t, n };
+  }
+  return null;
+}
+__name(cleanReward, "cleanReward");
+var fmtN = /* @__PURE__ */ __name((n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " "), "fmtN");
+function rewardText(r, ncName2 = (x) => x) {
+  switch (r.t) {
+    case "coins":
+      return `${fmtN(r.n)} Clutch Coins`;
+    case "spins":
+      return `${r.n} ${r.n === 1 ? "\u043F\u043E\u043F\u044B\u0442\u043A\u0430" : r.n < 5 ? "\u043F\u043E\u043F\u044B\u0442\u043A\u0438" : "\u043F\u043E\u043F\u044B\u0442\u043E\u043A"} \u0440\u0443\u043B\u0435\u0442\u043A\u0438`;
+    case "case":
+      return `\u041A\u0435\u0439\u0441 ${C.cases[r.ci]?.[1] ?? "?"}${r.n > 1 ? " \xD7" + r.n : ""}`;
+    case "frame":
+    case "banner":
+    case "skin":
+      return itemName(r.t, r.i);
+    case "nc":
+      return `\u0426\u0432\u0435\u0442\u043D\u043E\u0439 \u043D\u0438\u043A \u043D\u0430 ${r.days} \u0434\u043D.${r.g ? " (\xAB" + ncName2(r.g) + "\xBB)" : ""}`;
+    case "v_nick":
+      return `\u0421\u043C\u0435\u043D\u0430 \u043D\u0438\u043A\u0430${r.n > 1 ? " \xD7" + r.n : ""}`;
+    case "v_unwarn":
+      return `\u0421\u043D\u044F\u0442\u0438\u0435 \u0432\u0430\u0440\u043D\u0430${r.n > 1 ? " \xD7" + r.n : ""}`;
+    case "v_reset":
+      return `\u0421\u0431\u0440\u043E\u0441 \u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0438${r.n > 1 ? " \xD7" + r.n : ""}`;
+  }
+  return r.t;
+}
+__name(rewardText, "rewardText");
 
 // src/shop.ts
 var fmt = /* @__PURE__ */ __name((n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " "), "fmt");
@@ -1606,7 +1773,20 @@ var ITEMS = {
   ...Object.fromEntries(C.packs.map(([coins, stars], i) => [`pack${i}`, { stars, title: `${fmt(coins)} Clutch Coins`, desc: `${fmt(coins)} Clutch Coins \u043D\u0430 \u0431\u0430\u043B\u0430\u043D\u0441 \u0432 Clutch Faceit.`, coins }]))
 };
 var isItem = /* @__PURE__ */ __name((v) => typeof v === "string" && v in ITEMS, "isItem");
-var prices = /* @__PURE__ */ __name(() => Object.fromEntries(Object.entries(ITEMS).map(([k, v]) => [k, v.stars])), "prices");
+function itemsFor(cfg) {
+  const out = {};
+  for (const k of Object.keys(ITEMS)) {
+    const base = ITEMS[k];
+    if (k.startsWith("pack")) {
+      const [coins, stars] = cfg.packs[Number(k.slice(4))];
+      out[k] = { ...base, stars, coins, title: `${fmt(coins)} Clutch Coins`, desc: `${fmt(coins)} Clutch Coins \u043D\u0430 \u0431\u0430\u043B\u0430\u043D\u0441 \u0432 Clutch Faceit.` };
+    } else out[k] = { ...base, stars: cfg.stars[k] };
+  }
+  return out;
+}
+__name(itemsFor, "itemsFor");
+var prices = /* @__PURE__ */ __name((cfg) => Object.fromEntries(Object.entries(itemsFor(cfg)).map(([k, v]) => [k, v.stars])), "prices");
+var VOUCHER_ITEMS = ["nick", "unwarn", "reset"];
 var SHOP_ERR = {
   nick_taken: "\u042D\u0442\u043E\u0442 \u043D\u0438\u043A \u0443\u0436\u0435 \u0437\u0430\u043D\u044F\u0442",
   bad_nick: "\u041D\u0438\u043A: \u043E\u0442 2 \u0434\u043E 20 \u0441\u0438\u043C\u0432\u043E\u043B\u043E\u0432",
@@ -1638,8 +1818,16 @@ async function ensurePayUpdates(env, h) {
 __name(ensurePayUpdates, "ensurePayUpdates");
 async function shopBuy(env, h, user, b) {
   if (!isItem(b.item)) return { ok: false, error: "bad_item" };
-  const item = b.item, it = ITEMS[item];
-  const arg = item === "nick" ? String(b.nick ?? "") : item === "nc30" || item === "nc90" ? String(b.nc ?? "") : "";
+  const item = b.item, it = itemsFor((await h.getEconCfg()).cfg)[item];
+  const arg = item === "nick" ? String(b.nick ?? "") : item === "nc30" || item === "nc90" ? String(b.nc ?? "") : item.startsWith("pack") ? String(it.coins) : "";
+  if (VOUCHER_ITEMS.includes(item)) {
+    const v = await h.voucherUse(user.id, item, arg);
+    if (v.ok) {
+      await logPurchase(env, h, user.id, it.title + " \xB7 \u043A\u0443\u043F\u043E\u043D", 0, v.text.replace(/<[^>]+>/g, "").replace(/^✅ /, ""));
+      return { ok: true, applied: true, text: v.text };
+    }
+    if (v.error !== "no_voucher") return { ok: false, error: v.error };
+  }
   const made = await h.orderNew(user.id, item, arg, it.stars);
   if (!made.ok) return { ok: false, error: made.error };
   await ensurePayUpdates(env, h);
@@ -1688,6 +1876,35 @@ __name(onPaid, "onPaid");
 
 // src/hub.ts
 var mskDay = /* @__PURE__ */ __name((ts) => new Date(ts + 3 * 36e5).toISOString().slice(0, 10), "mskDay");
+var ncName = /* @__PURE__ */ __name((id) => ncById(id)?.name ?? id, "ncName");
+function cfgDiff(a, b) {
+  const out = [];
+  const RAR = { common: "\u043E\u0431\u044B\u0447\u043D\u0430\u044F", rare: "\u0440\u0435\u0434\u043A\u0430\u044F", epic: "\u044D\u043F\u0438\u0447\u0435\u0441\u043A\u0430\u044F", legend: "\u043B\u0435\u0433\u0435\u043D\u0434\u0430\u0440\u043D\u0430\u044F" };
+  a.cases.forEach((v, i) => {
+    if (v !== b.cases[i]) out.push(`\u041A\u0435\u0439\u0441 ${C.cases[i][1]}: ${v} \u2192 ${b.cases[i]}`);
+  });
+  a.frames.forEach((v, i) => {
+    if (v !== b.frames[i]) out.push(`\u0420\u0430\u043C\u043A\u0430 \xAB${C.frames[i][0]}\xBB: ${v} \u2192 ${b.frames[i]}`);
+  });
+  a.banners.forEach((v, i) => {
+    if (v !== b.banners[i]) out.push(`\u0411\u0430\u043D\u043D\u0435\u0440 \xAB${C.banners[i][0]}\xBB: ${v} \u2192 ${b.banners[i]}`);
+  });
+  for (const k of Object.keys(a.weights)) if (a.weights[k] !== b.weights[k]) out.push(`\u0428\u0430\u043D\u0441 (${RAR[k]}): ${a.weights[k]}% \u2192 ${b.weights[k]}%`);
+  a.daily.forEach((v, i) => {
+    if (v !== b.daily[i]) out.push(`\u041D\u0430\u0433\u0440\u0430\u0434\u0430 \u0434\u043D\u044F ${i + 1}: ${v} \u2192 ${b.daily[i]}`);
+  });
+  const SV = { nick: "\u0421\u043C\u0435\u043D\u0430 \u043D\u0438\u043A\u0430", nc30: "\u0426\u0432\u0435\u0442\u043D\u043E\u0439 \u043D\u0438\u043A 30 \u0434\u043D.", nc90: "\u0426\u0432\u0435\u0442\u043D\u043E\u0439 \u043D\u0438\u043A 90 \u0434\u043D.", unwarn: "\u0421\u043D\u044F\u0442\u0438\u0435 \u0432\u0430\u0440\u043D\u0430", reset: "\u0421\u0431\u0440\u043E\u0441 \u0441\u0442\u0430\u0442\u044B" };
+  for (const k of Object.keys(a.stars)) if (a.stars[k] !== b.stars[k]) out.push(`${SV[k]}: ${a.stars[k]}\u2B50 \u2192 ${b.stars[k]}\u2B50`);
+  a.packs.forEach((p, i) => {
+    const q = b.packs[i];
+    if (p[0] !== q[0] || p[1] !== q[1]) out.push(`\u041F\u0430\u043A\u0435\u0442 ${i + 1}: ${p[0]} \u0437\u0430 ${p[1]}\u2B50 \u2192 ${q[0]} \u0437\u0430 ${q[1]}\u2B50`);
+  });
+  if (a.dupCoins !== b.dupCoins) out.push(`\u041C\u043E\u043D\u0435\u0442 \u0437\u0430 \u043F\u043E\u0432\u0442\u043E\u0440: ${a.dupCoins} \u2192 ${b.dupCoins}`);
+  if (a.startBal !== b.startBal) out.push(`\u0421\u0442\u0430\u0440\u0442\u043E\u0432\u044B\u0439 \u0431\u0430\u043B\u0430\u043D\u0441: ${a.startBal} \u2192 ${b.startBal}`);
+  if (a.spinEvery !== b.spinEvery) out.push(`\u041C\u0430\u0442\u0447\u0435\u0439 \u043D\u0430 \u043F\u043E\u043F\u044B\u0442\u043A\u0443 \u0440\u0443\u043B\u0435\u0442\u043A\u0438: ${a.spinEvery} \u2192 ${b.spinEvery}`);
+  return out;
+}
+__name(cfgDiff, "cfgDiff");
 var MAX_AVATAR = 22e4;
 var MAX_PROGRESS = 4e3;
 var ONLINE_MS = 3 * 6e4;
@@ -1722,19 +1939,19 @@ function cleanProgress(raw) {
   if (!raw || typeof raw !== "object") return null;
   const p = raw;
   const out = {};
-  const int = /* @__PURE__ */ __name((v, lo, hi) => typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : void 0, "int");
-  const arr = /* @__PURE__ */ __name((v, max, bool) => Array.isArray(v) && v.length <= max ? v.map((x) => bool ? !!x : int(x, 0, 1e6) ?? 0) : void 0, "arr");
+  const int2 = /* @__PURE__ */ __name((v, lo, hi) => typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : void 0, "int");
+  const arr = /* @__PURE__ */ __name((v, max, bool) => Array.isArray(v) && v.length <= max ? v.map((x) => bool ? !!x : int2(x, 0, 1e6) ?? 0) : void 0, "arr");
   const set = /* @__PURE__ */ __name((k, v) => {
     if (v !== void 0) out[k] = v;
   }, "set");
-  set("bal", int(p.bal, 0, 1e9));
+  set("bal", int2(p.bal, 0, 1e9));
   set("sOwn", arr(p.sOwn, 32, false));
   set("fOwn", arr(p.fOwn, 64, true));
   set("bOwn", arr(p.bOwn, 64, true));
-  set("fEq", int(p.fEq, -1, 63));
-  set("bEq", int(p.bEq, -1, 63));
-  set("freeOpen", int(p.freeOpen, 0, 1e3));
-  set("spins", int(p.spins, 0, 1e3));
+  set("fEq", int2(p.fEq, -1, 63));
+  set("bEq", int2(p.bEq, -1, 63));
+  set("freeOpen", int2(p.freeOpen, 0, 1e3));
+  set("spins", int2(p.spins, 0, 1e3));
   return out;
 }
 __name(cleanProgress, "cleanProgress");
@@ -1877,6 +2094,17 @@ var Hub = class extends DurableObject {
       legacy INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'own', at INTEGER NOT NULL,
       done_at INTEGER, done_by TEXT, pay_chat TEXT, pay_msg INTEGER)`);
     this.sql.exec("CREATE INDEX IF NOT EXISTS items_tg ON items (tg_id, kind)");
+    const xcols = new Set(this.sql.exec("PRAGMA table_info(players)").toArray().map((c) => String(c.name)));
+    for (const c of ["ckeys", "vouch"]) if (!xcols.has(c)) this.sql.exec(`ALTER TABLE players ADD COLUMN ${c} TEXT`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS promos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE, rewards TEXT NOT NULL, max_uses INTEGER, used INTEGER NOT NULL DEFAULT 0,
+      until INTEGER, active INTEGER NOT NULL DEFAULT 1, by INTEGER, by_nick TEXT, at INTEGER NOT NULL)`);
+    this.sql.exec("CREATE TABLE IF NOT EXISTS promo_uses (promo_id INTEGER NOT NULL, tg_id INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (promo_id, tg_id))");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS promo_fails (tg_id INTEGER NOT NULL, at INTEGER NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS econ_log (id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER NOT NULL, kind TEXT NOT NULL, coins INTEGER NOT NULL DEFAULT 0, detail TEXT, at INTEGER NOT NULL)");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS econ_log_tg ON econ_log (tg_id, id)");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS econ_log_at ON econ_log (at)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS activity (day TEXT NOT NULL, tg_id INTEGER NOT NULL, PRIMARY KEY (day, tg_id))");
   }
   row(tgId) {
     const rows = this.sql.exec("SELECT * FROM players WHERE tg_id = ?", tgId).toArray();
@@ -1923,13 +2151,14 @@ var Hub = class extends DurableObject {
       tgName(user),
       user.id
     );
+    this.sql.exec("INSERT OR IGNORE INTO activity (day, tg_id) VALUES (?, ?)", mskDay(Date.now()), user.id);
     let progress = null;
     try {
       progress = r.progress ? JSON.parse(String(r.progress)) : null;
     } catch {
       progress = null;
     }
-    return { ok: true, profile: this.profileOf(r), progress, unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ""), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id) };
+    return { ok: true, profile: this.profileOf(r), progress, unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ""), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id), cfg: this.econCfg() };
   }
   async register(user, body) {
     const nick = cleanNick2(body.nick);
@@ -2351,41 +2580,66 @@ var Hub = class extends DurableObject {
     const item = String(o.item), arg = String(o.arg ?? "");
     const bad = this.orderProblem(tg, item, arg);
     if (bad) return { ok: false, error: bad };
-    const now = Date.now(), r = this.row(tg);
-    let text = "", log = "";
+    let out = { text: "", title: "" };
     this.ctx.storage.transactionSync(() => {
-      if (item === "nick") {
-        const nick = cleanNick2(arg);
-        this.sql.exec("UPDATE players SET nick = ?, nick_key = ?, updated_at = ? WHERE tg_id = ?", nick, nickKey(nick), now, tg);
-        text = `\u2705 \u041D\u0438\u043A \u0438\u0437\u043C\u0435\u043D\u0451\u043D: <b>${escHtml(String(r.nick))}</b> \u2192 <b>${escHtml(nick)}</b>`;
-        log = `${r.nick} \u2192 ${nick}`;
-      } else if (item === "unwarn") {
-        const w = this.sql.exec("SELECT id FROM punishments WHERE tg_id = ? AND type = 'warn' AND lifted_at IS NULL ORDER BY id DESC LIMIT 1", tg).one();
-        this.sql.exec("UPDATE punishments SET lifted_at = ?, lifted_by = '\u041C\u0430\u0433\u0430\u0437\u0438\u043D' WHERE id = ?", now, Number(w.id));
-        const left = Number(this.sql.exec("SELECT COUNT(*) AS n FROM punishments WHERE tg_id = ? AND type = 'warn' AND lifted_at IS NULL", tg).one().n);
-        text = `\u2705 \u041F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u0435 \u0441\u043D\u044F\u0442\u043E. \u041E\u0441\u0442\u0430\u043B\u043E\u0441\u044C \u0430\u043A\u0442\u0438\u0432\u043D\u044B\u0445: <b>${left}</b>`;
-        log = `warn #${w.id}`;
-      } else if (item.startsWith("pack")) {
-        const coins = ITEMS[item].coins;
-        this.econEnsure(tg);
-        this.sql.exec("UPDATE players SET bal = bal + ? WHERE tg_id = ?", coins, tg);
-        text = `\u2705 \u041D\u0430 \u0431\u0430\u043B\u0430\u043D\u0441 \u0437\u0430\u0447\u0438\u0441\u043B\u0435\u043D\u043E <b>${coins}</b> Clutch Coins.`;
-        log = `+${coins} coins`;
-      } else if (item === "reset") {
-        this.sql.exec("UPDATE players SET kills = 0, deaths = 0, assists = 0, base_played = played, base_wins = wins, updated_at = ? WHERE tg_id = ?", now, tg);
-        text = "\u2705 \u0421\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0430 \u0441\u0431\u0440\u043E\u0448\u0435\u043D\u0430: K/D, AVG, \u043F\u043E\u0431\u0435\u0434\u044B \u0438 \u0432\u0438\u043D\u0440\u0435\u0439\u0442 \u0441\u0447\u0438\u0442\u0430\u044E\u0442\u0441\u044F \u0437\u0430\u043D\u043E\u0432\u043E. \u041C\u0430\u0442\u0447\u0438, \u0438\u0441\u0442\u043E\u0440\u0438\u044F \u0438 ELO \u043D\u0430 \u043C\u0435\u0441\u0442\u0435.";
-        log = `played ${r.played}, wins ${r.wins}, K/D ${kdOf(Number(r.kills), Number(r.deaths))}`;
-      } else {
-        const days = ITEMS[item].days, until = Math.max(now, Number(r.nc_until ?? 0)) + days * 864e5;
-        this.sql.exec("UPDATE players SET nc = ?, nc_until = ?, updated_at = ? WHERE tg_id = ?", arg, until, now, tg);
-        text = `\u2705 \u0426\u0432\u0435\u0442\u043D\u043E\u0439 \u043D\u0438\u043A \xAB${escHtml(ncById(arg).name)}\xBB \u0432\u043A\u043B\u044E\u0447\u0451\u043D \u0434\u043E <b>${msk(until)}</b>. \u0426\u0432\u0435\u0442 \u043C\u043E\u0436\u043D\u043E \u043C\u0435\u043D\u044F\u0442\u044C \u0432 \u043C\u0430\u0433\u0430\u0437\u0438\u043D\u0435 \u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0443\u0433\u043E\u0434\u043D\u043E, \u043F\u043E\u043A\u0430 \u0438\u0434\u0451\u0442 \u0441\u0440\u043E\u043A.`;
-        log = `${arg} +${days}\u0434 \u2192 ${msk(until)}`;
-      }
+      out = this.applyService(tg, item, arg, `${o.stars}\u2B50`);
       this.sql.exec("UPDATE orders SET status = 'done' WHERE id = ?", id);
-      this.logAction(tg, String(r.nick), "shop", null, `${ITEMS[item].title} \xB7 ${o.stars}\u2B50 \xB7 ${log}`);
-      this.sql.exec("INSERT INTO notifs (tg_id, kind, title, body, at) VALUES (?, ?, ?, ?, ?)", tg, "shop", ITEMS[item].title, text.replace(/<[^>]+>/g, "").replace(/^✅ /, ""), now);
     });
-    return { ok: true, text, title: ITEMS[item].title };
+    return { ok: true, ...out };
+  }
+  /** Applies a paid or free («купон») service. Runs inside a transaction; the caller has checked orderProblem. */
+  applyService(tg, item, arg, paid) {
+    const now = Date.now(), r = this.row(tg);
+    let text = "", log = "", title = ITEMS[item].title;
+    if (item === "nick") {
+      const nick = cleanNick2(arg);
+      this.sql.exec("UPDATE players SET nick = ?, nick_key = ?, updated_at = ? WHERE tg_id = ?", nick, nickKey(nick), now, tg);
+      text = `\u2705 \u041D\u0438\u043A \u0438\u0437\u043C\u0435\u043D\u0451\u043D: <b>${escHtml(String(r.nick))}</b> \u2192 <b>${escHtml(nick)}</b>`;
+      log = `${r.nick} \u2192 ${nick}`;
+    } else if (item === "unwarn") {
+      const w = this.sql.exec("SELECT id FROM punishments WHERE tg_id = ? AND type = 'warn' AND lifted_at IS NULL ORDER BY id DESC LIMIT 1", tg).one();
+      this.sql.exec("UPDATE punishments SET lifted_at = ?, lifted_by = '\u041C\u0430\u0433\u0430\u0437\u0438\u043D' WHERE id = ?", now, Number(w.id));
+      const left = Number(this.sql.exec("SELECT COUNT(*) AS n FROM punishments WHERE tg_id = ? AND type = 'warn' AND lifted_at IS NULL", tg).one().n);
+      text = `\u2705 \u041F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u0435 \u0441\u043D\u044F\u0442\u043E. \u041E\u0441\u0442\u0430\u043B\u043E\u0441\u044C \u0430\u043A\u0442\u0438\u0432\u043D\u044B\u0445: <b>${left}</b>`;
+      log = `warn #${w.id}`;
+    } else if (item.startsWith("pack")) {
+      const coins = Number(arg) || itemsFor(this.econCfg())[item].coins;
+      this.econEnsure(tg);
+      this.sql.exec("UPDATE players SET bal = bal + ? WHERE tg_id = ?", coins, tg);
+      this.elog(tg, "pack", coins, `\u041F\u0430\u043A\u0435\u0442 \u043C\u043E\u043D\u0435\u0442 \u0437\u0430 ${paid}`);
+      title = `${String(coins).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} Clutch Coins`;
+      text = `\u2705 \u041D\u0430 \u0431\u0430\u043B\u0430\u043D\u0441 \u0437\u0430\u0447\u0438\u0441\u043B\u0435\u043D\u043E <b>${coins}</b> Clutch Coins.`;
+      log = `+${coins} coins`;
+    } else if (item === "reset") {
+      this.sql.exec("UPDATE players SET kills = 0, deaths = 0, assists = 0, base_played = played, base_wins = wins, updated_at = ? WHERE tg_id = ?", now, tg);
+      text = "\u2705 \u0421\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0430 \u0441\u0431\u0440\u043E\u0448\u0435\u043D\u0430: K/D, AVG, \u043F\u043E\u0431\u0435\u0434\u044B \u0438 \u0432\u0438\u043D\u0440\u0435\u0439\u0442 \u0441\u0447\u0438\u0442\u0430\u044E\u0442\u0441\u044F \u0437\u0430\u043D\u043E\u0432\u043E. \u041C\u0430\u0442\u0447\u0438, \u0438\u0441\u0442\u043E\u0440\u0438\u044F \u0438 ELO \u043D\u0430 \u043C\u0435\u0441\u0442\u0435.";
+      log = `played ${r.played}, wins ${r.wins}, K/D ${kdOf(Number(r.kills), Number(r.deaths))}`;
+    } else {
+      const days = ITEMS[item].days, until = Math.max(now, Number(r.nc_until ?? 0)) + days * 864e5;
+      this.sql.exec("UPDATE players SET nc = ?, nc_until = ?, updated_at = ? WHERE tg_id = ?", arg, until, now, tg);
+      text = `\u2705 \u0426\u0432\u0435\u0442\u043D\u043E\u0439 \u043D\u0438\u043A \xAB${escHtml(ncById(arg).name)}\xBB \u0432\u043A\u043B\u044E\u0447\u0451\u043D \u0434\u043E <b>${msk(until)}</b>. \u0426\u0432\u0435\u0442 \u043C\u043E\u0436\u043D\u043E \u043C\u0435\u043D\u044F\u0442\u044C \u0432 \u043C\u0430\u0433\u0430\u0437\u0438\u043D\u0435 \u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0443\u0433\u043E\u0434\u043D\u043E, \u043F\u043E\u043A\u0430 \u0438\u0434\u0451\u0442 \u0441\u0440\u043E\u043A.`;
+      log = `${arg} +${days}\u0434 \u2192 ${msk(until)}`;
+    }
+    this.logAction(tg, String(r.nick), "shop", null, `${title} \xB7 ${paid} \xB7 ${log}`);
+    this.sql.exec("INSERT INTO notifs (tg_id, kind, title, body, at) VALUES (?, ?, ?, ?, ?)", tg, "shop", title, text.replace(/<[^>]+>/g, "").replace(/^✅ /, ""), now);
+    return { text, title };
+  }
+  /** A free service use from a promo code (nick change, unwarn, stats reset). */
+  async voucherUse(tg, item, rawArg) {
+    const r = this.row(tg);
+    if (!r) return { ok: false, error: "not_registered" };
+    const v = this.vouchOf(r);
+    if (!(v[item] > 0)) return { ok: false, error: "no_voucher" };
+    const arg = item === "nick" ? cleanNick2(rawArg) ?? "" : rawArg;
+    const bad = this.orderProblem(tg, item, arg);
+    if (bad) return { ok: false, error: bad };
+    let text = "";
+    this.ctx.storage.transactionSync(() => {
+      v[item]--;
+      this.sql.exec("UPDATE players SET vouch = ? WHERE tg_id = ?", JSON.stringify(v), tg);
+      text = this.applyService(tg, item, arg, "\u043A\u0443\u043F\u043E\u043D").text;
+    });
+    return { ok: true, text };
   }
   async orderMark(id, status, note) {
     this.sql.exec("UPDATE orders SET status = ?, note = ? WHERE id = ?", status, note.slice(0, 200), id);
@@ -2431,7 +2685,7 @@ var Hub = class extends DurableObject {
           c.d,
           c.tg
         );
-        this.sql.exec("UPDATE players SET spins = spins + 1 WHERE tg_id = ? AND played % 3 = 0", c.tg);
+        this.sql.exec("UPDATE players SET spins = spins + 1 WHERE tg_id = ? AND played % ? = 0", c.tg, this.econCfg().spinEvery);
         this.sql.exec(
           "INSERT OR REPLACE INTO elo_log (match_id, tg_id, win, k, a, d, before, after, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
           id,
@@ -2563,7 +2817,7 @@ var Hub = class extends DurableObject {
     this.ctx.storage.transactionSync(() => {
       this.sql.exec(
         "UPDATE players SET bal = ?, spins = ?, free_open = ?, econ_init = 1 WHERE tg_id = ?",
-        had ? num(p.bal, C.startBal, C.importCap) : C.startBal,
+        had ? num(p.bal, this.econCfg().startBal, C.importCap) : this.econCfg().startBal,
         had ? num(p.spins, C.startSpins, 20) : C.startSpins,
         num(p.freeOpen, 0, 10),
         tg
@@ -2601,7 +2855,8 @@ var Hub = class extends DurableObject {
     }
     const at = String(r.daily_at ?? ""), n = Number(r.daily_n || 0);
     const daily = at === today ? { n: Math.max(1, n), claimed: true } : { n: at === yesterday && n ? n % 7 + 1 : 1, claimed: false };
-    return { bal: Number(r.bal), spins: Number(r.spins), freeOpen: Number(r.free_open), fOwn, bOwn, sOwn, inv: inv.slice(0, 60), daily };
+    const keys = this.keysOf(r);
+    return { bal: Number(r.bal), spins: Number(r.spins), freeOpen: keys[0], keys, vouch: this.vouchOf(r), fOwn, bOwn, sOwn, inv: inv.slice(0, 60), daily };
   }
   /** Gives a drop: coins, an item (a frame/banner already owned turns into coins), a free case. Returns the coins it added. */
   give(tg, d, src) {
@@ -2615,8 +2870,9 @@ var Hub = class extends DurableObject {
       return { dup: false, credit: 0 };
     }
     if ((kind === "frame" || kind === "banner") && this.ownsItem(tg, kind, v)) {
-      this.sql.exec("UPDATE players SET bal = bal + ? WHERE tg_id = ?", C.dupCoins, tg);
-      return { dup: true, credit: C.dupCoins };
+      const dup = this.econCfg().dupCoins;
+      this.sql.exec("UPDATE players SET bal = bal + ? WHERE tg_id = ?", dup, tg);
+      return { dup: true, credit: dup };
     }
     if (kind === "frame" || kind === "banner" || kind === "skin") {
       this.sql.exec("INSERT INTO items (tg_id, kind, idx, src, at) VALUES (?, ?, ?, ?, ?)", tg, kind, v, src, Date.now());
@@ -2629,15 +2885,16 @@ var Hub = class extends DurableObject {
     this.econEnsure(tg);
     const r = this.row(tg);
     if (!r) return { ok: false, error: "not_registered" };
-    const [, name, price] = C.cases[ci];
-    const free = ci === 0 && Number(r.free_open) > 0;
+    const cfg = this.econCfg(), name = C.cases[ci][1], price = cfg.cases[ci];
+    const keys = this.keysOf(r), free = keys[ci] > 0;
     if (!free && Number(r.bal) < price) return { ok: false, error: "no_coins" };
-    const drop = rollCase(ci);
+    const drop = rollCase(ci, cfg);
     let got = { dup: false, credit: 0 };
     this.ctx.storage.transactionSync(() => {
-      if (free) this.sql.exec("UPDATE players SET free_open = free_open - 1 WHERE tg_id = ?", tg);
+      if (free) this.useKey(tg, ci);
       else this.sql.exec("UPDATE players SET bal = bal - ? WHERE tg_id = ?", price, tg);
       got = this.give(tg, drop, `\u041A\u0435\u0439\u0441 ${name}`);
+      this.elog(tg, "case", (free ? 0 : -price) + got.credit, `\u041A\u0435\u0439\u0441 ${name}${free ? " (\u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u043E)" : ""} \u2192 ${this.dropText(drop, got.dup)}`);
     });
     return { ok: true, drop, dup: got.dup, credit: got.credit, free, state: this.econState(tg) };
   }
@@ -2652,6 +2909,7 @@ var Hub = class extends DurableObject {
     this.ctx.storage.transactionSync(() => {
       this.sql.exec("UPDATE players SET spins = spins - 1 WHERE tg_id = ?", tg);
       got = this.give(tg, drop, "\u041A\u043E\u043B\u0435\u0441\u043E \u043F\u0440\u0438\u0437\u043E\u0432");
+      this.elog(tg, "spin", got.credit, `\u0420\u0443\u043B\u0435\u0442\u043A\u0430 \u2192 ${this.dropText(drop, got.dup)}`);
     });
     return { ok: true, k, drop, dup: got.dup, credit: got.credit, state: this.econState(tg) };
   }
@@ -2662,11 +2920,12 @@ var Hub = class extends DurableObject {
     const r = this.row(tg);
     if (!r) return { ok: false, error: "not_registered" };
     if (this.ownsItem(tg, kind, idx)) return { ok: false, error: "owned" };
-    const price = list[idx][2];
+    const price = (kind === "frame" ? this.econCfg().frames : this.econCfg().banners)[idx];
     if (Number(r.bal) < price) return { ok: false, error: "no_coins" };
     this.ctx.storage.transactionSync(() => {
       this.sql.exec("UPDATE players SET bal = bal - ? WHERE tg_id = ?", price, tg);
       this.sql.exec("INSERT INTO items (tg_id, kind, idx, src, at) VALUES (?, ?, ?, '\u041C\u0430\u0433\u0430\u0437\u0438\u043D', ?)", tg, kind, idx, Date.now());
+      this.elog(tg, "buy", -price, `\u041F\u043E\u043A\u0443\u043F\u043A\u0430: ${itemName(kind, idx)}`);
     });
     return { ok: true, state: this.econState(tg) };
   }
@@ -2676,11 +2935,12 @@ var Hub = class extends DurableObject {
     const st = this.econState(tg);
     if (!st) return { ok: false, error: "not_registered" };
     if (st.daily.claimed) return { ok: false, error: "already" };
-    const n = st.daily.n, drop = dailyReward(n);
+    const n = st.daily.n, drop = dailyReward(n, this.econCfg());
     let got = { dup: false, credit: 0 };
     this.ctx.storage.transactionSync(() => {
       this.sql.exec("UPDATE players SET daily_at = ?, daily_n = ? WHERE tg_id = ?", mskDay(Date.now()), n, tg);
       got = this.give(tg, drop, "\u041D\u0430\u0433\u0440\u0430\u0434\u0430 \u0434\u043D\u044F");
+      this.elog(tg, "daily", got.credit, `\u041D\u0430\u0433\u0440\u0430\u0434\u0430 \u0434\u043D\u044F \xB7 \u0434\u0435\u043D\u044C ${n}`);
     });
     return { ok: true, n, drop, credit: got.credit, state: this.econState(tg) };
   }
@@ -2695,6 +2955,7 @@ var Hub = class extends DurableObject {
     if (!it) return { ok: false, error: "no_item" };
     if (it.status !== "own") return { ok: false, error: it.status === "pending" ? "pending" : "no_item" };
     this.sql.exec("UPDATE items SET status = 'pending' WHERE id = ?", id);
+    this.elog(tg, "withdraw", 0, `\u0417\u0430\u044F\u0432\u043A\u0430 \u043D\u0430 \u0432\u044B\u0432\u043E\u0434: ${itemName("skin", Number(it.idx))} (#${id})`);
     return { ok: true, item: { id, idx: Number(it.idx), src: String(it.src ?? ""), at: Number(it.at), legacy: !!Number(it.legacy) }, state: this.econState(tg) };
   }
   async econPayMsg(id, chat, msg) {
@@ -2705,7 +2966,328 @@ var Hub = class extends DurableObject {
     const it = this.sql.exec("SELECT * FROM items WHERE id = ? AND kind = 'skin'", id).toArray()[0];
     if (!it || it.status !== "pending") return { ok: false, error: "not_pending" };
     this.sql.exec("UPDATE items SET status = ?, done_at = ?, done_by = ? WHERE id = ?", ok ? "paid" : "own", Date.now(), by, id);
+    this.elog(Number(it.tg_id), "payout", 0, `${ok ? "\u0412\u044B\u0434\u0430\u043D" : "\u0412\u044B\u0432\u043E\u0434 \u043E\u0442\u043A\u043B\u043E\u043D\u0451\u043D"}: ${itemName("skin", Number(it.idx))} (#${id}) \xB7 ${by}`);
     return { ok: true, tg: Number(it.tg_id), idx: Number(it.idx) };
+  }
+  /* ---------- project settings (admin panel) ---------- */
+  cfgCache = null;
+  /** Prices, chances and rewards: the defaults from catalog.json with the owner's changes on top. */
+  econCfg() {
+    if (this.cfgCache) return this.cfgCache;
+    const raw = this.sql.exec("SELECT v FROM settings WHERE k = 'econ_cfg'").toArray()[0];
+    let stored = null;
+    try {
+      stored = raw ? JSON.parse(String(raw.v)) : null;
+    } catch {
+      stored = null;
+    }
+    this.cfgCache = stored ? mergeCfg(stored) : defaultCfg();
+    return this.cfgCache;
+  }
+  async getEconCfg() {
+    return { cfg: this.econCfg(), def: defaultCfg() };
+  }
+  /** Saves new settings (whole object, checked) or the defaults (null). Returns what changed, for the logs. */
+  async setEconCfg(raw, by, byNick) {
+    const before = this.econCfg();
+    let next;
+    if (raw === null) next = defaultCfg();
+    else {
+      const v = validateCfg(raw);
+      if (!v.ok) return { ok: false, error: v.error };
+      next = v.cfg;
+    }
+    const changes = cfgDiff(before, next);
+    if (raw === null) this.sql.exec("DELETE FROM settings WHERE k = 'econ_cfg'");
+    else this.sql.exec("INSERT INTO settings (k, v) VALUES ('econ_cfg', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", JSON.stringify(next));
+    this.cfgCache = null;
+    if (changes.length) this.logAction(by, byNick, "cfg", null, changes.join("; ").slice(0, 290));
+    return { ok: true, cfg: this.econCfg(), changes };
+  }
+  /* ---------- free case opens, free service uses, the economy log ---------- */
+  keysOf(r) {
+    let k = null;
+    try {
+      k = r.ckeys ? JSON.parse(String(r.ckeys)) : null;
+    } catch {
+      k = null;
+    }
+    const a = Array.isArray(k) ? k : [];
+    return C.cases.map((_, i) => Math.max(0, Math.floor(Number(a[i]) || 0)) + (i === 0 ? Number(r.free_open || 0) : 0));
+  }
+  setKeys(tg, change) {
+    const r = this.row(tg);
+    let k = null;
+    try {
+      k = r.ckeys ? JSON.parse(String(r.ckeys)) : null;
+    } catch {
+      k = null;
+    }
+    const a = C.cases.map((_, i) => Math.max(0, Math.floor(Number((Array.isArray(k) ? k : [])[i]) || 0)));
+    change(a);
+    this.sql.exec("UPDATE players SET ckeys = ? WHERE tg_id = ?", JSON.stringify(a.map((x) => Math.max(0, x))), tg);
+  }
+  /** One free open of case ci: the old daily-reward opens (free_open, case 0) go first. */
+  useKey(tg, ci) {
+    const r = this.row(tg);
+    if (ci === 0 && Number(r.free_open) > 0) {
+      this.sql.exec("UPDATE players SET free_open = free_open - 1 WHERE tg_id = ?", tg);
+      return;
+    }
+    this.setKeys(tg, (a) => {
+      a[ci]--;
+    });
+  }
+  vouchOf(r) {
+    let v = null;
+    try {
+      v = r.vouch ? JSON.parse(String(r.vouch)) : null;
+    } catch {
+      v = null;
+    }
+    const o = v && typeof v === "object" ? v : {};
+    return { nick: Math.max(0, Number(o.nick) || 0), unwarn: Math.max(0, Number(o.unwarn) || 0), reset: Math.max(0, Number(o.reset) || 0) };
+  }
+  elog(tg, kind, coins, detail) {
+    this.sql.exec("INSERT INTO econ_log (tg_id, kind, coins, detail, at) VALUES (?, ?, ?, ?, ?)", tg, kind, Math.round(coins), detail.slice(0, 200), Date.now());
+  }
+  dropText(d, dup) {
+    const [k, v] = d;
+    if (k === "coin") return `${v} \u043C\u043E\u043D\u0435\u0442`;
+    if (k === "case") return "\u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u044B\u0439 \u043A\u0435\u0439\u0441";
+    if (k === "boost") return "\u0431\u0443\u0441\u0442";
+    return itemName(k, v) + (dup ? ` (\u043F\u043E\u0432\u0442\u043E\u0440 \u2192 ${this.econCfg().dupCoins} \u043C\u043E\u043D\u0435\u0442)` : "");
+  }
+  /** Gives a list of rewards (promo code, admin). Runs inside a transaction. Returns what each line became. */
+  grantRewards(tg, rewards, src) {
+    this.econEnsure(tg);
+    const out = [];
+    const now = Date.now();
+    let coins = 0;
+    for (const r of rewards) {
+      if (r.t === "coins") {
+        this.sql.exec("UPDATE players SET bal = bal + ? WHERE tg_id = ?", r.n, tg);
+        coins += r.n;
+        out.push({ r });
+      } else if (r.t === "spins") {
+        this.sql.exec("UPDATE players SET spins = spins + ? WHERE tg_id = ?", r.n, tg);
+        out.push({ r });
+      } else if (r.t === "case") {
+        this.setKeys(tg, (a) => {
+          a[r.ci] += r.n;
+        });
+        out.push({ r });
+      } else if (r.t === "frame" || r.t === "banner" || r.t === "skin") {
+        const g = this.give(tg, [r.t, r.i, "common"], src);
+        coins += g.credit;
+        out.push({ r, dup: g.dup });
+      } else if (r.t === "nc") {
+        const p = this.row(tg);
+        const active = Number(p.nc_until ?? 0) > now;
+        const id = r.g && ncById(r.g) ? r.g : active && ncById(p.nc) ? String(p.nc) : ncById(p.nc) ? String(p.nc) : NICK_COLORS[0].id;
+        const until = Math.max(now, Number(p.nc_until ?? 0)) + r.days * 864e5;
+        this.sql.exec("UPDATE players SET nc = ?, nc_until = ?, updated_at = ? WHERE tg_id = ?", id, until, now, tg);
+        out.push({ r, nc: { id, until } });
+      } else if (r.t in VOUCHERS) {
+        const p = this.row(tg), v = this.vouchOf(p), k = VOUCHERS[r.t];
+        v[k] = (v[k] || 0) + r.n;
+        this.sql.exec("UPDATE players SET vouch = ? WHERE tg_id = ?", JSON.stringify(v), tg);
+        out.push({ r });
+      }
+    }
+    this.elog(tg, src.startsWith("\u041F\u0440\u043E\u043C\u043E\u043A\u043E\u0434") ? "promo" : "admin", coins, `${src}: ${rewards.map((x) => rewardText(x, ncName)).join(", ")}`);
+    return out;
+  }
+  /* ---------- promo codes ---------- */
+  promoRow(r) {
+    let rewards = [];
+    try {
+      rewards = JSON.parse(String(r.rewards));
+    } catch {
+      rewards = [];
+    }
+    const until = r.until == null ? null : Number(r.until), max = r.max_uses == null ? null : Number(r.max_uses), used = Number(r.used);
+    const status = !Number(r.active) ? "off" : until && until <= Date.now() ? "expired" : max && used >= max ? "spent" : "on";
+    return { id: Number(r.id), code: String(r.code), rewards, max, used, until, active: !!Number(r.active), status, by: String(r.by_nick ?? ""), at: Number(r.at) };
+  }
+  async promoCreate(by, byNick, body) {
+    const code = String(body.code ?? "").trim().toUpperCase();
+    if (!/^[A-Z0-9_-]{3,24}$/.test(code)) return { ok: false, error: "bad_code" };
+    const list = Array.isArray(body.rewards) ? body.rewards : [];
+    const rewards = list.map((x) => cleanReward(x, (id) => !!ncById(id)));
+    if (!rewards.length || rewards.length > 12 || rewards.some((x) => !x)) return { ok: false, error: "bad_rewards" };
+    const max = body.max == null || body.max === "" ? null : Math.floor(Number(body.max));
+    if (max !== null && !(max >= 1 && max <= 1e6)) return { ok: false, error: "bad_max" };
+    const until = body.until == null || body.until === "" ? null : Math.floor(Number(body.until));
+    if (until !== null && !(until > Date.now() && until < Date.now() + 3 * 365 * 864e5)) return { ok: false, error: "bad_until" };
+    if (this.sql.exec("SELECT 1 FROM promos WHERE code = ?", code).toArray().length) return { ok: false, error: "code_taken" };
+    this.sql.exec("INSERT INTO promos (code, rewards, max_uses, until, by, by_nick, at) VALUES (?, ?, ?, ?, ?, ?, ?)", code, JSON.stringify(rewards), max, until, by, byNick, Date.now());
+    const row = this.sql.exec("SELECT * FROM promos WHERE code = ?", code).one();
+    const p = this.promoRow(row);
+    this.logAction(by, byNick, "promo", null, `${code}: ${p.rewards.map((x) => rewardText(x, ncName)).join(", ")} \xB7 ${max ? "\u043B\u0438\u043C\u0438\u0442 " + max : "\u0431\u0435\u0437 \u043B\u0438\u043C\u0438\u0442\u0430"} \xB7 ${until ? "\u0434\u043E " + msk(until) : "\u0431\u0435\u0441\u0441\u0440\u043E\u0447\u043D\u043E"}`);
+    return { ok: true, promo: p };
+  }
+  async promoList() {
+    return this.sql.exec("SELECT * FROM promos ORDER BY id DESC LIMIT 100").toArray().map((r) => this.promoRow(r));
+  }
+  async promoSet(by, byNick, id, action) {
+    const r = this.sql.exec("SELECT * FROM promos WHERE id = ?", id).toArray()[0];
+    if (!r) return { ok: false, error: "no_promo" };
+    if (action === "delete") {
+      this.sql.exec("DELETE FROM promos WHERE id = ?", id);
+      this.sql.exec("DELETE FROM promo_uses WHERE promo_id = ?", id);
+    } else this.sql.exec("UPDATE promos SET active = ? WHERE id = ?", action === "on" ? 1 : 0, id);
+    this.logAction(by, byNick, "promo_" + action, null, String(r.code));
+    return { ok: true, code: String(r.code) };
+  }
+  async promoUses(id) {
+    return this.sql.exec("SELECT u.tg_id, u.at, p.nick FROM promo_uses u LEFT JOIN players p ON p.tg_id = u.tg_id WHERE u.promo_id = ? ORDER BY u.at DESC LIMIT 200", id).toArray().map((x) => ({ tg: Number(x.tg_id), nick: String(x.nick ?? "\u2014"), at: Number(x.at) }));
+  }
+  /** A player enters a code: checks it, gives the rewards once. 10 wrong codes an hour, then a pause. */
+  async promoActivate(tg, rawCode) {
+    const r = this.row(tg);
+    if (!r) return { ok: false, error: "not_registered" };
+    const now = Date.now();
+    this.sql.exec("DELETE FROM promo_fails WHERE at < ?", now - 36e5);
+    if (Number(this.sql.exec("SELECT COUNT(*) AS n FROM promo_fails WHERE tg_id = ?", tg).one().n) >= 10) return { ok: false, error: "too_many" };
+    const code = String(rawCode ?? "").trim().toUpperCase().replace(/\s+/g, "");
+    const row = /^[A-Z0-9_-]{3,24}$/.test(code) ? this.sql.exec("SELECT * FROM promos WHERE code = ?", code).toArray()[0] : void 0;
+    const fail = /* @__PURE__ */ __name((error) => {
+      this.sql.exec("INSERT INTO promo_fails (tg_id, at) VALUES (?, ?)", tg, now);
+      return { ok: false, error };
+    }, "fail");
+    if (!row) return fail("promo_not_found");
+    const p = this.promoRow(row);
+    if (p.status === "off") return fail("promo_not_found");
+    if (p.status === "expired") return { ok: false, error: "promo_expired" };
+    if (p.status === "spent") return { ok: false, error: "promo_spent" };
+    if (this.sql.exec("SELECT 1 FROM promo_uses WHERE promo_id = ? AND tg_id = ?", p.id, tg).toArray().length) return { ok: false, error: "promo_used" };
+    let got = [];
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec("INSERT INTO promo_uses (promo_id, tg_id, at) VALUES (?, ?, ?)", p.id, tg, now);
+      this.sql.exec("UPDATE promos SET used = used + 1 WHERE id = ?", p.id);
+      got = this.grantRewards(tg, p.rewards, `\u041F\u0440\u043E\u043C\u043E\u043A\u043E\u0434 ${p.code}`);
+      this.sql.exec("INSERT INTO notifs (tg_id, kind, title, body, at) VALUES (?, ?, ?, ?, ?)", tg, "shop", `\u041F\u0440\u043E\u043C\u043E\u043A\u043E\u0434 ${p.code} \u0430\u043A\u0442\u0438\u0432\u0438\u0440\u043E\u0432\u0430\u043D`, p.rewards.map((x) => rewardText(x, ncName)).join("\n"), now);
+    });
+    return { ok: true, code: p.code, got, text: p.rewards.map((x) => rewardText(x, ncName)), state: this.econState(tg) };
+  }
+  /* ---------- player economy in the admin panel ---------- */
+  async adminEcon(tg) {
+    const st = this.econState(tg);
+    if (!st) return { ok: false, error: "not_registered" };
+    const r = this.row(tg);
+    const log = this.sql.exec("SELECT kind, coins, detail, at FROM econ_log WHERE tg_id = ? ORDER BY id DESC LIMIT 40", tg).toArray().map((x) => ({ kind: String(x.kind), coins: Number(x.coins), detail: String(x.detail ?? ""), at: Number(x.at) }));
+    const promos = this.sql.exec("SELECT p.code, u.at FROM promo_uses u JOIN promos p ON p.id = u.promo_id WHERE u.tg_id = ? ORDER BY u.at DESC LIMIT 20", tg).toArray().map((x) => ({ code: String(x.code), at: Number(x.at) }));
+    const items = this.sql.exec("SELECT id, kind, idx, src, status, at FROM items WHERE tg_id = ? AND status IN ('own', 'pending') ORDER BY id DESC LIMIT 100", tg).toArray().map((x) => ({ id: Number(x.id), kind: String(x.kind), idx: Number(x.idx), src: String(x.src ?? ""), at: Number(x.at), status: String(x.status) }));
+    return { ok: true, state: st, items, nc: Number(r.nc_until ?? 0) > Date.now() ? String(r.nc ?? "") : "", ncUntil: Number(r.nc_until ?? 0), log, promos };
+  }
+  async adminGive(by, byNick, tg, raw, reason) {
+    if (!this.row(tg)) return { ok: false, error: "not_registered" };
+    const r = cleanReward(raw, (id) => !!ncById(id));
+    if (!r) return { ok: false, error: "bad_reward" };
+    if ((r.t === "frame" || r.t === "banner") && this.ownsItem(tg, r.t, r.i)) return { ok: false, error: "owned" };
+    const text = rewardText(r, ncName);
+    this.ctx.storage.transactionSync(() => {
+      this.grantRewards(tg, [r], `\u0410\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F (${byNick}) \xB7 ${reason}`);
+      this.logAction(by, byNick, "give", tg, `${text} \xB7 ${reason}`);
+      this.sql.exec("INSERT INTO notifs (tg_id, kind, title, body, at) VALUES (?, ?, ?, ?, ?)", tg, "shop", `\u0410\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u0432\u044B\u0434\u0430\u043B\u0430: ${text}`, `\u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${reason}`, Date.now());
+    });
+    return { ok: true, text };
+  }
+  /** Takes coins, spins, free case opens, «купоны», the colour nick or one frame/banner/skin away. */
+  async adminTake(by, byNick, tg, body, reason) {
+    const p = this.row(tg);
+    if (!p) return { ok: false, error: "not_registered" };
+    this.econEnsure(tg);
+    const t = String(body.t ?? ""), n = Math.floor(Number(body.n));
+    let text = "";
+    this.ctx.storage.transactionSync(() => {
+      const r = this.row(tg);
+      if (t === "coins" && n > 0) {
+        const take = Math.min(n, Number(r.bal));
+        if (!take) return;
+        this.sql.exec("UPDATE players SET bal = bal - ? WHERE tg_id = ?", take, tg);
+        this.elog(tg, "admin", -take, `\u0421\u043F\u0438\u0441\u0430\u043D\u043E \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u0435\u0439 (${byNick}) \xB7 ${reason}`);
+        text = `${take} Clutch Coins`;
+      } else if (t === "spins" && n > 0) {
+        const take = Math.min(n, Number(r.spins));
+        if (!take) return;
+        this.sql.exec("UPDATE players SET spins = spins - ? WHERE tg_id = ?", take, tg);
+        text = `${take} \u043F\u043E\u043F\u044B\u0442. \u0440\u0443\u043B\u0435\u0442\u043A\u0438`;
+      } else if (t === "case" && n > 0) {
+        const ci = Math.floor(Number(body.ci));
+        if (!C.cases[ci]) return;
+        const have = this.keysOf(r)[ci], take = Math.min(n, have);
+        if (!take) return;
+        for (let k = 0; k < take; k++) this.useKey(tg, ci);
+        text = `\u041A\u0435\u0439\u0441 ${C.cases[ci][1]} \xD7${take}`;
+      } else if (t === "item") {
+        const it = this.sql.exec("SELECT * FROM items WHERE id = ? AND tg_id = ? AND status IN ('own', 'pending')", Math.floor(Number(body.id)), tg).toArray()[0];
+        if (!it) return;
+        this.sql.exec("UPDATE items SET status = 'revoked', done_at = ?, done_by = ? WHERE id = ?", Date.now(), byNick, Number(it.id));
+        text = itemName(String(it.kind), Number(it.idx));
+      } else if (t in VOUCHERS && n > 0) {
+        const v = this.vouchOf(r), k = VOUCHERS[t], take = Math.min(n, v[k] || 0);
+        if (!take) return;
+        v[k] = (v[k] || 0) - take;
+        this.sql.exec("UPDATE players SET vouch = ? WHERE tg_id = ?", JSON.stringify(v), tg);
+        text = `${rewardText({ t, n: take })} (\u043A\u0443\u043F\u043E\u043D)`;
+      } else if (t === "nc") {
+        this.sql.exec("UPDATE players SET nc_until = 0 WHERE tg_id = ?", tg);
+        text = "\u0426\u0432\u0435\u0442\u043D\u043E\u0439 \u043D\u0438\u043A";
+      }
+      if (!text) return;
+      if (t !== "coins") this.elog(tg, "admin", 0, `\u0417\u0430\u0431\u0440\u0430\u043D\u043E \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u0435\u0439 (${byNick}): ${text} \xB7 ${reason}`);
+      this.logAction(by, byNick, "take", tg, `${text} \xB7 ${reason}`);
+      this.sql.exec("INSERT INTO notifs (tg_id, kind, title, body, at) VALUES (?, ?, ?, ?, ?)", tg, "shop", `\u0410\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u0437\u0430\u0431\u0440\u0430\u043B\u0430: ${text}`, `\u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${reason}`, Date.now());
+    });
+    return text ? { ok: true, text } : { ok: false, error: "nothing" };
+  }
+  /* ---------- statistics for the admin panel ---------- */
+  async adminStats(days) {
+    const n = Math.max(1, Math.min(90, Math.floor(days) || 7));
+    const one = /* @__PURE__ */ __name((q, ...a) => Number(this.sql.exec(q, ...a).one().n ?? 0), "one");
+    const dayStart = /* @__PURE__ */ __name((ts) => Date.parse(mskDay(ts) + "T00:00:00+03:00"), "dayStart");
+    const today = dayStart(Date.now());
+    const series = [];
+    for (let i = n - 1; i >= 0; i--) {
+      const from2 = today - i * 864e5, to = from2 + 864e5, day = mskDay(from2);
+      series.push({
+        day,
+        regs: one("SELECT COUNT(*) AS n FROM players WHERE created_at >= ? AND created_at < ?", from2, to),
+        active: one("SELECT COUNT(*) AS n FROM activity WHERE day = ?", day),
+        matches: one("SELECT COUNT(DISTINCT match_id) AS n FROM elo_log WHERE created_at >= ? AND created_at < ?", from2, to),
+        stars: one("SELECT COALESCE(SUM(stars), 0) AS n FROM orders WHERE status = 'done' AND paid_at >= ? AND paid_at < ?", from2, to),
+        coinsIn: one("SELECT COALESCE(SUM(coins), 0) AS n FROM econ_log WHERE coins > 0 AND at >= ? AND at < ?", from2, to),
+        coinsOut: -one("SELECT COALESCE(SUM(coins), 0) AS n FROM econ_log WHERE coins < 0 AND at >= ? AND at < ?", from2, to),
+        cases: one("SELECT COUNT(*) AS n FROM econ_log WHERE kind = 'case' AND at >= ? AND at < ?", from2, to),
+        promo: one("SELECT COUNT(*) AS n FROM promo_uses WHERE at >= ? AND at < ?", from2, to)
+      });
+    }
+    const from = today - (n - 1) * 864e5, prevFrom = from - n * 864e5;
+    return {
+      days: n,
+      series,
+      totals: {
+        players: one("SELECT COUNT(*) AS n FROM players"),
+        botUsers: one("SELECT COUNT(*) AS n FROM bot_users"),
+        online: one("SELECT COUNT(*) AS n FROM players WHERE seen_at > ?", Date.now() - ONLINE_MS),
+        ranked: one("SELECT COUNT(*) AS n FROM players WHERE played >= 10"),
+        coins: one("SELECT COALESCE(SUM(bal), 0) AS n FROM players"),
+        withdrawals: one("SELECT COUNT(*) AS n FROM items WHERE kind = 'skin' AND status = 'pending'"),
+        starsAll: one("SELECT COALESCE(SUM(stars), 0) AS n FROM orders WHERE status = 'done'"),
+        matchesAll: one("SELECT COUNT(*) AS n FROM matches WHERE status = 'done'"),
+        promosOn: this.sql.exec("SELECT * FROM promos WHERE active = 1").toArray().filter((r) => this.promoRow(r).status === "on").length
+      },
+      prev: {
+        regs: one("SELECT COUNT(*) AS n FROM players WHERE created_at >= ? AND created_at < ?", prevFrom, from),
+        matches: one("SELECT COUNT(DISTINCT match_id) AS n FROM elo_log WHERE created_at >= ? AND created_at < ?", prevFrom, from),
+        stars: one("SELECT COALESCE(SUM(stars), 0) AS n FROM orders WHERE status = 'done' AND paid_at >= ? AND paid_at < ?", prevFrom, from),
+        active: one("SELECT COUNT(DISTINCT tg_id) AS n FROM activity WHERE day >= ? AND day < ?", mskDay(prevFrom), mskDay(from))
+      },
+      activeAll: one("SELECT COUNT(DISTINCT tg_id) AS n FROM activity WHERE day >= ?", mskDay(from)),
+      topCoins: this.sql.exec("SELECT tg_id, nick, bal FROM players ORDER BY bal DESC LIMIT 5").toArray().map((x) => ({ id: Number(x.tg_id), nick: String(x.nick), n: Number(x.bal) }))
+    };
   }
   /** True only the first time a key is seen (one staff post per match and so on). */
   async once(key) {
@@ -2969,7 +3551,11 @@ var CAN = {
   tickets: ["owner", "admin", "support"],
   matches: ["owner", "admin", "game_reg"],
   log: ["owner", "admin"],
-  broadcast: ["owner"]
+  broadcast: ["owner"],
+  stats: ["owner", "admin"],
+  promo: ["owner", "admin"],
+  economy: ["owner", "admin"],
+  settings: ["owner"]
 };
 function can(role, what) {
   return !!role && (CAN[what] || []).includes(role);
@@ -3145,6 +3731,70 @@ ${esc(text)}`,
     case "admin/log":
       if (!can(role, "log")) return deny();
       return json({ ok: true, log: await h.logs() });
+    /* ---------- statistics ---------- */
+    case "admin/stats":
+      if (!can(role, "stats")) return deny();
+      return json({ ok: true, ...await h.adminStats(Number(url.searchParams.get("days") || 7)) });
+    /* ---------- promo codes ---------- */
+    case "admin/promos":
+      if (!can(role, "promo")) return deny();
+      return json({ ok: true, promos: await h.promoList() });
+    case "admin/promo/uses":
+      if (!can(role, "promo")) return deny();
+      return json({ ok: true, uses: await h.promoUses(id(url.searchParams.get("id"))) });
+    case "admin/promo/create": {
+      if (!can(role, "promo") || !body) return deny();
+      const r = await h.promoCreate(user.id, myNick, body);
+      if (r.ok) {
+        const p = r.promo;
+        ctx.waitUntil(logPromo(env, h, "create", p.code, meAct, p.rewards.map((x) => rewardText(x, ncText)), p.max ? String(p.max) : "\u0431\u0435\u0437 \u043B\u0438\u043C\u0438\u0442\u0430", p.until ? "\u0434\u043E " + msk(p.until) : "\u0431\u0435\u0441\u0441\u0440\u043E\u0447\u043D\u043E"));
+      }
+      return json(r);
+    }
+    case "admin/promo/set": {
+      if (!can(role, "promo") || !body) return deny();
+      const action = String(body.action);
+      if (!["on", "off", "delete"].includes(action)) return json({ ok: false, error: "bad_action" });
+      const r = await h.promoSet(user.id, myNick, id(body.id), action);
+      if (r.ok) ctx.waitUntil(logPromo(env, h, action, r.code, meAct));
+      return json(r);
+    }
+    /* ---------- player economy ---------- */
+    case "admin/econ":
+      if (!can(role, "economy")) return deny();
+      return json(await h.adminEcon(id(url.searchParams.get("id"))));
+    case "admin/econ/give": {
+      if (!can(role, "economy") || !body) return deny();
+      const target = id(body.id), reason = String(body.reason || "").trim().slice(0, 200);
+      if (reason.length < 3) return json({ ok: false, error: "bad_reason" });
+      const r = await h.adminGive(user.id, myNick, target, body.reward, reason);
+      if (r.ok) {
+        ctx.waitUntil(logEcon(env, h, target, true, r.text, reason, meAct));
+        ctx.waitUntil(dm(env.BOT_TOKEN, url.host, target, `<blockquote>${em("rocket")} <b>\u041F\u041E\u0414\u0410\u0420\u041E\u041A \u041E\u0422 \u0410\u0414\u041C\u0418\u041D\u0418\u0421\u0422\u0420\u0410\u0426\u0418\u0418</b></blockquote>
+${esc(r.text)}
+
+${em("right")} \u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${esc(reason)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", icon: "game" }));
+      }
+      return json(r);
+    }
+    case "admin/econ/take": {
+      if (!can(role, "economy") || !body) return deny();
+      const target = id(body.id), reason = String(body.reason || "").trim().slice(0, 200);
+      if (reason.length < 3) return json({ ok: false, error: "bad_reason" });
+      const r = await h.adminTake(user.id, myNick, target, { t: body.t, n: body.n, ci: body.ci, id: body.item }, reason);
+      if (r.ok) ctx.waitUntil(logEcon(env, h, target, false, r.text, reason, meAct));
+      return json(r);
+    }
+    /* ---------- project settings ---------- */
+    case "admin/cfg":
+      if (!can(role, "settings")) return deny();
+      if (!body) return json({ ok: true, ...await h.getEconCfg() });
+      {
+        const reset = body.reset === true;
+        const r = await h.setEconCfg(reset ? null : body.cfg, user.id, myNick);
+        if (r.ok) ctx.waitUntil(logCfg(env, h, r.changes, meAct, reset));
+        return json(r.ok ? { ok: true, cfg: r.cfg, changes: r.changes } : r);
+      }
     case "admin/broadcast": {
       if (!can(role, "broadcast") || !body) return deny();
       const text = String(body.text || "").trim().slice(0, 2e3);
@@ -3165,6 +3815,7 @@ ${esc(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", icon
   return json({ ok: false, error: "not_found" }, 404);
 }
 __name(handleAdmin, "handleAdmin");
+var ncText = /* @__PURE__ */ __name((id) => ncById(id)?.name ?? id, "ncText");
 
 // src/matchreg.ts
 var esc3 = /* @__PURE__ */ __name((s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]), "esc");
@@ -3750,7 +4401,7 @@ async function handleApi(req, env, url, ctx) {
   if (route === "subs" && req.method === "GET") return json2({ ok: true, subs: await subsOf(env, user.id) });
   if (route === "friends" && req.method === "GET") return json2(await h.friends(user));
   if (route === "search" && req.method === "GET") return json2(await h.search(user, url.searchParams.get("q") || ""));
-  if (route === "shop" && req.method === "GET") return json2({ ok: true, prices: prices() });
+  if (route === "shop" && req.method === "GET") return json2({ ok: true, prices: prices((await h.getEconCfg()).cfg) });
   if (route === "econ" && req.method === "GET") return json2({ ok: true, state: await h.econState(user.id) });
   if (route === "shop/order" && req.method === "GET") return json2(await h.orderStatus(Number(url.searchParams.get("id")), user.id));
   if (req.method !== "POST") return json2({ ok: false, error: "not_found" }, 404);
@@ -3844,6 +4495,8 @@ async function handleApi(req, env, url, ctx) {
     }
     case "daily/claim":
       return json2(await h.econDaily(user.id));
+    case "promo/activate":
+      return json2(await h.promoActivate(user.id, String(body.code ?? "")));
     case "econ/case": {
       const r = await h.econCase(user.id, Math.floor(Number(body.ci)));
       if (r.ok) ctx.waitUntil(postWin(env, h, user, "case", r.drop, Math.floor(Number(body.ci))));
@@ -4197,6 +4850,11 @@ async function handleWebhook(req, env, url, ctx) {
       }
       const ref = /^\/start\s+ref_(\d+)/.exec(text);
       if (ref) await hub(env).botRef(from.id, Number(ref[1]));
+      const promo = /^\/start\s+promo_([A-Za-z0-9_-]{3,24})/.exec(text);
+      if (promo) {
+        await promoFromBot(env, url, from, promo[1]);
+        return;
+      }
       if (text.startsWith("/start") || text.startsWith("/play") || text.startsWith("/help") || !text.startsWith("/"))
         await sendWelcome(env, url, msg.chat.id, from);
     })());
@@ -4204,6 +4862,29 @@ async function handleWebhook(req, env, url, ctx) {
   return new Response("ok");
 }
 __name(handleWebhook, "handleWebhook");
+var PROMO_ERR = {
+  promo_not_found: "\u0422\u0430\u043A\u043E\u0433\u043E \u043F\u0440\u043E\u043C\u043E\u043A\u043E\u0434\u0430 \u043D\u0435\u0442 \u2014 \u043F\u0440\u043E\u0432\u0435\u0440\u044C, \u043A\u0430\u043A \u043E\u043D \u043D\u0430\u043F\u0438\u0441\u0430\u043D",
+  promo_expired: "\u0421\u0440\u043E\u043A \u044D\u0442\u043E\u0433\u043E \u043F\u0440\u043E\u043C\u043E\u043A\u043E\u0434\u0430 \u0437\u0430\u043A\u043E\u043D\u0447\u0438\u043B\u0441\u044F",
+  promo_spent: "\u041F\u0440\u043E\u043C\u043E\u043A\u043E\u0434 \u0437\u0430\u043A\u043E\u043D\u0447\u0438\u043B\u0441\u044F \u2014 \u0435\u0433\u043E \u0443\u0436\u0435 \u0430\u043A\u0442\u0438\u0432\u0438\u0440\u043E\u0432\u0430\u043B\u0438 \u0432\u0441\u0435",
+  promo_used: "\u0422\u044B \u0443\u0436\u0435 \u0430\u043A\u0442\u0438\u0432\u0438\u0440\u043E\u0432\u0430\u043B \u044D\u0442\u043E\u0442 \u043F\u0440\u043E\u043C\u043E\u043A\u043E\u0434",
+  too_many: "\u0421\u043B\u0438\u0448\u043A\u043E\u043C \u043C\u043D\u043E\u0433\u043E \u043F\u043E\u043F\u044B\u0442\u043E\u043A \u2014 \u043F\u043E\u043F\u0440\u043E\u0431\u0443\u0439 \u0447\u0435\u0440\u0435\u0437 \u0447\u0430\u0441",
+  not_registered: "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u043F\u0440\u043E\u0439\u0434\u0438 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438, \u043F\u043E\u0442\u043E\u043C \u0430\u043A\u0442\u0438\u0432\u0438\u0440\u0443\u0439 \u043A\u043E\u0434",
+  banned: "\u0410\u043A\u043A\u0430\u0443\u043D\u0442 \u0437\u0430\u0431\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u0430\u043D"
+};
+async function promoFromBot(env, url, from, code) {
+  const h = hub(env), token = env.BOT_TOKEN;
+  const pun = await h.activePunish(from.id);
+  const r = pun.ban ? { ok: false, error: "banned" } : await h.promoActivate(from.id, code);
+  const text = r.ok ? `<blockquote>${em("rocket")} <b>\u041F\u0420\u041E\u041C\u041E\u041A\u041E\u0414 \u0410\u041A\u0422\u0418\u0412\u0418\u0420\u041E\u0412\u0410\u041D</b></blockquote>
+\u041A\u043E\u0434 <code>${esc(r.code)}</code>
+
+${r.text.map((t) => "\u{1F381} " + esc(t)).join("\n")}
+
+${em("right")} \u0412\u0441\u0451 \u0443\u0436\u0435 \u043D\u0430 \u0442\u0432\u043E\u0451\u043C \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0435.` : `<blockquote>${em("no")} <b>\u041F\u0420\u041E\u041C\u041E\u041A\u041E\u0414 \u041D\u0415 \u0421\u0420\u0410\u0411\u041E\u0422\u0410\u041B</b></blockquote>
+${esc(PROMO_ERR[r.error] || "\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C, \u043F\u043E\u043F\u0440\u043E\u0431\u0443\u0439 \u0435\u0449\u0451 \u0440\u0430\u0437")}`;
+  await dm(token, url.host, from.id, text, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", icon: "game" });
+}
+__name(promoFromBot, "promoFromBot");
 async function sendEmojiIds(env, chat, text, emojis, sticker) {
   const lines = [];
   if (sticker) {
@@ -4303,6 +4984,7 @@ var worker_default = {
 };
 export {
   Hub,
+  PROMO_ERR,
   worker_default as default,
   welcomeText
 };

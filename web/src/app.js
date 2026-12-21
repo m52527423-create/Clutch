@@ -150,7 +150,7 @@
     o.myNc = pr.nc || ''; o.myNcSel = pr.ncSel || pr.nc || ''; o.myNcUntil = pr.ncUntil || 0;
     var e = m.econ;
     if (e) {
-      o.bal = e.bal; o.spins = e.spins; o.freeOpen = e.freeOpen; o.fOwn = e.fOwn; o.bOwn = e.bOwn; o.sOwn = e.sOwn; o.bagL = e.inv || [];
+      o.bal = e.bal; o.spins = e.spins; o.freeOpen = e.freeOpen; o.fOwn = e.fOwn; o.bOwn = e.bOwn; o.sOwn = e.sOwn; o.bagL = e.inv || []; o.ckeys = e.keys || [e.freeOpen]; o.vch = e.vouch || {};
       if (e.daily) { o.claimed = !!e.daily.claimed; o.dayN = e.daily.n; }
     } else if (m.daily && m.daily === mskDay()) o.claimed = true;
     return o;
@@ -160,7 +160,7 @@
   var MATCH_KEYS = ['mLive', 'M', 'tA', 'tB', 'caps', 'mMap', 'mId', 'mHost', 'mSid', 'cnV', 'cnMy', 'mCan', 'chat'];
 
   // State keys whose change slides a whole screen (tabs, Play, shop pages, friends, profile).
-  var SLIDE_KEYS = ['tab', 'pl', 'plv', 'cs', 'fs', 'bs', 'fr', 'pf', 'co', 'free', 'pa', 'nk', 'sv', 'bag'];
+  var SLIDE_KEYS = ['tab', 'pl', 'plv', 'cs', 'fs', 'bs', 'fr', 'pf', 'co', 'free', 'pa', 'nk', 'sv', 'bag', 'pb', 'mv', 'ap'];
   var fxTimer = 0, fxOn = false;
   // Pause looping CSS/SVG animations and the sparks for the length of a slide, so the phone only moves the screen.
   function pauseFx(ms) {
@@ -189,6 +189,8 @@
         this.RU = {};
         if (online) this.state = Object.assign({}, this.state, { frL: [], rin: [], rout: [], rq: [], bagL: [], meR: BOOT.profile || null }, meState(BOOT.me));
         if (online && BOOT.progress) this.state = Object.assign({}, this.state, fitProgress(BOOT.progress, this.state));
+        // Prices, chances and rewards set in the admin panel.
+        if (online && BOOT.me && BOOT.me.cfg && this.cfgSet_) this.state = Object.assign({}, this.state, this.cfgSet_(BOOT.me.cfg));
         this.savedProg_ = JSON.stringify(pick(this.state));
         var origToProfile = this.toProfile;
         var self = this;
@@ -316,7 +318,8 @@
           if (self.state.claimed) delete st.claimed;
           // A case, the wheel or a reveal is running: its own numbers finish first.
           var t = self.state;
-          if (t.opening || t.spinning || t.rv) ['bal', 'spins', 'freeOpen', 'fOwn', 'bOwn', 'sOwn', 'bagL'].forEach(function (k) { delete st[k]; });
+          if (t.opening || t.spinning || t.rv) ['bal', 'spins', 'freeOpen', 'ckeys', 'vch', 'fOwn', 'bOwn', 'sOwn', 'bagL'].forEach(function (k) { delete st[k]; });
+          if (r.cfg && self.cfgApply_) self.cfgApply_(r.cfg);
           if (r.profile.nick && r.profile.nick !== self.state.nick) { st.nick = r.profile.nick; st.nickT = r.profile.nick; }
           self.setState(Object.assign({ meR: r.profile }, st));
         });

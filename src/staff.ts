@@ -220,7 +220,30 @@ export async function logElo(env: Env, h: HubStub, target: number, before: numbe
 export async function logPurchase(env: Env, h: HubStub, tg: number, title: string, stars: number, detail: string): Promise<void> {
   const b = await briefOf(h, tg);
   await staffSend(env, h, 'logs', head('⭐ <b>Покупка за Stars</b>') +
-    `<blockquote>👤 <b>Игрок:</b> ${who(b.nick, tg, b.user)}\n🛒 <b>Товар:</b> ${esc(title)}\n💰 <b>Цена:</b> ${stars} ⭐${detail ? `\n📝 ${esc(detail)}` : ''}</blockquote>`);
+    `<blockquote>👤 <b>Игрок:</b> ${who(b.nick, tg, b.user)}\n🛒 <b>Товар:</b> ${esc(title)}\n💰 <b>Цена:</b> ${stars ? stars + ' ⭐' : 'купон из промокода'}${detail ? `\n📝 ${esc(detail)}` : ''}</blockquote>`);
+}
+
+export async function logPromo(env: Env, h: HubStub, action: 'create' | 'on' | 'off' | 'delete', code: string, by: Actor, lines: string[] = [], limit = '', until = ''): Promise<void> {
+  const title = { create: '🎟 <b>Новый промокод</b>', on: '🎟 <b>Промокод включён</b>', off: '🎟 <b>Промокод выключен</b>', delete: '🗑 <b>Промокод удалён</b>' }[action];
+  const body = [`🔑 <b>Код:</b> <code>${esc(code)}</code>`];
+  if (lines.length) body.push(`🎁 <b>Награда:</b>\n${lines.map((l) => '• ' + esc(l)).join('\n')}`);
+  if (limit) body.push(`👥 <b>Активаций:</b> ${esc(limit)}`);
+  if (until) body.push(`⏳ <b>Срок:</b> ${esc(until)}`);
+  body.push(`🤖 <b>Исполнитель:</b> ${actor(by)}`);
+  await staffSend(env, h, 'logs', head(title) + `<blockquote>${body.join('\n')}</blockquote>`);
+}
+
+export async function logEcon(env: Env, h: HubStub, target: number, give: boolean, what: string, reason: string, by: Actor): Promise<void> {
+  const b = await briefOf(h, target);
+  await staffSend(env, h, 'logs', head(give ? '🎁 <b>Выдача администрацией</b>' : '➖ <b>Списание администрацией</b>') +
+    `<blockquote>👤 <b>Игрок:</b> ${who(b.nick, target, b.user)}\n${give ? '🎁 <b>Выдано:</b>' : '➖ <b>Забрано:</b>'} ${esc(what)}\n📝 <b>Причина:</b> ${esc(reason)}\n🤖 <b>Исполнитель:</b> ${actor(by)}</blockquote>`);
+}
+
+export async function logCfg(env: Env, h: HubStub, changes: string[], by: Actor, reset: boolean): Promise<void> {
+  if (!changes.length) return;
+  const list = changes.slice(0, 25).map((c) => '• ' + esc(c)).join('\n') + (changes.length > 25 ? `\n… и ещё ${changes.length - 25}` : '');
+  await staffSend(env, h, 'logs', head(reset ? '⚙️ <b>Настройки сброшены к стандартным</b>' : '⚙️ <b>Изменены настройки проекта</b>') +
+    `<blockquote>${list}\n🤖 <b>Исполнитель:</b> ${actor(by)}</blockquote>`);
 }
 
 export async function logBroadcast(env: Env, h: HubStub, by: Actor, count: number, text: string): Promise<void> {

@@ -3,7 +3,10 @@ import type { Env } from './worker';
 import type { Hub } from './hub';
 import { botApi, type TgUser } from './telegram';
 import { dm, em, esc, PUNISH_NAME, termText } from './botui';
-import { type Actor, logBroadcast, logElo, logPunish, logRole, logUnpunish } from './staff';
+import { type Actor, logBroadcast, logCfg, logEcon, logElo, logPromo, logPunish, logRole, logUnpunish } from './staff';
+import { rewardText, type EconCfg, type Reward } from './econ';
+import { ncById } from './nickcolor';
+import { msk } from './botui';
 import { SYSTEM_NICK } from './hub';
 
 type HubStub = DurableObjectStub<Hub>;
@@ -26,6 +29,10 @@ const CAN: Record<string, string[]> = {
   matches: ['owner', 'admin', 'game_reg'],
   log: ['owner', 'admin'],
   broadcast: ['owner'],
+  stats: ['owner', 'admin'],
+  promo: ['owner', 'admin'],
+  economy: ['owner', 'admin'],
+  settings: ['owner'],
 };
 
 export function can(role: string | null, what: string): boolean {
@@ -181,6 +188,67 @@ export async function handleAdmin(req: Request, env: Env, url: URL, ctx: Executi
     case 'admin/log':
       if (!can(role, 'log')) return deny();
       return json({ ok: true, log: await h.logs() });
+    /* ---------- statistics ---------- */
+    case 'admin/stats':
+      if (!can(role, 'stats')) return deny();
+      return json({ ok: true, ...((await h.adminStats(Number(url.searchParams.get('days') || 7))) as Record<string, unknown>) });
+    /* ---------- promo codes ---------- */
+    case 'admin/promos':
+      if (!can(role, 'promo')) return deny();
+      return json({ ok: true, promos: await h.promoList() });
+    case 'admin/promo/uses':
+      if (!can(role, 'promo')) return deny();
+      return json({ ok: true, uses: await h.promoUses(id(url.searchParams.get('id'))) });
+    case 'admin/promo/create': {
+      if (!can(role, 'promo') || !body) return deny();
+      const r = await h.promoCreate(user.id, myNick, body);
+      if (r.ok) {
+        const p = r.promo as { code: string; rewards: Reward[]; max: number | null; until: number | null };
+        ctx.waitUntil(logPromo(env, h, 'create', p.code, meAct, p.rewards.map((x) => rewardText(x, ncText)), p.max ? String(p.max) : 'без лимита', p.until ? 'до ' + msk(p.until) : 'бессрочно'));
+      }
+      return json(r);
+    }
+    case 'admin/promo/set': {
+      if (!can(role, 'promo') || !body) return deny();
+      const action = String(body.action);
+      if (!['on', 'off', 'delete'].includes(action)) return json({ ok: false, error: 'bad_action' });
+      const r = await h.promoSet(user.id, myNick, id(body.id), action as 'on');
+      if (r.ok) ctx.waitUntil(logPromo(env, h, action as 'on', r.code, meAct));
+      return json(r);
+    }
+    /* ---------- player economy ---------- */
+    case 'admin/econ':
+      if (!can(role, 'economy')) return deny();
+      return json(await h.adminEcon(id(url.searchParams.get('id'))));
+    case 'admin/econ/give': {
+      if (!can(role, 'economy') || !body) return deny();
+      const target = id(body.id), reason = String(body.reason || '').trim().slice(0, 200);
+      if (reason.length < 3) return json({ ok: false, error: 'bad_reason' });
+      const r = await h.adminGive(user.id, myNick, target, body.reward, reason);
+      if (r.ok) {
+        ctx.waitUntil(logEcon(env, h, target, true, r.text, reason, meAct));
+        ctx.waitUntil(dm(env.BOT_TOKEN!, url.host, target, `<blockquote>${em('rocket')} <b>ПОДАРОК ОТ АДМИНИСТРАЦИИ</b></blockquote>\n${esc(r.text)}\n\n${em('right')} Причина: ${esc(reason)}`, { text: 'Открыть Clutch', icon: 'game' }));
+      }
+      return json(r);
+    }
+    case 'admin/econ/take': {
+      if (!can(role, 'economy') || !body) return deny();
+      const target = id(body.id), reason = String(body.reason || '').trim().slice(0, 200);
+      if (reason.length < 3) return json({ ok: false, error: 'bad_reason' });
+      const r = await h.adminTake(user.id, myNick, target, { t: body.t, n: body.n, ci: body.ci, id: body.item }, reason);
+      if (r.ok) ctx.waitUntil(logEcon(env, h, target, false, r.text, reason, meAct));
+      return json(r);
+    }
+    /* ---------- project settings ---------- */
+    case 'admin/cfg':
+      if (!can(role, 'settings')) return deny();
+      if (!body) return json({ ok: true, ...(await h.getEconCfg()) });
+      {
+        const reset = body.reset === true;
+        const r = await h.setEconCfg(reset ? null : body.cfg, user.id, myNick);
+        if (r.ok) ctx.waitUntil(logCfg(env, h, r.changes, meAct, reset));
+        return json(r.ok ? { ok: true, cfg: r.cfg as EconCfg, changes: r.changes } : r);
+      }
     case 'admin/broadcast': {
       if (!can(role, 'broadcast') || !body) return deny();
       const text = String(body.text || '').trim().slice(0, 2000);
@@ -199,3 +267,5 @@ export async function handleAdmin(req: Request, env: Env, url: URL, ctx: Executi
   }
   return json({ ok: false, error: 'not_found' }, 404);
 }
+
+const ncText = (id: string) => ncById(id)?.name ?? id;

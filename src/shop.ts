@@ -13,7 +13,7 @@ type HubStub = DurableObjectStub<Hub>;
 export { NICK_COLORS, ncById, ncGradient } from './nickcolor';
 import { ncById } from './nickcolor';
 
-import { C as CAT } from './econ';
+import { C as CAT, type EconCfg } from './econ';
 
 export type ItemId = 'nick' | 'unwarn' | 'reset' | 'nc30' | 'nc90' | 'pack0' | 'pack1' | 'pack2' | 'pack3';
 const fmt = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
@@ -27,7 +27,22 @@ export const ITEMS: Record<ItemId, { stars: number; title: string; desc: string;
   ...(Object.fromEntries(CAT.packs.map(([coins, stars], i) => [`pack${i}`, { stars, title: `${fmt(coins)} Clutch Coins`, desc: `${fmt(coins)} Clutch Coins на баланс в Clutch Faceit.`, coins }])) as Record<'pack0' | 'pack1' | 'pack2' | 'pack3', { stars: number; title: string; desc: string; coins: number }>),
 };
 export const isItem = (v: unknown): v is ItemId => typeof v === 'string' && v in ITEMS;
-export const prices = () => Object.fromEntries(Object.entries(ITEMS).map(([k, v]) => [k, v.stars])) as Record<ItemId, number>;
+type ItemInfo = { stars: number; title: string; desc: string; days?: number; coins?: number };
+/** The items with the prices set in the admin panel (project settings). */
+export function itemsFor(cfg: EconCfg): Record<ItemId, ItemInfo> {
+  const out = {} as Record<ItemId, ItemInfo>;
+  for (const k of Object.keys(ITEMS) as ItemId[]) {
+    const base = ITEMS[k];
+    if (k.startsWith('pack')) {
+      const [coins, stars] = cfg.packs[Number(k.slice(4))];
+      out[k] = { ...base, stars, coins, title: `${fmt(coins)} Clutch Coins`, desc: `${fmt(coins)} Clutch Coins на баланс в Clutch Faceit.` };
+    } else out[k] = { ...base, stars: cfg.stars[k as 'nick'] };
+  }
+  return out;
+}
+export const prices = (cfg: EconCfg) => Object.fromEntries(Object.entries(itemsFor(cfg)).map(([k, v]) => [k, v.stars])) as Record<ItemId, number>;
+/** Services a promo code can give for free («купон»): the next purchase of it costs nothing. */
+export const VOUCHER_ITEMS: ItemId[] = ['nick', 'unwarn', 'reset'];
 
 export const SHOP_ERR: Record<string, string> = {
   nick_taken: 'Этот ник уже занят',
@@ -59,8 +74,17 @@ export async function ensurePayUpdates(env: Env, h: HubStub): Promise<void> {
 
 export async function shopBuy(env: Env, h: HubStub, user: TgUser, b: Record<string, unknown>): Promise<Record<string, unknown>> {
   if (!isItem(b.item)) return { ok: false, error: 'bad_item' };
-  const item = b.item, it = ITEMS[item];
-  const arg = item === 'nick' ? String(b.nick ?? '') : item === 'nc30' || item === 'nc90' ? String(b.nc ?? '') : '';
+  const item = b.item, it = itemsFor((await h.getEconCfg()).cfg as EconCfg)[item];
+  const arg = item === 'nick' ? String(b.nick ?? '') : item === 'nc30' || item === 'nc90' ? String(b.nc ?? '') : item.startsWith('pack') ? String(it.coins) : '';
+  // A free use from a promo code: applied right away, no invoice.
+  if (VOUCHER_ITEMS.includes(item)) {
+    const v = await h.voucherUse(user.id, item, arg);
+    if (v.ok) {
+      await logPurchase(env, h, user.id, it.title + ' · купон', 0, v.text.replace(/<[^>]+>/g, '').replace(/^✅ /, ''));
+      return { ok: true, applied: true, text: v.text };
+    }
+    if (v.error !== 'no_voucher') return { ok: false, error: v.error };
+  }
   const made = await h.orderNew(user.id, item, arg, it.stars);
   if (!made.ok) return { ok: false, error: made.error };
   await ensurePayUpdates(env, h);
