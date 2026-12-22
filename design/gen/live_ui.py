@@ -169,6 +169,10 @@ liveVals(s) {
   v.lvFillD = LS && s.lvBots && L && L.st === 'wait' ? 'flex' : 'none'; v.lvFill = this.lvFill;
   v.lvTbB = s.lvBotsOn ? '#2BD46A' : 'rgba(255,255,255,0.14)'; v.lvTbX = s.lvBotsOn ? '20px' : '0px'; v.lvTbA = s.lvBotsOn ? 'true' : 'false'; v.lvBotsTg = this.lvBotsTg; v.lvTbD = (s.perms || []).some(p => p === 'settings' || p === 'economy') ? 'flex' : 'none'; v.lvTbS = s.lvBotsOn ? 'Включён: в пати и лобби можно добавлять ботов' : 'Выключен: ботов добавить нельзя';
   { const M = s.M || [], h = M[s.mHost], u = h ? (h[14] || (s.mHost === 0 ? s.avUrl : '')) : ''; v.mHAv = u || 'data:image/gif;base64,R0lGODlhAQABAAAAACw='; v.mHAvD = u ? 'block' : 'none'; }
+  { const M = s.M || [], h = M[s.mHost], nk = h ? h[0] : ''; let tg = null, nc = '';
+    if (h && s.mHost === 0) { if (s.myClan) tg = [s.myClan.tag, s.myClan.color || '', '']; nc = s.myNc && this.ncOn_ && this.ncOn_() ? s.myNc : ''; }
+    else if (h) { const T = this.tagMap_ ? this.tagMap_(s) : {}; tg = T[nk] || null; nc = (this.ncMap_ ? this.ncMap_(s) : {})[nk] || ''; }
+    v.mHTg = tg ? '[' + tg[0] + ']' : ''; v.mHTgD = tg ? 'inline' : 'none'; v.mHTgNc = tg && tg[1] ? 'nc nc-' + tg[1] : ''; v.mHTgC = tg && !tg[1] && tg[2] ? tg[2] : '#FFFFFF'; v.mHNc = nc ? 'nc nc-' + nc : ''; }
   for (let l = 0; l < 5; l++) v['lD' + l] = !this.lv_() || s.lobs[l] ? 'block' : 'none';
   if (!this.lv_()) return v;
   for (let i = 0; i < 5; i++) v['fi' + i + 'D'] = 'none';
@@ -204,6 +208,10 @@ assert RENDER_FN.count(_a) == 1, 'plVals3 avatars'
 RENDER_FN = RENDER_FN.replace(_a, "src = k => (M[k] && M[k][14]) || s.avUrl || LG, im = k => (M[k] && (M[k][14] || (M[k][7] === 0 && s.avUrl))) ? 1 : 0;", 1)
 
 def LIVE_PATCH(s):
+    # room: host nick with clan tag and paid nick gradient
+    a = 'text-overflow: ellipsis">{{mHost}}</span>'
+    assert s.count(a) == 1, 'host nick'
+    s = s.replace(a, 'text-overflow: ellipsis"><span class="{{mHTgNc}}" style="display: {{mHTgD}}; color: {{mHTgC}}; margin-right: 0.28em">{{mHTg}}</span><span class="{{mHNc}}">{{mHost}}</span></span>', 1)
     # room: the host's own avatar over the star
     a = '<span style="width: 46px; height: 46px; border-radius: 12px; border: 1.5px solid #FFC53D; background: #121215; display: flex; align-items: center; justify-content: center; flex-shrink: 0">'
     assert s.count(a) == 1, 'host box'
