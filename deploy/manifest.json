@@ -14,7 +14,7 @@
   {
    "path": "/index.html",
    "src": "public/index.html",
-   "hash": "f42c623cca9d704d96a66b480e152be5",
+   "hash": "3e1ffb8b8b31fa2e5b44f1ca98e30c09",
    "size": 1458,
    "type": "text/html",
    "binary": false
@@ -28,10 +28,10 @@
    "binary": false
   },
   {
-   "path": "/screen-29b356621d.html",
-   "src": "public/screen-29b356621d.html",
-   "hash": "e0e68c7f7c9411c9a2419f162578d9c2",
-   "size": 2215165,
+   "path": "/screen-23c34c2264.html",
+   "src": "public/screen-23c34c2264.html",
+   "hash": "8a67b254f278b69a69cad89132386c0b",
+   "size": 2215178,
    "type": "text/html",
    "binary": false
   },
@@ -46,7 +46,7 @@
   {
    "path": "/version.json",
    "src": "public/version.json",
-   "hash": "4b5ff5fc35cb6847370f955ed020c464",
+   "hash": "54aff8d6f468dc110c88f61381c1195b",
    "size": 24,
    "type": "application/json",
    "binary": false
@@ -548,34 +548,34 @@
    "binary": true
   },
   {
-   "path": "/img/cup_c.webp",
-   "src": "public/img/cup_c.webp",
-   "hash": "6a8138ed82162ef50b69551972594953",
-   "size": 23096,
+   "path": "/img/cupf_c.webp",
+   "src": "public/img/cupf_c.webp",
+   "hash": "28a3bd09646097aac4c8634f069ec95f",
+   "size": 19676,
    "type": "image/webp",
    "binary": true
   },
   {
-   "path": "/img/cup_e.webp",
-   "src": "public/img/cup_e.webp",
-   "hash": "5bae63b7b6a98ceedcd062f38180c1bd",
-   "size": 25726,
+   "path": "/img/cupf_e.webp",
+   "src": "public/img/cupf_e.webp",
+   "hash": "dca3015a36ba91ba13c3c80e245e0611",
+   "size": 19992,
    "type": "image/webp",
    "binary": true
   },
   {
-   "path": "/img/cup_l.webp",
-   "src": "public/img/cup_l.webp",
-   "hash": "6fdb533bfb62eed39243a70f97828b28",
-   "size": 27500,
+   "path": "/img/cupf_l.webp",
+   "src": "public/img/cupf_l.webp",
+   "hash": "efce9c896452dc868fba61eb1a9e2fca",
+   "size": 21604,
    "type": "image/webp",
    "binary": true
   },
   {
-   "path": "/img/cup_r.webp",
-   "src": "public/img/cup_r.webp",
-   "hash": "38b0165532b7c9e751b6ae1328c3413a",
-   "size": 26438,
+   "path": "/img/cupf_r.webp",
+   "src": "public/img/cupf_r.webp",
+   "hash": "e021daf574dd01ccfd964e2be488e133",
+   "size": 20830,
    "type": "image/webp",
    "binary": true
   },
