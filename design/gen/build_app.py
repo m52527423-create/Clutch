@@ -290,6 +290,8 @@ _rep('\nrenderVals() {\n', '\nLVCAL = ' + json.dumps(LVCAL) + ';\nrenderVals() {
 s = PZ['CLAN_PATCH'](s)
 # --- live lobbies (live_ui.py): bot button, «Добить ботами», draft taps, admin test-mode switch ---
 s = PZ['LIVE_PATCH'](s)
+# --- achievements (ach_ui.py): the clan row splits into clan | achievements ---
+s = PZ['ACH_PATCH'](s)
 
 # --- profile card: «[TAG] nick», ID and device under the banner, not on it (banner 110 → 98, same card height) ---
 _r0 = s.index('padding: 0 12px 16px {{avPL}}; margin-top: -48px;')

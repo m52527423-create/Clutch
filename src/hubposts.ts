@@ -5,6 +5,7 @@ import { ncById } from './nickcolor';
 //   Выигрыши     — a case drop
 // Cards are queued in the Hub and posted one by one by its alarm: Browser Run on the Workers Free plan
 // allows one screenshot every 10 seconds and 10 minutes of browser time a day.
+import { BANNERS_TOTAL, bannerFocus } from './ach';
 import type { Env } from './worker';
 import type { Hub, RosterPlayer, MatchRow } from './hub';
 import { botApi, botApiForm, type TgUser } from './telegram';
@@ -187,7 +188,7 @@ export function buildRanked(host: string, user: TgUser, me: CardStats, b: Record
         nick: me.nick, elo: me.elo, calib: me.played < 10, played: me.played, nc: me.nc || undefined, tag: me.tag || undefined, tc: me.tc || undefined,
         kd: me.kills || me.deaths ? (me.kills / Math.max(1, me.deaths)).toFixed(2) : '—',
         avg: me.sp ? (me.kills / me.sp).toFixed(1) : '—',
-        banner: me.banner >= 0 && me.banner < BANNERS.length ? `https://${host}/img/banner${me.banner}.webp` : null, bpos: BANNER_FOCUS[me.banner] ?? 70, cap: !!p.cap,
+        banner: me.banner >= 0 && me.banner < BANNERS_TOTAL ? `https://${host}/img/banner${me.banner}.webp` : null, bpos: BANNER_FOCUS[me.banner] ?? bannerFocus(me.banner) ?? 70, cap: !!p.cap,
       };
     }
     const nick = cleanNick(p?.nick);
@@ -225,7 +226,7 @@ export function buildResult(m: MatchRow, changes: EloChange[], nc: Record<string
     return {
       nick: p.nick, side: p.side, k: s[0], a: s[1], d: s[2], rating: ratingOf(s[0], s[1], s[2], rounds),
       elo: c ? c.after : p.elo ?? 1000, calib: c ? c.calib : false, delta: c ? c.delta : null, mvp: false, nc: p.tg ? nc[p.tg] : undefined, tag: p.tg && tags[p.tg] ? tags[p.tg].t : undefined, tc: p.tg && tags[p.tg] ? tags[p.tg].c || undefined : undefined,
-      banner: p.tg && banners[p.tg] >= 0 && banners[p.tg] < BANNERS.length ? banners[p.tg] : undefined, bpos: p.tg ? BANNER_FOCUS[banners[p.tg]] ?? 70 : 70,
+      banner: p.tg && banners[p.tg] >= 0 && banners[p.tg] < BANNERS_TOTAL ? banners[p.tg] : undefined, bpos: p.tg ? BANNER_FOCUS[banners[p.tg]] ?? bannerFocus(banners[p.tg]) ?? 70 : 70,
     };
   });
   const best = players.filter((p) => p.side === winner).sort((x, y) => y.rating - x.rating || y.k - x.k)[0];

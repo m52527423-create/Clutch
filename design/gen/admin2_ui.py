@@ -406,7 +406,7 @@ cfReset = () => { const s = this.state; if (s.cfBusy) return; this.click(); if (
 /* demo answers for the canvas */
 adm2Demo_(path, b) {
   const now = Date.now(), D = 86400e3, k = path.split('?')[0], ok = (o) => new Promise(res => setTimeout(() => res(Object.assign({ ok: true }, o)), 250));
-  const def = { frames: this.FR.map(f => f[3]), banners: this.BN.map(x => x[3]), cases: this.CASES.map(c => c[2]), weights: Object.assign({}, this.RWW), daily: this.AMTD.slice(), dupCoins: 2000, startBal: 1000, spinEvery: 3, stars: Object.assign({ nick: 29, nc30: 29, nc90: 69, unwarn: 35, reset: 99 }, this.state.shPr || {}), packs: this.PACKS.map(p => [p[0], p[1]]), themes: this.THMP.slice() };
+  const def = { frames: this.FR.map(f => f[3]), banners: this.BN.slice(0, this.NBS).map(x => x[3]), cases: this.CASES.map(c => c[2]), weights: Object.assign({}, this.RWW), daily: this.AMTD.slice(), dupCoins: 2000, startBal: 1000, spinEvery: 3, stars: Object.assign({ nick: 29, nc30: 29, nc90: 69, unwarn: 35, reset: 99 }, this.state.shPr || {}), packs: this.PACKS.map(p => [p[0], p[1]]), themes: this.THMP.slice() };
   if (k === 'promo/activate') { const code = String(b.code || '').toUpperCase(); if (code !== 'CLUTCH') return ok({ ok: false, error: 'promo_not_found' }); const got = [{ r: { t: 'coins', n: 1000 } }, { r: { t: 'case', ci: 6, n: 1 } }, { r: { t: 'skin', i: 0 } }]; const st = { bal: this.state.bal + 1000, spins: this.state.spins, freeOpen: 0, keys: this.CASES.map((c, i) => ((this.state.ckeys || [])[i] || 0) + (i === 6 ? 1 : 0)), vouch: this.state.vch, fOwn: this.state.fOwn, bOwn: this.state.bOwn, sOwn: this.state.sOwn, inv: [{ id: now, idx: 0, src: 'Промокод CLUTCH', at: now, status: 'own', legacy: false }].concat(this.state.bagL || []), daily: { n: this.state.dayN, claimed: this.state.claimed } }; return ok({ code, got, state: st }); }
   if (k === 'admin/stats') { const n = Number((path.split('days=')[1] || '7')), series = []; for (let i = n - 1; i >= 0; i--) { const d = new Date(now - i * D); const w = Math.sin(i / 2) * 0.3 + 1; series.push({ day: d.toISOString().slice(0, 10), regs: Math.round(6 * w + (i % 3)), active: Math.round(40 * w + i), matches: Math.round(9 * w), stars: Math.round(i % 4 ? 0 : 129 * w), coinsIn: Math.round(18000 * w), coinsOut: Math.round(15000 * w), cases: Math.round(20 * w), promo: i % 5 ? 0 : 12 }); }
     return ok({ days: n, series, totals: { players: 128, botUsers: 211, online: 14, ranked: 46, coins: 812400, withdrawals: 2, starsAll: 1840, matchesAll: 96, promosOn: 2 }, prev: { regs: 31, matches: 50, stars: 300, active: 60 }, activeAll: 71, topCoins: [{ id: 2003, nick: 'Myth', n: 182000 }, { id: 2001, nick: 'Volt', n: 96500 }, { id: 1001, nick: 'ke1ze_new', n: 41200 }] }); }
@@ -444,7 +444,7 @@ adm2Vals(s) {
   const chipC = (a, o) => Object.assign({ b: a ? 'rgba(255,85,0,0.16)' : 'rgba(255,255,255,0.04)', bd: a ? 'rgba(255,122,51,0.7)' : 'rgba(255,255,255,0.10)', c: a ? '#FF9A5C' : 'rgba(255,255,255,0.72)' }, o || {});
   const setChip = (pre, k, a, fn) => { const c = chipC(a); v[pre + '_' + k] = fn; v[pre + 'B_' + k] = c.b; v[pre + 'Bd_' + k] = c.bd; v[pre + 'C_' + k] = c.c; };
   /* prices from the settings */
-  v.fFrom = f(Math.min.apply(null, this.FR.map(x => x[3]))); v.bFrom = f(Math.min.apply(null, this.BN.map(x => x[3])));
+  v.fFrom = f(Math.min.apply(null, this.FR.map(x => x[3]))); v.bFrom = f(Math.min.apply(null, this.BN.slice(0, this.NBS).map(x => x[3])));
   this.PACKS.forEach((p, i) => { v['pkA' + i] = f(p[0]); v['pkS' + i] = String(p[1]); });
   this.CASES.forEach((c, i) => { v['cP' + i] = f(c[2]); const n = (s.ckeys || [])[i] || 0; v['cK' + i] = n > 1 ? 'БЕСПЛАТНО ×' + n : 'БЕСПЛАТНО'; v['cKD' + i] = n > 0 ? 'block' : 'none'; });
   ['common', 'rare', 'epic', 'legend'].forEach(r => { v['rwP_' + r] = String(this.RWW[r]); });
@@ -475,7 +475,7 @@ adm2Vals(s) {
   v.rwCD = t === 'case' ? 'flex' : 'none'; this.CASES.forEach((c, i) => setChip('rwC', i, s.rwCi === i, () => { this.click(); this.setState({ rwCi: i }); }));
   const isItem = t === 'frame' || t === 'banner' || t === 'skin', RR = this.RAR;
   v.rwID = isItem ? 'flex' : 'none'; v.rwIL = { frame: 'КАКАЯ РАМКА', banner: 'КАКОЙ БАННЕР', skin: 'КАКОЙ СКИН' }[t] || ''; v.rwIG = t === 'banner' ? '1fr' : t === 'skin' ? 'repeat(2, minmax(0, 1fr))' : 'repeat(3, minmax(0, 1fr))';
-  const L = t === 'frame' ? this.FR.map((x, i) => ({ img: x[0], n: x[1], r: x[2], i })) : t === 'banner' ? this.BN.map((x, i) => ({ img: x[0], n: x[1], r: x[2], i })) : t === 'skin' ? this.SK.map((x, i) => ({ img: x[2], n: x[0], r: x[1], i })) : [];
+  const L = t === 'frame' ? this.FR.map((x, i) => ({ img: x[0], n: x[1], r: x[2], i })) : t === 'banner' ? this.BN.slice(0, this.NBS).map((x, i) => ({ img: x[0], n: x[1], r: x[2], i })) : t === 'skin' ? this.SK.map((x, i) => ({ img: x[2], n: x[0], r: x[1], i })) : [];
   v.rwItems = L.map(o => { const a = s.rwI === o.i, ban = t === 'banner';
     return { img: o.img, n: o.n, r: RR[o.r][0], rc: RR[o.r][1], bd: a ? '#FF5500' : RR[o.r][1] + '55', ok: a ? 'flex' : 'none', h: ban ? '64px' : '104px', top: ban ? '50%' : '42%', iw: ban ? '100%' : t === 'skin' ? '86%' : '72px', ih: ban ? '100%' : t === 'skin' ? '56px' : '72px', fit: ban ? 'cover' : 'contain', pos: ban ? (this.BFOC[o.i] || 70) + '% center' : 'center', al: ban ? 'flex-start' : 'center',
       sh: ban ? 'linear-gradient(90deg, rgba(7,7,9,0.85), rgba(7,7,9,0.2) 60%)' : 'linear-gradient(180deg, rgba(0,0,0,0) 55%, rgba(0,0,0,0.75))', pick: () => { this.click(); this.setState({ rwI: o.i }); } }; });
@@ -560,7 +560,7 @@ adm2Vals(s) {
   v.cf_w = S ? ['common', 'rare', 'epic', 'legend'].map(k => row(['weights', k], RW[k][0].charAt(0) + RW[k][0].slice(1).toLowerCase(), { uC: 'none', uP: 'block', sc: RW[k][1] })) : [];
   const wsum = Ed ? ['common', 'rare', 'epic', 'legend'].reduce((a, k) => a + Number(Ed.weights[k] || 0), 0) : 100; v.cfWT = 'СУММА ' + wsum + '%'; v.cfWBg = wsum === 100 ? 'rgba(43,212,106,0.14)' : 'rgba(255,90,90,0.16)'; v.cfWC = wsum === 100 ? '#2BD46A' : '#FF7A7A';
   v.cf_fr = S ? this.FR.map((x, i) => row(['frames', i], x[1], { img: x[0], imgD: 'block' })) : [];
-  v.cf_bn = S ? this.BN.map((x, i) => row(['banners', i], x[1], { img: x[0], imgD: 'block', iw: '64px', fit: 'cover', pos: (this.BFOC[i] || 70) + '% center' })) : [];
+  v.cf_bn = S ? this.BN.slice(0, this.NBS).map((x, i) => row(['banners', i], x[1], { img: x[0], imgD: 'block', iw: '64px', fit: 'cover', pos: (this.BFOC[i] || 70) + '% center' })) : [];
   v.cf_th = S && S.themes ? this.THM.map((t, i) => row(['themes', i], 'Цвет «' + t[1] + '»')).slice(1) : [];
   v.cf_dy = S ? S.daily.map((x, i) => row(['daily', i], 'День ' + (i + 1))) : [];
   const SVN = { nick: 'Смена ника', nc30: 'Цветной ник · 30 дн.', nc90: 'Цветной ник · 90 дн.', unwarn: 'Снятие варна', reset: 'Сброс статистики' };

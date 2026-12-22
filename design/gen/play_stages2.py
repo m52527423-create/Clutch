@@ -164,7 +164,7 @@ plAccept = () => { if (this.state.iAcc) return; this.click(); this.plSnd_(880, 0
 mNo_() { this.mSeq_ = (this.mSeq_ || 0) + 1; return this.mSeq_; }
 plCapStart_() { const s = this.state; const meAv = -1; const me = this.meSt_(); const M = [[s.nick || 'player', '', '#FF5500', me.elo, me.kd, me.avg, me.wr, 0, s.party.length ? 1 : 0, -1, (s.bEq >= 0 ? s.bEq : -1), me.played, (s.fEq >= 0 ? s.fEq : -1)]];
   s.party.forEach(i => { const f = this.PLF[i]; M.push([f[0], f[1], f[2], f[3], '1.' + (10 + i * 7), (15 + i).toFixed(1), 52 + i, 1, 1, (i * 3) % 8, f[6], 120 + i * 37, f[5]]); });
-  s.lobP.slice(0, 10 - M.length).forEach((i, n) => { const p = this.PLP[i]; M.push([p[0], p[1], p[2], p[3], p[4], p[5], p[6], 2, 0, i % 8, i % 4 === 0 ? -1 : (i * 5) % this.BN.length, 60 + (i * 53) % 340, i % 3 === 1 ? -1 : (i * 7) % 10]); });
+  s.lobP.slice(0, 10 - M.length).forEach((i, n) => { const p = this.PLP[i]; M.push([p[0], p[1], p[2], p[3], p[4], p[5], p[6], 2, 0, i % 8, i % 4 === 0 ? -1 : (i * 5) % this.NBS, 60 + (i * 53) % 340, i % 3 === 1 ? -1 : (i * 7) % 10]); });
   const oth = M.map((m, k) => k).filter(k => M[k][7] === 2); let caps = null;
   for (let tr = 0; tr < 60 && !caps; tr++) { oth.forEach(k => { M[k][8] = 0; }); const sh = this.plShuf_(oth), np = Math.min(s.party.length ? 2 : 3, [0, 1, 1, 2, 2, 3][Math.floor(Math.random() * 6)]); let at = 0;
     for (let g = 0; g < np; g++) { const sz = Math.random() < 0.6 ? 2 : 3; if (at + sz > sh.length - 2) break; for (let q = 0; q < sz; q++) M[sh[at + q]][8] = 2 + g; at += sz; }

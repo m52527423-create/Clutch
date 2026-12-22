@@ -13,6 +13,9 @@ import { buildRanked, foundText, readyText, type DmTarget } from './hubposts';
 import { dm } from './botui';
 import { postPicks, type PickRow } from './staff';
 import { CLAN, cleanTag, cleanClanName, cleanDescr, cleanColor, clanKey, type ClanBrief } from './clans';
+import { BANNERS_TOTAL, LEVEL_ALL, LEVEL_TEN, LEVEL_SET, levelBanner, isLevelBanner, achList, longestRun, mskDayNo, mskHour, type AchStats, type AchState } from './ach';
+import { ratingOf as cardRating } from './cards';
+import { levelOf } from './elo';
 import { C as CAT, THEMES, rollCase, rollWheel, dailyReward, mergeCfg, validateCfg, defaultCfg, cleanReward, rewardText, itemName, VOUCHERS, type Drop, type EconCfg, type Reward } from './econ';
 
 export interface Profile {
@@ -134,9 +137,9 @@ export function cleanProgress(raw: unknown): Record<string, unknown> | null {
   set('bal', int(p.bal, 0, 1_000_000_000));
   set('sOwn', arr(p.sOwn, 32, false));
   set('fOwn', arr(p.fOwn, 64, true));
-  set('bOwn', arr(p.bOwn, 64, true));
+  set('bOwn', arr(p.bOwn, 512, true));
   set('fEq', int(p.fEq, -1, 63));
-  set('bEq', int(p.bEq, -1, 63));
+  set('bEq', int(p.bEq, -1, 511));
   set('tEq', int(p.tEq, 0, 63));
   set('freeOpen', int(p.freeOpen, 0, 1000));
   set('spins', int(p.spins, 0, 1000));
@@ -305,6 +308,12 @@ export class Hub extends DurableObject<Env> {
     this.sql.exec('CREATE TABLE IF NOT EXISTS activity (day TEXT NOT NULL, tg_id INTEGER NOT NULL, PRIMARY KEY (day, tg_id))');
     this.clanSchema();
     this.sql.exec('CREATE TABLE IF NOT EXISTS live_kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
+    // Achievements: what was claimed; who hosted, captained or came as a party in a live match.
+    this.sql.exec('CREATE TABLE IF NOT EXISTS ach_claims (tg_id INTEGER NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (tg_id, id))');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS match_meta (match_id INTEGER NOT NULL, tg_id INTEGER NOT NULL, host INTEGER NOT NULL DEFAULT 0, cap INTEGER NOT NULL DEFAULT 0, party INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (match_id, tg_id))');
+    this.sql.exec('CREATE INDEX IF NOT EXISTS elo_log_tg ON elo_log (tg_id, created_at)');
+    const acols = new Set(this.sql.exec('PRAGMA table_info(players)').toArray().map((c) => String(c.name)));
+    if (!acols.has('ach_maxelo')) this.sql.exec('ALTER TABLE players ADD COLUMN ach_maxelo INTEGER NOT NULL DEFAULT 0'); // best ELO after calibration (levels reached)
   }
 
   private row(tgId: number): Record<string, SqlStorageValue> | null {
@@ -347,15 +356,17 @@ export class Hub extends DurableObject<Env> {
       .map((x) => ({ id: Number(x.match_id), map: String(x.map ?? ''), win: !!Number(x.win), k: Number(x.k), a: Number(x.a), d: Number(x.d), before: Number(x.before), after: Number(x.after), at: Number(x.created_at) }));
   }
 
-  async me(user: TgUser): Promise<Res<{ profile: Profile | null; progress: Record<string, unknown> | null; unread?: number; prefs?: Prefs; daily?: string; punish?: { ban: Punishment | null; mm: Punishment | null; warns: number }; role?: string | null; econ?: EconState; cfg?: EconCfg; clan?: ReturnType<Hub['myClan']>; clanCfg?: typeof CLAN; liveBots?: boolean }>> {
+  async me(user: TgUser): Promise<Res<{ profile: Profile | null; progress: Record<string, unknown> | null; unread?: number; prefs?: Prefs; daily?: string; punish?: { ban: Punishment | null; mm: Punishment | null; warns: number }; role?: string | null; econ?: EconState; cfg?: EconCfg; clan?: ReturnType<Hub['myClan']>; clanCfg?: typeof CLAN; liveBots?: boolean; ach?: { done: number; total: number; ready: number } }>> {
     const r = this.row(user.id);
     if (!r) return { ok: true, profile: null, progress: null };
+    this.achSync(user.id);
     this.sql.exec('UPDATE players SET seen_at = ?, tg_username = ?, tg_name = ? WHERE tg_id = ?',
       Date.now(), user.username ?? null, tgName(user), user.id);
     this.sql.exec('INSERT OR IGNORE INTO activity (day, tg_id) VALUES (?, ?)', mskDay(Date.now()), user.id);
     let progress: Record<string, unknown> | null = null;
-    try { progress = r.progress ? JSON.parse(String(r.progress)) : null; } catch { progress = null; }
-    return { ok: true, profile: this.profileOf(r), progress, unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ''), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id), cfg: this.econCfg(), clan: this.myClan(user.id), clanCfg: CLAN, liveBots: await this.liveBotsOn() };
+    try { const r2 = this.row(user.id); progress = r2 && r2.progress ? JSON.parse(String(r2.progress)) : null; } catch { progress = null; }
+    const A = this.achState(user.id, false);
+    return { ok: true, ach: A ? { done: A.done, total: A.total, ready: A.ready } : undefined, profile: this.profileOf(r), progress, unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ''), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id), cfg: this.econCfg(), clan: this.myClan(user.id), clanCfg: CLAN, liveBots: await this.liveBotsOn() };
   }
 
   async register(user: TgUser, body: { nick?: unknown; gid?: unknown; device?: unknown }): Promise<Res<{ profile: Profile; fresh?: boolean }>> {
@@ -400,7 +411,9 @@ export class Hub extends DurableObject<Env> {
     // Coins and items live on the server now: the app may only say what is worn, and only if it is owned.
     this.econEnsure(user.id);
     const owns = (kind: string, i: unknown) => typeof i === 'number' && i >= 0 && !!this.sql.exec("SELECT 1 FROM items WHERE tg_id = ? AND kind = ? AND idx = ? AND status = 'own'", user.id, kind, i).toArray().length;
-    const p = { fEq: owns('frame', all.fEq) ? all.fEq : -1, bEq: owns('banner', all.bEq) ? all.bEq : -1, tEq: all.tEq && owns('theme', all.tEq) ? all.tEq : 0 };
+    let bEq = owns('banner', all.bEq) ? all.bEq as number : -1;
+    if (bEq < 0 && typeof all.bEq === 'number' && isLevelBanner(all.bEq)) bEq = this.achSync(user.id).cur ?? -1;
+    const p = { fEq: owns('frame', all.fEq) ? all.fEq : -1, bEq, tEq: all.tEq && owns('theme', all.tEq) ? all.tEq : 0 };
     const json = JSON.stringify(p);
     if (json.length > MAX_PROGRESS) return { ok: false, error: 'bad_progress' };
     if (!this.row(user.id)) return { ok: false, error: 'not_registered' };
@@ -922,6 +935,7 @@ export class Hub extends DurableObject<Env> {
       }
       this.sql.exec("UPDATE matches SET status = 'done', updated_at = ? WHERE id = ?", now, id);
     });
+    for (const c of changes) if (this.row(c.tg)) this.achSync(c.tg);
     return true;
   }
 
@@ -941,6 +955,7 @@ export class Hub extends DurableObject<Env> {
       this.sql.exec('DELETE FROM elo_log WHERE match_id = ?', id);
       this.sql.exec("UPDATE matches SET status = 'taken', stats = NULL, winner = NULL, tmpl_msg = NULL, updated_at = ? WHERE id = ?", Date.now(), id);
     });
+    for (const o of out) if (this.row(o.tg)) this.achSync(o.tg);
     return out;
   }
 
@@ -1048,7 +1063,7 @@ export class Hub extends DurableObject<Env> {
     if (!r) return undefined;
     const today = mskDay(Date.now()), yesterday = mskDay(Date.now() - 86_400_000);
     const items = this.sql.exec("SELECT * FROM items WHERE tg_id = ? AND status IN ('own', 'pending', 'paid') ORDER BY id DESC", tg).toArray();
-    const fOwn = CAT.frames.map(() => false), bOwn = CAT.banners.map(() => false), sOwn = CAT.skins.map(() => 0), tOwn = THEMES.map((_, i) => i === 0);
+    const fOwn = CAT.frames.map(() => false), bOwn: boolean[] = new Array(BANNERS_TOTAL).fill(false), sOwn = CAT.skins.map(() => 0), tOwn = THEMES.map((_, i) => i === 0);
     const inv: EconState['inv'] = [];
     for (const it of items) {
       const i = Number(it.idx), st = String(it.status);
@@ -1097,6 +1112,7 @@ export class Hub extends DurableObject<Env> {
       if (free) this.useKey(tg, ci);
       else this.sql.exec('UPDATE players SET bal = bal - ? WHERE tg_id = ?', price, tg);
       got = this.give(tg, drop, `Кейс ${name}`);
+      if (drop[2] === 'legend' && drop[0] !== 'coin') this.sql.exec('INSERT OR IGNORE INTO once_keys (k, at) VALUES (?, ?)', 'achlg:' + tg, Date.now());
       this.elog(tg, 'case', (free ? 0 : -price) + got.credit, `Кейс ${name}${free ? ' (бесплатно)' : ''} → ${this.dropText(drop, got.dup)}`);
     });
     return { ok: true, drop, dup: got.dup, credit: got.credit, free, state: this.econState(tg)! };
@@ -1634,6 +1650,7 @@ export class Hub extends DurableObject<Env> {
     const r = this.row(id);
     if (!r) return { ok: false, error: 'no_player' };
     this.sql.exec('UPDATE players SET elo = ? WHERE tg_id = ?', elo, id);
+    this.achSync(id);
     this.logAction(by, byNick, 'elo', id, `${r.elo} → ${elo} · ${reason}`);
     return { ok: true, before: Number(r.elo) };
   }
@@ -2147,6 +2164,11 @@ export class Hub extends DurableObject<Env> {
       if (g) l.sid = String(g);
     }
     const P = this.livePeople(l.pl);
+    for (const k of l.pl) {
+      if (Lv.isBot(k)) continue;
+      const g = l.grp[k], party = g != null && l.pl.filter((x) => x !== k && !Lv.isBot(x) && l.grp[x] === g).length > 0;
+      this.sql.exec('INSERT OR REPLACE INTO match_meta (match_id, tg_id, host, cap, party) VALUES (?, ?, ?, ?, ?)', l.match, Number(k.slice(1)), k === l.host ? 1 : 0, l.caps.includes(k) ? 1 : 0, party ? 1 : 0);
+    }
     const row = (k: Lv.Key, q: number) => { const p = P[k] || {}; return { nick: p.nick, me: k === l.host, cap: l.caps[q] === k, elo: p.elo, kd: p.kd, avg: p.avg, wr: p.wr, tag: p.ct, tc: p.cc, nc: p.nc }; };
     const body = { id: l.match, map: Lv.MAPS[l.map] || '', host: String(P[l.host]?.nick ?? ''), sid: l.sid, ct: l.tA.map((k) => row(k, 0)), t: l.tB.map((k) => row(k, 1)) };
     if (!host || Lv.isBot(l.host)) return;
@@ -2176,6 +2198,141 @@ export class Hub extends DurableObject<Env> {
   }
   async liveSent(match: number): Promise<void> {
     if (Lv.matchSent(this.liveGet(), match)) { this.liveSave(); this.liveBroadcast(); }
+  }
+
+  /* ================= achievements (src/ach.ts, src/achievements.json) ================= */
+
+  /** Keeps the level banner in step with the level: the banner of the current level (current season set),
+   *  plus every level 10 banner ever reached. A worn level banner that goes is replaced by the new one. */
+  achSync(tg: number): { cur: number | null } {
+    const r = this.row(tg);
+    if (!r) return { cur: null };
+    this.econEnsure(tg);
+    const cur = levelBanner(Number(r.elo), Number(r.played));
+    if (cur != null && Number(r.elo) > Number(r.ach_maxelo ?? 0)) this.sql.exec('UPDATE players SET ach_maxelo = ? WHERE tg_id = ?', Number(r.elo), tg);
+    const lv = [...LEVEL_ALL];
+    const rows = this.sql.exec(`SELECT id, idx, status FROM items WHERE tg_id = ? AND kind = 'banner' AND idx IN (${lv.map(() => '?').join(',')})`, tg, ...lv).toArray();
+    const own = rows.filter((x) => x.status === 'own'), first = !rows.length;
+    const drop = own.filter((x) => Number(x.idx) !== cur && !LEVEL_TEN.has(Number(x.idx)));
+    const has = own.some((x) => Number(x.idx) === cur);
+    if (!drop.length && (cur == null || has)) return { cur };
+    let p: Record<string, unknown> = {};
+    try { p = r.progress ? JSON.parse(String(r.progress)) : {}; } catch { p = {}; }
+    const worn = typeof p.bEq === 'number' ? p.bEq : -1;
+    const now = Date.now();
+    this.ctx.storage.transactionSync(() => {
+      for (const x of drop) this.sql.exec("UPDATE items SET status = 'gone', done_at = ? WHERE id = ?", now, Number(x.id));
+      if (cur != null && !has) {
+        const old = rows.find((x) => Number(x.idx) === cur);
+        if (old) this.sql.exec("UPDATE items SET status = 'own', done_at = NULL, at = ? WHERE id = ?", now, Number(old.id));
+        else this.sql.exec("INSERT INTO items (tg_id, kind, idx, src, at) VALUES (?, 'banner', ?, 'Уровень', ?)", tg, cur, now);
+      }
+      const wornGone = drop.some((x) => Number(x.idx) === worn);
+      if (cur != null && (wornGone || (first && worn < 0))) p.bEq = cur;
+      else if (wornGone) p.bEq = -1;
+      if (p.bEq !== worn) this.sql.exec('UPDATE players SET progress = ? WHERE tg_id = ?', JSON.stringify(p), tg);
+    });
+    return { cur };
+  }
+
+  /** Every counter the achievements look at, from the match log and the other tables (counts the past too). */
+  private achStats(tg: number): AchStats | null {
+    const r = this.row(tg);
+    if (!r) return null;
+    const played = Number(r.played), elo = Number(r.elo);
+    const rows = this.sql.exec(`SELECT e.match_id AS id, e.win, e.k, e.d, e.after, e.created_at AS at, m.map, m.score, m.roster, m.stats, m.winner, m.created_at AS mat
+      FROM elo_log e LEFT JOIN matches m ON m.id = e.match_id WHERE e.tg_id = ? ORDER BY e.created_at, e.match_id`, tg).toArray();
+    const meta = new Map(this.sql.exec('SELECT match_id, host, party FROM match_meta WHERE tg_id = ?', tg).toArray().map((x) => [Number(x.match_id), x]));
+    const off = Math.max(0, played - rows.length); // matches older than the log
+    const S: AchStats = { played: Math.max(played, rows.length), wins: 0, calibrated: played >= 10, calWins: 0, calFail: off > 0, maxElo: played >= 10 ? Math.max(elo, Number(r.ach_maxelo ?? 0)) : 0,
+      streak: 0, kills: 0, maxK: 0, kd2: false, kd3: false, zen: false, mvp: 0, maps: 0, close: 0, clean: 0, day: 0, week: 0, night: 0,
+      friends: 0, clan: false, party: 0, cap: 0, host: 0, cases: 0, lucky: false, daily: 0, spins: 0 };
+    const pun = Number(this.sql.exec('SELECT MAX(at) AS t FROM punishments WHERE tg_id = ? AND lifted_at IS NULL', tg).one().t ?? 0);
+    const maps = new Set<string>(), perDay = new Map<number, number>();
+    let run = 0;
+    rows.forEach((x, i) => {
+      const win = !!Number(x.win), k = Number(x.k), d = Number(x.d), t = Number(x.mat ?? x.at) || Number(x.at);
+      const n = off + i + 1; // match number of the player
+      if (n <= 10 && !off) { if (win) S.calWins++; else S.calFail = true; }
+      if (n >= 10) S.maxElo = Math.max(S.maxElo, Number(x.after));
+      if (win) S.wins++;
+      run = win ? run + 1 : 0; S.streak = Math.max(S.streak, run);
+      S.kills += k; S.maxK = Math.max(S.maxK, k);
+      if (k >= 15 && k >= 2 * Math.max(1, d)) S.kd2 = true;
+      if (k >= 20 && k >= 3 * Math.max(1, d)) S.kd3 = true;
+      if (win && d === 0) S.zen = true;
+      if (Number(x.at) > pun) S.clean++;
+      const day = mskDayNo(t); perDay.set(day, (perDay.get(day) ?? 0) + 1);
+      if (win && mskHour(t) < 6) S.night++;
+      const mm = meta.get(Number(x.id));
+      if (mm && Number(mm.host)) S.host++;
+      if (win && mm && Number(mm.party)) S.party++;
+      if (!win) return;
+      if (x.map) { const sl = String(x.map).toLowerCase().replace(/\s+/g, ''); if (sl) maps.add(sl); }
+      let sc: number[] | null = null; try { sc = x.score ? JSON.parse(String(x.score)) : null; } catch { sc = null; }
+      if (sc && sc.length === 2 && Math.min(sc[0], sc[1]) >= 11) S.close++;
+      let roster: { key: string; tg: number | null; side: string; cap: boolean }[] = [], stats: Record<string, number[]> = {};
+      try { roster = x.roster ? JSON.parse(String(x.roster)) : []; stats = x.stats ? JSON.parse(String(x.stats)) : {}; } catch { roster = []; }
+      const me = roster.find((p) => p.tg === tg);
+      if (me && me.cap) S.cap++;
+      const rounds = sc && sc.length === 2 ? sc[0] + sc[1] : 24, side = x.winner ? String(x.winner) : me?.side;
+      const best = roster.filter((p) => p.side === side).map((p) => { const st = stats[p.key] || [0, 0, 0]; return { tg: p.tg, k: st[0], r: cardRating(st[0], st[1], st[2], rounds) }; })
+        .sort((a, b) => b.r - a.r || b.k - a.k)[0];
+      if (best && best.tg === tg) S.mvp++;
+    });
+    S.maps = maps.size;
+    S.day = Math.max(0, ...perDay.values());
+    S.week = longestRun([...perDay.keys()].sort((a, b) => a - b));
+    const one = (q: string, ...a: SqlStorageValue[]) => Number(this.sql.exec(q, ...a).one().n ?? 0);
+    S.friends = one('SELECT COUNT(*) AS n FROM friends WHERE a = ?', tg);
+    S.clan = one('SELECT COUNT(*) AS n FROM clan_members WHERE tg_id = ?', tg) > 0;
+    S.cases = one("SELECT COUNT(*) AS n FROM econ_log WHERE tg_id = ? AND kind = 'case'", tg);
+    S.spins = one("SELECT COUNT(*) AS n FROM econ_log WHERE tg_id = ? AND kind = 'spin'", tg);
+    const st = this.econState(tg);
+    S.daily = one("SELECT COUNT(*) AS n FROM econ_log WHERE tg_id = ? AND kind = 'daily' AND detail LIKE '%день 7'", tg) ? 7 : st && st.daily.claimed ? st.daily.n : st ? st.daily.n - 1 : 0;
+    S.lucky = one("SELECT COUNT(*) AS n FROM once_keys WHERE k = ?", 'achlg:' + tg) > 0 ||
+      this.sql.exec("SELECT kind, idx FROM items WHERE tg_id = ? AND src LIKE 'Кейс%'", tg).toArray().some((it) => {
+        const L = it.kind === 'frame' ? CAT.frames : it.kind === 'banner' ? CAT.banners : it.kind === 'skin' ? CAT.skins : null;
+        return !!L && L[Number(it.idx)]?.[1] === 'legend';
+      });
+    return S;
+  }
+
+  /** The achievements page: every task with its progress, and the level banner. */
+  achState(tg: number, sync = true): AchState | null {
+    if (sync) this.achSync(tg);
+    const r = this.row(tg), S = this.achStats(tg);
+    if (!r || !S) return null;
+    const claimed = new Map(this.sql.exec('SELECT id, at FROM ach_claims WHERE tg_id = ?', tg).toArray().map((x) => [String(x.id), Number(x.at)]));
+    const list = achList(S, claimed);
+    const got = list.filter((a) => a.st === 'got');
+    const cur = levelBanner(Number(r.elo), Number(r.played));
+    const ten = LEVEL_TEN.size ? !!this.sql.exec(`SELECT 1 FROM items WHERE tg_id = ? AND kind = 'banner' AND status = 'own' AND idx IN (${[...LEVEL_TEN].map(() => '?').join(',')})`, tg, ...LEVEL_TEN).toArray().length : false;
+    return {
+      list, done: got.length, total: list.length, ready: list.filter((a) => a.st === 'ready').length, coins: got.reduce((n, a) => n + a.coins, 0),
+      lv: { cur: cur ?? -1, level: S.calibrated ? levelOf(Number(r.elo)) : 0, set: LEVEL_SET, ten },
+    };
+  }
+
+  /** Takes the reward of one finished task (or of all of them): coins, and the banner if it has one. */
+  async achClaim(tg: number, id: string): Promise<Res<{ got: { id: string; t: string; tier: string; coins: number; bn: number | null }[]; coins: number; state: EconState; ach: AchState }>> {
+    const A = this.achState(tg);
+    if (!A) return { ok: false, error: 'not_registered' };
+    const take = A.list.filter((a) => a.st === 'ready' && (id === 'all' || a.id === id));
+    if (!take.length) return { ok: false, error: A.list.some((a) => a.id === id && a.st === 'got') ? 'already' : 'not_ready' };
+    const now = Date.now();
+    let coins = 0;
+    this.ctx.storage.transactionSync(() => {
+      for (const a of take) {
+        this.sql.exec('INSERT OR IGNORE INTO ach_claims (tg_id, id, at) VALUES (?, ?, ?)', tg, a.id, now);
+        if (!Number(this.sql.exec('SELECT changes() AS n').one().n)) continue;
+        coins += a.coins;
+        this.sql.exec('UPDATE players SET bal = bal + ? WHERE tg_id = ?', a.coins, tg);
+        if (a.bn != null && !this.ownsItem(tg, 'banner', a.bn)) this.sql.exec("INSERT INTO items (tg_id, kind, idx, src, at) VALUES (?, 'banner', ?, 'Достижение', ?)", tg, a.bn, now);
+        this.elog(tg, 'ach', a.coins, `Достижение «${a.t}»${a.bn != null ? ' + баннер' : ''}`);
+      }
+    });
+    return { ok: true, got: take.map((a) => ({ id: a.id, t: a.t, tier: a.tier, coins: a.coins, bn: a.bn })), coins, state: this.econState(tg)!, ach: this.achState(tg, false)! };
   }
 
   async stats(): Promise<{ players: number; botUsers: number; errors: number }> {

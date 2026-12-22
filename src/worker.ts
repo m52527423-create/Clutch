@@ -117,6 +117,7 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
   if (route === 'search' && req.method === 'GET') return json(await h.search(user, url.searchParams.get('q') || ''));
   if (route === 'shop' && req.method === 'GET') return json({ ok: true, prices: prices((await h.getEconCfg()).cfg as EconCfg) });
   if (route === 'econ' && req.method === 'GET') return json({ ok: true, state: await h.econState(user.id) });
+  if (route === 'ach' && req.method === 'GET') { const st = await h.achState(user.id); return json(st ? { ok: true, ...st } : { ok: false, error: 'not_registered' }); }
   if (route === 'shop/order' && req.method === 'GET') return json(await h.orderStatus(Number(url.searchParams.get('id')), user.id));
 
   if (req.method !== 'POST') return json({ ok: false, error: 'not_found' }, 404);
@@ -252,6 +253,8 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
       if (r.ok) ctx.waitUntil(postWin(env, h, user, 'wheel', r.drop as Drop, 0));
       return json(r);
     }
+    case 'ach/claim':
+      return json(await h.achClaim(user.id, String(body.id ?? '')));
     case 'econ/buy':
       return json(await h.econBuy(user.id, String(body.kind), Math.floor(Number(body.idx))));
     case 'econ/withdraw': {

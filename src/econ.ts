@@ -1,6 +1,7 @@
 // Server-side economy: Clutch Coins, cases, the prize wheel, daily rewards, frames/banners/skins.
 // The numbers come from src/catalog.json, which the design generator writes from the same tables the app shows.
 // The app only animates what the server decided: it can't make coins or drops up.
+import { bannerInfo } from './ach';
 import CAT from './catalog.json';
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legend';
@@ -129,7 +130,7 @@ export function dailyReward(n: number, cfg: EconCfg): Drop {
 
 export function itemName(kind: ItemKind, idx: number): string {
   if (kind === 'frame') return `Рамка «${C.frames[idx]?.[0] ?? '?'}»`;
-  if (kind === 'banner') return `Баннер «${C.banners[idx]?.[0] ?? '?'}»`;
+  if (kind === 'banner') return `Баннер «${bannerInfo(idx)?.name ?? '?'}»`;
   if (kind === 'skin') return C.skins[idx]?.[0] ?? 'Скин';
   if ((kind as string) === 'theme') return `Цвет оформления «${THEMES[idx]?.[1] ?? '?'}»`;
   return kind;

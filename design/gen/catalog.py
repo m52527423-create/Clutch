@@ -33,6 +33,13 @@ RAR={"common":("ОБЫЧНАЯ","#A8B0C0"),"rare":("РЕДКАЯ","#4A8CFF"),"ep
 FRFIT=[[261.4,179.5,178.5],[243.0,180.0,181.0],[225.7,179.5,175.5],[272.2,179.0,179.0],[210.6,180.5,177.5],[233.3,172.0,167.0],[216.0,172.5,191.5],[222.5,180.0,178.0],[283.0,179.0,178.0],[200.3,181.5,161.0],[252.0,180.0,190.0]]
 # horizontal focus of each banner (object-position x %)
 BFOC=[75,75,55,70,65,45,65,85,60,80,70,85,80]
+# achievement and level banners (src/achievements.json): given by tasks, never sold or dropped
+import json as _aj
+_AJ = _aj.load(open('/home/claude/clutch/src/achievements.json'))
+_AIDS = _aj.load(open('/home/claude/gen/achids.json'))
+ACH_BANNERS = [(u, b[0], b[1], 0) for u, b in zip(_AIDS['banners'], _AJ['banners'])]
+ALL_BANNERS = CAT_BANNERS + ACH_BANNERS
+BFOC = BFOC + [b[2] for b in _AJ['banners']]
 def frame_geo(i,A):
     s,cx,cy=FRFIT[i]; W=A*360/s
     return round(A/2-cx/360*W,1), round(A/2-cy/360*W,1), round(W,1)

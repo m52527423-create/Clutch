@@ -188,6 +188,1205 @@ function ncGradient(id) {
 }
 __name(ncGradient, "ncGradient");
 
+// src/achievements.json
+var achievements_default = {
+  _: "Achievements: the list, tiers and the banners they give. Banner indexes go on after the shop banners (catalog.json). levelSets: the level banners of each season, levels 1..10; the last set is the current one, a level 10 banner of any season stays forever.",
+  tiers: {
+    c: {
+      name: "\u041E\u0411\u042B\u0427\u041D\u041E\u0415",
+      coins: 300
+    },
+    r: {
+      name: "\u0420\u0415\u0414\u041A\u041E\u0415",
+      coins: 600
+    },
+    e: {
+      name: "\u042D\u041F\u0418\u0427\u0415\u0421\u041A\u041E\u0415",
+      coins: 1200
+    },
+    l: {
+      name: "\u041B\u0415\u0413\u0415\u041D\u0414\u0410\u0420\u041D\u041E\u0415",
+      coins: 3e3
+    }
+  },
+  cats: [
+    [
+      "rank",
+      "\u0420\u0430\u043D\u0433"
+    ],
+    [
+      "match",
+      "\u041C\u0430\u0442\u0447\u0438"
+    ],
+    [
+      "shoot",
+      "\u0421\u0442\u0440\u0435\u043B\u044C\u0431\u0430"
+    ],
+    [
+      "team",
+      "\u041A\u043E\u043C\u0430\u043D\u0434\u0430"
+    ],
+    [
+      "econ",
+      "\u042D\u043A\u043E\u043D\u043E\u043C\u0438\u043A\u0430"
+    ]
+  ],
+  first: 13,
+  banners: [
+    [
+      "\u0421\u0442\u0430\u0440\u0430\u0442\u0435\u043B\u044C",
+      "rare",
+      90
+    ],
+    [
+      "\u041A\u043E\u0440\u043E\u043D\u0430",
+      "epic",
+      69
+    ],
+    [
+      "\u041F\u0435\u0440\u0432\u0430\u044F \u0441\u043E\u0442\u043D\u044F",
+      "common",
+      90
+    ],
+    [
+      "\u041E\u0445\u043E\u0442\u043D\u0438\u043A",
+      "rare",
+      82
+    ],
+    [
+      "\u0420\u0435\u0437\u043D\u044F",
+      "epic",
+      79
+    ],
+    [
+      "\u0420\u0430\u0437\u0433\u043E\u043D",
+      "rare",
+      84
+    ],
+    [
+      "\u041C\u044F\u0441\u043D\u0438\u043A",
+      "epic",
+      76
+    ],
+    [
+      "\u0416\u043D\u0435\u0446",
+      "epic",
+      77
+    ],
+    [
+      "\u0417\u043E\u043B\u043E\u0442\u0430\u044F \u043A\u043E\u043B\u043B\u0435\u043A\u0446\u0438\u044F",
+      "legend",
+      77
+    ],
+    [
+      "\u0420\u0443\u043A\u0430 \u043E\u0431 \u0440\u0443\u043A\u0443",
+      "rare",
+      82
+    ],
+    [
+      "\u0421\u0447\u0430\u0441\u0442\u043B\u0438\u0432\u0447\u0438\u043A",
+      "legend",
+      90
+    ],
+    [
+      "\u041D\u0435\u0443\u0434\u0435\u0440\u0436\u0438\u043C\u044B\u0439",
+      "legend",
+      61
+    ],
+    [
+      "\u041D\u043E\u0447\u043D\u0430\u044F \u0441\u043C\u0435\u043D\u0430",
+      "epic",
+      78
+    ],
+    [
+      "\u0427\u0435\u043C\u043F\u0438\u043E\u043D",
+      "epic",
+      82
+    ],
+    [
+      "\u0418\u0434\u0435\u0430\u043B\u044C\u043D\u0430\u044F \u043A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430",
+      "legend",
+      84
+    ],
+    [
+      "\u041F\u0435\u0440\u0432\u0430\u044F \u043F\u043E\u0431\u0435\u0434\u0430",
+      "common",
+      69
+    ],
+    [
+      "\u0421\u0430\u043C\u0443\u0440\u0430\u0439",
+      "epic",
+      83
+    ],
+    [
+      "\u041A\u0430\u0440\u0442\u043E\u0433\u0440\u0430\u0444",
+      "epic",
+      79
+    ],
+    [
+      "\u0425\u043E\u0437\u044F\u0438\u043D \u043B\u043E\u0431\u0431\u0438",
+      "rare",
+      75
+    ],
+    [
+      "\u0418\u0437\u0443\u043C\u0440\u0443\u0434\u043D\u0430\u044F \u0436\u0438\u043B\u0430",
+      "epic",
+      90
+    ],
+    [
+      "\u041D\u0435\u0434\u0435\u043B\u044F \u0432 \u0441\u0442\u0440\u043E\u044E",
+      "rare",
+      82
+    ],
+    [
+      "\u0412 \u0434\u0435\u043B\u0435",
+      "rare",
+      65
+    ],
+    [
+      "\u041F\u0440\u0438\u0432\u044B\u0447\u043A\u0430",
+      "rare",
+      90
+    ],
+    [
+      "\u0422\u0435\u0440\u043C\u0438\u043D\u0430\u0442\u043E\u0440",
+      "rare",
+      90
+    ],
+    [
+      "\u041C\u0430\u0440\u0430\u0444\u043E\u043D",
+      "rare",
+      54
+    ],
+    [
+      "\u0427\u0438\u0441\u0442\u0430\u044F \u0440\u0435\u043F\u0443\u0442\u0430\u0446\u0438\u044F",
+      "rare",
+      75
+    ],
+    [
+      "\u0412\u0435\u0442\u0435\u0440\u0430\u043D",
+      "epic",
+      83
+    ],
+    [
+      "\u041A\u043E\u0440\u043D\u0438",
+      "common",
+      90
+    ],
+    [
+      "\u0421\u0432\u043E\u044F \u0441\u0435\u0442\u044C",
+      "common",
+      86
+    ],
+    [
+      "\u0417\u0432\u0435\u0437\u0434\u0430 \u043C\u0430\u0442\u0447\u0430",
+      "common",
+      88
+    ],
+    [
+      "\u041F\u0435\u0440\u0432\u044B\u0439 \u0432\u044B\u0441\u0442\u0440\u0435\u043B",
+      "common",
+      75
+    ],
+    [
+      "\u0413\u043E\u0440\u0430 \u0442\u0440\u0443\u043F\u043E\u0432",
+      "legend",
+      88
+    ],
+    [
+      "\u0421\u043E\u0437\u0432\u0435\u0437\u0434\u0438\u0435",
+      "rare",
+      81
+    ],
+    [
+      "\u0412\u0441\u0435\u0432\u0438\u0434\u044F\u0449\u0435\u0435 \u043E\u043A\u043E",
+      "rare",
+      75
+    ],
+    [
+      "\u041D\u0430 \u043B\u0435\u0437\u0432\u0438\u0438",
+      "rare",
+      72
+    ],
+    [
+      "\u0414\u0437\u0435\u043D",
+      "legend",
+      90
+    ],
+    [
+      "\u041B\u0435\u0433\u0435\u043D\u0434\u0430 \u0441\u0435\u0440\u0432\u0435\u0440\u0430",
+      "legend",
+      73
+    ],
+    [
+      "\u0414\u0435\u043C\u043E\u043D",
+      "epic",
+      79
+    ],
+    [
+      "\u0423\u0440\u043E\u0432\u0435\u043D\u044C 1",
+      "common",
+      76
+    ],
+    [
+      "\u0423\u0440\u043E\u0432\u0435\u043D\u044C 2",
+      "common",
+      80
+    ],
+    [
+      "\u0423\u0440\u043E\u0432\u0435\u043D\u044C 3",
+      "common",
+      81
+    ],
+    [
+      "\u0423\u0440\u043E\u0432\u0435\u043D\u044C 4",
+      "rare",
+      80
+    ],
+    [
+      "\u0423\u0440\u043E\u0432\u0435\u043D\u044C 5",
+      "rare",
+      80
+    ],
+    [
+      "\u0423\u0440\u043E\u0432\u0435\u043D\u044C 6",
+      "rare",
+      81
+    ],
+    [
+      "\u0423\u0440\u043E\u0432\u0435\u043D\u044C 7",
+      "epic",
+      80
+    ],
+    [
+      "\u0423\u0440\u043E\u0432\u0435\u043D\u044C 8",
+      "epic",
+      80
+    ],
+    [
+      "\u0423\u0440\u043E\u0432\u0435\u043D\u044C 9",
+      "epic",
+      80
+    ],
+    [
+      "\u0423\u0440\u043E\u0432\u0435\u043D\u044C 10",
+      "legend",
+      82
+    ]
+  ],
+  levelSets: [
+    [
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60
+    ]
+  ],
+  list: [
+    {
+      id: "cal",
+      cat: "rank",
+      tier: "c",
+      bn: null,
+      rw: "lvl",
+      t: "\u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430",
+      c: "\u0421\u044B\u0433\u0440\u0430\u0439 10 \u043C\u0430\u0442\u0447\u0435\u0439 \u043A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0438",
+      goal: 10
+    },
+    {
+      id: "cal10",
+      cat: "rank",
+      tier: "l",
+      bn: 27,
+      rw: "",
+      t: "\u0418\u0434\u0435\u0430\u043B\u044C\u043D\u0430\u044F \u043A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430",
+      c: "\u0412\u044B\u0438\u0433\u0440\u0430\u0439 \u0432\u0441\u0435 10 \u043C\u0430\u0442\u0447\u0435\u0439 \u043A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0438",
+      goal: 10
+    },
+    {
+      id: "lv5",
+      cat: "rank",
+      tier: "r",
+      bn: null,
+      rw: "",
+      t: "\u041F\u044F\u0442\u044B\u0439 \u0443\u0440\u043E\u0432\u0435\u043D\u044C",
+      c: "\u0414\u043E\u0441\u0442\u0438\u0433\u043D\u0438 5 \u0443\u0440\u043E\u0432\u043D\u044F",
+      goal: 1051
+    },
+    {
+      id: "lv8",
+      cat: "rank",
+      tier: "e",
+      bn: null,
+      rw: "",
+      t: "\u0412\u043E\u0441\u044C\u043C\u043E\u0439 \u0443\u0440\u043E\u0432\u0435\u043D\u044C",
+      c: "\u0414\u043E\u0441\u0442\u0438\u0433\u043D\u0438 8 \u0443\u0440\u043E\u0432\u043D\u044F",
+      goal: 1531
+    },
+    {
+      id: "lv10",
+      cat: "rank",
+      tier: "l",
+      bn: null,
+      rw: "lvl10",
+      t: "\u042D\u043B\u0438\u0442\u0430",
+      c: "\u0414\u043E\u0441\u0442\u0438\u0433\u043D\u0438 10 \u0443\u0440\u043E\u0432\u043D\u044F",
+      goal: 2001
+    },
+    {
+      id: "m1",
+      cat: "match",
+      tier: "c",
+      bn: 43,
+      rw: "",
+      t: "\u041F\u0435\u0440\u0432\u044B\u0439 \u0432\u044B\u0441\u0442\u0440\u0435\u043B",
+      c: "\u0421\u044B\u0433\u0440\u0430\u0439 \u043F\u0435\u0440\u0432\u044B\u0439 \u043C\u0430\u0442\u0447",
+      goal: 1
+    },
+    {
+      id: "w1",
+      cat: "match",
+      tier: "c",
+      bn: 28,
+      rw: "",
+      t: "\u041F\u0435\u0440\u0432\u0430\u044F \u043F\u043E\u0431\u0435\u0434\u0430",
+      c: "\u0412\u044B\u0438\u0433\u0440\u0430\u0439 \u043C\u0430\u0442\u0447",
+      goal: 1
+    },
+    {
+      id: "m25",
+      cat: "match",
+      tier: "r",
+      bn: 34,
+      rw: "",
+      t: "\u0412 \u0434\u0435\u043B\u0435",
+      c: "\u0421\u044B\u0433\u0440\u0430\u0439 25 \u043C\u0430\u0442\u0447\u0435\u0439",
+      goal: 25
+    },
+    {
+      id: "m100",
+      cat: "match",
+      tier: "e",
+      bn: 39,
+      rw: "",
+      t: "\u0412\u0435\u0442\u0435\u0440\u0430\u043D",
+      c: "\u0421\u044B\u0433\u0440\u0430\u0439 100 \u043C\u0430\u0442\u0447\u0435\u0439",
+      goal: 100
+    },
+    {
+      id: "m500",
+      cat: "match",
+      tier: "l",
+      bn: 49,
+      rw: "",
+      t: "\u041B\u0435\u0433\u0435\u043D\u0434\u0430 \u0441\u0435\u0440\u0432\u0435\u0440\u0430",
+      c: "\u0421\u044B\u0433\u0440\u0430\u0439 500 \u043C\u0430\u0442\u0447\u0435\u0439",
+      goal: 500
+    },
+    {
+      id: "w100",
+      cat: "match",
+      tier: "e",
+      bn: 26,
+      rw: "",
+      t: "\u0427\u0435\u043C\u043F\u0438\u043E\u043D",
+      c: "\u0412\u044B\u0438\u0433\u0440\u0430\u0439 100 \u043C\u0430\u0442\u0447\u0435\u0439",
+      goal: 100
+    },
+    {
+      id: "s5",
+      cat: "match",
+      tier: "r",
+      bn: 18,
+      rw: "",
+      t: "\u0420\u0430\u0437\u0433\u043E\u043D",
+      c: "\u0412\u044B\u0438\u0433\u0440\u0430\u0439 5 \u043C\u0430\u0442\u0447\u0435\u0439 \u043F\u043E\u0434\u0440\u044F\u0434",
+      goal: 5
+    },
+    {
+      id: "s10",
+      cat: "match",
+      tier: "l",
+      bn: 24,
+      rw: "",
+      t: "\u041D\u0435\u0443\u0434\u0435\u0440\u0436\u0438\u043C\u044B\u0439",
+      c: "\u0412\u044B\u0438\u0433\u0440\u0430\u0439 10 \u043C\u0430\u0442\u0447\u0435\u0439 \u043F\u043E\u0434\u0440\u044F\u0434",
+      goal: 10
+    },
+    {
+      id: "maps",
+      cat: "match",
+      tier: "e",
+      bn: 30,
+      rw: "",
+      t: "\u041A\u0430\u0440\u0442\u043E\u0433\u0440\u0430\u0444",
+      c: "\u041F\u043E\u0431\u0435\u0434\u0438 \u043D\u0430 \u0432\u0441\u0435\u0445 7 \u043A\u0430\u0440\u0442\u0430\u0445",
+      goal: 7
+    },
+    {
+      id: "close",
+      cat: "match",
+      tier: "r",
+      bn: 47,
+      rw: "",
+      t: "\u041D\u0430 \u043B\u0435\u0437\u0432\u0438\u0438",
+      c: "\u0412\u044B\u0438\u0433\u0440\u0430\u0439 \u0441\u043E \u0441\u0447\u0451\u0442\u043E\u043C 13:11 \u0438\u043B\u0438 13:12",
+      goal: 1
+    },
+    {
+      id: "clean",
+      cat: "match",
+      tier: "r",
+      bn: 38,
+      rw: "",
+      t: "\u0427\u0438\u0441\u0442\u0430\u044F \u0440\u0435\u043F\u0443\u0442\u0430\u0446\u0438\u044F",
+      c: "\u0421\u044B\u0433\u0440\u0430\u0439 50 \u043C\u0430\u0442\u0447\u0435\u0439 \u0431\u0435\u0437 \u043D\u0430\u043A\u0430\u0437\u0430\u043D\u0438\u0439",
+      goal: 50
+    },
+    {
+      id: "day5",
+      cat: "match",
+      tier: "r",
+      bn: 37,
+      rw: "",
+      t: "\u041C\u0430\u0440\u0430\u0444\u043E\u043D",
+      c: "\u0421\u044B\u0433\u0440\u0430\u0439 5 \u043C\u0430\u0442\u0447\u0435\u0439 \u0437\u0430 \u043E\u0434\u0438\u043D \u0434\u0435\u043D\u044C",
+      goal: 5
+    },
+    {
+      id: "week7",
+      cat: "match",
+      tier: "r",
+      bn: 33,
+      rw: "",
+      t: "\u041D\u0435\u0434\u0435\u043B\u044F \u0432 \u0441\u0442\u0440\u043E\u044E",
+      c: "\u0418\u0433\u0440\u0430\u0439 \u043A\u0430\u0436\u0434\u044B\u0439 \u0434\u0435\u043D\u044C 7 \u0434\u043D\u0435\u0439 \u043F\u043E\u0434\u0440\u044F\u0434",
+      goal: 7
+    },
+    {
+      id: "night",
+      cat: "match",
+      tier: "e",
+      bn: 25,
+      rw: "",
+      t: "\u041D\u043E\u0447\u043D\u0430\u044F \u0441\u043C\u0435\u043D\u0430",
+      c: "\u0412\u044B\u0438\u0433\u0440\u0430\u0439 10 \u043C\u0430\u0442\u0447\u0435\u0439 \u0441 00:00 \u0434\u043E 06:00 \u041C\u0421\u041A",
+      goal: 10
+    },
+    {
+      id: "k100",
+      cat: "shoot",
+      tier: "c",
+      bn: 15,
+      rw: "",
+      t: "\u041F\u0435\u0440\u0432\u0430\u044F \u0441\u043E\u0442\u043D\u044F",
+      c: "\u041D\u0430\u0431\u0435\u0440\u0438 100 \u0443\u0431\u0438\u0439\u0441\u0442\u0432",
+      goal: 100
+    },
+    {
+      id: "k500",
+      cat: "shoot",
+      tier: "r",
+      bn: 16,
+      rw: "",
+      t: "\u041E\u0445\u043E\u0442\u043D\u0438\u043A",
+      c: "\u041D\u0430\u0431\u0435\u0440\u0438 500 \u0443\u0431\u0438\u0439\u0441\u0442\u0432",
+      goal: 500
+    },
+    {
+      id: "k1000",
+      cat: "shoot",
+      tier: "e",
+      bn: 19,
+      rw: "",
+      t: "\u041C\u044F\u0441\u043D\u0438\u043A",
+      c: "\u041D\u0430\u0431\u0435\u0440\u0438 1 000 \u0443\u0431\u0438\u0439\u0441\u0442\u0432",
+      goal: 1e3
+    },
+    {
+      id: "k2500",
+      cat: "shoot",
+      tier: "e",
+      bn: 20,
+      rw: "",
+      t: "\u0416\u043D\u0435\u0446",
+      c: "\u041D\u0430\u0431\u0435\u0440\u0438 2 500 \u0443\u0431\u0438\u0439\u0441\u0442\u0432",
+      goal: 2500
+    },
+    {
+      id: "k5000",
+      cat: "shoot",
+      tier: "l",
+      bn: 21,
+      rw: "",
+      t: "\u0417\u043E\u043B\u043E\u0442\u0430\u044F \u043A\u043E\u043B\u043B\u0435\u043A\u0446\u0438\u044F",
+      c: "\u041D\u0430\u0431\u0435\u0440\u0438 5 000 \u0443\u0431\u0438\u0439\u0441\u0442\u0432",
+      goal: 5e3
+    },
+    {
+      id: "k30",
+      cat: "shoot",
+      tier: "e",
+      bn: 17,
+      rw: "",
+      t: "\u0420\u0435\u0437\u043D\u044F",
+      c: "30+ \u0443\u0431\u0438\u0439\u0441\u0442\u0432 \u0437\u0430 \u043E\u0434\u0438\u043D \u043C\u0430\u0442\u0447",
+      goal: 30
+    },
+    {
+      id: "k40",
+      cat: "shoot",
+      tier: "l",
+      bn: 44,
+      rw: "",
+      t: "\u0413\u043E\u0440\u0430 \u0442\u0440\u0443\u043F\u043E\u0432",
+      c: "40+ \u0443\u0431\u0438\u0439\u0441\u0442\u0432 \u0437\u0430 \u043E\u0434\u0438\u043D \u043C\u0430\u0442\u0447",
+      goal: 40
+    },
+    {
+      id: "kd2",
+      cat: "shoot",
+      tier: "r",
+      bn: 36,
+      rw: "",
+      t: "\u0422\u0435\u0440\u043C\u0438\u043D\u0430\u0442\u043E\u0440",
+      c: "K/D 2.0+ \u0437\u0430 \u043C\u0430\u0442\u0447 (\u043E\u0442 15 \u0443\u0431\u0438\u0439\u0441\u0442\u0432)",
+      goal: 1
+    },
+    {
+      id: "kd3",
+      cat: "shoot",
+      tier: "e",
+      bn: 50,
+      rw: "",
+      t: "\u0414\u0435\u043C\u043E\u043D",
+      c: "K/D 3.0+ \u0437\u0430 \u043C\u0430\u0442\u0447 (\u043E\u0442 20 \u0443\u0431\u0438\u0439\u0441\u0442\u0432)",
+      goal: 1
+    },
+    {
+      id: "zen",
+      cat: "shoot",
+      tier: "l",
+      bn: 48,
+      rw: "",
+      t: "\u0414\u0437\u0435\u043D",
+      c: "\u0412\u044B\u0438\u0433\u0440\u0430\u0439 \u043C\u0430\u0442\u0447, \u043D\u0438 \u0440\u0430\u0437\u0443 \u043D\u0435 \u0443\u043C\u0435\u0440\u0435\u0432",
+      goal: 1
+    },
+    {
+      id: "mvp1",
+      cat: "shoot",
+      tier: "c",
+      bn: 42,
+      rw: "",
+      t: "\u0417\u0432\u0435\u0437\u0434\u0430 \u043C\u0430\u0442\u0447\u0430",
+      c: "\u0421\u0442\u0430\u043D\u044C MVP \u043C\u0430\u0442\u0447\u0430",
+      goal: 1
+    },
+    {
+      id: "mvp10",
+      cat: "shoot",
+      tier: "r",
+      bn: 45,
+      rw: "",
+      t: "\u0421\u043E\u0437\u0432\u0435\u0437\u0434\u0438\u0435",
+      c: "\u0421\u0442\u0430\u043D\u044C MVP 10 \u0440\u0430\u0437",
+      goal: 10
+    },
+    {
+      id: "mvp50",
+      cat: "shoot",
+      tier: "e",
+      bn: 29,
+      rw: "",
+      t: "\u0421\u0430\u043C\u0443\u0440\u0430\u0439",
+      c: "\u0421\u0442\u0430\u043D\u044C MVP 50 \u0440\u0430\u0437",
+      goal: 50
+    },
+    {
+      id: "fr5",
+      cat: "team",
+      tier: "c",
+      bn: 41,
+      rw: "",
+      t: "\u0421\u0432\u043E\u044F \u0441\u0435\u0442\u044C",
+      c: "\u0414\u043E\u0431\u0430\u0432\u044C 5 \u0434\u0440\u0443\u0437\u0435\u0439",
+      goal: 5
+    },
+    {
+      id: "clan",
+      cat: "team",
+      tier: "c",
+      bn: 40,
+      rw: "",
+      t: "\u041A\u043E\u0440\u043D\u0438",
+      c: "\u0412\u0441\u0442\u0443\u043F\u0438 \u0432 \u043A\u043B\u0430\u043D",
+      goal: 1
+    },
+    {
+      id: "party",
+      cat: "team",
+      tier: "r",
+      bn: 22,
+      rw: "",
+      t: "\u0420\u0443\u043A\u0430 \u043E\u0431 \u0440\u0443\u043A\u0443",
+      c: "\u0412\u044B\u0438\u0433\u0440\u0430\u0439 10 \u043C\u0430\u0442\u0447\u0435\u0439 \u0432 \u043F\u0430\u0442\u0438 \u0441 \u0434\u0440\u0443\u0437\u044C\u044F\u043C\u0438",
+      goal: 10
+    },
+    {
+      id: "cap",
+      cat: "team",
+      tier: "e",
+      bn: 14,
+      rw: "",
+      t: "\u041A\u043E\u0440\u043E\u043D\u0430",
+      c: "\u0412\u044B\u0438\u0433\u0440\u0430\u0439 10 \u043C\u0430\u0442\u0447\u0435\u0439 \u043A\u0430\u043F\u0438\u0442\u0430\u043D\u043E\u043C",
+      goal: 10
+    },
+    {
+      id: "host",
+      cat: "team",
+      tier: "r",
+      bn: 31,
+      rw: "",
+      t: "\u0425\u043E\u0437\u044F\u0438\u043D \u043B\u043E\u0431\u0431\u0438",
+      c: "\u0411\u0443\u0434\u044C \u0445\u043E\u0441\u0442\u043E\u043C 10 \u043C\u0430\u0442\u0447\u0435\u0439",
+      goal: 10
+    },
+    {
+      id: "case10",
+      cat: "econ",
+      tier: "r",
+      bn: 13,
+      rw: "",
+      t: "\u0421\u0442\u0430\u0440\u0430\u0442\u0435\u043B\u044C",
+      c: "\u041E\u0442\u043A\u0440\u043E\u0439 10 \u043A\u0435\u0439\u0441\u043E\u0432",
+      goal: 10
+    },
+    {
+      id: "case50",
+      cat: "econ",
+      tier: "e",
+      bn: 32,
+      rw: "",
+      t: "\u0418\u0437\u0443\u043C\u0440\u0443\u0434\u043D\u0430\u044F \u0436\u0438\u043B\u0430",
+      c: "\u041E\u0442\u043A\u0440\u043E\u0439 50 \u043A\u0435\u0439\u0441\u043E\u0432",
+      goal: 50
+    },
+    {
+      id: "lucky",
+      cat: "econ",
+      tier: "l",
+      bn: 23,
+      rw: "",
+      t: "\u0421\u0447\u0430\u0441\u0442\u043B\u0438\u0432\u0447\u0438\u043A",
+      c: "\u0412\u044B\u0431\u0435\u0439 \u043B\u0435\u0433\u0435\u043D\u0434\u0430\u0440\u043D\u044B\u0439 \u043F\u0440\u0435\u0434\u043C\u0435\u0442 \u0438\u0437 \u043A\u0435\u0439\u0441\u0430",
+      goal: 1
+    },
+    {
+      id: "daily7",
+      cat: "econ",
+      tier: "r",
+      bn: 35,
+      rw: "",
+      t: "\u041F\u0440\u0438\u0432\u044B\u0447\u043A\u0430",
+      c: "\u0417\u0430\u0431\u0438\u0440\u0430\u0439 \u0435\u0436\u0435\u0434\u043D\u0435\u0432\u043D\u0443\u044E \u043D\u0430\u0433\u0440\u0430\u0434\u0443 7 \u0434\u043D\u0435\u0439 \u043F\u043E\u0434\u0440\u044F\u0434",
+      goal: 7
+    },
+    {
+      id: "spin25",
+      cat: "econ",
+      tier: "r",
+      bn: 46,
+      rw: "",
+      t: "\u0412\u0441\u0435\u0432\u0438\u0434\u044F\u0449\u0435\u0435 \u043E\u043A\u043E",
+      c: "\u041A\u0440\u0443\u0442\u0438 \u043A\u043E\u043B\u0435\u0441\u043E \u043F\u0440\u0438\u0437\u043E\u0432 25 \u0440\u0430\u0437",
+      goal: 25
+    }
+  ]
+};
+
+// src/catalog.json
+var catalog_default = {
+  frames: [
+    [
+      "\u041B\u0435\u0434\u044F\u043D\u043E\u0439 \u043A\u0440\u0438\u0441\u0442\u0430\u043B\u043B",
+      "epic",
+      12e3
+    ],
+    [
+      "\u0410\u043C\u0435\u0442\u0438\u0441\u0442",
+      "rare",
+      7500
+    ],
+    [
+      "\u0420\u0443\u0431\u0438\u043D\u043E\u0432\u043E\u0435 \u0437\u043E\u043B\u043E\u0442\u043E",
+      "legend",
+      2e4
+    ],
+    [
+      "\u0418\u043D\u0435\u0439",
+      "rare",
+      7500
+    ],
+    [
+      "\u041D\u0435\u043A\u0440\u043E\u043C\u0430\u043D\u0442",
+      "legend",
+      2e4
+    ],
+    [
+      "\u041F\u043B\u0430\u043C\u044F",
+      "common",
+      5e3
+    ],
+    [
+      "\xD3\u043D\u0438",
+      "legend",
+      22e3
+    ],
+    [
+      "\u0421\u0438\u043D\u0435\u0435 \u043F\u043B\u0430\u043C\u044F",
+      "epic",
+      12e3
+    ],
+    [
+      "\u041B\u0430\u0437\u0443\u0440\u044C",
+      "epic",
+      14e3
+    ],
+    [
+      "\u041D\u0435\u043E\u043D",
+      "rare",
+      9e3
+    ],
+    [
+      "DOX",
+      "legend",
+      2e4
+    ]
+  ],
+  banners: [
+    [
+      "\u0413\u043B\u0443\u0431\u0438\u043D\u0430",
+      "rare",
+      9e3
+    ],
+    [
+      "\u041A\u0438\u0446\u0443\u043D\u044D",
+      "epic",
+      14e3
+    ],
+    [
+      "\u041F\u043E\u0437\u044B\u0432\u043D\u043E\u0439",
+      "epic",
+      12500
+    ],
+    [
+      "\u0412\u0437\u0433\u043B\u044F\u0434",
+      "rare",
+      9e3
+    ],
+    [
+      "\u0421\u0430\u043C\u043E\u0446\u0432\u0435\u0442",
+      "legend",
+      2e4
+    ],
+    [
+      "\u0421\u043A\u0443\u043B\u044C\u043F\u0442\u043E\u0440",
+      "common",
+      6e3
+    ],
+    [
+      "\u041F\u0440\u043E\u043A\u043B\u044F\u0442\u0438\u0435",
+      "epic",
+      14e3
+    ],
+    [
+      "\u041F\u0440\u0438\u0433\u043E\u0432\u043E\u0440",
+      "legend",
+      2e4
+    ],
+    [
+      "\u0422\u0435\u043D\u044C",
+      "rare",
+      9e3
+    ],
+    [
+      "\u0413\u0443\u043B\u044C",
+      "epic",
+      14e3
+    ],
+    [
+      "\u0411\u0435\u043D\u0437\u043E\u043F\u0438\u043B\u0430",
+      "legend",
+      22e3
+    ],
+    [
+      "\u0421\u0442\u0440\u0430\u043D\u043D\u0438\u043A",
+      "rare",
+      9500
+    ],
+    [
+      "\u0417\u043C\u0435\u0439",
+      "epic",
+      15e3
+    ]
+  ],
+  skins: [
+    [
+      "Butterfly \xABLegacy\xBB",
+      "legend",
+      "jack"
+    ],
+    [
+      "M4A1 \xABBubblegum\xBB",
+      "epic",
+      "jack"
+    ],
+    [
+      "Karambit \xABScratch\xBB",
+      "legend",
+      "wtfbob"
+    ],
+    [
+      "AKR \xABNecromancer\xBB",
+      "epic",
+      "wtfbob"
+    ]
+  ],
+  cases: [
+    [
+      "crimson",
+      "Crimson",
+      5e3
+    ],
+    [
+      "emerald",
+      "Emerald",
+      5e3
+    ],
+    [
+      "cobalt",
+      "Cobalt",
+      7500
+    ],
+    [
+      "violet",
+      "Violet",
+      9e3
+    ],
+    [
+      "onyx",
+      "Onyx",
+      12e3
+    ],
+    [
+      "ember",
+      "Ember",
+      15e3
+    ],
+    [
+      "gold",
+      "Gold",
+      25e3
+    ],
+    [
+      "jack",
+      "Jack",
+      25e3
+    ],
+    [
+      "wtfbob",
+      "WTFBOB",
+      25e3
+    ]
+  ],
+  named: [
+    "jack",
+    "wtfbob"
+  ],
+  noCase: {
+    frames: [
+      10
+    ]
+  },
+  rarityWeights: {
+    common: 55,
+    rare: 28,
+    epic: 13,
+    legend: 4
+  },
+  coinMult: {
+    common: 0.3,
+    rare: 0.7,
+    epic: 1.4,
+    legend: 3
+  },
+  dupCoins: 2e3,
+  wheel: {
+    prizes: [
+      [
+        "coin",
+        50,
+        "common"
+      ],
+      [
+        "case",
+        0,
+        "epic"
+      ],
+      [
+        "coin",
+        100,
+        "common"
+      ],
+      [
+        "boost",
+        0,
+        "rare"
+      ],
+      [
+        "coin",
+        25,
+        "common"
+      ],
+      [
+        "frame",
+        -1,
+        "rare"
+      ],
+      [
+        "coin",
+        200,
+        "rare"
+      ],
+      [
+        "coin",
+        500,
+        "epic"
+      ]
+    ],
+    weights: [
+      25,
+      1,
+      18,
+      10,
+      30,
+      5,
+      8,
+      3
+    ]
+  },
+  daily: [
+    25,
+    50,
+    75,
+    100,
+    150,
+    200
+  ],
+  packs: [
+    [
+      1e3,
+      100,
+      ""
+    ],
+    [
+      5500,
+      450,
+      "+10%"
+    ],
+    [
+      12e3,
+      900,
+      "+20%"
+    ],
+    [
+      32e3,
+      2200,
+      "\u0412\u042B\u0413\u041E\u0414\u041D\u041E"
+    ]
+  ],
+  startBal: 1e3,
+  startSpins: 1,
+  importCap: 1e5
+};
+
+// src/elo.ts
+var START_ELO = 1e3;
+var CALIB_MATCHES = 10;
+var CALIB_CAP = 1530;
+var MIN_ELO = 100;
+var MAX_GAIN = 30;
+var MAX_LOSS = 25;
+var LEVEL_FROM = [0, 501, 751, 901, 1051, 1201, 1351, 1531, 1751, 2001];
+function levelOf(elo2) {
+  let lv = 1;
+  for (let i = 0; i < LEVEL_FROM.length; i++) if (elo2 >= LEVEL_FROM[i]) lv = i + 1;
+  return lv;
+}
+__name(levelOf, "levelOf");
+function nextLevelAt(elo2) {
+  const lv = levelOf(elo2);
+  return lv >= 10 ? null : LEVEL_FROM[lv];
+}
+__name(nextLevelAt, "nextLevelAt");
+var clamp = /* @__PURE__ */ __name((v, lo, hi) => Math.max(lo, Math.min(hi, v)), "clamp");
+function matchChanges(players, winner) {
+  const avg = /* @__PURE__ */ __name((s) => {
+    const p = players.filter((x) => x.side === s);
+    return p.length ? p.reduce((n, x) => n + x.elo, 0) / p.length : START_ELO;
+  }, "avg");
+  const avgCt = avg("ct"), avgT = avg("t");
+  return players.filter((p) => p.real).map((p) => {
+    const calib = p.played < CALIB_MATCHES;
+    const win = p.side === winner;
+    const mine = p.side === "ct" ? avgCt : avgT;
+    const theirs = p.side === "ct" ? avgT : avgCt;
+    const expected = 1 / (1 + Math.pow(10, (theirs - mine) / 400));
+    const K = calib ? 100 : 50;
+    const base = K * ((win ? 1 : 0) - expected);
+    const bonus = calib ? clamp(Math.round((p.k - p.d) / 2), -10, 10) : clamp(Math.round((p.k - p.d) / 3), -5, 5);
+    let delta = Math.round(base + bonus);
+    if (win) delta = Math.max(delta, 5);
+    else delta = Math.min(delta, -5);
+    if (!calib) delta = clamp(delta, -MAX_LOSS, MAX_GAIN);
+    let after = Math.max(MIN_ELO, p.elo + delta);
+    if (calib) after = Math.min(after, CALIB_CAP);
+    return { key: p.key, win, calib, before: p.elo, after, delta: after - p.elo, bonus };
+  });
+}
+__name(matchChanges, "matchChanges");
+
+// src/ach.ts
+var ACH = achievements_default;
+if (ACH.first !== catalog_default.banners.length) throw new Error("achievements.json: first banner must follow the shop banners");
+var BANNERS_TOTAL = ACH.first + ACH.banners.length;
+var LEVEL_SET = ACH.levelSets[ACH.levelSets.length - 1];
+var LEVEL_ALL = new Set(ACH.levelSets.flat());
+var LEVEL_TEN = new Set(ACH.levelSets.map((s) => s[9]));
+var isLevelBanner = /* @__PURE__ */ __name((i) => LEVEL_ALL.has(i), "isLevelBanner");
+function levelBanner(elo2, played) {
+  return played >= CALIB_MATCHES ? LEVEL_SET[levelOf(elo2) - 1] : null;
+}
+__name(levelBanner, "levelBanner");
+function bannerInfo(idx) {
+  if (idx >= 0 && idx < catalog_default.banners.length) return { name: catalog_default.banners[idx][0], rarity: catalog_default.banners[idx][1] };
+  const b = ACH.banners[idx - ACH.first];
+  return b ? { name: b[0], rarity: b[1] } : null;
+}
+__name(bannerInfo, "bannerInfo");
+var bannerFocus = /* @__PURE__ */ __name((idx) => ACH.banners[idx - ACH.first]?.[2], "bannerFocus");
+function achHave(id, S) {
+  const b = /* @__PURE__ */ __name((x) => x ? 1 : 0, "b");
+  switch (id) {
+    case "cal":
+      return Math.min(S.played, CALIB_MATCHES);
+    case "cal10":
+      return S.calFail ? 0 : S.calWins;
+    case "lv5":
+    case "lv8":
+    case "lv10":
+      return S.calibrated ? S.maxElo : 0;
+    case "m1":
+    case "m25":
+    case "m100":
+    case "m500":
+      return S.played;
+    case "w1":
+    case "w100":
+      return S.wins;
+    case "s5":
+    case "s10":
+      return S.streak;
+    case "maps":
+      return S.maps;
+    case "close":
+      return S.close;
+    case "clean":
+      return S.clean;
+    case "day5":
+      return S.day;
+    case "week7":
+      return S.week;
+    case "night":
+      return S.night;
+    case "k100":
+    case "k500":
+    case "k1000":
+    case "k2500":
+    case "k5000":
+      return S.kills;
+    case "k30":
+    case "k40":
+      return S.maxK;
+    case "kd2":
+      return b(S.kd2);
+    case "kd3":
+      return b(S.kd3);
+    case "zen":
+      return b(S.zen);
+    case "mvp1":
+    case "mvp10":
+    case "mvp50":
+      return S.mvp;
+    case "fr5":
+      return S.friends;
+    case "clan":
+      return b(S.clan);
+    case "party":
+      return S.party;
+    case "cap":
+      return S.cap;
+    case "host":
+      return S.host;
+    case "case10":
+    case "case50":
+      return S.cases;
+    case "lucky":
+      return b(S.lucky);
+    case "daily7":
+      return S.daily;
+    case "spin25":
+      return S.spins;
+  }
+  return 0;
+}
+__name(achHave, "achHave");
+function achList(S, claimed) {
+  return ACH.list.map((d) => {
+    const have = achHave(d.id, S), at = claimed.get(d.id) ?? 0;
+    let st = at ? "got" : have >= d.goal ? "ready" : have > 0 ? "prog" : "lock";
+    let note = "";
+    if (!at && d.id === "cal10" && S.calFail) {
+      st = "fail";
+      note = "\u0423\u0436\u0435 \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C: \u0432 \u043A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0435 \u0431\u044B\u043B\u043E \u043F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0435";
+    }
+    if (!at && d.id.startsWith("lv") && !S.calibrated) note = "\u041F\u043E\u0441\u043B\u0435 \u043A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0438";
+    return { id: d.id, cat: d.cat, tier: d.tier, t: d.t, c: d.c, goal: d.goal, have: Math.min(have, d.goal), st, coins: ACH.tiers[d.tier].coins, bn: d.bn, rw: d.rw, note, at };
+  });
+}
+__name(achList, "achList");
+function longestRun(days) {
+  let best = 0, run = 0, prev = NaN;
+  for (const d of days) {
+    run = d === prev + 1 ? run + 1 : 1;
+    prev = d;
+    if (run > best) best = run;
+  }
+  return best;
+}
+__name(longestRun, "longestRun");
+var MSK = 3 * 36e5;
+var mskDayNo = /* @__PURE__ */ __name((t) => Math.floor((t + MSK) / 864e5), "mskDayNo");
+var mskHour = /* @__PURE__ */ __name((t) => new Date(t + MSK).getUTCHours(), "mskHour");
+
 // src/cardstyle.ts
 function cardStyle(base) {
   return `@font-face{font-family:'Unb';src:url(${base}card/fonts/unbounded-cyrillic-600-normal.woff2) format('woff2');font-weight:600;font-style:normal;unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
@@ -249,7 +1448,7 @@ var mapSlug = /* @__PURE__ */ __name((name) => {
   return MAPS[k] ? k : "";
 }, "mapSlug");
 var LVL_FROM = [0, 501, 751, 901, 1051, 1201, 1351, 1531, 1751, 2001];
-var levelOf = /* @__PURE__ */ __name((elo2) => LVL_FROM.reduce((lv, from, i) => elo2 >= from ? i + 1 : lv, 1), "levelOf");
+var levelOf2 = /* @__PURE__ */ __name((elo2) => LVL_FROM.reduce((lv, from, i) => elo2 >= from ? i + 1 : lv, 1), "levelOf");
 function fonts(base) {
   const f = /* @__PURE__ */ __name((fam, file, w, style) => `@font-face{font-family:'${fam}';src:url(${base}card/fonts/${file}.woff2) format('woff2');font-weight:${w};font-style:${style};font-display:block}`, "f");
   const exo = ["500-normal", "600-normal", "700-normal", "700-italic", "800-italic", "900-italic"].map((x) => {
@@ -285,7 +1484,7 @@ __name(page, "page");
 var BRAND = `<div class="brand"><b>CLUTCH</b><i>FACEIT</i></div>`;
 var FOOT_BRAND = `<b>PLAY FAIR / CLUTCH FACEIT</b>`;
 function lvlImg(base, elo2, calib, size) {
-  const f = calib ? "lvl-cal" : "lvl" + levelOf(elo2);
+  const f = calib ? "lvl-cal" : "lvl" + levelOf2(elo2);
   return `<img src="${base}card/${f}.png" style="width:${size}px;height:${size}px;flex-shrink:0;margin:-${Math.round(size * 0.12)}px" alt="">`;
 }
 __name(lvlImg, "lvlImg");
@@ -722,8 +1921,8 @@ function buildRanked(host, user, me, b) {
         tc: me.tc || void 0,
         kd: me.kills || me.deaths ? (me.kills / Math.max(1, me.deaths)).toFixed(2) : "\u2014",
         avg: me.sp ? (me.kills / me.sp).toFixed(1) : "\u2014",
-        banner: me.banner >= 0 && me.banner < BANNERS.length ? `https://${host}/img/banner${me.banner}.webp` : null,
-        bpos: BANNER_FOCUS[me.banner] ?? 70,
+        banner: me.banner >= 0 && me.banner < BANNERS_TOTAL ? `https://${host}/img/banner${me.banner}.webp` : null,
+        bpos: BANNER_FOCUS[me.banner] ?? bannerFocus(me.banner) ?? 70,
         cap: !!p.cap
       };
     }
@@ -784,8 +1983,8 @@ function buildResult(m, changes, nc = {}, banners = {}, tags = {}) {
       nc: p.tg ? nc[p.tg] : void 0,
       tag: p.tg && tags[p.tg] ? tags[p.tg].t : void 0,
       tc: p.tg && tags[p.tg] ? tags[p.tg].c || void 0 : void 0,
-      banner: p.tg && banners[p.tg] >= 0 && banners[p.tg] < BANNERS.length ? banners[p.tg] : void 0,
-      bpos: p.tg ? BANNER_FOCUS[banners[p.tg]] ?? 70 : 70
+      banner: p.tg && banners[p.tg] >= 0 && banners[p.tg] < BANNERS_TOTAL ? banners[p.tg] : void 0,
+      bpos: p.tg ? BANNER_FOCUS[banners[p.tg]] ?? bannerFocus(banners[p.tg]) ?? 70 : 70
     };
   });
   const best = players.filter((p) => p.side === winner).sort((x, y) => y.rating - x.rating || y.k - x.k)[0];
@@ -932,52 +2131,6 @@ async function runPost(env, h, kind, raw, textOnly = false) {
 }
 __name(runPost, "runPost");
 
-// src/elo.ts
-var START_ELO = 1e3;
-var CALIB_MATCHES = 10;
-var CALIB_CAP = 1530;
-var MIN_ELO = 100;
-var MAX_GAIN = 30;
-var MAX_LOSS = 25;
-var LEVEL_FROM = [0, 501, 751, 901, 1051, 1201, 1351, 1531, 1751, 2001];
-function levelOf2(elo2) {
-  let lv = 1;
-  for (let i = 0; i < LEVEL_FROM.length; i++) if (elo2 >= LEVEL_FROM[i]) lv = i + 1;
-  return lv;
-}
-__name(levelOf2, "levelOf");
-function nextLevelAt(elo2) {
-  const lv = levelOf2(elo2);
-  return lv >= 10 ? null : LEVEL_FROM[lv];
-}
-__name(nextLevelAt, "nextLevelAt");
-var clamp = /* @__PURE__ */ __name((v, lo, hi) => Math.max(lo, Math.min(hi, v)), "clamp");
-function matchChanges(players, winner) {
-  const avg = /* @__PURE__ */ __name((s) => {
-    const p = players.filter((x) => x.side === s);
-    return p.length ? p.reduce((n, x) => n + x.elo, 0) / p.length : START_ELO;
-  }, "avg");
-  const avgCt = avg("ct"), avgT = avg("t");
-  return players.filter((p) => p.real).map((p) => {
-    const calib = p.played < CALIB_MATCHES;
-    const win = p.side === winner;
-    const mine = p.side === "ct" ? avgCt : avgT;
-    const theirs = p.side === "ct" ? avgT : avgCt;
-    const expected = 1 / (1 + Math.pow(10, (theirs - mine) / 400));
-    const K = calib ? 100 : 50;
-    const base = K * ((win ? 1 : 0) - expected);
-    const bonus = calib ? clamp(Math.round((p.k - p.d) / 2), -10, 10) : clamp(Math.round((p.k - p.d) / 3), -5, 5);
-    let delta = Math.round(base + bonus);
-    if (win) delta = Math.max(delta, 5);
-    else delta = Math.min(delta, -5);
-    if (!calib) delta = clamp(delta, -MAX_LOSS, MAX_GAIN);
-    let after = Math.max(MIN_ELO, p.elo + delta);
-    if (calib) after = Math.min(after, CALIB_CAP);
-    return { key: p.key, win, calib, before: p.elo, after, delta: after - p.elo, bonus };
-  });
-}
-__name(matchChanges, "matchChanges");
-
 // src/staff.ts
 var STAFF_TOPICS = [
   { kind: "logs", name: "logs", icons: ["\u2699\uFE0F", "\u2699", "\u{1F6E0}", "\u{1F527}"] },
@@ -993,7 +2146,7 @@ var plain3 = /* @__PURE__ */ __name((html) => html.replace(/<tg-emoji emoji-id="
 var KEYCAP = ["", "1\uFE0F\u20E3", "2\uFE0F\u20E3", "3\uFE0F\u20E3", "4\uFE0F\u20E3", "5\uFE0F\u20E3", "6\uFE0F\u20E3", "7\uFE0F\u20E3", "8\uFE0F\u20E3", "9\uFE0F\u20E3", "\u{1F51F}"];
 function lvlBadge(elo2, played) {
   if (played !== null && played < CALIB_MATCHES) return "\u{1F512}";
-  return KEYCAP[levelOf2(elo2)] || "\u25AB\uFE0F";
+  return KEYCAP[levelOf(elo2)] || "\u25AB\uFE0F";
 }
 __name(lvlBadge, "lvlBadge");
 function personLink(name, tg, user) {
@@ -1368,312 +2521,6 @@ async function onCron(env, h, at) {
 }
 __name(onCron, "onCron");
 
-// src/catalog.json
-var catalog_default = {
-  frames: [
-    [
-      "\u041B\u0435\u0434\u044F\u043D\u043E\u0439 \u043A\u0440\u0438\u0441\u0442\u0430\u043B\u043B",
-      "epic",
-      12e3
-    ],
-    [
-      "\u0410\u043C\u0435\u0442\u0438\u0441\u0442",
-      "rare",
-      7500
-    ],
-    [
-      "\u0420\u0443\u0431\u0438\u043D\u043E\u0432\u043E\u0435 \u0437\u043E\u043B\u043E\u0442\u043E",
-      "legend",
-      2e4
-    ],
-    [
-      "\u0418\u043D\u0435\u0439",
-      "rare",
-      7500
-    ],
-    [
-      "\u041D\u0435\u043A\u0440\u043E\u043C\u0430\u043D\u0442",
-      "legend",
-      2e4
-    ],
-    [
-      "\u041F\u043B\u0430\u043C\u044F",
-      "common",
-      5e3
-    ],
-    [
-      "\xD3\u043D\u0438",
-      "legend",
-      22e3
-    ],
-    [
-      "\u0421\u0438\u043D\u0435\u0435 \u043F\u043B\u0430\u043C\u044F",
-      "epic",
-      12e3
-    ],
-    [
-      "\u041B\u0430\u0437\u0443\u0440\u044C",
-      "epic",
-      14e3
-    ],
-    [
-      "\u041D\u0435\u043E\u043D",
-      "rare",
-      9e3
-    ],
-    [
-      "DOX",
-      "legend",
-      2e4
-    ]
-  ],
-  banners: [
-    [
-      "\u0413\u043B\u0443\u0431\u0438\u043D\u0430",
-      "rare",
-      9e3
-    ],
-    [
-      "\u041A\u0438\u0446\u0443\u043D\u044D",
-      "epic",
-      14e3
-    ],
-    [
-      "\u041F\u043E\u0437\u044B\u0432\u043D\u043E\u0439",
-      "epic",
-      12500
-    ],
-    [
-      "\u0412\u0437\u0433\u043B\u044F\u0434",
-      "rare",
-      9e3
-    ],
-    [
-      "\u0421\u0430\u043C\u043E\u0446\u0432\u0435\u0442",
-      "legend",
-      2e4
-    ],
-    [
-      "\u0421\u043A\u0443\u043B\u044C\u043F\u0442\u043E\u0440",
-      "common",
-      6e3
-    ],
-    [
-      "\u041F\u0440\u043E\u043A\u043B\u044F\u0442\u0438\u0435",
-      "epic",
-      14e3
-    ],
-    [
-      "\u041F\u0440\u0438\u0433\u043E\u0432\u043E\u0440",
-      "legend",
-      2e4
-    ],
-    [
-      "\u0422\u0435\u043D\u044C",
-      "rare",
-      9e3
-    ],
-    [
-      "\u0413\u0443\u043B\u044C",
-      "epic",
-      14e3
-    ],
-    [
-      "\u0411\u0435\u043D\u0437\u043E\u043F\u0438\u043B\u0430",
-      "legend",
-      22e3
-    ],
-    [
-      "\u0421\u0442\u0440\u0430\u043D\u043D\u0438\u043A",
-      "rare",
-      9500
-    ],
-    [
-      "\u0417\u043C\u0435\u0439",
-      "epic",
-      15e3
-    ]
-  ],
-  skins: [
-    [
-      "Butterfly \xABLegacy\xBB",
-      "legend",
-      "jack"
-    ],
-    [
-      "M4A1 \xABBubblegum\xBB",
-      "epic",
-      "jack"
-    ],
-    [
-      "Karambit \xABScratch\xBB",
-      "legend",
-      "wtfbob"
-    ],
-    [
-      "AKR \xABNecromancer\xBB",
-      "epic",
-      "wtfbob"
-    ]
-  ],
-  cases: [
-    [
-      "crimson",
-      "Crimson",
-      5e3
-    ],
-    [
-      "emerald",
-      "Emerald",
-      5e3
-    ],
-    [
-      "cobalt",
-      "Cobalt",
-      7500
-    ],
-    [
-      "violet",
-      "Violet",
-      9e3
-    ],
-    [
-      "onyx",
-      "Onyx",
-      12e3
-    ],
-    [
-      "ember",
-      "Ember",
-      15e3
-    ],
-    [
-      "gold",
-      "Gold",
-      25e3
-    ],
-    [
-      "jack",
-      "Jack",
-      25e3
-    ],
-    [
-      "wtfbob",
-      "WTFBOB",
-      25e3
-    ]
-  ],
-  named: [
-    "jack",
-    "wtfbob"
-  ],
-  noCase: {
-    frames: [
-      10
-    ]
-  },
-  rarityWeights: {
-    common: 55,
-    rare: 28,
-    epic: 13,
-    legend: 4
-  },
-  coinMult: {
-    common: 0.3,
-    rare: 0.7,
-    epic: 1.4,
-    legend: 3
-  },
-  dupCoins: 2e3,
-  wheel: {
-    prizes: [
-      [
-        "coin",
-        50,
-        "common"
-      ],
-      [
-        "case",
-        0,
-        "epic"
-      ],
-      [
-        "coin",
-        100,
-        "common"
-      ],
-      [
-        "boost",
-        0,
-        "rare"
-      ],
-      [
-        "coin",
-        25,
-        "common"
-      ],
-      [
-        "frame",
-        -1,
-        "rare"
-      ],
-      [
-        "coin",
-        200,
-        "rare"
-      ],
-      [
-        "coin",
-        500,
-        "epic"
-      ]
-    ],
-    weights: [
-      25,
-      1,
-      18,
-      10,
-      30,
-      5,
-      8,
-      3
-    ]
-  },
-  daily: [
-    25,
-    50,
-    75,
-    100,
-    150,
-    200
-  ],
-  packs: [
-    [
-      1e3,
-      100,
-      ""
-    ],
-    [
-      5500,
-      450,
-      "+10%"
-    ],
-    [
-      12e3,
-      900,
-      "+20%"
-    ],
-    [
-      32e3,
-      2200,
-      "\u0412\u042B\u0413\u041E\u0414\u041D\u041E"
-    ]
-  ],
-  startBal: 1e3,
-  startSpins: 1,
-  importCap: 1e5
-};
-
 // src/econ.ts
 var C = catalog_default;
 var pickWeighted = /* @__PURE__ */ __name((weights, rnd2) => {
@@ -1804,7 +2651,7 @@ function dailyReward(n, cfg) {
 __name(dailyReward, "dailyReward");
 function itemName(kind, idx) {
   if (kind === "frame") return `\u0420\u0430\u043C\u043A\u0430 \xAB${C.frames[idx]?.[0] ?? "?"}\xBB`;
-  if (kind === "banner") return `\u0411\u0430\u043D\u043D\u0435\u0440 \xAB${C.banners[idx]?.[0] ?? "?"}\xBB`;
+  if (kind === "banner") return `\u0411\u0430\u043D\u043D\u0435\u0440 \xAB${bannerInfo(idx)?.name ?? "?"}\xBB`;
   if (kind === "skin") return C.skins[idx]?.[0] ?? "\u0421\u043A\u0438\u043D";
   if (kind === "theme") return `\u0426\u0432\u0435\u0442 \u043E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u0438\u044F \xAB${THEMES[idx]?.[1] ?? "?"}\xBB`;
   return kind;
@@ -2653,9 +3500,9 @@ function cleanProgress(raw) {
   set("bal", int2(p.bal, 0, 1e9));
   set("sOwn", arr(p.sOwn, 32, false));
   set("fOwn", arr(p.fOwn, 64, true));
-  set("bOwn", arr(p.bOwn, 64, true));
+  set("bOwn", arr(p.bOwn, 512, true));
   set("fEq", int2(p.fEq, -1, 63));
-  set("bEq", int2(p.bEq, -1, 63));
+  set("bEq", int2(p.bEq, -1, 511));
   set("tEq", int2(p.tEq, 0, 63));
   set("freeOpen", int2(p.freeOpen, 0, 1e3));
   set("spins", int2(p.spins, 0, 1e3));
@@ -2814,6 +3661,11 @@ var Hub = class extends DurableObject {
     this.sql.exec("CREATE TABLE IF NOT EXISTS activity (day TEXT NOT NULL, tg_id INTEGER NOT NULL, PRIMARY KEY (day, tg_id))");
     this.clanSchema();
     this.sql.exec("CREATE TABLE IF NOT EXISTS live_kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS ach_claims (tg_id INTEGER NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (tg_id, id))");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS match_meta (match_id INTEGER NOT NULL, tg_id INTEGER NOT NULL, host INTEGER NOT NULL DEFAULT 0, cap INTEGER NOT NULL DEFAULT 0, party INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (match_id, tg_id))");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS elo_log_tg ON elo_log (tg_id, created_at)");
+    const acols = new Set(this.sql.exec("PRAGMA table_info(players)").toArray().map((c) => String(c.name)));
+    if (!acols.has("ach_maxelo")) this.sql.exec("ALTER TABLE players ADD COLUMN ach_maxelo INTEGER NOT NULL DEFAULT 0");
   }
   row(tgId) {
     const rows = this.sql.exec("SELECT * FROM players WHERE tg_id = ?", tgId).toArray();
@@ -2853,6 +3705,7 @@ var Hub = class extends DurableObject {
   async me(user) {
     const r = this.row(user.id);
     if (!r) return { ok: true, profile: null, progress: null };
+    this.achSync(user.id);
     this.sql.exec(
       "UPDATE players SET seen_at = ?, tg_username = ?, tg_name = ? WHERE tg_id = ?",
       Date.now(),
@@ -2863,11 +3716,13 @@ var Hub = class extends DurableObject {
     this.sql.exec("INSERT OR IGNORE INTO activity (day, tg_id) VALUES (?, ?)", mskDay(Date.now()), user.id);
     let progress = null;
     try {
-      progress = r.progress ? JSON.parse(String(r.progress)) : null;
+      const r2 = this.row(user.id);
+      progress = r2 && r2.progress ? JSON.parse(String(r2.progress)) : null;
     } catch {
       progress = null;
     }
-    return { ok: true, profile: this.profileOf(r), progress, unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ""), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id), cfg: this.econCfg(), clan: this.myClan(user.id), clanCfg: CLAN, liveBots: await this.liveBotsOn() };
+    const A = this.achState(user.id, false);
+    return { ok: true, ach: A ? { done: A.done, total: A.total, ready: A.ready } : void 0, profile: this.profileOf(r), progress, unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ""), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id), cfg: this.econCfg(), clan: this.myClan(user.id), clanCfg: CLAN, liveBots: await this.liveBotsOn() };
   }
   async register(user, body) {
     const nick = cleanNick2(body.nick);
@@ -2919,7 +3774,9 @@ var Hub = class extends DurableObject {
     if (!this.row(user.id)) return { ok: false, error: "not_registered" };
     this.econEnsure(user.id);
     const owns = /* @__PURE__ */ __name((kind, i) => typeof i === "number" && i >= 0 && !!this.sql.exec("SELECT 1 FROM items WHERE tg_id = ? AND kind = ? AND idx = ? AND status = 'own'", user.id, kind, i).toArray().length, "owns");
-    const p = { fEq: owns("frame", all.fEq) ? all.fEq : -1, bEq: owns("banner", all.bEq) ? all.bEq : -1, tEq: all.tEq && owns("theme", all.tEq) ? all.tEq : 0 };
+    let bEq = owns("banner", all.bEq) ? all.bEq : -1;
+    if (bEq < 0 && typeof all.bEq === "number" && isLevelBanner(all.bEq)) bEq = this.achSync(user.id).cur ?? -1;
+    const p = { fEq: owns("frame", all.fEq) ? all.fEq : -1, bEq, tEq: all.tEq && owns("theme", all.tEq) ? all.tEq : 0 };
     const json3 = JSON.stringify(p);
     if (json3.length > MAX_PROGRESS) return { ok: false, error: "bad_progress" };
     if (!this.row(user.id)) return { ok: false, error: "not_registered" };
@@ -3450,6 +4307,7 @@ var Hub = class extends DurableObject {
       }
       this.sql.exec("UPDATE matches SET status = 'done', updated_at = ? WHERE id = ?", now, id);
     });
+    for (const c of changes) if (this.row(c.tg)) this.achSync(c.tg);
     return true;
   }
   /** Takes a registered match back: every player gets the ELO change reversed. */
@@ -3475,6 +4333,7 @@ var Hub = class extends DurableObject {
       this.sql.exec("DELETE FROM elo_log WHERE match_id = ?", id);
       this.sql.exec("UPDATE matches SET status = 'taken', stats = NULL, winner = NULL, tmpl_msg = NULL, updated_at = ? WHERE id = ?", Date.now(), id);
     });
+    for (const o of out) if (this.row(o.tg)) this.achSync(o.tg);
     return out;
   }
   /* ---------- roles, punishments, notifications, tickets ---------- */
@@ -3591,7 +4450,7 @@ var Hub = class extends DurableObject {
     if (!r) return void 0;
     const today = mskDay(Date.now()), yesterday = mskDay(Date.now() - 864e5);
     const items = this.sql.exec("SELECT * FROM items WHERE tg_id = ? AND status IN ('own', 'pending', 'paid') ORDER BY id DESC", tg).toArray();
-    const fOwn = C.frames.map(() => false), bOwn = C.banners.map(() => false), sOwn = C.skins.map(() => 0), tOwn = THEMES.map((_, i) => i === 0);
+    const fOwn = C.frames.map(() => false), bOwn = new Array(BANNERS_TOTAL).fill(false), sOwn = C.skins.map(() => 0), tOwn = THEMES.map((_, i) => i === 0);
     const inv = [];
     for (const it of items) {
       const i = Number(it.idx), st = String(it.status);
@@ -3644,6 +4503,7 @@ var Hub = class extends DurableObject {
       if (free) this.useKey(tg, ci);
       else this.sql.exec("UPDATE players SET bal = bal - ? WHERE tg_id = ?", price, tg);
       got = this.give(tg, drop, `\u041A\u0435\u0439\u0441 ${name}`);
+      if (drop[2] === "legend" && drop[0] !== "coin") this.sql.exec("INSERT OR IGNORE INTO once_keys (k, at) VALUES (?, ?)", "achlg:" + tg, Date.now());
       this.elog(tg, "case", (free ? 0 : -price) + got.credit, `\u041A\u0435\u0439\u0441 ${name}${free ? " (\u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u043E)" : ""} \u2192 ${this.dropText(drop, got.dup)}`);
     });
     return { ok: true, drop, dup: got.dup, credit: got.credit, free, state: this.econState(tg) };
@@ -4176,6 +5036,7 @@ var Hub = class extends DurableObject {
     const r = this.row(id);
     if (!r) return { ok: false, error: "no_player" };
     this.sql.exec("UPDATE players SET elo = ? WHERE tg_id = ?", elo2, id);
+    this.achSync(id);
     this.logAction(by, byNick, "elo", id, `${r.elo} \u2192 ${elo2} \xB7 ${reason}`);
     return { ok: true, before: Number(r.elo) };
   }
@@ -4784,6 +5645,11 @@ var Hub = class extends DurableObject {
       if (g) l.sid = String(g);
     }
     const P = this.livePeople(l.pl);
+    for (const k of l.pl) {
+      if (isBot(k)) continue;
+      const g = l.grp[k], party = g != null && l.pl.filter((x) => x !== k && !isBot(x) && l.grp[x] === g).length > 0;
+      this.sql.exec("INSERT OR REPLACE INTO match_meta (match_id, tg_id, host, cap, party) VALUES (?, ?, ?, ?, ?)", l.match, Number(k.slice(1)), k === l.host ? 1 : 0, l.caps.includes(k) ? 1 : 0, party ? 1 : 0);
+    }
     const row = /* @__PURE__ */ __name((k, q) => {
       const p = P[k] || {};
       return { nick: p.nick, me: k === l.host, cap: l.caps[q] === k, elo: p.elo, kd: p.kd, avg: p.avg, wr: p.wr, tag: p.ct, tc: p.cc, nc: p.nc };
@@ -4820,6 +5686,191 @@ var Hub = class extends DurableObject {
       this.liveSave();
       this.liveBroadcast();
     }
+  }
+  /* ================= achievements (src/ach.ts, src/achievements.json) ================= */
+  /** Keeps the level banner in step with the level: the banner of the current level (current season set),
+   *  plus every level 10 banner ever reached. A worn level banner that goes is replaced by the new one. */
+  achSync(tg) {
+    const r = this.row(tg);
+    if (!r) return { cur: null };
+    this.econEnsure(tg);
+    const cur = levelBanner(Number(r.elo), Number(r.played));
+    if (cur != null && Number(r.elo) > Number(r.ach_maxelo ?? 0)) this.sql.exec("UPDATE players SET ach_maxelo = ? WHERE tg_id = ?", Number(r.elo), tg);
+    const lv = [...LEVEL_ALL];
+    const rows = this.sql.exec(`SELECT id, idx, status FROM items WHERE tg_id = ? AND kind = 'banner' AND idx IN (${lv.map(() => "?").join(",")})`, tg, ...lv).toArray();
+    const own = rows.filter((x) => x.status === "own"), first = !rows.length;
+    const drop = own.filter((x) => Number(x.idx) !== cur && !LEVEL_TEN.has(Number(x.idx)));
+    const has = own.some((x) => Number(x.idx) === cur);
+    if (!drop.length && (cur == null || has)) return { cur };
+    let p = {};
+    try {
+      p = r.progress ? JSON.parse(String(r.progress)) : {};
+    } catch {
+      p = {};
+    }
+    const worn = typeof p.bEq === "number" ? p.bEq : -1;
+    const now = Date.now();
+    this.ctx.storage.transactionSync(() => {
+      for (const x of drop) this.sql.exec("UPDATE items SET status = 'gone', done_at = ? WHERE id = ?", now, Number(x.id));
+      if (cur != null && !has) {
+        const old = rows.find((x) => Number(x.idx) === cur);
+        if (old) this.sql.exec("UPDATE items SET status = 'own', done_at = NULL, at = ? WHERE id = ?", now, Number(old.id));
+        else this.sql.exec("INSERT INTO items (tg_id, kind, idx, src, at) VALUES (?, 'banner', ?, '\u0423\u0440\u043E\u0432\u0435\u043D\u044C', ?)", tg, cur, now);
+      }
+      const wornGone = drop.some((x) => Number(x.idx) === worn);
+      if (cur != null && (wornGone || first && worn < 0)) p.bEq = cur;
+      else if (wornGone) p.bEq = -1;
+      if (p.bEq !== worn) this.sql.exec("UPDATE players SET progress = ? WHERE tg_id = ?", JSON.stringify(p), tg);
+    });
+    return { cur };
+  }
+  /** Every counter the achievements look at, from the match log and the other tables (counts the past too). */
+  achStats(tg) {
+    const r = this.row(tg);
+    if (!r) return null;
+    const played = Number(r.played), elo2 = Number(r.elo);
+    const rows = this.sql.exec(`SELECT e.match_id AS id, e.win, e.k, e.d, e.after, e.created_at AS at, m.map, m.score, m.roster, m.stats, m.winner, m.created_at AS mat
+      FROM elo_log e LEFT JOIN matches m ON m.id = e.match_id WHERE e.tg_id = ? ORDER BY e.created_at, e.match_id`, tg).toArray();
+    const meta = new Map(this.sql.exec("SELECT match_id, host, party FROM match_meta WHERE tg_id = ?", tg).toArray().map((x) => [Number(x.match_id), x]));
+    const off = Math.max(0, played - rows.length);
+    const S = {
+      played: Math.max(played, rows.length),
+      wins: 0,
+      calibrated: played >= 10,
+      calWins: 0,
+      calFail: off > 0,
+      maxElo: played >= 10 ? Math.max(elo2, Number(r.ach_maxelo ?? 0)) : 0,
+      streak: 0,
+      kills: 0,
+      maxK: 0,
+      kd2: false,
+      kd3: false,
+      zen: false,
+      mvp: 0,
+      maps: 0,
+      close: 0,
+      clean: 0,
+      day: 0,
+      week: 0,
+      night: 0,
+      friends: 0,
+      clan: false,
+      party: 0,
+      cap: 0,
+      host: 0,
+      cases: 0,
+      lucky: false,
+      daily: 0,
+      spins: 0
+    };
+    const pun = Number(this.sql.exec("SELECT MAX(at) AS t FROM punishments WHERE tg_id = ? AND lifted_at IS NULL", tg).one().t ?? 0);
+    const maps = /* @__PURE__ */ new Set(), perDay = /* @__PURE__ */ new Map();
+    let run = 0;
+    rows.forEach((x, i) => {
+      const win = !!Number(x.win), k = Number(x.k), d = Number(x.d), t = Number(x.mat ?? x.at) || Number(x.at);
+      const n = off + i + 1;
+      if (n <= 10 && !off) {
+        if (win) S.calWins++;
+        else S.calFail = true;
+      }
+      if (n >= 10) S.maxElo = Math.max(S.maxElo, Number(x.after));
+      if (win) S.wins++;
+      run = win ? run + 1 : 0;
+      S.streak = Math.max(S.streak, run);
+      S.kills += k;
+      S.maxK = Math.max(S.maxK, k);
+      if (k >= 15 && k >= 2 * Math.max(1, d)) S.kd2 = true;
+      if (k >= 20 && k >= 3 * Math.max(1, d)) S.kd3 = true;
+      if (win && d === 0) S.zen = true;
+      if (Number(x.at) > pun) S.clean++;
+      const day = mskDayNo(t);
+      perDay.set(day, (perDay.get(day) ?? 0) + 1);
+      if (win && mskHour(t) < 6) S.night++;
+      const mm = meta.get(Number(x.id));
+      if (mm && Number(mm.host)) S.host++;
+      if (win && mm && Number(mm.party)) S.party++;
+      if (!win) return;
+      if (x.map) {
+        const sl = String(x.map).toLowerCase().replace(/\s+/g, "");
+        if (sl) maps.add(sl);
+      }
+      let sc = null;
+      try {
+        sc = x.score ? JSON.parse(String(x.score)) : null;
+      } catch {
+        sc = null;
+      }
+      if (sc && sc.length === 2 && Math.min(sc[0], sc[1]) >= 11) S.close++;
+      let roster = [], stats = {};
+      try {
+        roster = x.roster ? JSON.parse(String(x.roster)) : [];
+        stats = x.stats ? JSON.parse(String(x.stats)) : {};
+      } catch {
+        roster = [];
+      }
+      const me = roster.find((p) => p.tg === tg);
+      if (me && me.cap) S.cap++;
+      const rounds = sc && sc.length === 2 ? sc[0] + sc[1] : 24, side = x.winner ? String(x.winner) : me?.side;
+      const best = roster.filter((p) => p.side === side).map((p) => {
+        const st2 = stats[p.key] || [0, 0, 0];
+        return { tg: p.tg, k: st2[0], r: ratingOf(st2[0], st2[1], st2[2], rounds) };
+      }).sort((a, b) => b.r - a.r || b.k - a.k)[0];
+      if (best && best.tg === tg) S.mvp++;
+    });
+    S.maps = maps.size;
+    S.day = Math.max(0, ...perDay.values());
+    S.week = longestRun([...perDay.keys()].sort((a, b) => a - b));
+    const one = /* @__PURE__ */ __name((q, ...a) => Number(this.sql.exec(q, ...a).one().n ?? 0), "one");
+    S.friends = one("SELECT COUNT(*) AS n FROM friends WHERE a = ?", tg);
+    S.clan = one("SELECT COUNT(*) AS n FROM clan_members WHERE tg_id = ?", tg) > 0;
+    S.cases = one("SELECT COUNT(*) AS n FROM econ_log WHERE tg_id = ? AND kind = 'case'", tg);
+    S.spins = one("SELECT COUNT(*) AS n FROM econ_log WHERE tg_id = ? AND kind = 'spin'", tg);
+    const st = this.econState(tg);
+    S.daily = one("SELECT COUNT(*) AS n FROM econ_log WHERE tg_id = ? AND kind = 'daily' AND detail LIKE '%\u0434\u0435\u043D\u044C 7'", tg) ? 7 : st && st.daily.claimed ? st.daily.n : st ? st.daily.n - 1 : 0;
+    S.lucky = one("SELECT COUNT(*) AS n FROM once_keys WHERE k = ?", "achlg:" + tg) > 0 || this.sql.exec("SELECT kind, idx FROM items WHERE tg_id = ? AND src LIKE '\u041A\u0435\u0439\u0441%'", tg).toArray().some((it) => {
+      const L = it.kind === "frame" ? C.frames : it.kind === "banner" ? C.banners : it.kind === "skin" ? C.skins : null;
+      return !!L && L[Number(it.idx)]?.[1] === "legend";
+    });
+    return S;
+  }
+  /** The achievements page: every task with its progress, and the level banner. */
+  achState(tg, sync = true) {
+    if (sync) this.achSync(tg);
+    const r = this.row(tg), S = this.achStats(tg);
+    if (!r || !S) return null;
+    const claimed = new Map(this.sql.exec("SELECT id, at FROM ach_claims WHERE tg_id = ?", tg).toArray().map((x) => [String(x.id), Number(x.at)]));
+    const list = achList(S, claimed);
+    const got = list.filter((a) => a.st === "got");
+    const cur = levelBanner(Number(r.elo), Number(r.played));
+    const ten = LEVEL_TEN.size ? !!this.sql.exec(`SELECT 1 FROM items WHERE tg_id = ? AND kind = 'banner' AND status = 'own' AND idx IN (${[...LEVEL_TEN].map(() => "?").join(",")})`, tg, ...LEVEL_TEN).toArray().length : false;
+    return {
+      list,
+      done: got.length,
+      total: list.length,
+      ready: list.filter((a) => a.st === "ready").length,
+      coins: got.reduce((n, a) => n + a.coins, 0),
+      lv: { cur: cur ?? -1, level: S.calibrated ? levelOf(Number(r.elo)) : 0, set: LEVEL_SET, ten }
+    };
+  }
+  /** Takes the reward of one finished task (or of all of them): coins, and the banner if it has one. */
+  async achClaim(tg, id) {
+    const A = this.achState(tg);
+    if (!A) return { ok: false, error: "not_registered" };
+    const take = A.list.filter((a) => a.st === "ready" && (id === "all" || a.id === id));
+    if (!take.length) return { ok: false, error: A.list.some((a) => a.id === id && a.st === "got") ? "already" : "not_ready" };
+    const now = Date.now();
+    let coins = 0;
+    this.ctx.storage.transactionSync(() => {
+      for (const a of take) {
+        this.sql.exec("INSERT OR IGNORE INTO ach_claims (tg_id, id, at) VALUES (?, ?, ?)", tg, a.id, now);
+        if (!Number(this.sql.exec("SELECT changes() AS n").one().n)) continue;
+        coins += a.coins;
+        this.sql.exec("UPDATE players SET bal = bal + ? WHERE tg_id = ?", a.coins, tg);
+        if (a.bn != null && !this.ownsItem(tg, "banner", a.bn)) this.sql.exec("INSERT INTO items (tg_id, kind, idx, src, at) VALUES (?, 'banner', ?, '\u0414\u043E\u0441\u0442\u0438\u0436\u0435\u043D\u0438\u0435', ?)", tg, a.bn, now);
+        this.elog(tg, "ach", a.coins, `\u0414\u043E\u0441\u0442\u0438\u0436\u0435\u043D\u0438\u0435 \xAB${a.t}\xBB${a.bn != null ? " + \u0431\u0430\u043D\u043D\u0435\u0440" : ""}`);
+      }
+    });
+    return { ok: true, got: take.map((a) => ({ id: a.id, t: a.t, tier: a.tier, coins: a.coins, bn: a.bn })), coins, state: this.econState(tg), ach: this.achState(tg, false) };
   }
   async stats() {
     const one = /* @__PURE__ */ __name((q) => Number(this.sql.exec(q).one().n), "one");
@@ -5550,10 +6601,10 @@ async function notifyPlayers(h, m, changes) {
     const s = (m.stats || {})[c.key] || [0, 0, 0];
     let tail;
     if (r && r.played < CALIB_MATCHES) tail = `\u{1F3AF} \u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430 <b>${r.played}/${CALIB_MATCHES}</b>`;
-    else if (r && r.played === CALIB_MATCHES) tail = `\u{1F389} \u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0430! \u0422\u0432\u043E\u0439 \u0443\u0440\u043E\u0432\u0435\u043D\u044C: <b>${levelOf2(c.after)}</b> \xB7 ${c.after} ELO`;
+    else if (r && r.played === CALIB_MATCHES) tail = `\u{1F389} \u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0430! \u0422\u0432\u043E\u0439 \u0443\u0440\u043E\u0432\u0435\u043D\u044C: <b>${levelOf(c.after)}</b> \xB7 ${c.after} ELO`;
     else {
       const next = nextLevelAt(c.after);
-      tail = `\u2B50 \u0423\u0440\u043E\u0432\u0435\u043D\u044C <b>${levelOf2(c.after)}</b>` + (next ? ` \xB7 \u0434\u043E \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u0433\u043E ${next - c.after} ELO` : "");
+      tail = `\u2B50 \u0423\u0440\u043E\u0432\u0435\u043D\u044C <b>${levelOf(c.after)}</b>` + (next ? ` \xB7 \u0434\u043E \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u0433\u043E ${next - c.after} ELO` : "");
     }
     await h.notify(
       Number(c.key),
@@ -5748,6 +6799,10 @@ async function handleApi(req, env, url, ctx) {
   if (route === "search" && req.method === "GET") return json2(await h.search(user, url.searchParams.get("q") || ""));
   if (route === "shop" && req.method === "GET") return json2({ ok: true, prices: prices((await h.getEconCfg()).cfg) });
   if (route === "econ" && req.method === "GET") return json2({ ok: true, state: await h.econState(user.id) });
+  if (route === "ach" && req.method === "GET") {
+    const st = await h.achState(user.id);
+    return json2(st ? { ok: true, ...st } : { ok: false, error: "not_registered" });
+  }
   if (route === "shop/order" && req.method === "GET") return json2(await h.orderStatus(Number(url.searchParams.get("id")), user.id));
   if (req.method !== "POST") return json2({ ok: false, error: "not_found" }, 404);
   const pun = await h.activePunish(user.id);
@@ -5874,6 +6929,8 @@ async function handleApi(req, env, url, ctx) {
       if (r.ok) ctx.waitUntil(postWin(env, h, user, "wheel", r.drop, 0));
       return json2(r);
     }
+    case "ach/claim":
+      return json2(await h.achClaim(user.id, String(body.id ?? "")));
     case "econ/buy":
       return json2(await h.econBuy(user.id, String(body.kind), Math.floor(Number(body.idx))));
     case "econ/withdraw": {
@@ -6114,7 +7171,7 @@ function welcomeText(name, profile) {
   return {
     text: head2(profile.nick) + ((profile.played ?? 0) < CALIB_MATCHES ? `${em("target")} \u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430 <b>${profile.played ?? 0}/${CALIB_MATCHES}</b> \u2014 \u0441\u044B\u0433\u0440\u0430\u0439 ${CALIB_MATCHES} \u043C\u0430\u0442\u0447\u0435\u0439, \u0447\u0442\u043E\u0431\u044B \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u0443\u0440\u043E\u0432\u0435\u043D\u044C \u0438 ELO.
 
-` : `${em("trophy")} \u0423\u0440\u043E\u0432\u0435\u043D\u044C <b>${levelOf2(profile.elo ?? 1e3)}</b> \xB7 <b>${profile.elo}</b> ELO
+` : `${em("trophy")} \u0423\u0440\u043E\u0432\u0435\u043D\u044C <b>${levelOf(profile.elo ?? 1e3)}</b> \xB7 <b>${profile.elo}</b> ELO
 
 `) + `\u0416\u043C\u0438 \xAB\u0418\u0433\u0440\u0430\u0442\u044C\xBB, \u0447\u0442\u043E\u0431\u044B \u043D\u0430\u0439\u0442\u0438 \u043C\u0430\u0442\u0447 ${em("down")}`,
     button: "\u0418\u0433\u0440\u0430\u0442\u044C",

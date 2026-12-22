@@ -39,10 +39,10 @@ IV_FR = '<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1
 <div style="position: relative; width: {round(56*FRFIT[i][0]/360)}px; height: {round(56*FRFIT[i][0]/360)}px; border-radius: 7px; background: linear-gradient(160deg, #2A2A30, #141416)">{frame_img(i, round(56*FRFIT[i][0]/360))}</div>
 <span style="position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; {MF}; font-size: 9px; font-weight: 700; letter-spacing: 1px; color: #FF7A33; opacity: {H("bgfE"+str(i))}">НАДЕТО</span></button>''' for i in range(len(CAT_FRAMES))) + '</div>'
 IV_BN = '<div style="display: flex; flex-direction: column; gap: 8px">' + "".join(f'''<button type="button" onClick="{H("bgb"+str(i))}" style="display: {H("bgbD"+str(i))}; position: relative; overflow: hidden; height: 64px; border-radius: 14px; padding: 0; background: #101012; border: 1.5px solid {H("bgbB"+str(i))}; font-family: inherit; text-align: left">
-<img src="{u}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; {banner_style(i)}">
+<img src="{u if i < len(CAT_BANNERS) else H("bgbI" + str(i))}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; {banner_style(i)}">
 <span aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(90deg, rgba(7,7,9,0.88), rgba(7,7,9,0.5) 35%, rgba(7,7,9,0) 65%)"></span>
 <span style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); {MF}; font-size: 14px; font-weight: 700; color: #FFFFFF">{n}</span>
-<span style="position: absolute; right: 10px; bottom: 7px; {MF}; font-size: 10px; font-weight: 700; letter-spacing: 1px; color: #FF7A33; background: rgba(0,0,0,0.6); border-radius: 6px; padding: 2px 7px; opacity: {H("bgbE"+str(i))}">НАДЕТО</span></button>''' for i, (u, n, r, pr) in enumerate(CAT_BANNERS)) + '</div>'
+<span style="position: absolute; right: 10px; bottom: 7px; {MF}; font-size: 10px; font-weight: 700; letter-spacing: 1px; color: #FF7A33; background: rgba(0,0,0,0.6); border-radius: 6px; padding: 2px 7px; opacity: {H("bgbE"+str(i))}">НАДЕТО</span></button>''' for i, (u, n, r, pr) in enumerate(ALL_BANNERS)) + '</div>'
 IV_EMPTY = lambda hole, text: f'<div style="display: {H(hole)}; padding: 18px 14px; border-radius: 18px; border: 1px dashed rgba(255,255,255,0.12); text-align: center; font-size: 12.5px; line-height: 1.45; color: rgba(255,255,255,0.45)">{text}</div>'
 INV_OV = overlay("bgX", "bgPe", 54, f'''{sh_hdr("Инвентарь", "Скины · рамки · баннеры", "closeBag").replace(f'{SH_STAR(13)}STARS', coin(15) + H("bgBal")).replace("rgba(255,197,61,0.10); border: 1px solid rgba(255,197,61,0.35); color: #FFD66B", "rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.10); color: #FFFFFF")}
 {sect("СКИНЫ")}
@@ -182,7 +182,7 @@ bgCfNo = () => { this.click(); this.setState({ bgCf: 0 }); };
 bgCfOk = () => { const id = this.state.bgCf; if (!id || this.bgBusy_) return; this.bgBusy_ = true; this.click();
   this.srv_('econ/withdraw', { id }).then(r => { this.bgBusy_ = false; this.setState({ bgCf: 0 }); if (!r || !r.ok) { this.showToast(this.ECE[r && r.error] || 'Не получилось, попробуй ещё раз'); return; } this.econApply_(r.state, 0); this.beep(660, 990, 0.15, 0.05, 'triangle'); this.showToast('Заявка отправлена — администрация свяжется с тобой в Telegram'); }); };
 bgEq_(kind, i) { const s = this.state; this.click(); if (kind === 'f') { this.setState({ fEq: s.fEq === i ? -1 : i }); this.showToast(s.fEq === i ? 'Рамка снята' : 'Рамка надета'); } else { this.setState({ bEq: s.bEq === i ? -1 : i }); this.showToast(s.bEq === i ? 'Баннер снят' : 'Баннер надет'); } }
-""" + "".join(f"bgs{j} = () => this.bgDo_({j});\n" for j in range(12)) + "".join(f"bgf{i} = () => this.bgEq_('f', {i});\n" for i in range(len(CAT_FRAMES))) + "".join(f"bgb{i} = () => this.bgEq_('b', {i});\n" for i in range(len(CAT_BANNERS)))
+""" + "".join(f"bgs{j} = () => this.bgDo_({j});\n" for j in range(12)) + "".join(f"bgf{i} = () => this.bgEq_('f', {i});\n" for i in range(len(CAT_FRAMES))) + "".join(f"bgb{i} = () => this.bgEq_('b', {i});\n" for i in range(len(ALL_BANNERS)))
 
 RENDER_FN = RENDER_FN + r"""
 econVals(s) {
@@ -215,7 +215,7 @@ econVals(s) {
   v.bgK = K; v.bgKD = K.length ? 'flex' : 'none';
   v.bgSE = inv.length ? 'none' : 'block'; v.bgFE = fr ? 'none' : 'block'; v.bgBE = bn ? 'none' : 'block';
   this.FR.forEach((x, i) => { v['bgf' + i] = this['bgf' + i]; v['bgfD' + i] = s.fOwn[i] ? 'flex' : 'none'; v['bgfB' + i] = s.fEq === i ? '#FF5500' : 'rgba(255,255,255,0.07)'; v['bgfE' + i] = s.fEq === i ? 1 : 0; });
-  this.BN.forEach((x, i) => { v['bgb' + i] = this['bgb' + i]; v['bgbD' + i] = s.bOwn[i] ? 'block' : 'none'; v['bgbB' + i] = s.bEq === i ? '#FF5500' : 'rgba(255,255,255,0.07)'; v['bgbE' + i] = s.bEq === i ? 1 : 0; });
+  this.BN.forEach((x, i) => { v['bgb' + i] = this['bgb' + i]; v['bgbD' + i] = s.bOwn[i] ? 'block' : 'none'; if (i >= this.NBS) v['bgbI' + i] = s.bag && s.bOwn[i] ? x[0] : ''; v['bgbB' + i] = s.bEq === i ? '#FF5500' : 'rgba(255,255,255,0.07)'; v['bgbE' + i] = s.bEq === i ? 1 : 0; });
   const cf = s.bgCf ? inv.find(it => it.id === s.bgCf) : null, csk = cf ? this.SK[cf.idx] : this.SK[0];
   v.bgCfOp = cf ? 1 : 0; v.bgCfPe = cf ? 'auto' : 'none'; v.bgCfY = cf ? '0%' : '100%'; v.bgCfI = csk[2]; v.bgCfN = csk[0]; v.bgCfL = 'ВЫВЕСТИ СКИН'; v.bgCfOk = this.bgCfOk; v.bgCfNo = this.bgCfNo;
   return v;
