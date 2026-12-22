@@ -11,11 +11,12 @@ import { ncById, NICK_COLORS } from './nickcolor';
 import * as Lv from './live';
 import { buildRanked, foundText, readyText, achDmText, appHost, type DmTarget } from './hubposts';
 import { dm, dmPhoto } from './botui';
+import { botApi } from './telegram';
 import { postPicks, type PickRow } from './staff';
 import { CLAN, cleanTag, cleanClanName, cleanDescr, cleanColor, clanKey, type ClanBrief } from './clans';
 import { BANNERS_TOTAL, LEVEL_ALL, LEVEL_TEN, LEVEL_SET, levelBanner, isLevelBanner, achList, longestRun, mskDayNo, mskHour, type AchStats, type AchState, type AchItem } from './ach';
 import { ratingOf as cardRating } from './cards';
-import { levelOf } from './elo';
+import { levelOf, CALIB_MATCHES } from './elo';
 import { C as CAT, THEMES, rollCase, rollWheel, dailyReward, mergeCfg, validateCfg, defaultCfg, cleanReward, rewardText, itemName, VOUCHERS, type Drop, type EconCfg, type Reward } from './econ';
 
 export interface Profile {
@@ -30,7 +31,9 @@ export interface Profile {
   kills: number;
   deaths: number;
   assists: number;
-  hist: MatchHist[]; // last registered matches, newest first
+  hist: MatchHist[];
+  chart?: [number, number][];
+  maps?: { m: string; n: number; w: number; k: number; d: number }[]; // last registered matches, newest first
   rank: number | null; // place among calibrated players (null while calibrating)
   ranked: number; // calibrated players in total
   toNext: number | null; // ELO to the next place up
@@ -67,7 +70,7 @@ function cfgDiff(a: EconCfg, b: EconCfg): string[] {
   return out;
 }
 
-export interface MatchHist { id: number; map: string; win: boolean; k: number; a: number; d: number; before: number; after: number; at: number }
+export interface MatchHist { id: number; map: string; win: boolean; k: number; a: number; d: number; before: number; after: number; at: number; cal: boolean }
 
 type Res<T = Record<string, unknown>> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -315,6 +318,7 @@ export class Hub extends DurableObject<Env> {
     const acols = new Set(this.sql.exec('PRAGMA table_info(players)').toArray().map((c) => String(c.name)));
     if (!acols.has('ach_maxelo')) this.sql.exec('ALTER TABLE players ADD COLUMN ach_maxelo INTEGER NOT NULL DEFAULT 0'); // best ELO after calibration (levels reached)
     if (!acols.has('ach_seeded')) this.sql.exec('ALTER TABLE players ADD COLUMN ach_seeded INTEGER NOT NULL DEFAULT 0'); // what was done before the bot's messages: marked once, silently
+    this.sql.exec('CREATE TABLE IF NOT EXISTS match_shots (match_id INTEGER NOT NULL, n INTEGER NOT NULL, tg_id INTEGER, file_id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (match_id, n))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS ach_seen (tg_id INTEGER NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (tg_id, id))');
   }
 
@@ -337,6 +341,7 @@ export class Hub extends DurableObject<Env> {
       deaths: Number(r.deaths ?? 0),
       assists: Number(r.assists ?? 0),
       hist: this.hist(Number(r.tg_id)),
+      ...this.pstats(Number(r.tg_id)),
       sp: spOf(r),
       nc: ncOf(r),
       ncSel: ncById(r.nc) ? String(r.nc) : '',
@@ -352,10 +357,24 @@ export class Hub extends DurableObject<Env> {
     return { rank: Number(above.n) + 1, ranked, toNext: above.next == null ? null : Number(above.next) - elo };
   }
 
+  /** Profile after calibration: ELO after every match from the end of calibration (oldest first, last 300) and per-map numbers. */
+  private pstats(tgId: number): { chart: [number, number][]; maps: { m: string; n: number; w: number; k: number; d: number }[] } {
+    const all = this.sql.exec('SELECT after, created_at FROM elo_log WHERE tg_id = ? ORDER BY created_at, match_id', tgId).toArray();
+    const played = Number(this.row(tgId)?.played ?? 0), skip = Math.max(0, CALIB_MATCHES - 1 - Math.max(0, played - all.length));
+    const chart = all.slice(skip).slice(-300).map((x) => [Number(x.created_at), Number(x.after)] as [number, number]);
+    if (played < CALIB_MATCHES) chart.length = 0;
+    const maps = this.sql.exec(`SELECT m.map AS m, COUNT(*) AS n, SUM(l.win) AS w, SUM(l.k) AS k, SUM(l.d) AS d
+      FROM elo_log l JOIN matches m ON m.id = l.match_id WHERE l.tg_id = ? AND m.map IS NOT NULL AND m.map != '' GROUP BY m.map ORDER BY n DESC, w DESC`, tgId).toArray()
+      .map((x) => ({ m: String(x.m), n: Number(x.n), w: Number(x.w ?? 0), k: Number(x.k ?? 0), d: Number(x.d ?? 0) }));
+    return { chart, maps };
+  }
+
   private hist(tgId: number): MatchHist[] {
+    const played = Number(this.row(tgId)?.played ?? 0);
     return this.sql.exec(`SELECT l.match_id, l.win, l.k, l.a, l.d, l.before, l.after, l.created_at, m.map
       FROM elo_log l LEFT JOIN matches m ON m.id = l.match_id WHERE l.tg_id = ? ORDER BY l.created_at DESC LIMIT 10`, tgId).toArray()
-      .map((x) => ({ id: Number(x.match_id), map: String(x.map ?? ''), win: !!Number(x.win), k: Number(x.k), a: Number(x.a), d: Number(x.d), before: Number(x.before), after: Number(x.after), at: Number(x.created_at) }));
+      .map((x, i) => ({ id: Number(x.match_id), map: String(x.map ?? ''), win: !!Number(x.win), k: Number(x.k), a: Number(x.a), d: Number(x.d), before: Number(x.before), after: Number(x.after), at: Number(x.created_at),
+        cal: played - i <= CALIB_MATCHES })); // one of the 10 calibration matches: its ELO stays «?» for good
   }
 
   async me(user: TgUser): Promise<Res<{ profile: Profile | null; progress: Record<string, unknown> | null; unread?: number; prefs?: Prefs; daily?: string; punish?: { ban: Punishment | null; mm: Punishment | null; warns: number }; role?: string | null; econ?: EconState; cfg?: EconCfg; clan?: ReturnType<Hub['myClan']>; clanCfg?: typeof CLAN; liveBots?: boolean; ach?: { done: number; total: number; ready: number } }>> {
@@ -757,10 +776,10 @@ export class Hub extends DurableObject<Env> {
   }
 
   /** Changes a match only if it is still in one of the given states (so two registrars can't race). */
-  async matchUpdate(id: number, from: MatchStatus[], set: Partial<{ status: MatchStatus; taker: number | null; takerName: string | null; tmplMsg: number | null; stats: Record<string, number[]> | null; winner: 'ct' | 't' | null; score: number[] | null }>): Promise<MatchRow | null> {
+  async matchUpdate(id: number, from: MatchStatus[], set: Partial<{ status: MatchStatus; taker: number | null; takerName: string | null; tmplMsg: number | null; stats: Record<string, number[]> | null; winner: 'ct' | 't' | null; score: number[] | null; fileId: string }>): Promise<MatchRow | null> {
     const cur = await this.matchGet(id);
     if (!cur || !from.includes(cur.status)) return null;
-    const cols: Record<string, string> = { status: 'status', taker: 'taker', takerName: 'taker_name', tmplMsg: 'tmpl_msg', stats: 'stats', winner: 'winner', score: 'score' };
+    const cols: Record<string, string> = { status: 'status', taker: 'taker', takerName: 'taker_name', tmplMsg: 'tmpl_msg', stats: 'stats', winner: 'winner', score: 'score', fileId: 'file_id' };
     const parts: string[] = [], vals: SqlStorageValue[] = [];
     for (const [k, v] of Object.entries(set)) {
       parts.push(cols[k] + ' = ?');
@@ -2116,6 +2135,7 @@ export class Hub extends DurableObject<Env> {
       case 'm_chat': r = Lv.chat(L, me, String(m.t ?? ''), now); break;
       case 'm_cancel': r = Lv.cancelVote(L, me, !!m.on); break;
       case 'm_leave': r = Lv.leaveRoom(L, me); break;
+      case 'm_skip': { const lob = Lv.lobbyOf(L, me); r = Lv.skipRoom(L, me, now); if (r.ok && lob) this.ctx.waitUntil(this.liveSkipNote(lob.match, a.tg).catch(() => undefined)); break; }
       default: return;
     }
     if (r.ok && (m.a === 'm_acc' || m.a === 'm_pick' || m.a === 'm_ban')) await Lv.tick(L, (k) => this.liveElo(k), now, { room: (l) => this.liveRoom(l, a.host) });
@@ -2206,8 +2226,30 @@ export class Hub extends DurableObject<Env> {
     const side = (t: Lv.Key[], q: number) => t.map((k) => ({ tg: Lv.isBot(k) ? null : Number(k.slice(1)), nick: String(P[k]?.nick ?? '—'), cap: l.caps[q] === k, elo: Number(P[k]?.elo ?? 1000) }));
     return { ct: side(l.tA, 0), t: side(l.tB, 1), map: Lv.MAPS[l.map] || '' };
   }
-  async liveSent(match: number): Promise<void> {
-    if (Lv.matchSent(this.liveGet(), match)) { this.liveSave(); this.liveBroadcast(); }
+  async liveSent(match: number, tg: number): Promise<void> {
+    if (Lv.matchSent(this.liveGet(), match, 'u' + tg)) { this.liveSave(); this.liveBroadcast(); }
+  }
+
+  /** «Без скрина»: a line in the match's topic in the registrars' group (when the topic is there). */
+  private async liveSkipNote(match: number, tg: number): Promise<void> {
+    const m = await this.matchGet(match), r = this.row(tg);
+    if (!m || !this.env.BOT_TOKEN) return;
+    const nick = String(r?.nick ?? tg).replace(/[<>&]/g, '');
+    await botApi(this.env.BOT_TOKEN, 'sendMessage', { chat_id: m.chat, message_thread_id: m.topic, parse_mode: 'HTML', text: `🚪 <b>${nick}</b> [<code>${tg}</code>] вышел из матча без скрина` });
+  }
+
+  /** Extra screenshots of a match (the first one is matches.file_id): the registrar can pick which one the bot reads. */
+  async shotAdd(match: number, tg: number, fileId: string): Promise<number> {
+    const n = Number(this.sql.exec('SELECT COUNT(*) AS n FROM match_shots WHERE match_id = ?', match).one().n) + 1;
+    this.sql.exec('INSERT INTO match_shots (match_id, n, tg_id, file_id, at) VALUES (?, ?, ?, ?, ?)', match, n, tg, fileId, Date.now());
+    return n;
+  }
+  async shotGet(match: number, n: number): Promise<string | null> {
+    const r = this.sql.exec('SELECT file_id FROM match_shots WHERE match_id = ? AND n = ?', match, n).toArray()[0];
+    return r ? String(r.file_id) : null;
+  }
+  async onceDel(key: string): Promise<void> {
+    this.sql.exec('DELETE FROM once_keys WHERE k = ?', key);
   }
 
   /* ================= achievements (src/ach.ts, src/achievements.json) ================= */
@@ -2350,13 +2392,18 @@ export class Hub extends DurableObject<Env> {
     if (!fresh.length) return { sent: [] };
     const ids = fresh.map((a) => a.id);
     if (!(await this.prefsOf(tg)).ntfResult) return { sent: [] };
-    const top = fresh.slice().sort((a, b) => 'crel'.indexOf(b.tier) - 'crel'.indexOf(a.tier) || b.coins - a.coins)[0];
-    const img = top.id === 'cal' ? 'cal_' + Math.max(1, A.lv.level) : top.id;
-    const host = await appHost(this), key = 'achimg:' + ACH_IMG_V + ':' + img, fileId = await this.getSetting(key);
-    console.log('ach dm', tg, ids.join(','), img);
+    // one message per task, each with its own picture (the owner wants them apart, not a list)
+    const host = await appHost(this);
+    console.log('ach dm', tg, ids.join(','));
     if (!this.env.BOT_TOKEN) return { sent: ids };
-    const r = await dmPhoto(this.env.BOT_TOKEN, host, tg, fileId || `https://${host}/card/ach/${img}.jpg?v=${ACH_IMG_V}`, achDmText(fresh), { text: fresh.length > 1 ? 'Забрать награды' : 'Забрать награду', icon: 'trophy' });
-    if (r.ok && r.fileId && !fileId) await this.setSetting(key, r.fileId);
+    for (const a of fresh) {
+      const img = a.id === 'cal' ? 'cal_' + Math.max(1, A.lv.level) : a.id;
+      const key = 'achimg:' + ACH_IMG_V + ':' + img, fileId = await this.getSetting(key);
+      const r = await dmPhoto(this.env.BOT_TOKEN, host, tg, fileId || `https://${host}/card/ach/${img}.jpg?v=${ACH_IMG_V}`, achDmText([a]), { text: 'Забрать награду', icon: 'trophy' });
+      if (r.ok && r.fileId && !fileId) await this.setSetting(key, r.fileId);
+      if (!r.ok) break;
+      await new Promise((res) => setTimeout(res, 400));
+    }
     return { sent: ids };
   }
 

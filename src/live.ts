@@ -322,18 +322,33 @@ export function cancelVote(L: Live, me: Key, on: boolean): Res {
   return OK;
 }
 
-/** Closes the room for me (result sent or cancelled game). The lobby goes when every real player has left. */
+/** Closes the room for me once the game is over for everyone (cancelled, time out). While it runs a player
+ *  leaves only by sending a screenshot (matchSent) or with «без скрина» (skipRoom). The lobby goes when every real player has left. */
 export function leaveRoom(L: Live, me: Key): Res {
-  const l = L.lobbies.find((x) => x.pl.includes(me));
+  const l = lobbyOf(L, me) || L.lobbies.find((x) => x.pl.includes(me));
   if (!l || l.st !== 'room') return no('no_room');
+  if (!l.done && !l.left.includes(me)) return no('use_skip');
   if (!l.left.includes(me)) l.left.push(me);
   return OK;
 }
 
-/** Marks the room of a registered match: everyone's match screen closes. */
-export function matchSent(L: Live, matchNo: number): Lobby | undefined {
+/** The room's start: the 5 minutes to gather count from here (room due = start + roomTtl). */
+export const roomStart = (l: Lobby) => l.due - LV.roomTtl;
+export const RESULT_AFTER = 5 * 60_000;
+
+/** «Без скрина»: I leave the room without sending anything; allowed once the 5 minutes are over. */
+export function skipRoom(L: Live, me: Key, now: number): Res {
+  const l = lobbyOf(L, me);
+  if (!l || l.st !== 'room') return no('no_room');
+  if (!l.done && now < roomStart(l) + RESULT_AFTER) return no('too_early');
+  l.left.push(me);
+  return OK;
+}
+
+/** A player sent the screenshot of a live match: only their match screen closes, the others go on. */
+export function matchSent(L: Live, matchNo: number, me: Key): Lobby | undefined {
   const l = L.lobbies.find((x) => x.st === 'room' && x.match === matchNo);
-  if (l && !l.done) l.done = 'sent';
+  if (l && l.pl.includes(me) && !l.left.includes(me)) l.left.push(me);
   return l;
 }
 

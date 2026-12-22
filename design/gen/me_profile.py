@@ -7,7 +7,7 @@ ME_LVF = [0, 501, 751, 901, 1051, 1201, 1351, 1531, 1751, 2001]  # same as src/e
 
 
 def _me_level_badge():
-    hexb = fu_level("meh", 64).replace("fuhb", "mehb")
+    hexb = fu_level("meh", 54).replace("fuhb", "mehb")
     return (f'<div role="img" aria-label="{H("meLvA")}" style="display: {H("meLvD")}; flex-direction: column; align-items: center; gap: 2px; flex-shrink: 0; width: 80px">'
             f'{hexb}<span style="{FC}; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; color: {H("mehMd")}; margin-top: 4px">{H("meElo")} ELO</span></div>')
 
@@ -106,7 +106,7 @@ meVals(s) {
   v.mehLt = SH[0]; v.mehMd = SH[1]; v.mehDk = SH[2]; v.mehGl = SH[1] + '66'; v.mehN = String(L); v.meLvA = 'Уровень ' + L + ', ' + e + ' ELO'; v.meElo = String(e); v.meLvT = 'УРОВЕНЬ ' + L;
   if (L < 10) { const lo = this.LVF[L - 1], hi = this.LVF[L]; v.meBarW = Math.max(4, Math.min(100, Math.round((e - lo) / (hi - lo) * 100))) + '%'; v.meBarT = 'До ' + (L + 1) + ' уровня — ' + (hi - e) + ' ELO'; } else { v.meBarW = '100%'; v.meBarT = 'Максимальный уровень'; }
   const H = R.hist || [], last = H[0], d = last ? last.after - last.before : 0;
-  v.meLast = last ? (d > 0 ? '+' : d < 0 ? '−' : '') + (cal ? '?' : Math.abs(d)) + ' за последний' : ''; v.meLastC = d > 0 ? '#2BD46A' : d < 0 ? '#FF3B45' : '#8E8E95';
+  const lcal = cal || !!(last && last.cal); v.meLast = last ? (d > 0 ? '+' : d < 0 ? '−' : '') + (lcal ? '?' : Math.abs(d)) + ' за последний' : ''; v.meLastC = d > 0 ? '#2BD46A' : d < 0 ? '#FF3B45' : '#8E8E95';
   v.meMt = String(pl); v.meWn = String(R.wins || 0); v.meWr = pl ? Math.round((R.wins || 0) / pl * 100) + '%' : '—';
   v.meKd = (R.kills || R.deaths) ? ((R.kills || 0) / Math.max(1, R.deaths || 0)).toFixed(2) : '—';
   // rating tab card
@@ -116,14 +116,118 @@ meVals(s) {
   else { const rk = R.rank || 0; v.mrPos = rk ? '#' + rk : '—'; v.mrBg = rk ? String(rk) : ''; v.mrElo = String(e);
     if (rk > 1 && R.toNext != null) { v.mrTa = 'до '; v.mrTb = '#' + (rk - 1); v.mrTc = ' осталось '; v.mrTd = R.toNext + ' ELO'; v.mrBarW = Math.max(6, Math.min(96, 100 - R.toNext)) + '%'; }
     else { v.mrTa = ''; v.mrTb = rk === 1 ? 'Ты первый' : ''; v.mrTc = rk === 1 ? ' в рейтинге' : ''; v.mrTd = ''; v.mrBarW = '100%'; } }
-  v.mrR = last ? (d > 0 ? '▲ ' : d < 0 ? '▼ ' : '') + (cal ? '?' : Math.abs(d)) + ' за матч' : ''; v.mrRC = d >= 0 ? '#2BD46A' : '#FF3B45';
+  v.mrR = last ? (d > 0 ? '▲ ' : d < 0 ? '▼ ' : '') + (lcal ? '?' : Math.abs(d)) + ' за матч' : ''; v.mrRC = d >= 0 ? '#2BD46A' : '#FF3B45';
   v.meEmD = H.length ? 'none' : 'flex'; v.meMD = H.length ? 'flex' : 'none';
   for (let j = 0; j < 5; j++) { const m = H[j], p = 'mm' + j; v[p + 'D'] = m ? 'flex' : 'none'; if (!m) continue; const dd = m.after - m.before;
     v[p + 'R'] = m.win ? 'W' : 'L'; v[p + 'RC'] = m.win ? '#2BD46A' : '#FF3B45'; v[p + 'RB'] = m.win ? 'rgba(43,212,106,0.12)' : 'rgba(255,59,69,0.12)';
     v[p + 'Map'] = m.map || 'Матч'; v[p + 'Kd'] = 'K/A/D ' + m.k + '/' + m.a + '/' + m.d; v[p + 'T'] = this.meAgo_(m.at); v[p + 'Sc'] = '#' + m.id;
     /* calibration: only the sign shows, the numbers stay hidden until the level opens */
-    v[p + 'E'] = cal ? (dd > 0 ? '+?' : dd < 0 ? '−?' : '?') : (dd > 0 ? '+' : dd < 0 ? '−' : '') + Math.abs(dd); v[p + 'EC'] = dd >= 0 ? '#2BD46A' : '#FF3B45'; }
+    v[p + 'E'] = cal || m.cal ? (dd > 0 ? '+?' : dd < 0 ? '−?' : '?') : (dd > 0 ? '+' : dd < 0 ? '−' : '') + Math.abs(dd); v[p + 'EC'] = dd >= 0 ? '#2BD46A' : '#FF3B45'; }
   return v;
 }
 """
 RENDER_ADD = RENDER_ADD + " ...this.meVals(s),"
+
+# --- after calibration: «История ELO» chart (7Д / 30Д / ВСЁ) and «Карты» (per-map matches, winrate, K/D) ---
+# Server: profile.chart = [[at, elo], ...] oldest first, from the end of calibration; profile.maps = [{m, n, w, k, d}] by matches.
+ME_MAPS = 8
+_ME_MPIMG = {m[0]: PL_MAPI[i][0] for i, m in enumerate(PL_MAPS)}
+
+
+def _me_tab(i, t):
+    return (f'<button type="button" onClick="{H("meCt" + str(i))}" style="height: 26px; padding: 0 10px; border-radius: 8px; border: 0; '
+            f'background: {H("meCt" + str(i) + "B")}; color: {H("meCt" + str(i) + "C")}; {FC}; font-size: 11.5px; font-weight: 700; letter-spacing: 0.6px">{t}</button>')
+
+
+def _me_sum(lab, hole):
+    return (f'<div style="flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 2px">'
+            f'<span style="{FC}; font-size: 16px; font-weight: 700; color: #FFFFFF">{H(hole)}</span>'
+            f'<span style="font-size: 11px; color: #8E8E95; letter-spacing: 0.5px">{lab}</span></div>')
+
+
+def _me_chart():
+    grid = ''.join(f'<span style="position: absolute; left: 0; right: 0; top: {t}%; border-top: 1px dashed rgba(255,255,255,0.07)"></span>' for t in (8, 50, 92))
+    return f'''<div style="{FU_GL}; display: {H("meStD")}; flex-direction: column; gap: 12px; padding: 14px 16px 14px">
+<div style="display: flex; align-items: center; justify-content: space-between"><span style="font-size: 11px; font-weight: 700; letter-spacing: 2px; color: rgba(255,255,255,0.5)">ИСТОРИЯ ELO</span>
+<div style="display: flex; gap: 2px; padding: 2px; border-radius: 10px; background: rgba(255,255,255,0.05)">{_me_tab(0, "7Д")}{_me_tab(1, "30Д")}{_me_tab(2, "ВСЁ")}</div></div>
+<div style="display: flex; align-items: baseline; gap: 8px"><span style="{FC}; font-size: 26px; font-weight: 700; line-height: 1; color: #FFFFFF">{H("meCe")}</span><span style="{FC}; font-size: 13px; font-weight: 700; color: {H("meCdC")}">{H("meCd")}</span><span style="margin-left: auto; font-size: 11.5px; color: #8E8E95">{H("meCp")}</span></div>
+<div style="position: relative; height: 112px; display: {H("meCgD")}">{grid}
+<svg width="100%" height="100%" viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden="true" style="position: absolute; inset: 0; overflow: visible">
+<defs><linearGradient id="meChF" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF5500" stop-opacity="0.32"></stop><stop offset="1" stop-color="#FF5500" stop-opacity="0"></stop></linearGradient></defs>
+<path d="{H("meCa")}" fill="url(#meChF)"></path>
+<path d="{H("meCl")}" fill="none" stroke="#FF6A1A" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"></path></svg>
+<span style="position: absolute; left: {H("meCkX")}; top: {H("meCkY")}; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: #0B0B0C; border: 2px solid #FF6A1A; box-sizing: border-box; box-shadow: 0 0 10px rgba(255,106,26,0.6)"></span>
+<span style="position: absolute; left: {H("meCkX")}; top: {H("meCkY")}; transform: translate({H("meCkTx")}, {H("meCkTy")}); padding: 2px 6px; border-radius: 6px; background: rgba(255,106,26,0.16); {FC}; font-size: 10.5px; font-weight: 700; color: #FF9A5C; white-space: nowrap">ПИК {H("meCk")}</span></div>
+<div style="display: {H("meCeD")}; align-items: center; justify-content: center; height: 112px; font-size: 13px; color: #8E8E95; text-align: center">{H("meCeT")}</div>
+<div style="display: flex; justify-content: space-between; font-size: 11px; color: #6E6E75; margin-top: -4px"><span>{H("meCf")}</span><span>{H("meCt")}</span></div>
+<div style="display: flex; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.07)">{_me_sum("Мин", "meCmn")}{_me_sum("Пик", "meCmx")}{_me_sum("Матчей", "meCn")}</div></div>'''
+
+
+def _me_map(j):
+    p = 'mmp' + str(j)
+    return f'''<div style="display: {H(p + "D")}; position: relative; overflow: hidden; border-radius: 18px; border: 1px solid rgba(255,255,255,0.10); background: #141416; min-height: 104px; box-sizing: border-box">
+<img src="{H(p + "I")}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.55">
+<div style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11,11,12,0.25), rgba(11,11,12,0.88))"></div>
+<div style="position: relative; padding: 12px 12px 12px; display: flex; flex-direction: column; gap: 6px; height: 100%; box-sizing: border-box">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 6px"><span style="{FC}; font-size: 15px; font-weight: 700; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{H(p + "N")}</span><span style="{FC}; font-size: 15px; font-weight: 700; color: {H(p + "WC")}">{H(p + "W")}</span></div>
+<span style="font-size: 11.5px; color: rgba(255,255,255,0.62)">{H(p + "S")}</span>
+<div style="margin-top: auto; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.12); overflow: hidden"><span style="display: block; width: {H(p + "Bw")}; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #B83600, #FF6A1A)"></span></div></div></div>'''
+
+
+def _me_maps():
+    return (f'<div style="display: {H("meMpD")}; flex-direction: column; gap: 10px"><div style="display: flex; align-items: center; justify-content: space-between">'
+            f'<span style="{FC}; font-size: 16px; font-weight: 700; color: #FFFFFF">Карты</span><span style="font-size: 12px; color: #8E8E95">{H("meMpN")}</span></div>'
+            f'<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">' + ''.join(_me_map(j) for j in range(ME_MAPS)) + '</div></div>')
+
+
+_ME_PATCH0 = ME_PATCH
+
+
+def ME_PATCH(s):
+    s = _ME_PATCH0(s)
+    a = '<div style="display: flex; flex-direction: column; gap: 10px; opacity: {{h3Op}}; transform: {{h3Tf}};'
+    assert s.count(a) == 1, s.count(a)
+    blk = (f'<div style="display: flex; flex-direction: column; gap: 12px; opacity: {{{{h3Op}}}}; transform: {{{{h3Tf}}}}; transition: opacity 0.35s ease, transform 0.85s cubic-bezier(.2,1.15,.3,1)">'
+           + _me_chart() + _me_maps() + '</div>\n')
+    return s.replace(a, blk + a, 1)
+
+
+STATE_ADD = STATE_ADD + " meChR: 1,"
+JS_ADD = JS_ADD + "\nMEMPIMG = " + _fj.dumps(_ME_MPIMG) + ";\n" + r"""
+meDay_(t) { const d = new Date(t + 3 * 3600e3); return String(d.getUTCDate()).padStart(2, '0') + '.' + String(d.getUTCMonth() + 1).padStart(2, '0'); }
+meStats_(s, R, cal) {
+  const v = {}, C = R.chart || [], M = R.maps || [], tab = s.meChR == null ? 1 : s.meChR;
+  v.meStD = cal ? 'none' : 'flex';
+  for (let i = 0; i < 3; i++) { v['meCt' + i] = () => this.setState({ meChR: i }); v['meCt' + i + 'B'] = i === tab ? 'rgba(255,106,26,0.18)' : 'transparent'; v['meCt' + i + 'C'] = i === tab ? '#FF9A5C' : '#8E8E95'; }
+  // maps
+  v.meMpD = !cal && M.length ? 'flex' : 'none'; v.meMpN = M.length ? M.length + (M.length === 1 ? ' карта' : M.length < 5 ? ' карты' : ' карт') : '';
+  for (let j = 0; j < """ + str(ME_MAPS) + r"""; j++) { const m = M[j], p = 'mmp' + j; v[p + 'D'] = m ? 'block' : 'none'; if (!m) { v[p + 'I'] = ''; continue; }
+    const wr = Math.round(m.w / Math.max(1, m.n) * 100);
+    v[p + 'N'] = m.m; v[p + 'I'] = this.MEMPIMG[m.m] || ''; v[p + 'W'] = wr + '%'; v[p + 'WC'] = wr >= 50 ? '#2BD46A' : '#FF6B72';
+    v[p + 'S'] = m.n + ' ' + (m.n % 10 === 1 && m.n % 100 !== 11 ? 'матч' : [2, 3, 4].includes(m.n % 10) && ![12, 13, 14].includes(m.n % 100) ? 'матча' : 'матчей') + ' · K/D ' + (m.k / Math.max(1, m.d)).toFixed(2);
+    v[p + 'Bw'] = Math.max(4, wr) + '%'; }
+  const from = tab === 2 ? 0 : Date.now() - (tab === 0 ? 7 : 30) * 864e5;
+  let P = C.filter((p) => p[0] >= from); const before = C.filter((p) => p[0] < from);
+  const nIn = P.length; if (before.length && P.length) P = [before[before.length - 1]].concat(P);
+  const e = R.elo || 1000; v.meCe = String(e);
+  if (P.length < 2) {
+    v.meCgD = 'none'; v.meCeD = 'flex'; v.meCeT = C.length < 2 ? 'График появится после пары матчей' : 'За этот период матчей не было';
+    v.meCd = ''; v.meCdC = '#8E8E95'; v.meCp = ''; v.meCf = ''; v.meCt = ''; v.meCl = ''; v.meCa = ''; v.meCkX = '-99px'; v.meCkY = '0'; v.meCk = ''; v.meCkTx = '0'; v.meCkTy = '0';
+    v.meCmn = '—'; v.meCmx = '—'; v.meCn = String(nIn); return v;
+  }
+  v.meCgD = 'block'; v.meCeD = 'none';
+  const el = P.map((p) => p[1]), mn = Math.min(...el), mx = Math.max(...el), sp = Math.max(1, mx - mn), n = P.length;
+  const X = (i) => i / (n - 1) * 300, Y = (y) => 8 + (1 - (y - mn) / sp) * 84;
+  const pts = P.map((p, i) => X(i).toFixed(1) + ' ' + Y(p[1]).toFixed(1));
+  v.meCl = 'M' + pts.join(' L'); v.meCa = v.meCl + ' L300 100 L0 100 Z';
+  const d = P[n - 1][1] - P[0][1]; v.meCd = (d > 0 ? '▲ ' : d < 0 ? '▼ ' : '') + Math.abs(d); v.meCdC = d > 0 ? '#2BD46A' : d < 0 ? '#FF3B45' : '#8E8E95';
+  v.meCp = tab === 2 ? 'за всё время' : tab === 0 ? 'за 7 дней' : 'за 30 дней';
+  let k = 0; for (let i = 0; i < n; i++) if (P[i][1] >= P[k][1]) k = i;
+  v.meCkX = (X(k) / 3) + '%'; v.meCkY = Y(P[k][1]) + '%'; v.meCk = String(P[k][1]); v.meCkTx = k > n * 0.7 ? '-100%' : k < n * 0.3 ? '0' : '-50%'; v.meCkTy = Y(P[k][1]) < 34 ? '10px' : '-26px';
+  v.meCf = this.meDay_(P[0][0]); v.meCt = this.meDay_(P[n - 1][0]);
+  v.meCmn = String(mn); v.meCmx = String(mx); v.meCn = String(nIn);
+  return v;
+}
+"""
+RENDER_FN = RENDER_FN.replace("  for (let j = 0; j < 5; j++) { const m = H[j], p = 'mm' + j;", "  Object.assign(v, this.meStats_(s, R, cal));\n  for (let j = 0; j < 5; j++) { const m = H[j], p = 'mm' + j;", 1)
+assert "this.meStats_(s, R, cal)" in RENDER_FN

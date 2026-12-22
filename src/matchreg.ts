@@ -120,6 +120,21 @@ export async function onCallback(env: Env, h: HubStub, cb: CbQuery): Promise<voi
     return;
   }
 
+  if (act === 'shot') {
+    // another player's screenshot: the bot reads that one instead
+    const f = await h.shotGet(id, Number(arg));
+    if (!f || !['taken', 'reg'].includes(m.status)) { await answer(m.status === 'new' ? 'Сначала нажми «Беру»' : 'Уже нельзя', true); return; }
+    await h.matchUpdate(id, [m.status], { fileId: f });
+    if (m.status === 'reg' && m.tmplMsg) {
+      if (!(await h.once(`ocrrun:${id}:${Math.floor(Date.now() / 60_000)}`))) { await answer('Уже читаю, подожди немного', true); return; }
+      await answer('Читаю этот скрин…');
+      await sendTemplate(env, h, { ...m, fileId: f }, m.tmplMsg);
+      return;
+    }
+    await answer('Бот прочитает этот скрин, когда нажмёшь «Зарегистрировать»', true);
+    return;
+  }
+
   if (act === 'ocr') {
     if (m.status !== 'reg' || !m.tmplMsg) { await answer('Уже нельзя', true); return; }
     if (!(await h.once(`ocrrun:${id}:${Math.floor(Date.now() / 60_000)}`))) { await answer('Уже читаю, подожди немного', true); return; }

@@ -50,7 +50,7 @@ MATCH=stage("maOp","maPe",f'''<div style="display: flex; align-items: center; ga
 <span style="width: 42px; height: 42px; border-radius: 12px; border: 1px solid {LINE}; background: #121215; display: flex; align-items: center; justify-content: center; flex-shrink: 0">{ICO_HOUR}</span>
 <div style="display: flex; flex-direction: column; gap: 4px"><span style="display: flex; align-items: baseline; gap: 10px">{lbl("ЗАХОД В ЛОББИ","rgba(255,255,255,0.7)",11)}<span style="{SA}; font-size: 20px; color: #FFC53D">{H("mTm")}</span></span><span style="font-size: 12px; line-height: 1.45; color: rgba(255,255,255,0.5)">{H("mTmT")}</span></div></div></div>
 {MATCH_BOTTOM}
-<button type="button" onClick="{H("plEnd")}" style="height: 40px; border-radius: 12px; border: 1px solid {LINE}; background: transparent; color: rgba(255,255,255,0.5); {FC}; font-size: 11px; font-weight: 700; letter-spacing: 1.5px">ЗАВЕРШИТЬ МАТЧ (ТЕСТ)</button>''')
+<button type="button" onClick="{H("plEnd")}" style="display: {H("plEndD")}; height: 40px; border-radius: 12px; border: 1px solid {LINE}; background: transparent; color: rgba(255,255,255,0.5); {FC}; font-size: 11px; font-weight: 700; letter-spacing: 1.5px">ЗАВЕРШИТЬ МАТЧ (ТЕСТ)</button>''')
 PS_JS=r"""
 plCapStart_() { const s = this.state; const M = [this.plMe_()].concat(s.party.map(i => { const f = this.PLF[i]; return [f[0], f[1], f[2], f[3], '1.' + (10 + i * 7), (15 + i).toFixed(1), 52 + i, 1, 1]; }));
   M[0].push(s.party.length ? 1 : 0); s.lobP.slice(0, 10 - M.length).forEach(i => { const p = this.PLP[i]; M.push([p[0], p[1], p[2], p[3], p[4], p[5], p[6], 2, 0]); });

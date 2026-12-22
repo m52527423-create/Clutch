@@ -41,10 +41,19 @@ _CAN_BODY = f'''<div style="display: flex; align-items: center; justify-content:
 <div style="display: flex; flex-direction: column; gap: 8px">{"".join(_reason(i) for i in range(4))}</div>
 <button type="button" onClick="{H("plCanUn")}" style="display: {H("cnUnD")}; height: 46px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.14); background: transparent; color: rgba(255,255,255,0.7); {FC}; font-size: 12px; font-weight: 700; letter-spacing: 1px">ЗАБРАТЬ ГОЛОС</button>'''
 
-TOPLAYER = _ma_sheet("rsPe", "rsOp", "rsY", "plResClose", _RES_BODY) + "\n" + _ma_sheet("cnPe", "cnOp", "cnY", "plCanClose", _CAN_BODY) + "\n" + TOPLAYER
-STATE_ADD = STATE_ADD + " rs: false, rsImg: '', rsBusy: false, mRes: '', mResImg: '', cn: false, cnV: 0, cnMy: -1, mCan: false,"
+_SKIP_BODY = f'''<div style="display: flex; flex-direction: column; gap: 6px; padding: 4px 2px 0"><span style="{FC}; font-size: 22px; font-weight: 700; color: #FFFFFF">Выйти без скрина?</span><span style="font-size: 13.5px; line-height: 1.5; color: rgba(255,255,255,0.6)">Ты выйдешь из матча и ничего не отправишь. Результат пришлют другие игроки — ELO засчитают, когда модераторы зарегистрируют матч.</span></div>
+<button type="button" onClick="{H("plSkipGo")}" style="height: 54px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.06); color: #FFFFFF; {FC}; font-size: 15px; font-weight: 700; letter-spacing: 1.5px">ВЫЙТИ БЕЗ СКРИНА</button>
+<button type="button" onClick="{H("plSkipRes")}" style="height: 54px; border: 0; border-radius: 16px; background: linear-gradient(180deg, #FF7A33, #FF5500); color: #0B0B0C; {FC}; font-size: 15px; font-weight: 700; letter-spacing: 1.2px">ЛУЧШЕ ОТПРАВЛЮ СКРИН</button>
+<button type="button" onClick="{H("plSkipClose")}" style="height: 40px; border: 0; background: transparent; color: rgba(255,255,255,0.5); {FC}; font-size: 12px; font-weight: 700; letter-spacing: 1px">ОТМЕНА</button>'''
+TOPLAYER = _ma_sheet("nsPe", "nsOp", "nsY", "plSkipClose", _SKIP_BODY) + "\n" + _ma_sheet("rsPe", "rsOp", "rsY", "plResClose", _RES_BODY) + "\n" + _ma_sheet("cnPe", "cnOp", "cnY", "plCanClose", _CAN_BODY) + "\n" + TOPLAYER
+STATE_ADD = STATE_ADD + " ns: false, rs: false, rsImg: '', rsBusy: false, mRes: '', mResImg: '', cn: false, cnV: 0, cnMy: -1, mCan: false,"
 JS_ADD = JS_ADD + "\nMAR = " + _fj.dumps(MA_REASONS, ensure_ascii=False) + ";\n" + r"""
 plResOpen = () => { const s = this.state; this.click(); if (s.mRes) { this.showToast('Результат уже отправлен'); return; } this.swipe(); this.setState({ rs: true }); };
+plSkipOpen = () => { this.click(); if (this.state.mT > 0) { this.showToast('Выйти без скрина можно через 5 минут после начала'); return; } this.swipe(); this.setState({ ns: true }); };
+plSkipClose = () => { this.click(); this.setState({ ns: false }); };
+plSkipRes = () => { this.click(); this.setState({ ns: false, rs: true }); };
+plSkipGo = () => { this.click(); this.setState({ ns: false }); this.skipSend_().then(r => { if (r && r.ok) this.plClose_('Ты вышел из матча без скрина'); }); };
+skipSend_() { if (this.lv_ && this.lv_() && this.lvDo_) return this.lvDo_({ a: 'm_skip' }); return Promise.resolve({ ok: true }); }
 plResClose = () => { if (this.state.rsBusy) return; this.click(); this.setState({ rs: false }); };
 plResFile = (e) => { const f = e.target.files && e.target.files[0]; if (!f) return; const url = URL.createObjectURL(f), img = new Image();
   img.onload = () => { const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); this.beep(660, 880, 0.1, 0.04, 'triangle'); this.setState({ rsImg: c.toDataURL('image/jpeg', 0.82) }); };
@@ -55,7 +64,7 @@ plResSend = () => { const s = this.state; this.click(); if (s.rsBusy) return; if
   this.setState({ rsBusy: true });
   this.resSend_({ id: s.mId, map: (this.PLM[s.mMap] || this.PLM[5])[0], ct: side(s.tA, 0), t: side(s.tB, 1), img: s.rsImg }).then(r => {
     if (!r || !r.ok) { this.setState({ rsBusy: false }); this.showToast((r && r.text) || 'Не отправилось, попробуй ещё раз'); return; }
-    this.beep(523, 1046, 0.3, 0.06, 'triangle'); this.setState({ rsBusy: false, rs: false, rsImg: '' }); this.plClose_('Результат отправлен модераторам — матч закрыт'); }); };
+    this.beep(523, 1046, 0.3, 0.06, 'triangle'); this.setState({ rsBusy: false, rs: false, rsImg: '' }); this.plClose_('Скрин отправлен модераторам — ты вышел из матча'); }); };
 plClose_(msg) { this.plStop_('mt'); this.swipe(); this.setState({ mLive: false, plv: 'home', mId: this.state.mId + 1, mRes: '', mResImg: '', rs: false, cn: false, cnV: 0, cnMy: -1, mCan: false }); if (msg) this.showToast(msg); }
 plRepHint = () => { this.click(); this.showToast('Нажми флажок рядом с игроком в составе ниже'); };
 plCanOpen = () => { const s = this.state; this.click(); if (s.mCan) return; this.swipe(); this.setState({ cn: true }); };
@@ -79,6 +88,7 @@ maVals(s) {
   for (let i = 0; i < 7; i++) v['maCd' + i] = i < s.cnV ? (s.cnV >= 7 ? '#FF3B45' : '#FF5A5A') : 'rgba(255,255,255,0.12)';
   v.maCanL = 'ОТМЕНА'; v.maCanNC = s.cnV ? '#FF7A7A' : 'rgba(255,255,255,0.55)'; v.maCanRc = mine ? '#FF5A5A' : '#FF7A7A'; v.maCanRp = Math.round(Math.min(7, s.cnV) / 7 * 100) + '%';
   v.maCanBd = mine ? 'rgba(255,90,90,0.55)' : 'rgba(255,255,255,0.12)'; v.maCanBg = mine ? 'rgba(255,59,69,0.10)' : '#121215'; v.maCanIn = mine ? '#1E1214' : '#121215';
+  v.plSkipOpen = this.plSkipOpen; v.plSkipClose = this.plSkipClose; v.plSkipGo = this.plSkipGo; v.plSkipRes = this.plSkipRes; v.nsPe = s.ns ? 'auto' : 'none'; v.nsOp = s.ns ? 1 : 0; v.nsY = s.ns ? '0%' : '105%';
   v.plResOpen = this.plResOpen; v.plResClose = this.plResClose; v.plResFile = this.plResFile; v.plResSend = this.plResSend; v.plRepHint = this.plRepHint; v.plCanOpen = this.plCanOpen; v.plCanClose = this.plCanClose; v.plCanUn = this.plCanUn;
   v.rsPe = s.rs ? 'auto' : 'none'; v.rsOp = s.rs ? 1 : 0; v.rsY = s.rs ? '0%' : '105%'; v.rsImg = s.rsImg || ''; v.rsImgD = s.rsImg ? 'block' : 'none'; v.rsPhD = s.rsImg ? 'none' : 'flex'; v.rsBd = s.rsImg ? 'rgba(255,122,51,0.6)' : 'rgba(255,255,255,0.16)';
   v.rsBtnBg = s.rsImg ? 'linear-gradient(180deg, #FF7A33, #FF5500)' : 'rgba(255,255,255,0.08)'; v.rsBtnFg = s.rsImg ? '#0B0B0C' : 'rgba(255,255,255,0.45)'; v.rsBtnL = s.rsBusy ? 'ОТПРАВЛЯЕМ…' : 'ОТПРАВИТЬ МОДЕРАТОРАМ'; v.rsSpD = s.rsBusy ? 'block' : 'none';

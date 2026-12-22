@@ -363,22 +363,34 @@ async function sendMatchResult(env: Env, url: URL, user: TgUser, b: Record<strin
   const bin = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
   const file = { field: 'photo', name: 'result.' + (m[1] === 'jpeg' ? 'jpg' : m[1]), type: 'image/' + m[1], data: bin };
 
-  // A second player sending the same match: the screenshot goes into the existing topic.
-  const known = await h.matchGet(id);
+  // Every player of a live match may send a screenshot: all of them go into the same topic.
+  // Two at once: the first makes the topic, the other waits for it and goes in as an extra screenshot.
+  let known = await h.matchGet(id);
+  let mine = false;
+  if (!known) {
+    mine = await h.once('mtopic:' + id);
+    for (let i = 0; i < 30 && !mine && !known; i++) { await new Promise((r) => setTimeout(r, 500)); known = await h.matchGet(id); }
+    if (!mine && !known) { await h.reportUndo(id, user.id); return { ok: false, error: 'busy', text: 'Скрин уже отправляют — попробуй через пару секунд' }; }
+  }
   if (known && known.status === 'done') { await h.reportUndo(id, user.id); return { ok: false, error: 'done', text: 'Этот матч уже зарегистрирован' }; }
   if (known) {
-    const more = await botApiForm(token, 'sendPhoto', {
+    const more = await botApiForm<{ message_id: number; photo?: { file_id: string; width: number }[] }>(token, 'sendPhoto', {
       chat_id: known.chat, message_thread_id: String(known.topic), parse_mode: 'HTML',
-      caption: `📸 Ещё скрин от <b>${esc(me.nick)}</b> [<code>${user.id}</code>]`,
+      caption: `📸 Ещё скрин от <b>${esc(me.nick)}</b> [<code>${user.id}</code>] · WalkerX ID <code>${esc(me.gid)}</code>\nСверь с первым скрином. Бот читает первый — если этот лучше, нажми кнопку ниже.`,
     }, file);
     if (!more.ok) { await h.reportUndo(id, user.id); return { ok: false, error: 'tg', text: 'Не получилось отправить скрин модераторам' }; }
-    if (live) await h.liveSent(id);
+    const ph = (more.result!.photo || []).reduce<{ file_id: string; width: number } | null>((x, p) => (!x || p.width > x.width ? p : x), null);
+    if (ph) {
+      const n = await h.shotAdd(id, user.id, ph.file_id);
+      await botApi(token, 'editMessageReplyMarkup', { chat_id: known.chat, message_id: more.result!.message_id, reply_markup: { inline_keyboard: [[{ text: '🤖 Читать этот скрин', callback_data: `shot:${id}:${n}` }]] } });
+    }
+    if (live) await h.liveSent(id, user.id);
     return { ok: true };
   }
 
   const topic = await botApi<{ message_thread_id: number }>(token, 'createForumTopic', { chat_id: chat, name: title.slice(0, 128), icon_color: 16478047 });
   if (!topic.ok) {
-    await h.reportUndo(id, user.id);
+    await h.reportUndo(id, user.id); await h.onceDel('mtopic:' + id);
     console.error('createForumTopic', topic.description);
     return { ok: false, error: 'tg', text: 'Бот не смог создать ветку: проверь, что он админ с правом «Управление темами»' };
   }
@@ -391,14 +403,14 @@ async function sendMatchResult(env: Env, url: URL, user: TgUser, b: Record<strin
     reply_markup: JSON.stringify(firstButtons(id)),
   }, file);
   if (!sent.ok) {
-    await h.reportUndo(id, user.id);
+    await h.reportUndo(id, user.id); await h.onceDel('mtopic:' + id);
     console.error('sendPhoto', sent.description);
     return { ok: false, error: 'tg', text: 'Не получилось отправить скрин модераторам' };
   }
   const photos = sent.result!.photo || [];
   const big = photos.reduce<{ file_id: string; width: number } | null>((x, p) => (!x || p.width > x.width ? p : x), null);
   await h.matchCreate({ id, chat, topic: thread, msg: sent.result!.message_id, caption, roster, map, fileId: big ? big.file_id : null });
-  if (live) await h.liveSent(id); // everyone's match screen closes
+  if (live) await h.liveSent(id, user.id); // only the sender's match screen closes
   return { ok: true };
 }
 

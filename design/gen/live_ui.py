@@ -3,7 +3,7 @@
 # party, lobby list, lobby, accept, captains, draft, teams, veto, match room. In the design canvas
 # there is no server, so the demo simulation stays as it was.
 
-LV_ERR = {"in_match": "Матч уже идёт", "not_lead": "Это решает лидер пати", "party_full": "В пати максимум 3 игрока",
+LV_ERR = {"too_early": "Выйти без скрина можно через 5 минут после начала", "use_skip": "Выйти из матча можно, отправив скрин или кнопкой «Без скрина»", "in_match": "Матч уже идёт", "not_lead": "Это решает лидер пати", "party_full": "В пати максимум 3 игрока",
           "lobby_full": "В лобби нет мест", "started": "Матч в этом лобби уже начался", "no_invite": "Приглашение устарело",
           "bots_off": "Боты выключены: включи тест-режим в админ-панели", "not_turn": "Сейчас не твой ход", "taken": "Уже выбран",
           "no_room": "Не помещается в команду", "in_party": "Уже в пати", "self": "", "mm_ban": "Поиск матчей тебе закрыт",
@@ -170,6 +170,7 @@ liveVals(s) {
   for (let j = 0; j < 10; j++) { const e = LVL[j], u = !e ? '' : e[0] === 'me' ? (s.avUrl || '') : e[0] === 'f' ? avOf((FF[e[1]] || [])[11]) : avOf((PP[e[1]] || [])[8]); v['lv' + j + 'Av'] = u; v['lv' + j + 'Img'] = u ? 1 : 0; }
   for (let l = 0; l < 5; l++) { const o = (s.lobs || [])[l] || { p: [] }; for (let j = 0; j < 10; j++) { const i = o.p[j], u = i === undefined ? '' : avOf((PP[i] || [])[8]); v['lc' + l + '_' + j + 'Av'] = u; v['lc' + l + '_' + j + 'AvD'] = u ? 'block' : 'none'; } }
   v.lvInD = s.lvIn.length && s.phase === 5 ? 'flex' : 'none'; v.lvInY = s.lvIn.length ? '0px' : '-140%'; v.lvInT = s.lvIn.length ? s.lvIn[0].nick + ' зовёт тебя в пати' : ''; v.lvInOk = this.lvInOk; v.lvInNo = this.lvInNo;
+  v.plEndD = this.lv_() ? 'none' : 'block';
   v.lvBotD = LS && s.lvBots && s.lvLead ? 'flex' : 'none'; v.lvAddBot = this.lvAddBot;
   v.lvFillD = LS && s.lvBots && L && L.st === 'wait' ? 'flex' : 'none'; v.lvFill = this.lvFill;
   v.lvTbB = s.lvBotsOn ? '#2BD46A' : 'rgba(255,255,255,0.14)'; v.lvTbX = s.lvBotsOn ? '20px' : '0px'; v.lvTbA = s.lvBotsOn ? 'true' : 'false'; v.lvBotsTg = this.lvBotsTg; v.lvTbD = (s.perms || []).some(p => p === 'settings' || p === 'economy') ? 'flex' : 'none'; v.lvTbS = s.lvBotsOn ? 'Включён: в пати и лобби можно добавлять ботов' : 'Выключен: ботов добавить нельзя';
