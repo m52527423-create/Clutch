@@ -51,8 +51,11 @@ lvFill = () => { this.click(); this.lvDo_({ a: 'l_bots' }); };
 lvInOk = () => { const i = this.state.lvIn[0]; if (!i) return; this.click(); this.lvDo_({ a: 'p_acc', id: i.id }, 'Ты в пати ' + i.nick).then(r => { if (r.ok && !this.state.pl) this.lvOpen_(); }); };
 lvInNo = () => { const i = this.state.lvIn[0]; if (!i) return; this.click(); this.setState({ lvIn: this.state.lvIn.slice(1) }); this.lvSend_({ a: 'p_dec', id: i.id }); };
 lvBotsTg = () => { const on = !this.state.lvBotsOn; this.click(); this.setState({ lvBotsOn: on }); this.srv_('admin/livebots', { on }).then(r => { if (!r || !r.ok) { this.setState({ lvBotsOn: !on }); this.showToast(r && r.error === 'forbidden' ? 'Это может владелец или админ' : 'Не получилось'); return; } this.showToast(on ? 'Тест-режим включён: боты в пати и лобби' : 'Боты выключены'); }); };
+/* the 5 minutes to gather in the game count from the room's start on the server (room due = start + 3 h) */
+lvRoomT_(L) { return Math.max(0, 300 - Math.floor((this.lvNow_() - (L.due - 3 * 3600000)) / 1000)); }
 lvTimers_() { const L = this.LS && this.LS.lobby, s = this.state; if (!L) { this.plStop_('lvt'); return; } const up = {};
   if (L.st === 'acc') up.accT = this.lvLeft_(L.due); if (L.st === 'draft') up.dT = this.lvLeft_(L.due); if (L.st === 'ban') up.bT = this.lvLeft_(L.due);
+  if (L.st === 'room') up.mT = this.lvRoomT_(L);
   if (L.st === 'wait') up.lbSec = Math.max(0, Math.floor((Date.now() - (this.lvJoinAt_ || Date.now())) / 1000));
   if (Object.keys(up).some(k => up[k] !== s[k])) this.setState(up); }
 lvCapAnim_(caps) { this.lvCapA_ = true; this.setState({ caps: [-1, -1], caPh: 0, caRot: 0, caDur: 0 });
@@ -103,7 +106,7 @@ liveApply_(S) {
     else if (st === 'room') {
       up.mId = L.match; up.mHost = idx(L.host); up.mSid = L.sid; up.chat = L.chat.slice(-6).map(c => [nick(c[0]), c[1], c[0] === me ? 1 : 0]);
       up.cnV = L.cv.length; up.cnMy = L.cv.includes(me) ? 0 : -1; up.mCan = L.done === 'cancel'; up.acc = false;
-      if (!s.mLive && !L.done) Object.assign(up, { plv: 'match', mLive: true, mT: 300, rs: false, rsImg: '', rsBusy: false, mRes: '', mResImg: '', cn: false, voice: false });
+      if (!s.mLive && !L.done) Object.assign(up, { plv: 'match', mLive: true, mT: this.lvRoomT_(L), rs: false, rsImg: '', rsBusy: false, mRes: '', mResImg: '', cn: false, voice: false });
     } else { up.plv = st; up.acc = false; }
     if (st !== prev) {
       if (st === 'acc') this.plFound_();
@@ -113,7 +116,6 @@ liveApply_(S) {
       if (st === 'teams') this.plSnd_(392, 0.6, 0.05, 'triangle', 0, 2200);
       if (st === 'ban') { const now = new Date(), mo = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'][now.getMonth()]; up.mSel = -1; up.bnDate = now.getDate() + ' ' + mo + ' ' + now.getFullYear() + ' · ' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'); }
       if (st === 'load') { this.plSnd_(523.3, 0.8, 0.05, 'triangle', 0, 2400); this.plSnd_(784, 0.8, 0.04, 'triangle', 0.1, 2400); }
-      if (st === 'room' && !L.done) { this.plIv_('mt', () => { const t = this.state; if (!t.mLive) { this.plStop_('mt'); return; } this.setState({ mT: Math.max(0, t.mT - 1) }); }, 1000); }
       this.lvSt_ = st;
     }
     if (st === 'cap' && this.lvCapA_) { delete up.caPh; }
@@ -165,6 +167,7 @@ liveVals(s) {
   v.lvBotD = LS && s.lvBots && s.lvLead ? 'flex' : 'none'; v.lvAddBot = this.lvAddBot;
   v.lvFillD = LS && s.lvBots && L && L.st === 'wait' ? 'flex' : 'none'; v.lvFill = this.lvFill;
   v.lvTbB = s.lvBotsOn ? '#2BD46A' : 'rgba(255,255,255,0.14)'; v.lvTbX = s.lvBotsOn ? '20px' : '0px'; v.lvTbA = s.lvBotsOn ? 'true' : 'false'; v.lvBotsTg = this.lvBotsTg; v.lvTbD = (s.perms || []).some(p => p === 'settings' || p === 'economy') ? 'flex' : 'none'; v.lvTbS = s.lvBotsOn ? 'Включён: в пати и лобби можно добавлять ботов' : 'Выключен: ботов добавить нельзя';
+  { const M = s.M || [], h = M[s.mHost], u = h ? (h[14] || (s.mHost === 0 ? s.avUrl : '')) : ''; v.mHAv = u || 'data:image/gif;base64,R0lGODlhAQABAAAAACw='; v.mHAvD = u ? 'block' : 'none'; }
   for (let l = 0; l < 5; l++) v['lD' + l] = !this.lv_() || s.lobs[l] ? 'block' : 'none';
   if (!this.lv_()) return v;
   for (let i = 0; i < 5; i++) v['fi' + i + 'D'] = 'none';
@@ -200,6 +203,12 @@ assert RENDER_FN.count(_a) == 1, 'plVals3 avatars'
 RENDER_FN = RENDER_FN.replace(_a, "src = k => (M[k] && M[k][14]) || s.avUrl || LG, im = k => (M[k] && (M[k][14] || (M[k][7] === 0 && s.avUrl))) ? 1 : 0;", 1)
 
 def LIVE_PATCH(s):
+    # room: the host's own avatar over the star
+    a = '<span style="width: 46px; height: 46px; border-radius: 12px; border: 1.5px solid #FFC53D; background: #121215; display: flex; align-items: center; justify-content: center; flex-shrink: 0">'
+    assert s.count(a) == 1, 'host box'
+    i = s.index(a) + len(a); j = s.index('</svg>', i) + 6
+    s = s[:i] + s[i:j] + '<img src="{{mHAv}}" alt="" style="display: {{mHAvD}}; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">' + s[j:]
+    s = s.replace(a, a.replace('display: flex; align-items', 'position: relative; overflow: hidden; display: flex; align-items'), 1)
     for l in range(5):
         a = '<div style="position: relative; overflow: hidden; border-radius: 22px; background: linear-gradient(160deg, #141417, #0D0D0F 70%%); border: 1px solid {{lBd%d}};' % l
         assert s.count(a) == 1, ('lobby card', l)
