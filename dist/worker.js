@@ -2365,6 +2365,14 @@ async function logRole(env, h, target, roleName, by) {
 \u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${actor(by)}</blockquote>`);
 }
 __name(logRole, "logRole");
+async function logStatus(env, h, target, name, given, till, by) {
+  const b = await briefOf(h, target);
+  await staffSend(env, h, "logs", head(given ? "\u{1F396} <b>\u0412\u044B\u0434\u0430\u0447\u0430 \u0441\u0442\u0430\u0442\u0443\u0441\u0430</b>" : "\u{1F396} <b>\u0421\u043D\u044F\u0442\u0438\u0435 \u0441\u0442\u0430\u0442\u0443\u0441\u0430</b>") + `<blockquote>\u{1F464} <b>\u0418\u0433\u0440\u043E\u043A:</b> ${who(b.nick, target, b.user)}
+\u{1F396} <b>\u0421\u0442\u0430\u0442\u0443\u0441:</b> ${esc(name)}${given ? `
+\u23F3 <b>\u0421\u0440\u043E\u043A:</b> ${esc(till)}` : ""}
+\u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${actor(by)}</blockquote>`);
+}
+__name(logStatus, "logStatus");
 async function logElo(env, h, target, before, after, reason, by) {
   const b = await briefOf(h, target);
   await staffSend(env, h, "logs", head("\u{1F4C8} <b>\u0418\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0435 ELO</b>") + `<blockquote>\u{1F464} <b>\u0418\u0433\u0440\u043E\u043A:</b> ${who(b.nick, target, b.user)}
@@ -3489,6 +3497,7 @@ __name(cleanColor, "cleanColor");
 var clanKey = /* @__PURE__ */ __name((s) => s.normalize("NFKC").toLowerCase(), "clanKey");
 
 // src/hub.ts
+var STATUS_NAME = { f: "FPL", q: "QUAL", p: "Premium" };
 var mskDay = /* @__PURE__ */ __name((ts) => new Date(ts + 3 * 36e5).toISOString().slice(0, 10), "mskDay");
 var ncName = /* @__PURE__ */ __name((id) => ncById(id)?.name ?? id, "ncName");
 function cfgDiff(a, b) {
@@ -3539,6 +3548,14 @@ __name(nickKey, "nickKey");
 var spOf = /* @__PURE__ */ __name((r) => Math.max(0, Number(r.played ?? 0) - Number(r.base_played ?? 0)), "spOf");
 var winsOf = /* @__PURE__ */ __name((r) => Math.max(0, Number(r.wins ?? 0) - Number(r.base_wins ?? 0)), "winsOf");
 var ncOf = /* @__PURE__ */ __name((r) => r.nc && Number(r.nc_until ?? 0) > Date.now() && ncById(r.nc) ? String(r.nc) : "", "ncOf");
+var vsOf = /* @__PURE__ */ __name((r) => {
+  const now = Date.now(), f = !!Number(r.st_fpl ?? 0);
+  return (f ? "f" : "") + (f || Number(r.st_ql ?? 0) > now ? "q" : "") + (Number(r.st_pr ?? 0) > now ? "p" : "");
+}, "vsOf");
+var stOf = /* @__PURE__ */ __name((r) => {
+  const now = Date.now(), t = /* @__PURE__ */ __name((x) => Number(x ?? 0) > now ? Number(x) : 0, "t");
+  return { vs: vsOf(r), fpl: !!Number(r.st_fpl ?? 0), ql: t(r.st_ql), pr: t(r.st_pr) };
+}, "stOf");
 var escHtml = /* @__PURE__ */ __name((t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"), "escHtml");
 function cleanNick2(raw) {
   if (typeof raw !== "string") return null;
@@ -3700,7 +3717,15 @@ var Hub = class extends DurableObject {
     this.sql.exec("CREATE TABLE IF NOT EXISTS hub_posts (key TEXT PRIMARY KEY, chat TEXT, msg INTEGER, at INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS post_log (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, ok INTEGER NOT NULL, info TEXT, link TEXT, at INTEGER NOT NULL)");
     const pcols = new Set(this.sql.exec("PRAGMA table_info(players)").toArray().map((c) => String(c.name)));
-    for (const [c, def] of [["nc", "TEXT"], ["nc_until", "INTEGER NOT NULL DEFAULT 0"], ["base_played", "INTEGER NOT NULL DEFAULT 0"], ["base_wins", "INTEGER NOT NULL DEFAULT 0"]])
+    for (const [c, def] of [
+      ["nc", "TEXT"],
+      ["nc_until", "INTEGER NOT NULL DEFAULT 0"],
+      ["base_played", "INTEGER NOT NULL DEFAULT 0"],
+      ["base_wins", "INTEGER NOT NULL DEFAULT 0"],
+      ["st_fpl", "INTEGER NOT NULL DEFAULT 0"],
+      ["st_ql", "INTEGER NOT NULL DEFAULT 0"],
+      ["st_pr", "INTEGER NOT NULL DEFAULT 0"]
+    ])
       if (!pcols.has(c)) this.sql.exec(`ALTER TABLE players ADD COLUMN ${c} ${def}`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS orders (
       id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER NOT NULL, item TEXT NOT NULL, arg TEXT, stars INTEGER NOT NULL,
@@ -3767,6 +3792,7 @@ var Hub = class extends DurableObject {
       nc: ncOf(r),
       ncSel: ncById(r.nc) ? String(r.nc) : "",
       ncUntil: Number(r.nc_until ?? 0),
+      st: stOf(r),
       ...this.rankOf(Number(r.elo ?? 1e3), Number(r.played ?? 0))
     };
   }
@@ -3933,12 +3959,13 @@ var Hub = class extends DurableObject {
       wins: winsOf(r),
       sp: spOf(r),
       kd: kdOf(Number(r.kills ?? 0), Number(r.deaths ?? 0)),
-      nc: ncOf(r)
+      nc: ncOf(r),
+      vs: vsOf(r)
     };
   }
   players(ids) {
     if (!ids.length) return [];
-    const rows = this.sql.exec(`SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths, nc, nc_until, base_played, base_wins FROM players WHERE tg_id IN (${ids.map(() => "?").join(",")})`, ...ids).toArray();
+    const rows = this.sql.exec(`SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths, nc, nc_until, base_played, base_wins, st_fpl, st_ql, st_pr FROM players WHERE tg_id IN (${ids.map(() => "?").join(",")})`, ...ids).toArray();
     const tags = this.clanTags(ids);
     return rows.map((r) => {
       const p = this.pub(r), t = tags.get(Number(r.tg_id));
@@ -3964,7 +3991,7 @@ var Hub = class extends DurableObject {
     if (q.length < 2) return { ok: true, players: [] };
     const like = q.replace(/[\\%_]/g, (c) => "\\" + c);
     const rows = this.sql.exec(
-      `SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths, nc, nc_until, base_played, base_wins FROM players
+      `SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths, nc, nc_until, base_played, base_wins, st_fpl, st_ql, st_pr FROM players
        WHERE tg_id != ? AND (gid_key = ? OR gid_key LIKE ? ESCAPE '\\' OR nick_key LIKE ? ESCAPE '\\')
        ORDER BY (gid_key = ?) DESC, (nick_key = ?) DESC, (nick_key LIKE ? ESCAPE '\\') DESC, seen_at DESC LIMIT 8`,
       user.id,
@@ -5132,6 +5159,7 @@ var Hub = class extends DurableObject {
       ok: true,
       player: {
         ...row,
+        st: stOf(r),
         name: String(r.tg_name ?? ""),
         device: String(r.device),
         created: Number(r.created_at),
@@ -5145,6 +5173,22 @@ var Hub = class extends DurableObject {
       punishments: await this.punishList(id),
       hist: this.hist(id)
     };
+  }
+  /** Gives or takes a status. days: 0 takes it away; QUAL and Premium add the days to a term that still runs; FPL has no term. */
+  async setStatus(by, byNick, id, st, days) {
+    const r = this.row(id);
+    if (!r) return { ok: false, error: "no_player" };
+    const now = Date.now();
+    let until = 0;
+    if (st === "f") this.sql.exec("UPDATE players SET st_fpl = ? WHERE tg_id = ?", days ? now : 0, id);
+    else {
+      const col = st === "q" ? "st_ql" : "st_pr";
+      until = days ? Math.max(now, Number(r[col] ?? 0)) + days * 864e5 : 0;
+      this.sql.exec(`UPDATE players SET ${col} = ? WHERE tg_id = ?`, until, id);
+    }
+    this.logAction(by, byNick, days ? "status" : "unstatus", id, STATUS_NAME[st] + (until ? " \xB7 \u0434\u043E " + msk(until) : ""));
+    this.liveBroadcast();
+    return { ok: true, st: stOf(this.row(id)), until };
   }
   async setElo(by, byNick, id, elo2, reason) {
     const r = this.row(id);
@@ -5569,7 +5613,7 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
       avg[Number(r.tg_id)] = Number(r.played) ? (Number(r.kills) / Number(r.played)).toFixed(1) : "\u2014";
     for (const p of this.players(ids)) {
       const tg = Number(p.key.slice(1));
-      out[p.key] = { k: p.key, nick: p.nick, elo: p.elo, played: p.played, kd: p.kd, avg: avg[tg] ?? "\u2014", wr: p.sp ? Math.round(p.wins / p.sp * 100) : 0, ct: p.ct || "", cc: p.cc || "", nc: p.nc || "", av: p.av, fEq: p.fEq, bEq: p.bEq, on: this.liveOnline(tg), bot: false };
+      out[p.key] = { k: p.key, nick: p.nick, elo: p.elo, played: p.played, kd: p.kd, avg: avg[tg] ?? "\u2014", wr: p.sp ? Math.round(p.wins / p.sp * 100) : 0, ct: p.ct || "", cc: p.cc || "", nc: p.nc || "", vs: p.vs, av: p.av, fEq: p.fEq, bEq: p.bEq, on: this.liveOnline(tg), bot: false };
     }
     for (const k of keys) if (isBot(k) && L.bots[k]) {
       const b = L.bots[k];
@@ -6440,6 +6484,22 @@ ${em("right")} \u0410\u0434\u043C\u0438\u043D-\u043F\u0430\u043D\u0435\u043B\u04
         await h.notify(r.p.tg, "punish", `${PUNISH_NAME[r.p.type]} \u0441\u043D\u044F\u0442`, "\u041D\u0430\u043A\u0430\u0437\u0430\u043D\u0438\u0435 \u0441\u043D\u044F\u0442\u043E \u0434\u043E\u0441\u0440\u043E\u0447\u043D\u043E.");
         ctx.waitUntil(dm(env.BOT_TOKEN, url.host, r.p.tg, `<blockquote>${em("yes")} <b>\u041D\u0410\u041A\u0410\u0417\u0410\u041D\u0418\u0415 \u0421\u041D\u042F\u0422\u041E</b></blockquote>
 ${esc(PUNISH_NAME[r.p.type])} \u0441\u043D\u044F\u0442 \u0434\u043E\u0441\u0440\u043E\u0447\u043D\u043E. \u0423\u0434\u0430\u0447\u043D\u043E\u0439 \u0438\u0433\u0440\u044B!`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", icon: "game" }));
+      }
+      return json(r);
+    }
+    // FPL (for good), QUAL and Premium (for a term): the owner and admins
+    case "admin/status": {
+      if (!can(role, "roles") || !body) return deny();
+      const target = id(body.id), st = String(body.st ?? ""), days = Math.round(Number(body.days));
+      if (!target || !STATUS_NAME[st] || ![0, 7, 30, 90].includes(days)) return json({ ok: false, error: "bad_status" });
+      const r = await h.setStatus(user.id, myNick, target, st, days);
+      if (r.ok) {
+        const name = STATUS_NAME[st], till = r.until ? "\u0434\u043E " + msk(r.until) : "\u043D\u0430\u0432\u0441\u0435\u0433\u0434\u0430";
+        const title = days ? `\u0422\u0435\u0431\u0435 \u0432\u044B\u0434\u0430\u043D \u0441\u0442\u0430\u0442\u0443\u0441 ${name}` : `\u0421\u0442\u0430\u0442\u0443\u0441 ${name} \u0441\u043D\u044F\u0442`, more = days ? st === "f" ? "\u041D\u0430\u0432\u0441\u0435\u0433\u0434\u0430. \u0412\u043C\u0435\u0441\u0442\u0435 \u0441 \u043D\u0438\u043C \u043E\u0442\u043A\u0440\u044B\u0442\u0430 QUAL." : "\u0414\u0435\u0439\u0441\u0442\u0432\u0443\u0435\u0442 " + till + "." : "";
+        await h.notify(target, "role", title, more);
+        ctx.waitUntil(logStatus(env, h, target, name, !!days, till, meAct));
+        if (env.BOT_TOKEN) ctx.waitUntil(dm(env.BOT_TOKEN, url.host, target, days ? `<blockquote>${em("trophy")} <b>\u041D\u041E\u0412\u042B\u0419 \u0421\u0422\u0410\u0422\u0423\u0421: ${name.toUpperCase()}</b></blockquote>
+${esc(more)} \u041F\u043B\u0430\u0448\u043A\u0430 \u0443\u0436\u0435 \u0441\u0442\u043E\u0438\u0442 \u043F\u043E\u0434 \u0442\u0432\u043E\u0438\u043C \u043D\u0438\u043A\u043E\u043C \u0432 \u043F\u0440\u043E\u0444\u0438\u043B\u0435 \u0438 \u0432 \u043B\u043E\u0431\u0431\u0438.` : `${em("shield")} <b>${esc(title)}</b>`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u043F\u0440\u043E\u0444\u0438\u043B\u044C", icon: "game" }));
       }
       return json(r);
     }

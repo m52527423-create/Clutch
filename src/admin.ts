@@ -3,11 +3,11 @@ import type { Env } from './worker';
 import type { Hub } from './hub';
 import { botApi, type TgUser } from './telegram';
 import { dm, em, esc, PUNISH_NAME, termText } from './botui';
-import { type Actor, logBroadcast, logCfg, logEcon, logElo, logPromo, logPunish, logRole, logUnpunish } from './staff';
+import { type Actor, logBroadcast, logCfg, logEcon, logElo, logPromo, logPunish, logRole, logStatus, logUnpunish } from './staff';
 import { rewardText, type EconCfg, type Reward } from './econ';
 import { ncById } from './nickcolor';
 import { msk } from './botui';
-import { SYSTEM_NICK } from './hub';
+import { STATUS_NAME, SYSTEM_NICK } from './hub';
 
 type HubStub = DurableObjectStub<Hub>;
 
@@ -154,6 +154,23 @@ export async function handleAdmin(req: Request, env: Env, url: URL, ctx: Executi
       if (r.ok && r.p.type !== 'warn') {
         await h.notify(r.p.tg, 'punish', `${PUNISH_NAME[r.p.type]} снят`, 'Наказание снято досрочно.');
         ctx.waitUntil(dm(env.BOT_TOKEN!, url.host, r.p.tg, `<blockquote>${em('yes')} <b>НАКАЗАНИЕ СНЯТО</b></blockquote>\n${esc(PUNISH_NAME[r.p.type])} снят досрочно. Удачной игры!`, { text: 'Открыть Clutch', icon: 'game' }));
+      }
+      return json(r);
+    }
+    // FPL (for good), QUAL and Premium (for a term): the owner and admins
+    case 'admin/status': {
+      if (!can(role, 'roles') || !body) return deny();
+      const target = id(body.id), st = String(body.st ?? ''), days = Math.round(Number(body.days));
+      if (!target || !STATUS_NAME[st] || ![0, 7, 30, 90].includes(days)) return json({ ok: false, error: 'bad_status' });
+      const r = await h.setStatus(user.id, myNick, target, st, days);
+      if (r.ok) {
+        const name = STATUS_NAME[st], till = r.until ? 'до ' + msk(r.until) : 'навсегда';
+        const title = days ? `Тебе выдан статус ${name}` : `Статус ${name} снят`, more = days ? (st === 'f' ? 'Навсегда. Вместе с ним открыта QUAL.' : 'Действует ' + till + '.') : '';
+        await h.notify(target, 'role', title, more);
+        ctx.waitUntil(logStatus(env, h, target, name, !!days, till, meAct));
+        if (env.BOT_TOKEN) ctx.waitUntil(dm(env.BOT_TOKEN, url.host, target, days
+          ? `<blockquote>${em('trophy')} <b>НОВЫЙ СТАТУС: ${name.toUpperCase()}</b></blockquote>\n${esc(more)} Плашка уже стоит под твоим ником в профиле и в лобби.`
+          : `${em('shield')} <b>${esc(title)}</b>`, { text: 'Открыть профиль', icon: 'game' }));
       }
       return json(r);
     }

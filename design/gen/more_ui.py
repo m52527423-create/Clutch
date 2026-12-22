@@ -411,7 +411,7 @@ moreVals(s) {
   v.adMtED = (s.adMt || []).length ? 'none' : 'block';
   v.adSt = (s.adSt || []).map(p => plView({ id: p.id, nick: p.nick, gid: '', user: '', elo: 0, played: 10, role: p.role, av: false, online: false })).map((o, i) => Object.assign(o, { sub: 'Роль с ' + new Date(s.adSt[i].at).toLocaleDateString('ru-RU'), eloT: '' }));
   v.adStED = (s.adSt || []).length ? 'none' : 'block';
-  const ACT = { punish: 'наказал', unpunish: 'снял наказание с', role: 'выдал роль', unrole: 'снял роль с', elo: 'изменил ELO', ticket_reply: 'ответил на обращение', ticket_close: 'закрыл обращение', broadcast: 'сделал рассылку' };
+  const ACT = { punish: 'наказал', unpunish: 'снял наказание с', role: 'выдал роль', unrole: 'снял роль с', status: 'выдал статус', unstatus: 'снял статус с', elo: 'изменил ELO', ticket_reply: 'ответил на обращение', ticket_close: 'закрыл обращение', broadcast: 'сделал рассылку' };
   v.adLg = (s.adLg || []).map(l => ({ by: l.by, act: ACT[l.action] || l.action, target: l.target, details: l.details, dD: l.details ? 'block' : 'none', ago: this.ago_(l.at) }));
   v.adLgED = (s.adLg || []).length ? 'none' : 'block';
   v.adBc = s.adBc; v.adBcIn = (e) => this.setState({ adBc: e.target.value, adBcSure: false }); v.adBcBtn = s.adBcSure ? 'ТОЧНО ОТПРАВИТЬ ВСЕМ?' : 'ОТПРАВИТЬ РАССЫЛКУ'; v.adBcBg = s.adBcSure ? 'linear-gradient(180deg, #FF5A5A, #E0283A)' : 'linear-gradient(180deg, #FF7A33, #FF5500)';

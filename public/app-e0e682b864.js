@@ -374,6 +374,7 @@
     // Paid gradient nick (always set, so the canvas demo values never leak into a real account).
     var pr = m.profile || {};
     o.myNc = pr.nc || ''; o.myNcSel = pr.ncSel || pr.nc || ''; o.myNcUntil = pr.ncUntil || 0;
+    o.mySt = (pr.st && pr.st.vs) || '';
     // Clan: always set, so the canvas demo clans never show in a real account.
     var cl = m.clan || {};
     o.myClan = cl.clan || null; o.myClR = cl.role || ''; o.myClReq = cl.reqs || 0; o.clAsked = cl.asked || [];

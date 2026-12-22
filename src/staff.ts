@@ -211,6 +211,12 @@ export async function logRole(env: Env, h: HubStub, target: number, roleName: st
     `<blockquote>👤 <b>Игрок:</b> ${who(b.nick, target, b.user)}\n🎖 <b>Роль:</b> ${esc(roleName || 'без роли')}\n🤖 <b>Исполнитель:</b> ${actor(by)}</blockquote>`);
 }
 
+export async function logStatus(env: Env, h: HubStub, target: number, name: string, given: boolean, till: string, by: Actor): Promise<void> {
+  const b = await briefOf(h, target);
+  await staffSend(env, h, 'logs', head(given ? '🎖 <b>Выдача статуса</b>' : '🎖 <b>Снятие статуса</b>') +
+    `<blockquote>👤 <b>Игрок:</b> ${who(b.nick, target, b.user)}\n🎖 <b>Статус:</b> ${esc(name)}${given ? `\n⏳ <b>Срок:</b> ${esc(till)}` : ''}\n🤖 <b>Исполнитель:</b> ${actor(by)}</blockquote>`);
+}
+
 export async function logElo(env: Env, h: HubStub, target: number, before: number, after: number, reason: string, by: Actor): Promise<void> {
   const b = await briefOf(h, target);
   await staffSend(env, h, 'logs', head('📈 <b>Изменение ELO</b>') +

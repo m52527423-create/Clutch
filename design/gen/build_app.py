@@ -343,6 +343,8 @@ _x0 = s.index('<x-dc>'); _x1 = s.index('</x-dc>')
 s = s[:_x0] + _NCRE.sub(_wrap, s[_x0:_x1]) + s[_x1:]
 _rep('\nrenderVals() {\n', '\nNCK = ' + json.dumps(sorted(set(_nck))) + ';\nTGK = ' + json.dumps(sorted(set(_tgk))) + ';\nTGB = ' + json.dumps(sorted(set(_tgb))) + ';\nrenderVals0() {\n')
 print('nick holes wrapped:', len(_nck))
+# --- player statuses FPL / QUAL / Premium (status_ui.py): chips by the nicks, rows on the profiles, admin block ---
+s = PZ['STATUS_PATCH'](s)
 s_new=s.replace(_cdm,"componentDidMount() { try { document.addEventListener('touchstart', () => {}, { passive: true }); } catch (e) {} this.startEmbers(); try { localStorage.removeItem('clutch_reg'); } catch (e) {} }",1)
 s=s.replace(_cdm,"componentDidMount() { try { document.addEventListener('touchstart', () => {}, { passive: true }); } catch (e) {} this.startEmbers(); const r = this.loadReg_(); if (r && r.done) { this.setState({ nick: r.nick || '', nickT: r.nick || '', gid: r.gid || '', device: r.device || 'mobile', avUrl: r.av || '' }); this.later_(() => this.dealIn(), 250); } }",1)
 open(f"{P}/WelcomeNew.dc.html",'w').write(s_new)

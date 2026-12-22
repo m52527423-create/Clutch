@@ -1,0 +1,15 @@
+// Status chips (variant 1 «Плашки», picked 22.12): node chips.mjs → chips.json with webp data URIs. Run with puppeteer from qa/node_modules.
+import { createRequire } from 'module'; import fs from 'fs'; const puppeteer = createRequire('/home/claude/qa/')('puppeteer-core');
+const F = '/home/claude/ach/web/fonts/chakra-petch-latin-700-normal.woff2', font = `@font-face{font-family:CP;src:url(data:font/woff2;base64,${fs.readFileSync(F).toString('base64')})}`;
+const C = { f: ['#FF4A3D', '#8E0B12', '#FFD9D2'], q: ['#6FA8FF', '#2440A8', '#E3EDFF'], p: ['#FFD866', '#B87400', '#FFF6D6'] }, NM = { f: 'FPL', q: 'QUAL', p: 'PREM' };
+const em = (k, s) => { const L = C[k][2], g = 'g' + k, b = {
+  f: `<path d="M16 1.5l12 4v10.2c0 7.2-5 12.3-12 14.8-7-2.5-12-7.6-12-14.8V5.5z" fill="url(#${g})" stroke="${L}" stroke-opacity=".75" stroke-width="1.4"/><path d="M8.6 20.4l-1.4-9 4.9 3.8L16 8.2l3.9 7 4.9-3.8-1.4 9z" fill="${L}"/><path d="M9 22.6h14" stroke="${L}" stroke-width="2"/>`,
+  q: `<path d="M16 1.5l12.6 7.2v14.6L16 30.5 3.4 23.3V8.7z" fill="url(#${g})" stroke="${L}" stroke-opacity=".75" stroke-width="1.4"/><path d="M8.6 16.2L16 9l7.4 7.2" fill="none" stroke="${L}" stroke-width="3.2"/><path d="M8.6 23L16 15.8 23.4 23" fill="none" stroke="${L}" stroke-opacity=".65" stroke-width="3.2"/>`,
+  p: `<path d="M16 1.8l4.3 9 9.9 1.3-7.2 6.9 1.8 9.8L16 24l-8.8 4.8L9 19 1.8 12.1l9.9-1.3z" fill="url(#${g})" stroke="${L}" stroke-opacity=".8" stroke-width="1.3" stroke-linejoin="round"/><path d="M16 1.8V24l-8.8 4.8L9 19 1.8 12.1l9.9-1.3z" fill="#fff" opacity=".22"/>` }[k];
+  return `<svg width="${s}" height="${s}" viewBox="0 0 32 32" style="display:block;flex-shrink:0"><defs><linearGradient id="${g}" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="${C[k][0]}"/><stop offset="1" stop-color="${C[k][1]}"/></linearGradient></defs>${b}</svg>`; };
+const chip = (k) => `<span id="x" style="display:inline-flex;align-items:center;gap:3px;height:20px;padding:0 6px 0 4px;box-sizing:border-box;border-radius:6px;background:linear-gradient(120deg,${C[k][0]}40,${C[k][1]}55),#141416;border:1px solid ${C[k][0]}99;color:${C[k][2]};font:700 10px CP;letter-spacing:.4px">${em(k, 13)}${NM[k]}</span>`;
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'] }), p = await b.newPage(), out = {}; await p.setViewport({ width: 200, height: 100, deviceScaleFactor: 4 });
+for (const [n, h] of [['f', chip('f')], ['q', chip('q')], ['p', chip('p')], ...[['s', 'p'], ['F', 'f'], ['Q', 'q']].map(([n, k]) => [n, `<span id="x" style="display:inline-block">${em(k, 20)}</span>`])]) {
+  await p.setContent(`<style>${font}body{margin:4px;background:transparent}</style>${h}`); await p.evaluate(() => document.fonts.ready); const e = await p.$('#x'), r = await e.boundingBox();
+  out[n] = { src: 'data:image/webp;base64,' + Buffer.from(await e.screenshot({ type: 'webp', quality: 92, omitBackground: true })).toString('base64'), ar: +(r.width / r.height).toFixed(3) }; }
+await b.close(); fs.writeFileSync('/home/claude/gen/chips.json', JSON.stringify(out)); for (const k in out) console.log(k, out[k].ar, out[k].src.length);

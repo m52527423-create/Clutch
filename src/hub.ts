@@ -41,7 +41,12 @@ export interface Profile {
   nc: string; // gradient nick shown now ('' = plain)
   ncSel: string; // last chosen gradient, kept after the term ends
   ncUntil: number; // end of the paid term (0 = never bought)
+  st: Statuses;
 }
+
+/** Player statuses given by the staff. FPL is for good and opens QUAL by itself; QUAL and Premium have a term (0 = none). */
+export interface Statuses { vs: string; fpl: boolean; ql: number; pr: number }
+export const STATUS_NAME: Record<string, string> = { f: 'FPL', q: 'QUAL', p: 'Premium' };
 
 export interface EconState {
   bal: number; spins: number; freeOpen: number; keys: number[]; tOwn: boolean[]; vouch: Record<string, number>; fOwn: boolean[]; bOwn: boolean[]; sOwn: number[];
@@ -104,6 +109,7 @@ export interface PublicPlayer {
   nc: string;
   ct?: string; // clan tag
   cc?: string; // clan tag colour
+  vs: string; // statuses shown by the nick: letters of f (FPL), q (QUAL), p (Premium)
 }
 
 function nickKey(n: string): string {
@@ -114,6 +120,8 @@ function nickKey(n: string): string {
 const spOf = (r: Record<string, SqlStorageValue>) => Math.max(0, Number(r.played ?? 0) - Number(r.base_played ?? 0));
 const winsOf = (r: Record<string, SqlStorageValue>) => Math.max(0, Number(r.wins ?? 0) - Number(r.base_wins ?? 0));
 const ncOf = (r: Record<string, SqlStorageValue>) => (r.nc && Number(r.nc_until ?? 0) > Date.now() && ncById(r.nc) ? String(r.nc) : '');
+const vsOf = (r: Record<string, SqlStorageValue>) => { const now = Date.now(), f = !!Number(r.st_fpl ?? 0); return (f ? 'f' : '') + (f || Number(r.st_ql ?? 0) > now ? 'q' : '') + (Number(r.st_pr ?? 0) > now ? 'p' : ''); };
+const stOf = (r: Record<string, SqlStorageValue>): Statuses => { const now = Date.now(), t = (x: unknown) => (Number(x ?? 0) > now ? Number(x) : 0); return { vs: vsOf(r), fpl: !!Number(r.st_fpl ?? 0), ql: t(r.st_ql), pr: t(r.st_pr) }; };
 const escHtml = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 export function cleanNick(raw: unknown): string | null {
@@ -282,7 +290,8 @@ export class Hub extends DurableObject<Env> {
     this.sql.exec('CREATE TABLE IF NOT EXISTS post_log (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, ok INTEGER NOT NULL, info TEXT, link TEXT, at INTEGER NOT NULL)');
     // Paid services: gradient nick term, stats reset offsets, Stars orders.
     const pcols = new Set(this.sql.exec('PRAGMA table_info(players)').toArray().map((c) => String(c.name)));
-    for (const [c, def] of [['nc', 'TEXT'], ['nc_until', 'INTEGER NOT NULL DEFAULT 0'], ['base_played', 'INTEGER NOT NULL DEFAULT 0'], ['base_wins', 'INTEGER NOT NULL DEFAULT 0']])
+    for (const [c, def] of [['nc', 'TEXT'], ['nc_until', 'INTEGER NOT NULL DEFAULT 0'], ['base_played', 'INTEGER NOT NULL DEFAULT 0'], ['base_wins', 'INTEGER NOT NULL DEFAULT 0'],
+      ['st_fpl', 'INTEGER NOT NULL DEFAULT 0'], ['st_ql', 'INTEGER NOT NULL DEFAULT 0'], ['st_pr', 'INTEGER NOT NULL DEFAULT 0']])
       if (!pcols.has(c)) this.sql.exec(`ALTER TABLE players ADD COLUMN ${c} ${def}`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS orders (
       id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER NOT NULL, item TEXT NOT NULL, arg TEXT, stars INTEGER NOT NULL,
@@ -357,6 +366,7 @@ export class Hub extends DurableObject<Env> {
       nc: ncOf(r),
       ncSel: ncById(r.nc) ? String(r.nc) : '',
       ncUntil: Number(r.nc_until ?? 0),
+      st: stOf(r),
       ...this.rankOf(Number(r.elo ?? 1000), Number(r.played ?? 0)),
     };
   }
@@ -493,12 +503,13 @@ export class Hub extends DurableObject<Env> {
       sp: spOf(r),
       kd: kdOf(Number(r.kills ?? 0), Number(r.deaths ?? 0)),
       nc: ncOf(r),
+      vs: vsOf(r),
     };
   }
 
   private players(ids: number[]): PublicPlayer[] {
     if (!ids.length) return [];
-    const rows = this.sql.exec(`SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths, nc, nc_until, base_played, base_wins FROM players WHERE tg_id IN (${ids.map(() => '?').join(',')})`, ...ids).toArray();
+    const rows = this.sql.exec(`SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths, nc, nc_until, base_played, base_wins, st_fpl, st_ql, st_pr FROM players WHERE tg_id IN (${ids.map(() => '?').join(',')})`, ...ids).toArray();
     const tags = this.clanTags(ids);
     return rows.map((r) => { const p = this.pub(r), t = tags.get(Number(r.tg_id)); return t ? { ...p, ct: t.t, cc: t.c } : p; });
   }
@@ -524,7 +535,7 @@ export class Hub extends DurableObject<Env> {
     if (q.length < 2) return { ok: true, players: [] };
     const like = q.replace(/[\\%_]/g, (c) => '\\' + c);
     const rows = this.sql.exec(
-      `SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths, nc, nc_until, base_played, base_wins FROM players
+      `SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths, nc, nc_until, base_played, base_wins, st_fpl, st_ql, st_pr FROM players
        WHERE tg_id != ? AND (gid_key = ? OR gid_key LIKE ? ESCAPE '\\' OR nick_key LIKE ? ESCAPE '\\')
        ORDER BY (gid_key = ?) DESC, (nick_key = ?) DESC, (nick_key LIKE ? ESCAPE '\\') DESC, seen_at DESC LIMIT 8`,
       user.id, q, like + '%', '%' + like + '%', q, q, like + '%').toArray();
@@ -1675,17 +1686,34 @@ export class Hub extends DurableObject<Env> {
     });
   }
 
-  async adminPlayer(id: number): Promise<Res<{ player: AdminRow & { name: string; device: string; created: number; seen: number; wins: number; kills: number; deaths: number; refBy: number | null; invited: number }; punishments: Punishment[]; hist: MatchHist[] }>> {
+  async adminPlayer(id: number): Promise<Res<{ player: AdminRow & { st: Statuses;  name: string; device: string; created: number; seen: number; wins: number; kills: number; deaths: number; refBy: number | null; invited: number }; punishments: Punishment[]; hist: MatchHist[] }>> {
     const r = this.row(id);
     if (!r) return { ok: false, error: 'no_player' };
     const [row] = await this.adminFind(String(id));
     return {
       ok: true,
-      player: { ...row, name: String(r.tg_name ?? ''), device: String(r.device), created: Number(r.created_at), seen: Number(r.seen_at), wins: Number(r.wins), kills: Number(r.kills), deaths: Number(r.deaths),
+      player: { ...row, st: stOf(r), name: String(r.tg_name ?? ''), device: String(r.device), created: Number(r.created_at), seen: Number(r.seen_at), wins: Number(r.wins), kills: Number(r.kills), deaths: Number(r.deaths),
         refBy: r.ref_by == null ? null : Number(r.ref_by), invited: Number(this.sql.exec('SELECT COUNT(*) AS n FROM players WHERE ref_by = ?', id).one().n) },
       punishments: await this.punishList(id),
       hist: this.hist(id),
     };
+  }
+
+  /** Gives or takes a status. days: 0 takes it away; QUAL and Premium add the days to a term that still runs; FPL has no term. */
+  async setStatus(by: number, byNick: string, id: number, st: string, days: number): Promise<Res<{ st: Statuses; until: number }>> {
+    const r = this.row(id);
+    if (!r) return { ok: false, error: 'no_player' };
+    const now = Date.now();
+    let until = 0;
+    if (st === 'f') this.sql.exec('UPDATE players SET st_fpl = ? WHERE tg_id = ?', days ? now : 0, id);
+    else {
+      const col = st === 'q' ? 'st_ql' : 'st_pr';
+      until = days ? Math.max(now, Number(r[col] ?? 0)) + days * 86_400_000 : 0;
+      this.sql.exec(`UPDATE players SET ${col} = ? WHERE tg_id = ?`, until, id);
+    }
+    this.logAction(by, byNick, days ? 'status' : 'unstatus', id, STATUS_NAME[st] + (until ? ' · до ' + msk(until) : ''));
+    this.liveBroadcast(); // the lobby shows it at once
+    return { ok: true, st: stOf(this.row(id)!), until };
   }
 
   async setElo(by: number, byNick: string, id: number, elo: number, reason: string): Promise<Res<{ before: number }>> {
@@ -2081,7 +2109,7 @@ export class Hub extends DurableObject<Env> {
       avg[Number(r.tg_id)] = Number(r.played) ? (Number(r.kills) / Number(r.played)).toFixed(1) : '—';
     for (const p of this.players(ids)) {
       const tg = Number(p.key.slice(1));
-      out[p.key] = { k: p.key, nick: p.nick, elo: p.elo, played: p.played, kd: p.kd, avg: avg[tg] ?? '—', wr: p.sp ? Math.round((p.wins / p.sp) * 100) : 0, ct: p.ct || '', cc: p.cc || '', nc: p.nc || '', av: p.av, fEq: p.fEq, bEq: p.bEq, on: this.liveOnline(tg), bot: false };
+      out[p.key] = { k: p.key, nick: p.nick, elo: p.elo, played: p.played, kd: p.kd, avg: avg[tg] ?? '—', wr: p.sp ? Math.round((p.wins / p.sp) * 100) : 0, ct: p.ct || '', cc: p.cc || '', nc: p.nc || '', vs: p.vs, av: p.av, fEq: p.fEq, bEq: p.bEq, on: this.liveOnline(tg), bot: false };
     }
     for (const k of keys) if (Lv.isBot(k) && L.bots[k]) { const b = L.bots[k]; out[k] = { k, nick: b.nick, elo: b.elo, played: b.played, kd: b.kd, avg: b.avg, wr: b.wr, ct: 'BOT', cc: '', nc: '', av: false, fEq: b.fEq, bEq: b.bEq, on: true, bot: true }; }
     return out;
