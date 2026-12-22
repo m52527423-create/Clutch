@@ -63,6 +63,25 @@ export function readyText(id: number, map: string, host: string, sid: string): s
     `После игры отправь скрин результата в приложении ${em('down')}`;
 }
 
+/** The bot's message about finished achievements (the picture of the best one goes above it). */
+export function achDmText(list: { t: string; c: string; tier: string; coins: number; bn: number | null; rw: string }[]): string {
+  const TR: Record<string, string> = { c: 'обычное', r: 'редкое', e: 'эпическое', l: 'легендарное' };
+  const n = (v: number) => String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  if (list.length === 1) {
+    const a = list[0];
+    const extra = a.bn != null ? ` и баннер «${esc(a.t)}»` : '';
+    const note = a.rw === 'lvl10' ? `\n${em('rocket')} Баннер 10 уровня теперь твой навсегда` : a.rw === 'lvl' ? `\n${em('rocket')} Баннер твоего уровня уже в профиле` : '';
+    return `<blockquote>${em('trophy')} <b>ДОСТИЖЕНИЕ ВЫПОЛНЕНО</b></blockquote>\n<b>«${esc(a.t)}»</b> · ${TR[a.tier] || ''}\n${esc(a.c)}\n\n` +
+      `${em('yes')} Награда: <b>+${n(a.coins)} Clutch Coins</b>${extra}${note}\n\nЗабери её в приложении ${em('down')}`;
+  }
+  const show = list.slice(0, 8), more = list.length - show.length;
+  const sum = list.reduce((x, a) => x + a.coins, 0), nb = list.filter((a) => a.bn != null).length;
+  const bw = nb % 10 === 1 && nb % 100 !== 11 ? 'баннер' : nb % 10 >= 2 && nb % 10 <= 4 && (nb % 100 < 12 || nb % 100 > 14) ? 'баннера' : 'баннеров';
+  return `<blockquote>${em('trophy')} <b>ДОСТИЖЕНИЯ ВЫПОЛНЕНЫ · ${list.length}</b></blockquote>\n` +
+    show.map((a) => `${em('yes')} «${esc(a.t)}» — +${n(a.coins)}`).join('\n') + (more > 0 ? `\n…и ещё ${more}` : '') +
+    `\n\nВсего: <b>+${n(sum)} Clutch Coins</b>${nb ? ` и ${nb} ${bw}` : ''}\n\nЗабери в приложении ${em('down')}`;
+}
+
 /** The bot's «match found» message: 15 seconds to accept. */
 export function foundText(): string {
   return `<blockquote>${em('game')} <b>МАТЧ НАЙДЕН</b></blockquote>\n` +

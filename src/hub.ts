@@ -9,11 +9,11 @@ import { runPost, tgLink, POST_GAP_MS, type PostKind, type CardStats } from './h
 import { ITEMS, isItem, itemsFor, type ItemId } from './shop';
 import { ncById, NICK_COLORS } from './nickcolor';
 import * as Lv from './live';
-import { buildRanked, foundText, readyText, type DmTarget } from './hubposts';
-import { dm } from './botui';
+import { buildRanked, foundText, readyText, achDmText, appHost, type DmTarget } from './hubposts';
+import { dm, dmPhoto } from './botui';
 import { postPicks, type PickRow } from './staff';
 import { CLAN, cleanTag, cleanClanName, cleanDescr, cleanColor, clanKey, type ClanBrief } from './clans';
-import { BANNERS_TOTAL, LEVEL_ALL, LEVEL_TEN, LEVEL_SET, levelBanner, isLevelBanner, achList, longestRun, mskDayNo, mskHour, type AchStats, type AchState } from './ach';
+import { BANNERS_TOTAL, LEVEL_ALL, LEVEL_TEN, LEVEL_SET, levelBanner, isLevelBanner, achList, longestRun, mskDayNo, mskHour, type AchStats, type AchState, type AchItem } from './ach';
 import { ratingOf as cardRating } from './cards';
 import { levelOf } from './elo';
 import { C as CAT, THEMES, rollCase, rollWheel, dailyReward, mergeCfg, validateCfg, defaultCfg, cleanReward, rewardText, itemName, VOUCHERS, type Drop, type EconCfg, type Reward } from './econ';
@@ -314,6 +314,8 @@ export class Hub extends DurableObject<Env> {
     this.sql.exec('CREATE INDEX IF NOT EXISTS elo_log_tg ON elo_log (tg_id, created_at)');
     const acols = new Set(this.sql.exec('PRAGMA table_info(players)').toArray().map((c) => String(c.name)));
     if (!acols.has('ach_maxelo')) this.sql.exec('ALTER TABLE players ADD COLUMN ach_maxelo INTEGER NOT NULL DEFAULT 0'); // best ELO after calibration (levels reached)
+    if (!acols.has('ach_seeded')) this.sql.exec('ALTER TABLE players ADD COLUMN ach_seeded INTEGER NOT NULL DEFAULT 0'); // what was done before the bot's messages: marked once, silently
+    this.sql.exec('CREATE TABLE IF NOT EXISTS ach_seen (tg_id INTEGER NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (tg_id, id))');
   }
 
   private row(tgId: number): Record<string, SqlStorageValue> | null {
@@ -366,6 +368,7 @@ export class Hub extends DurableObject<Env> {
     let progress: Record<string, unknown> | null = null;
     try { const r2 = this.row(user.id); progress = r2 && r2.progress ? JSON.parse(String(r2.progress)) : null; } catch { progress = null; }
     const A = this.achState(user.id, false);
+    if (A && !Number(r.ach_seeded)) this.achFresh(user.id, A);
     return { ok: true, ach: A ? { done: A.done, total: A.total, ready: A.ready } : undefined, profile: this.profileOf(r), progress, unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ''), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id), cfg: this.econCfg(), clan: this.myClan(user.id), clanCfg: CLAN, liveBots: await this.liveBotsOn() };
   }
 
@@ -521,6 +524,7 @@ export class Hub extends DurableObject<Env> {
     this.sql.exec('DELETE FROM friend_reqs WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)', a, b, b, a);
     this.sql.exec('INSERT OR IGNORE INTO friends (a, b, created_at) VALUES (?, ?, ?)', a, b, now);
     this.sql.exec('INSERT OR IGNORE INTO friends (a, b, created_at) VALUES (?, ?, ?)', b, a, now);
+    this.achKick(a); this.achKick(b);
   }
 
   async friendAccept(user: TgUser, key: unknown): Promise<Res<{ notify?: { tgId: number; nick: string } }>> {
@@ -935,7 +939,7 @@ export class Hub extends DurableObject<Env> {
       }
       this.sql.exec("UPDATE matches SET status = 'done', updated_at = ? WHERE id = ?", now, id);
     });
-    for (const c of changes) if (this.row(c.tg)) this.achSync(c.tg);
+    for (const c of changes) if (this.row(c.tg)) { this.achSync(c.tg); this.achKick(c.tg); }
     return true;
   }
 
@@ -1115,6 +1119,7 @@ export class Hub extends DurableObject<Env> {
       if (drop[2] === 'legend' && drop[0] !== 'coin') this.sql.exec('INSERT OR IGNORE INTO once_keys (k, at) VALUES (?, ?)', 'achlg:' + tg, Date.now());
       this.elog(tg, 'case', (free ? 0 : -price) + got.credit, `Кейс ${name}${free ? ' (бесплатно)' : ''} → ${this.dropText(drop, got.dup)}`);
     });
+    this.achKick(tg);
     return { ok: true, drop, dup: got.dup, credit: got.credit, free, state: this.econState(tg)! };
   }
 
@@ -1131,6 +1136,7 @@ export class Hub extends DurableObject<Env> {
       got = this.give(tg, drop, 'Колесо призов');
       this.elog(tg, 'spin', got.credit, `Рулетка → ${this.dropText(drop, got.dup)}`);
     });
+    this.achKick(tg);
     return { ok: true, k, drop, dup: got.dup, credit: got.credit, state: this.econState(tg)! };
   }
 
@@ -1164,6 +1170,7 @@ export class Hub extends DurableObject<Env> {
       got = this.give(tg, drop, 'Награда дня');
       this.elog(tg, 'daily', got.credit, `Награда дня · день ${n}`);
     });
+    this.achKick(tg);
     return { ok: true, n, drop, credit: got.credit, state: this.econState(tg)! };
   }
 
@@ -1650,7 +1657,7 @@ export class Hub extends DurableObject<Env> {
     const r = this.row(id);
     if (!r) return { ok: false, error: 'no_player' };
     this.sql.exec('UPDATE players SET elo = ? WHERE tg_id = ?', elo, id);
-    this.achSync(id);
+    this.achSync(id); this.achKick(id);
     this.logAction(by, byNick, 'elo', id, `${r.elo} → ${elo} · ${reason}`);
     return { ok: true, before: Number(r.elo) };
   }
@@ -1837,6 +1844,7 @@ export class Hub extends DurableObject<Env> {
       this.sql.exec('INSERT INTO clan_members (tg_id, clan_id, role, joined_at) VALUES (?, ?, ?, ?)', user.id, id, 'leader', now);
       this.sql.exec('DELETE FROM clan_reqs WHERE tg_id = ?', user.id);
     });
+    if (paid) this.achKick(user.id);
     if (!paid) return { ok: false, error: 'no_coins' };
     return { ok: true, id, state: this.econState(user.id)! };
   }
@@ -1855,6 +1863,7 @@ export class Hub extends DurableObject<Env> {
       const now = Date.now();
       this.sql.exec('INSERT INTO clan_members (tg_id, clan_id, role, joined_at) VALUES (?, ?, ?, ?)', user.id, b.id, 'member', now);
       this.sql.exec('DELETE FROM clan_reqs WHERE tg_id = ?', user.id);
+      this.achKick(user.id);
       await this.notify(b.leader, 'clan', 'Новый участник клана', `${nick} вступил в [${b.tag}] ${b.name}.`);
       return { ok: true, joined: true };
     }
@@ -1906,6 +1915,7 @@ export class Hub extends DurableObject<Env> {
       if (b.members >= b.slots) return { ok: false, error: 'clan_full' };
       this.sql.exec('INSERT INTO clan_members (tg_id, clan_id, role, joined_at) VALUES (?, ?, ?, ?)', tg, b.id, 'member', Date.now());
       this.sql.exec('DELETE FROM clan_reqs WHERE tg_id = ?', tg);
+      this.achKick(tg);
       await this.notify(tg, 'clan', 'Ты в клане', `Тебя приняли в ${tagName}.`);
       return { ok: true };
     }
@@ -2314,6 +2324,42 @@ export class Hub extends DurableObject<Env> {
     };
   }
 
+  /** Finished tasks nobody was told about yet; marks them told. The first time for a player everything done so far is marked silently. */
+  private achFresh(tg: number, A: AchState): AchItem[] {
+    const r = this.row(tg);
+    if (!r) return [];
+    const seen = new Set(this.sql.exec('SELECT id FROM ach_seen WHERE tg_id = ?', tg).toArray().map((x) => String(x.id)));
+    const fresh = A.list.filter((a) => (a.st === 'ready' || a.st === 'got') && !seen.has(a.id));
+    const first = !Number(r.ach_seeded);
+    if (!fresh.length && !first) return [];
+    const now = Date.now();
+    for (const a of fresh) this.sql.exec('INSERT OR IGNORE INTO ach_seen (tg_id, id, at) VALUES (?, ?, ?)', tg, a.id, now);
+    if (first) { this.sql.exec('UPDATE players SET ach_seeded = 1 WHERE tg_id = ?', tg); return []; }
+    return fresh;
+  }
+
+  private achKick(tg: number): void {
+    this.ctx.waitUntil(this.achAnnounce(tg).catch((e) => console.error('ach dm', String(e))));
+  }
+
+  /** The bot tells the player about newly finished tasks: the picture of the best one (design/assets/card/ach) and the list. */
+  async achAnnounce(tg: number): Promise<{ sent: string[] }> {
+    const A = this.achState(tg);
+    if (!A) return { sent: [] };
+    const fresh = this.achFresh(tg, A);
+    if (!fresh.length) return { sent: [] };
+    const ids = fresh.map((a) => a.id);
+    if (!(await this.prefsOf(tg)).ntfResult) return { sent: [] };
+    const top = fresh.slice().sort((a, b) => 'crel'.indexOf(b.tier) - 'crel'.indexOf(a.tier) || b.coins - a.coins)[0];
+    const img = top.id === 'cal' ? 'cal_' + Math.max(1, A.lv.level) : top.id;
+    const host = await appHost(this), key = 'achimg:' + ACH_IMG_V + ':' + img, fileId = await this.getSetting(key);
+    console.log('ach dm', tg, ids.join(','), img);
+    if (!this.env.BOT_TOKEN) return { sent: ids };
+    const r = await dmPhoto(this.env.BOT_TOKEN, host, tg, fileId || `https://${host}/card/ach/${img}.jpg?v=${ACH_IMG_V}`, achDmText(fresh), { text: fresh.length > 1 ? 'Забрать награды' : 'Забрать награду', icon: 'trophy' });
+    if (r.ok && r.fileId && !fileId) await this.setSetting(key, r.fileId);
+    return { sent: ids };
+  }
+
   /** Takes the reward of one finished task (or of all of them): coins, and the banner if it has one. */
   async achClaim(tg: number, id: string): Promise<Res<{ got: { id: string; t: string; tier: string; coins: number; bn: number | null }[]; coins: number; state: EconState; ach: AchState }>> {
     const A = this.achState(tg);
@@ -2344,6 +2390,9 @@ export class Hub extends DurableObject<Env> {
     };
   }
 }
+
+/** Version of the achievement pictures (design/assets/card/ach): bump it after drawing them again. */
+const ACH_IMG_V = 1;
 
 export interface Punishment { id: number; tg: number; type: string; reason: string; until: number | null; by: string; at: number; lifted: boolean; liftedBy: string }
 export interface Ticket { id: number; tg: number; nick: string; topic: string; match: number | null; status: string; at: number; updated: number; msgs: { staff: boolean; nick: string; text: string; at: number }[] }

@@ -1771,6 +1771,35 @@ ${em("hourglass")} \u0417\u0430\u0439\u0434\u0438 \u0432 \u043B\u043E\u0431\u043
 \u041F\u043E\u0441\u043B\u0435 \u0438\u0433\u0440\u044B \u043E\u0442\u043F\u0440\u0430\u0432\u044C \u0441\u043A\u0440\u0438\u043D \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u0430 \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 ${em("down")}`;
 }
 __name(readyText, "readyText");
+function achDmText(list) {
+  const TR = { c: "\u043E\u0431\u044B\u0447\u043D\u043E\u0435", r: "\u0440\u0435\u0434\u043A\u043E\u0435", e: "\u044D\u043F\u0438\u0447\u0435\u0441\u043A\u043E\u0435", l: "\u043B\u0435\u0433\u0435\u043D\u0434\u0430\u0440\u043D\u043E\u0435" };
+  const n = /* @__PURE__ */ __name((v) => String(v).replace(/\B(?=(\d{3})+(?!\d))/g, " "), "n");
+  if (list.length === 1) {
+    const a = list[0];
+    const extra = a.bn != null ? ` \u0438 \u0431\u0430\u043D\u043D\u0435\u0440 \xAB${esc(a.t)}\xBB` : "";
+    const note = a.rw === "lvl10" ? `
+${em("rocket")} \u0411\u0430\u043D\u043D\u0435\u0440 10 \u0443\u0440\u043E\u0432\u043D\u044F \u0442\u0435\u043F\u0435\u0440\u044C \u0442\u0432\u043E\u0439 \u043D\u0430\u0432\u0441\u0435\u0433\u0434\u0430` : a.rw === "lvl" ? `
+${em("rocket")} \u0411\u0430\u043D\u043D\u0435\u0440 \u0442\u0432\u043E\u0435\u0433\u043E \u0443\u0440\u043E\u0432\u043D\u044F \u0443\u0436\u0435 \u0432 \u043F\u0440\u043E\u0444\u0438\u043B\u0435` : "";
+    return `<blockquote>${em("trophy")} <b>\u0414\u041E\u0421\u0422\u0418\u0416\u0415\u041D\u0418\u0415 \u0412\u042B\u041F\u041E\u041B\u041D\u0415\u041D\u041E</b></blockquote>
+<b>\xAB${esc(a.t)}\xBB</b> \xB7 ${TR[a.tier] || ""}
+${esc(a.c)}
+
+${em("yes")} \u041D\u0430\u0433\u0440\u0430\u0434\u0430: <b>+${n(a.coins)} Clutch Coins</b>${extra}${note}
+
+\u0417\u0430\u0431\u0435\u0440\u0438 \u0435\u0451 \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 ${em("down")}`;
+  }
+  const show = list.slice(0, 8), more = list.length - show.length;
+  const sum = list.reduce((x, a) => x + a.coins, 0), nb = list.filter((a) => a.bn != null).length;
+  const bw = nb % 10 === 1 && nb % 100 !== 11 ? "\u0431\u0430\u043D\u043D\u0435\u0440" : nb % 10 >= 2 && nb % 10 <= 4 && (nb % 100 < 12 || nb % 100 > 14) ? "\u0431\u0430\u043D\u043D\u0435\u0440\u0430" : "\u0431\u0430\u043D\u043D\u0435\u0440\u043E\u0432";
+  return `<blockquote>${em("trophy")} <b>\u0414\u041E\u0421\u0422\u0418\u0416\u0415\u041D\u0418\u042F \u0412\u042B\u041F\u041E\u041B\u041D\u0415\u041D\u042B \xB7 ${list.length}</b></blockquote>
+` + show.map((a) => `${em("yes")} \xAB${esc(a.t)}\xBB \u2014 +${n(a.coins)}`).join("\n") + (more > 0 ? `
+\u2026\u0438 \u0435\u0449\u0451 ${more}` : "") + `
+
+\u0412\u0441\u0435\u0433\u043E: <b>+${n(sum)} Clutch Coins</b>${nb ? ` \u0438 ${nb} ${bw}` : ""}
+
+\u0417\u0430\u0431\u0435\u0440\u0438 \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 ${em("down")}`;
+}
+__name(achDmText, "achDmText");
 function foundText() {
   return `<blockquote>${em("game")} <b>\u041C\u0410\u0422\u0427 \u041D\u0410\u0419\u0414\u0415\u041D</b></blockquote>
 ${em("timer")} \u0423 \u0442\u0435\u0431\u044F <b>15 \u0441\u0435\u043A\u0443\u043D\u0434</b>, \u0447\u0442\u043E\u0431\u044B \u043F\u0440\u0438\u043D\u044F\u0442\u044C \u043C\u0430\u0442\u0447 \u2014 \u0438\u043D\u0430\u0447\u0435 \u043C\u0435\u0441\u0442\u043E \u0443\u0439\u0434\u0451\u0442 \u0434\u0440\u0443\u0433\u043E\u043C\u0443.
@@ -3666,6 +3695,8 @@ var Hub = class extends DurableObject {
     this.sql.exec("CREATE INDEX IF NOT EXISTS elo_log_tg ON elo_log (tg_id, created_at)");
     const acols = new Set(this.sql.exec("PRAGMA table_info(players)").toArray().map((c) => String(c.name)));
     if (!acols.has("ach_maxelo")) this.sql.exec("ALTER TABLE players ADD COLUMN ach_maxelo INTEGER NOT NULL DEFAULT 0");
+    if (!acols.has("ach_seeded")) this.sql.exec("ALTER TABLE players ADD COLUMN ach_seeded INTEGER NOT NULL DEFAULT 0");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS ach_seen (tg_id INTEGER NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (tg_id, id))");
   }
   row(tgId) {
     const rows = this.sql.exec("SELECT * FROM players WHERE tg_id = ?", tgId).toArray();
@@ -3722,6 +3753,7 @@ var Hub = class extends DurableObject {
       progress = null;
     }
     const A = this.achState(user.id, false);
+    if (A && !Number(r.ach_seeded)) this.achFresh(user.id, A);
     return { ok: true, ach: A ? { done: A.done, total: A.total, ready: A.ready } : void 0, profile: this.profileOf(r), progress, unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ""), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id), cfg: this.econCfg(), clan: this.myClan(user.id), clanCfg: CLAN, liveBots: await this.liveBotsOn() };
   }
   async register(user, body) {
@@ -3898,6 +3930,8 @@ var Hub = class extends DurableObject {
     this.sql.exec("DELETE FROM friend_reqs WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)", a, b, b, a);
     this.sql.exec("INSERT OR IGNORE INTO friends (a, b, created_at) VALUES (?, ?, ?)", a, b, now);
     this.sql.exec("INSERT OR IGNORE INTO friends (a, b, created_at) VALUES (?, ?, ?)", b, a, now);
+    this.achKick(a);
+    this.achKick(b);
   }
   async friendAccept(user, key) {
     const from = this.targetOf(key), me = this.row(user.id);
@@ -4307,7 +4341,10 @@ var Hub = class extends DurableObject {
       }
       this.sql.exec("UPDATE matches SET status = 'done', updated_at = ? WHERE id = ?", now, id);
     });
-    for (const c of changes) if (this.row(c.tg)) this.achSync(c.tg);
+    for (const c of changes) if (this.row(c.tg)) {
+      this.achSync(c.tg);
+      this.achKick(c.tg);
+    }
     return true;
   }
   /** Takes a registered match back: every player gets the ELO change reversed. */
@@ -4506,6 +4543,7 @@ var Hub = class extends DurableObject {
       if (drop[2] === "legend" && drop[0] !== "coin") this.sql.exec("INSERT OR IGNORE INTO once_keys (k, at) VALUES (?, ?)", "achlg:" + tg, Date.now());
       this.elog(tg, "case", (free ? 0 : -price) + got.credit, `\u041A\u0435\u0439\u0441 ${name}${free ? " (\u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u043E)" : ""} \u2192 ${this.dropText(drop, got.dup)}`);
     });
+    this.achKick(tg);
     return { ok: true, drop, dup: got.dup, credit: got.credit, free, state: this.econState(tg) };
   }
   async econSpin(tg) {
@@ -4521,6 +4559,7 @@ var Hub = class extends DurableObject {
       got = this.give(tg, drop, "\u041A\u043E\u043B\u0435\u0441\u043E \u043F\u0440\u0438\u0437\u043E\u0432");
       this.elog(tg, "spin", got.credit, `\u0420\u0443\u043B\u0435\u0442\u043A\u0430 \u2192 ${this.dropText(drop, got.dup)}`);
     });
+    this.achKick(tg);
     return { ok: true, k, drop, dup: got.dup, credit: got.credit, state: this.econState(tg) };
   }
   async econBuy(tg, kind, idx) {
@@ -4552,6 +4591,7 @@ var Hub = class extends DurableObject {
       got = this.give(tg, drop, "\u041D\u0430\u0433\u0440\u0430\u0434\u0430 \u0434\u043D\u044F");
       this.elog(tg, "daily", got.credit, `\u041D\u0430\u0433\u0440\u0430\u0434\u0430 \u0434\u043D\u044F \xB7 \u0434\u0435\u043D\u044C ${n}`);
     });
+    this.achKick(tg);
     return { ok: true, n, drop, credit: got.credit, state: this.econState(tg) };
   }
   /** Coins bought for Stars. */
@@ -5037,6 +5077,7 @@ var Hub = class extends DurableObject {
     if (!r) return { ok: false, error: "no_player" };
     this.sql.exec("UPDATE players SET elo = ? WHERE tg_id = ?", elo2, id);
     this.achSync(id);
+    this.achKick(id);
     this.logAction(by, byNick, "elo", id, `${r.elo} \u2192 ${elo2} \xB7 ${reason}`);
     return { ok: true, before: Number(r.elo) };
   }
@@ -5233,6 +5274,7 @@ var Hub = class extends DurableObject {
       this.sql.exec("INSERT INTO clan_members (tg_id, clan_id, role, joined_at) VALUES (?, ?, ?, ?)", user.id, id, "leader", now);
       this.sql.exec("DELETE FROM clan_reqs WHERE tg_id = ?", user.id);
     });
+    if (paid) this.achKick(user.id);
     if (!paid) return { ok: false, error: "no_coins" };
     return { ok: true, id, state: this.econState(user.id) };
   }
@@ -5250,6 +5292,7 @@ var Hub = class extends DurableObject {
       const now = Date.now();
       this.sql.exec("INSERT INTO clan_members (tg_id, clan_id, role, joined_at) VALUES (?, ?, ?, ?)", user.id, b.id, "member", now);
       this.sql.exec("DELETE FROM clan_reqs WHERE tg_id = ?", user.id);
+      this.achKick(user.id);
       await this.notify(b.leader, "clan", "\u041D\u043E\u0432\u044B\u0439 \u0443\u0447\u0430\u0441\u0442\u043D\u0438\u043A \u043A\u043B\u0430\u043D\u0430", `${nick} \u0432\u0441\u0442\u0443\u043F\u0438\u043B \u0432 [${b.tag}] ${b.name}.`);
       return { ok: true, joined: true };
     }
@@ -5301,6 +5344,7 @@ var Hub = class extends DurableObject {
       if (b.members >= b.slots) return { ok: false, error: "clan_full" };
       this.sql.exec("INSERT INTO clan_members (tg_id, clan_id, role, joined_at) VALUES (?, ?, ?, ?)", tg, b.id, "member", Date.now());
       this.sql.exec("DELETE FROM clan_reqs WHERE tg_id = ?", tg);
+      this.achKick(tg);
       await this.notify(tg, "clan", "\u0422\u044B \u0432 \u043A\u043B\u0430\u043D\u0435", `\u0422\u0435\u0431\u044F \u043F\u0440\u0438\u043D\u044F\u043B\u0438 \u0432 ${tagName}.`);
       return { ok: true };
     }
@@ -5852,6 +5896,42 @@ var Hub = class extends DurableObject {
       lv: { cur: cur ?? -1, level: S.calibrated ? levelOf(Number(r.elo)) : 0, set: LEVEL_SET, ten }
     };
   }
+  /** Finished tasks nobody was told about yet; marks them told. The first time for a player everything done so far is marked silently. */
+  achFresh(tg, A) {
+    const r = this.row(tg);
+    if (!r) return [];
+    const seen = new Set(this.sql.exec("SELECT id FROM ach_seen WHERE tg_id = ?", tg).toArray().map((x) => String(x.id)));
+    const fresh = A.list.filter((a) => (a.st === "ready" || a.st === "got") && !seen.has(a.id));
+    const first = !Number(r.ach_seeded);
+    if (!fresh.length && !first) return [];
+    const now = Date.now();
+    for (const a of fresh) this.sql.exec("INSERT OR IGNORE INTO ach_seen (tg_id, id, at) VALUES (?, ?, ?)", tg, a.id, now);
+    if (first) {
+      this.sql.exec("UPDATE players SET ach_seeded = 1 WHERE tg_id = ?", tg);
+      return [];
+    }
+    return fresh;
+  }
+  achKick(tg) {
+    this.ctx.waitUntil(this.achAnnounce(tg).catch((e) => console.error("ach dm", String(e))));
+  }
+  /** The bot tells the player about newly finished tasks: the picture of the best one (design/assets/card/ach) and the list. */
+  async achAnnounce(tg) {
+    const A = this.achState(tg);
+    if (!A) return { sent: [] };
+    const fresh = this.achFresh(tg, A);
+    if (!fresh.length) return { sent: [] };
+    const ids = fresh.map((a) => a.id);
+    if (!(await this.prefsOf(tg)).ntfResult) return { sent: [] };
+    const top = fresh.slice().sort((a, b) => "crel".indexOf(b.tier) - "crel".indexOf(a.tier) || b.coins - a.coins)[0];
+    const img = top.id === "cal" ? "cal_" + Math.max(1, A.lv.level) : top.id;
+    const host = await appHost(this), key = "achimg:" + ACH_IMG_V + ":" + img, fileId = await this.getSetting(key);
+    console.log("ach dm", tg, ids.join(","), img);
+    if (!this.env.BOT_TOKEN) return { sent: ids };
+    const r = await dmPhoto(this.env.BOT_TOKEN, host, tg, fileId || `https://${host}/card/ach/${img}.jpg?v=${ACH_IMG_V}`, achDmText(fresh), { text: fresh.length > 1 ? "\u0417\u0430\u0431\u0440\u0430\u0442\u044C \u043D\u0430\u0433\u0440\u0430\u0434\u044B" : "\u0417\u0430\u0431\u0440\u0430\u0442\u044C \u043D\u0430\u0433\u0440\u0430\u0434\u0443", icon: "trophy" });
+    if (r.ok && r.fileId && !fileId) await this.setSetting(key, r.fileId);
+    return { sent: ids };
+  }
   /** Takes the reward of one finished task (or of all of them): coins, and the banner if it has one. */
   async achClaim(tg, id) {
     const A = this.achState(tg);
@@ -5881,6 +5961,7 @@ var Hub = class extends DurableObject {
     };
   }
 };
+var ACH_IMG_V = 1;
 var DEFAULT_PREFS = { ntfMatch: true, ntfResult: true, ntfFriends: true, ntfNews: true, sound: true, vibro: true };
 function toMatch(r) {
   return {
