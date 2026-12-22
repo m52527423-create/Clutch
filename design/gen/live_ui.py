@@ -102,6 +102,7 @@ liveApply_(S) {
     if (L.picks.length > (s.picks || []).length && L.st === 'draft') { const lp = L.picks[L.picks.length - 1]; up.dLast = nick(lp[0]); up.dLastOn = true; this.later_(() => this.setState({ dLastOn: false }), 1100); if (lp[0] === me) this.plSnd_(659.3, 0.5, 0.05, 'triangle', 0, 2600); }
     const st = L.st;
     if (st === 'wait') { up.plv = s.plv === 'match' ? 'home' : 'lobby'; up.acc = false; }
+    if (st === 'wait' && s.plv !== 'lobby') this.later_(() => { try { document.querySelectorAll('.scr').forEach(e => { if (e.scrollTop && e.textContent.indexOf('В ЛОББИ') >= 0) e.scrollTop = 0; }); } catch (e) {} }, 60);
     else if (st === 'acc') { up.plv = 'lobby'; up.acc = true; up.accT = this.lvLeft_(L.due); }
     else if (st === 'room') {
       up.mId = L.match; up.mHost = idx(L.host); up.mSid = L.sid; up.chat = L.chat.slice(-6).map(c => [nick(c[0]), c[1], c[0] === me ? 1 : 0]);
