@@ -25,6 +25,12 @@ import json as _lj
 JS_ADD = JS_ADD + "\nLVE = " + _lj.dumps(LV_ERR, ensure_ascii=False) + ";\n" + r"""
 /* ---------- live lobbies: the server decides, the screens show ---------- */
 lv_() { return !!(this.LS || (typeof window !== 'undefined' && window.__clutchLive)); }
+/* other players' paid gradient nicks, by nick: lobby pool [13] and server players (RU) */
+ncMap_(s) { if (this.ncmV_ && this.ncmK_[0] === this.PLP && this.ncmK_[1] === this.RU && this.ncmK_[2] === this.PLF) return this.ncmV_; const M = {};
+  Object.keys(this.RU || {}).forEach(k => { const u = this.RU[k]; if (u && u.nick && u.nc) M[u.nick] = u.nc; });
+  (this.PLP || []).forEach(p => { if (p && p[13]) M[p[0]] = p[13]; });
+  (this.PLF || []).forEach(p => { if (p && p[10]) M[p[0]] = p[10]; });
+  this.ncmK_ = [this.PLP, this.RU, this.PLF]; this.ncmV_ = M; return M; }
 lvSend_(o) { return window.__clutchLive ? window.__clutchLive(o) : Promise.resolve({ ok: false, e: 'offline' }); }
 lvDo_(o, okMsg) { return this.lvSend_(o).then(r => { if (!r || !r.ok) this.lvErr_(r && r.e); else if (okMsg) this.showToast(okMsg); return r || {}; }); }
 lvErr_(e) { const t = this.LVE[e]; if (t === '') return; this.showToast(t || 'Не получилось, попробуй ещё раз'); }
@@ -62,7 +68,7 @@ liveApply_(S) {
   const pool = [], ix = {}, put = k => { if (ix[k] !== undefined) return ix[k]; const p = P[k] || {}; ix[k] = pool.length;
     pool.push([p.nick || '—', p.ct || '', '#FFFFFF', p.elo || 1000, p.kd || '—', p.avg || '—', p.wr || 0, k, p.av ? '/api/av/' + k : '', p.played || 0, !!p.bot, p.fEq == null ? -1 : p.fEq, p.bEq == null ? -1 : p.bEq, p.nc || '', p.cc || '']); return ix[k]; };
   const lobs = (S.lobbies || []).map(l => ({ id: l.id, p: l.pl.map(put), st: l.st === 'wait' ? 0 : 1 }));
-  const F = pk.map(k => { const p = P[k] || {}; return [p.nick || '—', p.ct || '', '#FFFFFF', p.elo || 1000, p.on || p.bot ? 'online' : 'offline', p.fEq == null ? -1 : p.fEq, p.bEq == null ? -1 : p.bEq, k, !!p.bot, p.cc || '']; });
+  const F = pk.map(k => { const p = P[k] || {}; return [p.nick || '—', p.ct || '', '#FFFFFF', p.elo || 1000, p.on || p.bot ? 'online' : 'offline', p.fEq == null ? -1 : p.fEq, p.bEq == null ? -1 : p.bEq, k, !!p.bot, p.cc || '', p.nc || '']; });
   const up = { lvIn: (S.invites || []).map(i => ({ id: i.id, nick: nick(i.from) })), lvBots: !!S.bots, lvBotsOn: !!S.bots, lvLead: !S.party || S.party.lead === me,
     lvInvK: S.party ? S.party.inv : [], lvMemK: pk, party: F.map((_, i) => i), invd: [], lobs, plOn: Math.max(1, Object.values(P).filter(p => p.on && !p.bot).length) };
   const L = S.lobby, prev = this.lvSt_ || '';
@@ -165,7 +171,7 @@ liveVals(s) {
   if (!LS) return v;
   // party: who leads, kick only for the leader
   if (!s.lvLead) { v.pcRole0 = 'В ПАТИ'; v.pcRoleC0 = '#2BD46A'; const ld = LS.party && LS.party.lead; for (let k = 1; k < 3; k++) { const f = this.PLF[s.party[k - 1]]; if (f && f[7] === ld) { v['pcRole' + k] = 'ЛИДЕР'; v['pcRoleC' + k] = '#FF9A5C'; } } }
-  for (let k = 1; k < 3; k++) { if (!s.lvLead) v['pcKickD' + k] = 'none'; const f = this.PLF[s.party[k - 1]]; if (f && f[8]) { v['pcRole' + k] = 'БОТ'; v['pcRoleC' + k] = '#FFC53D'; } }
+  for (let k = 1; k < 3; k++) { if (!s.lvLead) v['pcKickD' + k] = 'none'; const f = this.PLF[s.party[k - 1]]; if (f) { v['pcTag' + k] = f[1] ? '[' + f[1] + '] ' : ''; v['pcTagC' + k] = '#FFFFFF'; v['pcTagNc' + k] = f[9] ? 'nc nc-' + f[9] : ''; } if (f && f[8]) { v['pcRole' + k] = 'БОТ'; v['pcRoleC' + k] = '#FFC53D'; } }
   // invite sheet: real friends
   const U = s.frL.filter(r => String(r)[0] === 'u');
   for (let j = 0; j < 12; j++) { const r = U[j]; if (!r) continue; const p = 'iu' + j, inP = s.lvMemK.includes(r), pend = s.lvInvK.includes(r), full = 1 + s.lvMemK.length + s.lvInvK.length >= 3;

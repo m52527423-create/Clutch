@@ -198,7 +198,7 @@ PS2_RENDER=r"""
 plVals3(s) {
   const v = {}, M = s.M, AV = this.AVS, BN = this.BN, BF = this.BFOC;
   const LG = '/_blob/dadc7e09f421ca78c354b6ee3d7a2775', src = k => s.avUrl || LG, im = k => (M[k] && M[k][7] === 0 && s.avUrl) ? 1 : 0;
-  const mN = k => M[k] ? M[k][0] : '—', tag = k => M[k] && M[k][1] ? M[k][1] + ' ' : '';
+  const mN = k => M[k] ? M[k][0] : '—', tag = k => M[k] && M[k][1] ? '[' + M[k][1] + '] ' : '';
   const PGC = { 1: '#9B6BFF', 2: '#2BD46A', 3: '#3FB3E0', 4: '#FFC53D' }, pc = k => M[k] && M[k][8] ? (PGC[M[k][8]] || '#9B6BFF') : 'transparent';
   [1, 2, 3, 4].forEach(g => { const has = (M || []).some(m => m[8] === g); v['lg' + g + 'D'] = has ? 'flex' : 'none'; v['lg' + g + 'C'] = PGC[g]; });
   const on = x => s.pl && s.plv === x;

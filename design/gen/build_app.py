@@ -276,6 +276,16 @@ for m in re.finditer(r'<div role="img" aria-label="Уровень (\d+)"', s):
     _out.append(s[_pos:w.end()]); _out.append('<img src="%s" alt="" style="position: absolute; left: -9%%; top: -9%%; width: 118%%; height: 118%%; object-fit: contain"></div>' % LVURL[n - 1]); _pos = e
 _out.append(s[_pos:]); s = ''.join(_out)
 _rep('\nrenderVals() {\n', '\nLVK = ' + json.dumps(sorted(set(_lvk))) + ';\nLVURL = ' + json.dumps(LVURL) + ';\nrenderVals() {\n')
+# --- calibration badge (design/assets/lvcal.webp): every lock hexagon becomes the picture, sized like the level pictures ---
+LVCAL = '/_blob/205e46cea6cb26c86caf870f0352c190'
+def _calimg(w):
+    w = int(w); sc = 1.18 if w >= 56 else 1
+    return '<img src="%s" alt="" aria-hidden="true" style="display: block; width: %dpx; height: %dpx; object-fit: contain; transform: scale(%s)">' % (LVCAL, w, w, sc)
+# profile: hexagon + lock drawn on top of it
+s, _n0 = re.subn(r'<svg width="(\d+)" height="\1" viewBox="0 0 64 64"(?:(?!</svg>).)*</svg><div style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10\.5V8a5 5 0 0 1 10 0v2\.5"(?:(?!</svg>).)*</svg></div>', lambda m: _calimg(m.group(1)), s, flags=re.S)
+s, _n1 = re.subn(r'<svg width="(\d+)" height="\1" viewBox="0 0 64 64"(?:(?!</svg>).)*?M7 10\.5V8a5 5 0 0 1 10 0v2\.5(?:(?!</svg>).)*</svg>', lambda m: _calimg(m.group(1)), s, flags=re.S)
+assert _n0 >= 1 and _n1 >= 14, (_n0, _n1)
+_rep('\nrenderVals() {\n', '\nLVCAL = ' + json.dumps(LVCAL) + ';\nrenderVals() {\n')
 # --- clans (clan_ui.py): row under the profile card, tag before the nick, rating tabs Default · Qual · Кланы ---
 s = PZ['CLAN_PATCH'](s)
 # --- live lobbies (live_ui.py): bot button, «Добить ботами», draft taps, admin test-mode switch ---

@@ -4,17 +4,17 @@
  "headers": "public/_headers",
  "files": [
   {
-   "path": "/app-eb00f5704d.js",
-   "src": "public/app-eb00f5704d.js",
-   "hash": "b422d19ee3fc50322322ef6431d37b44",
-   "size": 43174,
+   "path": "/app-582ea715d4.js",
+   "src": "public/app-582ea715d4.js",
+   "hash": "eb18491135c5a8ae68117280a9644a96",
+   "size": 43161,
    "type": "application/javascript",
    "binary": false
   },
   {
    "path": "/index.html",
    "src": "public/index.html",
-   "hash": "fcab8289033dcefd22ed992c4aee388e",
+   "hash": "33f1efbf2eeee8076069e2aa348e3025",
    "size": 1458,
    "type": "text/html",
    "binary": false
@@ -28,10 +28,10 @@
    "binary": false
   },
   {
-   "path": "/screen-3dce51bb79.html",
-   "src": "public/screen-3dce51bb79.html",
-   "hash": "dc913aae1f1239a5d139b7bfc7755427",
-   "size": 2081417,
+   "path": "/screen-43a615e390.html",
+   "src": "public/screen-43a615e390.html",
+   "hash": "515fb536b05ec01883ba0495c7b72497",
+   "size": 2060617,
    "type": "text/html",
    "binary": false
   },
@@ -46,7 +46,7 @@
   {
    "path": "/version.json",
    "src": "public/version.json",
-   "hash": "3435c0567f38b5f5da7f2eb9c41ba9ad",
+   "hash": "987b4b9b834f723582c76c9d6160cf17",
    "size": 24,
    "type": "application/json",
    "binary": false
@@ -348,6 +348,14 @@
    "binary": true
   },
   {
+   "path": "/img/lvcal.webp",
+   "src": "public/img/lvcal.webp",
+   "hash": "1b9265526278eaf4bb212c73323bcfa5",
+   "size": 12596,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
    "path": "/card/akr.webp",
    "src": "public/card/akr.webp",
    "hash": "ec14bea0ed66039f21ec4d946e481d16",
@@ -414,8 +422,8 @@
   {
    "path": "/card/lvl-cal.png",
    "src": "public/card/lvl-cal.png",
-   "hash": "290d876c35935c34257b0686d46d7fae",
-   "size": 22610,
+   "hash": "7bf351725244cc945d5e4b9999622d1d",
+   "size": 62497,
    "type": "image/png",
    "binary": true
   },
