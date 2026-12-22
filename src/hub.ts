@@ -12,7 +12,7 @@ import * as Lv from './live';
 import { buildRanked, foundText, readyText, achDmText, appHost, type DmTarget } from './hubposts';
 import { dm, dmPhoto } from './botui';
 import { botApi } from './telegram';
-import { postPicks, type PickRow } from './staff';
+import { postPicks, staffSend, type PickRow } from './staff';
 import { CLAN, cleanTag, cleanClanName, cleanDescr, cleanColor, clanKey, type ClanBrief } from './clans';
 import { BANNERS_TOTAL, LEVEL_ALL, LEVEL_TEN, LEVEL_SET, levelBanner, isLevelBanner, achList, longestRun, mskDayNo, mskHour, type AchStats, type AchState, type AchItem } from './ach';
 import { ratingOf as cardRating } from './cards';
@@ -81,6 +81,10 @@ const MAX_FRIENDS = 100;
 export const WARN_LIMIT = 3; // 3/3 warns → automatic search ban
 const AUTO_MUTE_MS = 2 * 3600_000;
 export const SYSTEM_NICK = 'System (Bot)';
+
+/** Coins for an invited friend, paid once when the friend has played this many matches. */
+const REF_COINS = 2000, REF_MATCHES = 10;
+export const REPORT_REASONS: Record<string, string> = { cheat: 'Читы (п. 2.3)', ruin: 'Руин игры (п. 3.3)', noshow: 'Не зашёл в лобби (п. 3.1)', toxic: 'Оскорбления (п. 5.1)', other: 'Другое' };
 
 export interface PublicPlayer {
   key: string;
@@ -319,6 +323,13 @@ export class Hub extends DurableObject<Env> {
     if (!acols.has('ach_maxelo')) this.sql.exec('ALTER TABLE players ADD COLUMN ach_maxelo INTEGER NOT NULL DEFAULT 0'); // best ELO after calibration (levels reached)
     if (!acols.has('ach_seeded')) this.sql.exec('ALTER TABLE players ADD COLUMN ach_seeded INTEGER NOT NULL DEFAULT 0'); // what was done before the bot's messages: marked once, silently
     this.sql.exec('CREATE TABLE IF NOT EXISTS match_shots (match_id INTEGER NOT NULL, n INTEGER NOT NULL, tg_id INTEGER, file_id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (match_id, n))');
+    if (!acols.has('ref_paid')) this.sql.exec('ALTER TABLE players ADD COLUMN ref_paid INTEGER NOT NULL DEFAULT 0'); // the inviter got the coins for this player
+    this.sql.exec('CREATE TABLE IF NOT EXISTS chat_imgs (id TEXT PRIMARY KEY, match_id INTEGER NOT NULL, tg_id INTEGER NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS match_skips (match_id INTEGER NOT NULL, tg_id INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (match_id, tg_id))');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS inv_log (from_id INTEGER NOT NULL, to_id INTEGER NOT NULL, at INTEGER NOT NULL, dm INTEGER NOT NULL DEFAULT 0, no INTEGER NOT NULL DEFAULT 0)');
+    this.sql.exec('CREATE INDEX IF NOT EXISTS inv_log_from ON inv_log (from_id, at)');
+    const mc = new Set(this.sql.exec('PRAGMA table_info(matches)').toArray().map((c) => String(c.name)));
+    if (!mc.has('cancelled')) this.sql.exec('ALTER TABLE matches ADD COLUMN cancelled INTEGER NOT NULL DEFAULT 0'); // the players voted the game off (7/10)
     this.sql.exec('CREATE TABLE IF NOT EXISTS ach_seen (tg_id INTEGER NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (tg_id, id))');
   }
 
@@ -392,6 +403,9 @@ export class Hub extends DurableObject<Env> {
   }
 
   async register(user: TgUser, body: { nick?: unknown; gid?: unknown; device?: unknown }): Promise<Res<{ profile: Profile; fresh?: boolean }>> {
+    // Registered already: the nick and the WalkerX ID change only through the shop and the admins.
+    const mine = this.row(user.id);
+    if (mine) return { ok: true, profile: this.profileOf(mine), fresh: false };
     const nick = cleanNick(body.nick);
     if (!nick) return { ok: false, error: 'bad_nick' };
     const gid = cleanGid(body.gid);
@@ -958,7 +972,7 @@ export class Hub extends DurableObject<Env> {
       }
       this.sql.exec("UPDATE matches SET status = 'done', updated_at = ? WHERE id = ?", now, id);
     });
-    for (const c of changes) if (this.row(c.tg)) { this.achSync(c.tg); this.achKick(c.tg); }
+    for (const c of changes) if (this.row(c.tg)) { this.achSync(c.tg); this.achKick(c.tg); this.refPay(c.tg); }
     return true;
   }
 
@@ -1015,6 +1029,7 @@ export class Hub extends DurableObject<Env> {
     const id = Number(this.sql.exec('SELECT last_insert_rowid() AS id').one().id);
     this.logAction(by, byNick, 'punish', target, `${PUNISH_NAME[type] || type} · ${until ? 'до ' + msk(until) : type === 'warn' ? 'warn' : 'навсегда'} · ${reason}`);
     const p = this.punRow(this.sql.exec('SELECT * FROM punishments WHERE id = ?', id).one());
+    if (type === 'ban' || type === 'mm') await this.liveExpel(target, type === 'ban');
     if (type !== 'warn') return { ok: true, p, nick: String(t.nick) };
     // Warns: 3/3 → the system gives a 2-hour search ban and the warns burn.
     const warns = this.activeWarns(target);
@@ -1023,6 +1038,7 @@ export class Hub extends DurableObject<Env> {
     this.sql.exec("UPDATE punishments SET lifted_at = ?, lifted_by = 'Авто: 3/3' WHERE tg_id = ? AND type = 'warn' AND lifted_at IS NULL", now, target);
     this.sql.exec("INSERT INTO punishments (tg_id, type, reason, until, by, by_nick, at) VALUES (?, 'mm', ?, ?, 0, ?, ?)", target, why, muteUntil, SYSTEM_NICK, now);
     const mid = Number(this.sql.exec('SELECT last_insert_rowid() AS id').one().id);
+    await this.liveExpel(target, false);
     this.logAction(0, SYSTEM_NICK, 'punish', target, `${PUNISH_NAME.mm} · до ${msk(muteUntil)} · ${why}`);
     return { ok: true, p, nick: String(t.nick), warns, auto: this.punRow(this.sql.exec('SELECT * FROM punishments WHERE id = ?', mid).one()) };
   }
@@ -1734,9 +1750,26 @@ export class Hub extends DurableObject<Env> {
     this.sql.exec('UPDATE bot_users SET ref = COALESCE(ref, ?) WHERE tg_id = ?', ref, tgId);
   }
 
-  async refInfo(tgId: number): Promise<{ invited: { nick: string; played: number; at: number }[] }> {
-    return { invited: this.sql.exec('SELECT nick, played, created_at FROM players WHERE ref_by = ? ORDER BY created_at DESC LIMIT 50', tgId).toArray()
-      .map((r) => ({ nick: String(r.nick), played: Number(r.played), at: Number(r.created_at) })) };
+  /** The invited player finished their matches: coins for the one who invited them, once. */
+  private refPay(tg: number): void {
+    const r = this.row(tg);
+    if (!r || r.ref_by == null || Number(r.ref_paid) || Number(r.played) < REF_MATCHES) return;
+    const by = Number(r.ref_by);
+    if (!this.row(by)) return;
+    this.econEnsure(by);
+    this.sql.exec('UPDATE players SET ref_paid = 1 WHERE tg_id = ?', tg);
+    this.sql.exec('UPDATE players SET bal = bal + ? WHERE tg_id = ?', REF_COINS, by);
+    this.elog(by, 'ref', REF_COINS, `За друга ${String(r.nick)}: сыграл ${REF_MATCHES} матчей`);
+    this.ctx.waitUntil((async () => {
+      await this.notify(by, 'shop', `+${REF_COINS} монет за друга`, `${String(r.nick)} сыграл ${REF_MATCHES} матчей. Спасибо, что зовёшь друзей!`);
+      if (this.env.BOT_TOKEN && (await this.prefsOf(by)).ntfFriends)
+        await dm(this.env.BOT_TOKEN, await appHost(this), by, `🎁 <b>+${REF_COINS} Clutch Coins за друга</b>\n${escHtml(String(r.nick))} сыграл ${REF_MATCHES} матчей.`, { text: 'Открыть Clutch', icon: 'game' });
+    })().catch(() => undefined));
+  }
+
+  async refInfo(tgId: number): Promise<{ coins: number; matches: number; invited: { nick: string; played: number; at: number; paid: boolean }[] }> {
+    return { coins: REF_COINS, matches: REF_MATCHES, invited: this.sql.exec('SELECT nick, played, created_at, ref_paid FROM players WHERE ref_by = ? ORDER BY created_at DESC LIMIT 50', tgId).toArray()
+      .map((r) => ({ nick: String(r.nick), played: Number(r.played), at: Number(r.created_at), paid: !!Number(r.ref_paid) })) };
   }
 
   /** One daily reward per calendar day (Moscow time). */
@@ -2113,38 +2146,61 @@ export class Hub extends DurableObject<Env> {
     const L = this.liveGet(), me = 'u' + a.tg, now = Date.now(), bots = await this.liveBotsOn();
     const key = (v: unknown) => String(v ?? '').slice(0, 24), num = (v: unknown) => Math.floor(Number(v)) || 0;
     const nickOf = () => String(this.sql.exec('SELECT nick FROM players WHERE tg_id = ?', a.tg).toArray()[0]?.nick ?? 'Игрок');
-    if ((await this.activePunish(a.tg)).mm && ['l_join', 'l_bots'].includes(String(m.a))) { ws.send(JSON.stringify({ t: 'err', e: 'mm_ban', q: m.q ?? null })); return; }
+    const err = (e: string) => ws.send(JSON.stringify({ t: 'err', e, q: m.q ?? null }));
+    const pun = await this.activePunish(a.tg);
+    if (pun.ban) { err('banned'); try { ws.send('{"t":"bye","e":"banned"}'); ws.close(4003, 'banned'); } catch { /* closed */ } return; }
+    if (pun.mm && ['l_join', 'l_bots', 'p_acc', 'm_acc'].includes(String(m.a))) { err('mm_ban'); return; }
+    if (m.a === 'l_join') for (const k of Lv.partyOf(L, me)?.mem || []) if (k !== me && !Lv.isBot(k)) {
+      const q = await this.activePunish(Number(k.slice(1)));
+      if (q.mm || q.ban) { err('mate_ban'); return; }
+    }
     let r: Lv.Res;
     switch (m.a) {
       case 'p_inv': {
-        const who = key(m.k);
+        const who = key(m.k), lim = this.invLimit(a.tg, Number(who.slice(1)));
+        if (lim) { r = { ok: false, error: lim }; break; }
         if (!/^u\d+$/.test(who) || !this.sql.exec('SELECT 1 FROM players WHERE tg_id = ?', Number(who.slice(1))).toArray().length) { r = { ok: false, error: 'no_player' }; break; }
-        r = Lv.invite(L, me, who, now, nickOf()); break;
+        r = Lv.invite(L, me, who, now, nickOf());
+        if (r.ok && r.notify) this.sql.exec('INSERT INTO inv_log (from_id, to_id, at) VALUES (?, ?, ?)', a.tg, Number(who.slice(1)), now);
+        break;
       }
-      case 'p_bot': r = bots ? Lv.addBotToParty(L, me) : { ok: false, error: 'bots_off' }; break;
+      case 'p_bot': r = bots ? Lv.addBotToParty(L, me, now) : { ok: false, error: 'bots_off' }; break;
       case 'p_acc': r = Lv.acceptInvite(L, me, num(m.id), now); break;
-      case 'p_dec': r = Lv.declineInvite(L, me, num(m.id)); break;
+      case 'p_dec': {
+        const lead = L.parties.find((x) => x.id === num(m.id) && x.inv.some((i) => i.k === me))?.lead;
+        if (lead) this.sql.exec('UPDATE inv_log SET no = ? WHERE from_id = ? AND to_id = ? AND at > ?', now, Number(lead.slice(1)), a.tg, now - Lv.LV.invTtl - 5000);
+        r = Lv.declineInvite(L, me, num(m.id)); break;
+      }
       case 'p_kick': r = Lv.kick(L, me, key(m.k)); break;
       case 'p_leave': r = Lv.leave(L, me); break;
       case 'l_join': r = Lv.join(L, me, num(m.id), now); break;
       case 'l_leave': r = Lv.leaveLobby(L, me); break;
       case 'l_bots': r = bots ? Lv.fillBots(L, me, now) : { ok: false, error: 'bots_off' }; break;
-      case 'm_acc': r = Lv.acceptMatch(L, me, now); break;
+      case 'm_acc': r = Lv.acceptMatch(L, me, now, (k) => this.liveElo(k)); break;
       case 'm_pick': r = Lv.pick(L, me, key(m.k), now); break;
       case 'm_ban': r = Lv.ban(L, me, num(m.m), now); break;
       case 'm_chat': r = Lv.chat(L, me, String(m.t ?? ''), now); break;
-      case 'm_cancel': r = Lv.cancelVote(L, me, !!m.on); break;
+      case 'm_cancel': {
+        const lob = Lv.lobbyOf(L, me);
+        if (lob?.match && (await this.matchGet(lob.match))?.status === 'done') { r = { ok: false, error: 'registered' }; break; }
+        r = Lv.cancelVote(L, me, !!m.on);
+        if (r.ok && lob?.done === 'cancel') this.ctx.waitUntil(this.liveCancelNote(lob.match).catch((e) => console.error('cancel note', String(e))));
+        break;
+      }
       case 'm_leave': r = Lv.leaveRoom(L, me); break;
-      case 'm_skip': { const lob = Lv.lobbyOf(L, me); r = Lv.skipRoom(L, me, now); if (r.ok && lob) this.ctx.waitUntil(this.liveSkipNote(lob.match, a.tg).catch(() => undefined)); break; }
+      case 'm_skip': { const lob = Lv.lobbyOf(L, me); r = Lv.skipRoom(L, me, now); if (r.ok && lob && !lob.done) { const over = !lob.pl.some((k) => !Lv.isBot(k) && !lob.left.includes(k)); this.ctx.waitUntil(this.liveSkipNote(lob.match, a.tg, over).catch((e) => console.error('skip note', String(e)))); } break; }
       default: return;
     }
     if (r.ok && (m.a === 'm_acc' || m.a === 'm_pick' || m.a === 'm_ban')) await Lv.tick(L, (k) => this.liveElo(k), now, { room: (l) => this.liveRoom(l, a.host) });
     if (r.ok) { Lv.cleanup(L, now); this.liveSave(); await this.armAlarm(); this.liveBroadcast(); }
     ws.send(JSON.stringify({ t: 'r', q: m.q ?? null, ok: r.ok, e: r.error ?? null, joined: r.joined ?? null })); // q: the app's request number (id is the party / lobby id)
-    if (r.ok && (m.a === 'l_join' || m.a === 'l_bots')) await this.liveFound(a.host);
+    if (r.ok && ['l_join', 'l_bots', 'p_acc', 'p_bot'].includes(String(m.a))) await this.liveFound(a.host);
     // invitations also come as a message from the bot
     for (const n of r.notify || []) if (n.inv) {
       const tg = Number(n.k.slice(1));
+      // the card in the app comes every time, the bot's message to the same player at most once in 10 minutes
+      if (this.sql.exec('SELECT 1 FROM inv_log WHERE from_id = ? AND to_id = ? AND dm > ?', a.tg, tg, now - 600_000).toArray().length) continue;
+      this.sql.exec('UPDATE inv_log SET dm = ? WHERE from_id = ? AND to_id = ? AND at = ?', now, a.tg, tg, now);
       await this.notify(tg, 'friend', n.text, '');
       if (this.env.BOT_TOKEN && a.host && (await this.prefsOf(tg)).ntfFriends) await dm(this.env.BOT_TOKEN, a.host, tg, `👥 <b>${n.text.replace(/[<>&]/g, '')}</b>`, { text: 'Открыть пати', icon: 'user' }).catch(() => false);
     }
@@ -2160,14 +2216,18 @@ export class Hub extends DurableObject<Env> {
 
   private async liveTick(): Promise<void> {
     const L = this.liveGet();
-    const host = (this.ctx.getWebSockets()[0]?.deserializeAttachment() as { host?: string } | null)?.host || '';
+    // nobody may have the app open: the host then comes from the settings, so the messages and cards still go out
+    const host = (this.ctx.getWebSockets()[0]?.deserializeAttachment() as { host?: string } | null)?.host || (await appHost(this));
+    const late = L.lobbies.filter((l) => l.st === 'room' && l.due && l.due <= Date.now() && !l.done).map((l) => l.match);
     if (await Lv.tick(L, (k) => this.liveElo(k), Date.now(), { room: (l) => this.liveRoom(l, host) })) { this.liveSave(); this.liveBroadcast(); await this.liveFound(host); }
+    for (const id of late) if (!(await this.matchGet(id))) await this.liveNoShot(id, 'время матча вышло').catch(() => undefined);
   }
 
   /** «Матч найден» from the bot when a live lobby fills (the app may be minimised): once per fill, real players who haven't accepted. */
   private foundSent = new Set<string>();
   private async liveFound(host: string): Promise<void> {
-    if (!this.env.BOT_TOKEN || !host) return;
+    if (!this.env.BOT_TOKEN) return;
+    host = host || (await appHost(this));
     for (const l of this.liveGet().lobbies) {
       if (l.st !== 'acc') continue;
       const key = l.id + ':' + l.due;
@@ -2201,7 +2261,8 @@ export class Hub extends DurableObject<Env> {
     }
     const row = (k: Lv.Key, q: number) => { const p = P[k] || {}; return { nick: p.nick, me: k === l.host, cap: l.caps[q] === k, elo: p.elo, kd: p.kd, avg: p.avg, wr: p.wr, tag: p.ct, tc: p.cc, nc: p.nc }; };
     const body = { id: l.match, map: Lv.MAPS[l.map] || '', host: String(P[l.host]?.nick ?? ''), sid: l.sid, ct: l.tA.map((k) => row(k, 0)), t: l.tB.map((k) => row(k, 1)) };
-    if (!host || Lv.isBot(l.host)) return;
+    if (Lv.isBot(l.host)) return;
+    host = host || (await appHost(this));
     const me = await this.cardStats(hostTg);
     const card = me && buildRanked(host, { id: hostTg } as TgUser, me, body);
     // «Матч готов» with the same Ranked picture to every real player who wants match messages.
@@ -2231,11 +2292,124 @@ export class Hub extends DurableObject<Env> {
   }
 
   /** «Без скрина»: a line in the match's topic in the registrars' group (when the topic is there). */
-  private async liveSkipNote(match: number, tg: number): Promise<void> {
+  private async liveSkipNote(match: number, tg: number, over: boolean): Promise<void> {
     const m = await this.matchGet(match), r = this.row(tg);
-    if (!m || !this.env.BOT_TOKEN) return;
+    if (!m) {
+      // no topic yet: remembered, the first screenshot brings the list; if everybody left, the staff hears about it now
+      this.sql.exec('INSERT OR IGNORE INTO match_skips (match_id, tg_id, at) VALUES (?, ?, ?)', match, tg, Date.now());
+      if (over) await this.liveNoShot(match, 'все вышли без скрина');
+      return;
+    }
+    if (!this.env.BOT_TOKEN) return;
     const nick = String(r?.nick ?? tg).replace(/[<>&]/g, '');
     await botApi(this.env.BOT_TOKEN, 'sendMessage', { chat_id: m.chat, message_thread_id: m.topic, parse_mode: 'HTML', text: `🚪 <b>${nick}</b> [<code>${tg}</code>] вышел из матча без скрина` });
+  }
+
+  /** Who left the match without a screenshot before its topic appeared. */
+  async liveSkips(match: number): Promise<{ tg: number; nick: string }[]> {
+    return this.sql.exec('SELECT s.tg_id, p.nick FROM match_skips s LEFT JOIN players p ON p.tg_id = s.tg_id WHERE s.match_id = ? ORDER BY s.at', match).toArray()
+      .map((x) => ({ tg: Number(x.tg_id), nick: String(x.nick ?? x.tg_id) }));
+  }
+
+  /** A match that ended with no screenshot at all: one line for the staff (or for the registrars' chat). */
+  private async liveNoShot(match: number, why: string): Promise<void> {
+    if (!(await this.once('noshot:' + match))) return;
+    const people = this.sql.exec('SELECT m.tg_id, p.nick FROM match_meta m LEFT JOIN players p ON p.tg_id = m.tg_id WHERE m.match_id = ?', match).toArray();
+    const text = `🚪 <b>Матч #${match} закрыт без скрина</b> · ${why}\nELO не начислен. Живые игроки:\n` + people.map((p) => `• ${escHtml(String(p.nick ?? '—'))} [<code>${p.tg_id}</code>]`).join('\n');
+    if (await staffSend(this.env, this, 'cancelled', text)) return;
+    const chat = await this.getSetting('games_chat');
+    if (chat && this.env.BOT_TOKEN) await botApi(this.env.BOT_TOKEN, 'sendMessage', { chat_id: chat, parse_mode: 'HTML', text });
+  }
+
+  /** The players voted the game off (7/10): a screenshot that already came must not turn into ELO. */
+  private async liveCancelNote(match: number): Promise<void> {
+    await this.once('mcancel:' + match);
+    const m = await this.matchGet(match);
+    if (!m || m.status === 'done') return;
+    this.sql.exec('UPDATE matches SET cancelled = 1, updated_at = ? WHERE id = ?', Date.now(), match);
+    const token = this.env.BOT_TOKEN;
+    if (!token) return;
+    await botApi(token, 'editForumTopic', { chat_id: m.chat, message_thread_id: m.topic, name: `⛔ Матч #${match} отменён` });
+    await botApi(token, 'sendMessage', { chat_id: m.chat, message_thread_id: m.topic, parse_mode: 'HTML', text: '⛔ <b>Игроки отменили матч голосованием (7 из 10).</b>\nELO не начисляется. Если отмена нечестная, зарегистрировать матч может админ или владелец.' });
+  }
+  async isOnce(key: string): Promise<boolean> { return this.sql.exec('SELECT 1 FROM once_keys WHERE k = ?', key).toArray().length > 0; }
+
+  /** Punished: out of the party and the lobby now; a blocked player's app is cut off too. */
+  private async liveExpel(tg: number, blocked: boolean): Promise<void> {
+    const L = this.liveGet();
+    if (Lv.expel(L, 'u' + tg, blocked)) { Lv.cleanup(L, Date.now()); this.liveSave(); await this.armAlarm(); }
+    if (blocked) for (const ws of this.ctx.getWebSockets('u' + tg)) { try { ws.send('{"t":"bye","e":"banned"}'); ws.close(4003, 'banned'); } catch { /* closed */ } }
+    this.liveBroadcast();
+  }
+
+  /** Party invitations: 20 an hour from one player, and a minute of rest after a refusal. */
+  private invLimit(from: number, to: number): string {
+    const now = Date.now();
+    this.sql.exec('DELETE FROM inv_log WHERE at < ?', now - 86_400_000);
+    if (Number(this.sql.exec('SELECT COUNT(*) AS n FROM inv_log WHERE from_id = ? AND at > ?', from, now - 3600_000).one().n) >= 20) return 'inv_many';
+    if (this.sql.exec('SELECT 1 FROM inv_log WHERE from_id = ? AND to_id = ? AND no > ?', from, to, now - 60_000).toArray().length) return 'inv_no';
+    return '';
+  }
+
+  /** A picture in the match chat: kept for a day, the chat carries only its id. */
+  async chatImg(tg: number, data: unknown): Promise<Res> {
+    if (typeof data !== 'string' || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(data) || data.length > 700_000) return { ok: false, error: 'bad_image' };
+    const L = this.liveGet(), me = 'u' + tg, l = Lv.lobbyOf(L, me), now = Date.now();
+    if (!l || l.st !== 'room') return { ok: false, error: 'no_room' };
+    this.sql.exec('DELETE FROM chat_imgs WHERE at < ?', now - 86_400_000);
+    if (Number(this.sql.exec('SELECT COUNT(*) AS n FROM chat_imgs WHERE match_id = ? AND tg_id = ?', l.match, tg).one().n) >= 10) return { ok: false, error: 'img_many' };
+    const id = [...crypto.getRandomValues(new Uint8Array(12))].map((x) => x.toString(16).padStart(2, '0')).join('');
+    this.sql.exec('INSERT INTO chat_imgs (id, match_id, tg_id, data, at) VALUES (?, ?, ?, ?, ?)', id, l.match, tg, data, now);
+    Lv.chat(L, me, '', now, id);
+    this.liveSave(); this.liveBroadcast();
+    return { ok: true };
+  }
+  async chatImgGet(id: string): Promise<string | null> {
+    const r = this.sql.exec('SELECT data FROM chat_imgs WHERE id = ?', id).toArray()[0];
+    return r ? String(r.data) : null;
+  }
+
+  /** A complaint from the match room: a ticket for the admins, one per player and match. */
+  async matchReport(tg: number, key: string, reason: string, note: string): Promise<Res<{ id: number; text: string }>> {
+    const why = REPORT_REASONS[reason];
+    if (!why) return { ok: false, error: 'bad_reason' };
+    const L = this.liveGet(), l = Lv.lobbyOf(L, 'u' + tg);
+    if (!l || l.st !== 'room' || !l.pl.includes(key) || key === 'u' + tg) return { ok: false, error: 'no_room' };
+    if (Lv.isBot(key)) return { ok: false, error: 'bot' };
+    const who = Number(key.slice(1)), r = this.row(who);
+    if (!r) return { ok: false, error: 'no_player' };
+    if (!(await this.once(`rep:${l.match}:${tg}:${who}`))) return { ok: false, error: 'already' };
+    const text = `Жалоба на ${String(r.nick)} [${who}] · WalkerX ID ${String(r.gid)}\nМатч #${l.match} · ${Lv.MAPS[l.map] || '—'}\nПричина: ${why}` + (note ? `\nКомментарий: ${note}` : '');
+    const now = Date.now();
+    this.sql.exec("INSERT INTO tickets (tg_id, topic, match_id, status, at, updated) VALUES (?, 'player', ?, 'open', ?, ?)", tg, l.match, now, now);
+    const id = Number(this.sql.exec('SELECT last_insert_rowid() AS id').one().id);
+    this.sql.exec('INSERT INTO ticket_msgs (ticket_id, tg_id, staff, text, at) VALUES (?, ?, 0, ?, ?)', id, tg, text, now);
+    return { ok: true, id, text };
+  }
+
+  /* ---------- player rating ---------- */
+  private avgOf(tg: number): string {
+    const r = this.sql.exec('SELECT kills, played, base_played FROM players WHERE tg_id = ?', tg).one(), sp = Number(r.played) - Number(r.base_played ?? 0);
+    return sp > 0 ? (Number(r.kills) / sp).toFixed(1) : '—';
+  }
+  private topRow(p: PublicPlayer, n: number, me: boolean): Record<string, unknown> {
+    return { ...p, n, me, avg: this.avgOf(Number(p.key.slice(1))), wr: p.sp ? Math.round((p.wins / p.sp) * 100) : 0 };
+  }
+  /** Top 100 calibrated players by ELO; my neighbours when I am further down. Same ELO = same place, like in the profile. */
+  async top(tg: number): Promise<{ list: Record<string, unknown>[]; near: Record<string, unknown>[]; total: number }> {
+    const rows = this.sql.exec('SELECT tg_id, elo FROM players WHERE played >= ? ORDER BY elo DESC, wins DESC, tg_id', CALIB_MATCHES).toArray().map((r) => ({ tg: Number(r.tg_id), elo: Number(r.elo) }));
+    const place: number[] = []; rows.forEach((r, i) => { place[i] = i && rows[i - 1].elo === r.elo ? place[i - 1] : i + 1; });
+    const cut = (a: number, b: number) => { const part = rows.slice(a, b), P = new Map<string, PublicPlayer>(); for (let i = 0; i < part.length; i += 50) for (const p of this.players(part.slice(i, i + 50).map((x) => x.tg))) P.set(p.key, p);
+      return part.map((x, i) => { const p = P.get('u' + x.tg); return p ? this.topRow(p, place[a + i], x.tg === tg) : null; }).filter((x): x is Record<string, unknown> => !!x); };
+    const at = rows.findIndex((r) => r.tg === tg);
+    return { list: cut(0, 100), near: at >= 100 ? cut(at - 1, at + 2) : [], total: rows.length };
+  }
+
+  /** Another player's page: the last matches. During calibration only won or lost, never the numbers. */
+  async playerPage(key: string): Promise<Res<{ player: PublicPlayer; avg: string; hist: MatchHist[] }>> {
+    const tg = /^u\d+$/.test(key) ? Number(key.slice(1)) : 0, p = tg ? this.players([tg])[0] : null;
+    if (!p) return { ok: false, error: 'no_player' };
+    return { ok: true, player: p, avg: this.avgOf(tg), hist: this.hist(tg).map((m) => (m.cal ? { ...m, before: 0, after: Math.sign(m.after - m.before) } : m)) };
   }
 
   /** Extra screenshots of a match (the first one is matches.file_id): the registrar can pick which one the bot reads. */
@@ -2474,6 +2648,7 @@ export interface MatchRow {
   stats: Record<string, number[]> | null;
   winner: 'ct' | 't' | null;
   score: number[] | null; // [winners, losers]
+  cancelled?: boolean; // voted off by the players
 }
 
 function toMatch(r: Record<string, SqlStorageValue>): MatchRow {
@@ -2483,6 +2658,7 @@ function toMatch(r: Record<string, SqlStorageValue>): MatchRow {
     status: String(r.status) as MatchStatus, taker: r.taker == null ? null : Number(r.taker), takerName: String(r.taker_name ?? ''),
     tmplMsg: r.tmpl_msg == null ? null : Number(r.tmpl_msg), stats: r.stats ? JSON.parse(String(r.stats)) : null,
     winner: (r.winner as 'ct' | 't' | null) ?? null, score: r.score ? JSON.parse(String(r.score)) : null,
+    cancelled: !!Number(r.cancelled ?? 0),
   };
 }
 

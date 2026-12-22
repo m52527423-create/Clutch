@@ -84,6 +84,12 @@ export async function onCallback(env: Env, h: HubStub, cb: CbQuery): Promise<voi
   const m = Number.isSafeInteger(id) ? await h.matchGet(id) : null;
   if (!m) { await answer('Это старый тестовый матч — отправь результат заново из мини-аппа.', true); return; }
 
+  // Voted off by the players: no ELO, unless an admin decides the vote was dishonest.
+  if (m.cancelled && ['take', 'reg', 'shot', 'ocr', 'win', 'ok'].includes(act)) {
+    const role = await roleFor(env, h, cb.from.id);
+    if (!role || !['admin', 'owner'].includes(role)) { await answer('Игроки отменили этот матч голосованием (7 из 10). Зарегистрировать его может только админ или владелец.', true); return; }
+  }
+
   if (act === 'take') {
     // Only staff with the Game Reg role (or admins and the owner) take matches.
     const role = await roleFor(env, h, cb.from.id);

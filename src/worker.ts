@@ -5,10 +5,10 @@ import { firstButtons, onCallback, onGroupText, type CbQuery, type GroupMsg } fr
 import type { RosterPlayer } from './hub';
 import { CALIB_MATCHES, levelOf } from './elo';
 import { E, em, esc, dm } from './botui';
-import { appHost, buildRanked, buildWin, hubCommand, readyText, foundText, mapEm, tagNick, type DmTarget } from './hubposts';
+import { appHost, buildWin, hubCommand, tagNick } from './hubposts';
 import { handleAdmin, perms, roleFor } from './admin';
 import { onPaid, onPreCheckout, prices, shopBuy, type Paid, type PreCheckout } from './shop';
-import { onCron, postPicks, postRegistration, staffCommand, staffSend, mskFull, type PickRow, personLink, logPromoUse } from './staff';
+import { onCron, postRegistration, staffCommand, staffSend, mskFull, personLink, logPromoUse } from './staff';
 import { C as ECON, RARITY_RU, type Drop, type EconCfg } from './econ';
 
 export { Hub };
@@ -65,9 +65,9 @@ async function readJson(req: Request, max = MAX_BODY): Promise<Record<string, un
 async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext): Promise<Response> {
   const route = url.pathname.slice('/api/'.length);
   if (route === 'health') return json({ ok: true, token: !!env.BOT_TOKEN });
-  if (route.startsWith('av/') && req.method === 'GET') {
-    const k = route.slice(3);
-    const data = /^c\d+$/.test(k) ? await hub(env).clanAvatar(Number(k.slice(1))) : await hub(env).avatarOf(k);
+  if ((route.startsWith('av/') || route.startsWith('cimg/')) && req.method === 'GET') {
+    const k = route.slice(route.indexOf('/') + 1);
+    const data = route.startsWith('cimg/') ? (/^[0-9a-f]{24}$/.test(k) ? await hub(env).chatImgGet(k) : null) : /^c\d+$/.test(k) ? await hub(env).clanAvatar(Number(k.slice(1))) : await hub(env).avatarOf(k);
     const m = data && /^data:(image\/[a-z]+);base64,(.+)$/.exec(data);
     if (!m) return new Response('no avatar', { status: 404 });
     const bin = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
@@ -112,6 +112,8 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
     const bot = await botName(env);
     return json({ ok: true, link: bot ? `https://t.me/${bot}?start=ref_${user.id}` : '', ...(await h.refInfo(user.id)) });
   }
+  if (route === 'top' && req.method === 'GET') return json({ ok: true, ...((await h.top(user.id)) as object) });
+  if (route === 'player' && req.method === 'GET') return json(await h.playerPage(url.searchParams.get('key') || ''));
   if (route === 'subs' && req.method === 'GET') return json({ ok: true, subs: await subsOf(env, user.id) });
   if (route === 'friends' && req.method === 'GET') return json(await h.friends(user));
   if (route === 'search' && req.method === 'GET') return json(await h.search(user, url.searchParams.get('q') || ''));
@@ -128,7 +130,7 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
     if (!b) return json({ ok: false, error: 'bad_body' }, 400);
     return json(await sendMatchResult(env, url, user, b));
   }
-  const body = await readJson(req);
+  const body = await readJson(req, route === 'match/img' ? 800_000 : undefined);
   if (!body) return json({ ok: false, error: 'bad_body' }, 400);
   // Local testing only: DEV_OWNER exists only in .dev.vars, never in the deployed Worker.
   if (route === 'dev/report' && env.DEV_OWNER && String(user.id) === env.DEV_OWNER) {
@@ -191,33 +193,16 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
       return json(await h.friendCancel(user, body.key));
     case 'friends/remove':
       return json(await h.friendRemove(user, body.key));
-    case 'match/new': {
-      if (pun.mm) return json({ ok: false, error: 'mm_ban', until: pun.mm.until, reason: pun.mm.reason });
-      const id = await h.nextMatchNo();
-      await h.matchIssue(id, user.id);
-      return json({ ok: true, id });
+    // Matches live only on the server now; old app versions that simulated them have to be reopened.
+    case 'match/new': case 'match/start': case 'notify/match':
+      return json({ ok: false, error: 'old_app' });
+    case 'match/report': {
+      const r = await h.matchReport(user.id, String(body.k ?? '').slice(0, 24), String(body.reason ?? ''), String(body.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 300));
+      if (r.ok) ctx.waitUntil(supportAlert(env, h, r.id, 'player', r.text, user));
+      return json(r);
     }
-    case 'match/start': {
-      // Ranked card for the public group, once per match, only from the player who got the number.
-      const id = Math.floor(Number(body.id));
-      if (!Number.isSafeInteger(id) || (await h.matchIssuedTo(id)) !== user.id) return json({ ok: false, error: 'bad_match' });
-      const me = await h.cardStats(user.id);
-      const card = me && buildRanked(url.host, user, me, body);
-      if (!card) return json({ ok: false, error: 'bad_match' });
-      // «Match ready» goes to the player's private chat with the same Ranked picture.
-      const dms: DmTarget[] = (await h.prefsOf(user.id)).ntfMatch
-        ? [{ tg: user.id, text: readyText(id, card.map, card.host.nick, String(body.sid ?? '')), button: { text: 'Открыть матч', icon: 'game' } }] : [];
-      const queued = await h.postAdd('ranked', { card, dms, host: url.host }, 'ranked:' + id);
-      // «Пики» in the staff group: teams, map, host (once per match).
-      if (await h.once('picks:' + id)) {
-        const rows = (side: 'ct' | 't'): PickRow[] => (Array.isArray(body[side]) ? (body[side] as Record<string, unknown>[]).slice(0, 5) : []).map((p) => p && p.me
-          ? { nick: me!.nick, tg: user.id, elo: me!.elo, played: me!.played, cap: !!p.cap }
-          : { nick: String(p?.nick ?? '—').replace(/[<>\[\]]/g, '').slice(0, 24), tg: null, elo: Math.max(100, Math.min(5000, Math.round(Number(p?.elo)) || 1000)), played: null, cap: !!p?.cap });
-        ctx.waitUntil(postPicks(env, h, id, card.map, rows('ct'), rows('t'), card.host.nick, String(body.sid ?? '')));
-      }
-      if (!queued && dms.length) ctx.waitUntil(dm(env.BOT_TOKEN!, url.host, user.id, dms[0].text, dms[0].button));
-      return json({ ok: true, queued });
-    }
+    case 'match/img':
+      return json(await h.chatImg(user.id, body.img));
     case 'win':
       // Old app versions reported drops themselves; the server decides drops now and posts the card itself.
       return json({ ok: true, queued: false });
@@ -262,9 +247,6 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
       if (r.ok) ctx.waitUntil(postPayout(env, h, user, r.item));
       return json(r);
     }
-    case 'notify/match':
-      ctx.waitUntil(matchNotice(env, url, h, user, body));
-      return json({ ok: true });
     case 'progress':
       return json(await h.setProgress(user, body.progress));
   }
@@ -322,41 +304,25 @@ async function sendMatchResult(env: Env, url: URL, user: TgUser, b: Record<strin
   if (!chat) return { ok: false, error: 'no_group', text: 'Беседа модераторов ещё не привязана' };
   const me = await h.reporter(user);
   if (!me) return { ok: false, error: 'not_registered' };
-  let id = Math.floor(Number(b.id));
+  const id = Math.floor(Number(b.id));
   if (!Number.isSafeInteger(id) || id <= 0) return { ok: false, error: 'bad_match' };
   const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(b.img || ''));
   if (!m || m[2].length > 3_500_000) return { ok: false, error: 'bad_image', text: 'Скриншот не подошёл, выбери другой' };
-  const live = await h.liveRoster(id);
-  if (live && ![...live.ct, ...live.t].some((p) => p.tg === user.id)) return { ok: false, error: 'bad_match' };
-  if (live) {
-    if (!(await h.reportOnce(id, user.id))) return { ok: false, error: 'already' };
-  } else {
-    // Test matches are numbered by the player's app, so the same number comes again: give it a fresh one.
-    for (let i = 0; i < 5 && !(await h.reportOnce(id, user.id)); i++) id = await h.nextMatchNo();
-    // Test matches are simulated in each player's app, so two players can send the same number.
-    const clash = await h.matchGet(id);
-    if (clash && !clash.roster.some((p) => p.tg === user.id)) { await h.reportUndo(id, user.id); id = await h.nextMatchNo(); await h.reportOnce(id, user.id); }
-  }
-  const side = (v: unknown) => (Array.isArray(v) ? (v as Side[]).slice(0, 5) : []);
+  // Only a match the server ran itself: from its room, or (the room is gone) one the registrars already have with this player in it.
+  const live = await h.liveRoster(id), old = live ? null : await h.matchGet(id);
+  if (live ? ![...live.ct, ...live.t].some((p) => p.tg === user.id) : !old || !old.roster.some((p) => p.tg === user.id)) return { ok: false, error: 'bad_match', text: 'Матч не найден или уже закрыт' };
+  if (await h.isOnce('mcancel:' + id)) return { ok: false, error: 'cancelled', text: 'Игроки отменили этот матч' };
+  if (!(await h.reportOnce(id, user.id))) return { ok: false, error: 'already' };
   const roster: RosterPlayer[] = [];
   let demo = 0;
-  if (live) {
-    // a live lobby: every real player is linked by Telegram id, bots are like demo players
-    for (const [sd, list] of [['ct', live.ct], ['t', live.t]] as const)
-      for (const p of list) roster.push(p.tg ? { key: String(p.tg), tg: p.tg, nick: p.nick, side: sd, cap: p.cap } : { key: 'd' + ++demo, tg: null, nick: p.nick, side: sd, cap: p.cap, elo: p.elo });
-  } else
-  for (const [sd, list] of [['ct', side(b.ct)], ['t', side(b.t)]] as const)
-    for (const p of list) {
-      const nick = String(p.nick ?? '—').replace(/[\[\]\n]/g, '').slice(0, 24) || '—';
-      roster.push(p.me ? { key: String(user.id), tg: user.id, nick: me.nick, side: sd, cap: !!p.cap }
-        : { key: 'd' + ++demo, tg: null, nick, side: sd, cap: !!p.cap, elo: Math.max(100, Math.min(5000, Math.round(Number(p.elo)) || 1000)) });
-    }
-  if (!roster.some((p) => p.tg)) { await h.reportUndo(id, user.id); return { ok: false, error: 'bad_match' }; }
+  // every real player is linked by Telegram id, test bots are «demo» players
+  if (live) for (const [sd, list] of [['ct', live.ct], ['t', live.t]] as const)
+    for (const p of list) roster.push(p.tg ? { key: String(p.tg), tg: p.tg, nick: p.nick, side: sd, cap: p.cap } : { key: 'd' + ++demo, tg: null, nick: p.nick, side: sd, cap: p.cap, elo: p.elo });
   const line = (p: RosterPlayer) => `${p.cap ? '👑 ' : ''}${p.tg ? `<b>${esc(p.nick)}</b> — [<code>${p.tg}</code>]` : `${esc(p.nick)} — [демо-игрок]`}`;
-  const map = String(b.map ?? '').slice(0, 20);
+  const map = live ? live.map : old!.map;
   const title = `Матч #${id} · Default`;
   const caption =
-    `<b>[ТЕСТ] ${esc(title)}</b>\nКарта: <b>${esc(map || '—')}</b>\n\n` +
+    `<b>${demo ? '[ТЕСТ] ' : ''}${esc(title)}</b>\nКарта: <b>${esc(map || '—')}</b>\n\n` +
     `🔵 <b>CT</b> (начинали за спецназ)\n${roster.filter((p) => p.side === 'ct').map(line).join('\n')}\n\n` +
     `🔴 <b>T</b> (начинали за атаку)\n${roster.filter((p) => p.side === 't').map(line).join('\n')}\n\n` +
     `📸 Отправил: <b>${esc(me.nick)}</b> · WalkerX ID <code>${esc(me.gid)}</code>`;
@@ -411,6 +377,8 @@ async function sendMatchResult(env: Env, url: URL, user: TgUser, b: Record<strin
   const big = photos.reduce<{ file_id: string; width: number } | null>((x, p) => (!x || p.width > x.width ? p : x), null);
   await h.matchCreate({ id, chat, topic: thread, msg: sent.result!.message_id, caption, roster, map, fileId: big ? big.file_id : null });
   if (live) await h.liveSent(id, user.id); // only the sender's match screen closes
+  const skips = await h.liveSkips(id);
+  if (skips.length) await botApi(token, 'sendMessage', { chat_id: chat, message_thread_id: thread, parse_mode: 'HTML', text: '🚪 Вышли из матча без скрина: ' + skips.map((p) => `<b>${esc(p.nick)}</b> [<code>${p.tg}</code>]`).join(', ') });
   return { ok: true };
 }
 
@@ -425,33 +393,6 @@ let botUser = '';
 async function botName(env: Env): Promise<string> {
   if (!botUser && env.BOT_TOKEN) { const r = await botApi<{ username: string }>(env.BOT_TOKEN, 'getMe', {}); if (r.ok) botUser = r.result!.username; }
   return botUser;
-}
-
-// The bot calls the player into the match: the app may be minimised while the search runs.
-const lastNotice = new Map<string, number>();
-async function matchNotice(env: Env, url: URL, h: ReturnType<typeof hub>, user: TgUser, b: Record<string, unknown>): Promise<void> {
-  const phase = String(b.phase || '');
-  const key = user.id + ':' + phase;
-  if (Date.now() - (lastNotice.get(key) || 0) < 20_000) return;
-  lastNotice.set(key, Date.now());
-  if (!(await h.prefsOf(user.id)).ntfMatch) return;
-  const id = Math.floor(Number(b.id)) || 0;
-  const t = (v: unknown, n = 24) => esc(String(v ?? '').slice(0, n));
-  if (phase === 'found') {
-    await dm(env.BOT_TOKEN!, url.host, user.id, foundText(), { text: 'Принять матч', icon: 'yes' });
-  } else if (phase === 'ready') {
-    await dm(env.BOT_TOKEN!, url.host, user.id,
-      `<blockquote>${em('swords')} <b>МАТЧ${id ? ' #' + id : ''} · ГОТОВ К ИГРЕ</b></blockquote>
-` +
-      `${mapEm(String(b.map || ''))} Карта: <b>${t(b.map)}</b>
-` +
-      `${em('user')} Хост: <b>${t(b.host)}</b> · WalkerX ID <code>${t(b.sid, 16)}</code>
-` +
-      `${em('hourglass')} Зайди в лобби за <b>5 минут</b>
-
-` +
-      `После игры отправь скрин результата в приложении ${em('down')}`, { text: 'Открыть матч', icon: 'game' });
-  }
 }
 
 async function supportAlert(env: Env, h: ReturnType<typeof hub>, id: number, topic: string, text: string, user: TgUser): Promise<void> {

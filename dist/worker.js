@@ -2963,12 +2963,13 @@ function invite(L, me, who2, now, nick) {
   if (p.lead !== me) return no("not_lead");
   if (p.mem.includes(who2)) return no("in_party");
   p.inv = p.inv.filter((i) => now - i.at < LV.invTtl);
+  if (p.inv.some((i) => i.k === who2)) return OK;
   if (p.mem.length + p.inv.length >= LV.party) return no("party_full");
-  if (!p.inv.some((i) => i.k === who2)) p.inv.push({ k: who2, at: now });
+  p.inv.push({ k: who2, at: now });
   return { ok: true, notify: [{ k: who2, text: nick + " \u0437\u043E\u0432\u0451\u0442 \u0442\u0435\u0431\u044F \u0432 \u043F\u0430\u0442\u0438", inv: p.id }] };
 }
 __name(invite, "invite");
-function addBotToParty(L, me) {
+function addBotToParty(L, me, now) {
   if (busy(L, me)) return no("in_match");
   const p = leadParty(L, me);
   if (p.lead !== me) return no("not_lead");
@@ -2977,7 +2978,11 @@ function addBotToParty(L, me) {
   if (l && l.pl.length >= LV.size) return no("lobby_full");
   const b = makeBot(L);
   p.mem.push(b.k);
-  if (l) l.pl.push(b.k), regroup(L, l);
+  if (l) {
+    l.pl.push(b.k);
+    regroup(L, l);
+    if (l.pl.length >= LV.size) startAccept(l, now);
+  }
   return OK;
 }
 __name(addBotToParty, "addBotToParty");
@@ -2993,7 +2998,10 @@ function acceptInvite(L, me, id, now) {
   p.inv = p.inv.filter((i) => i.k !== me);
   p.mem.push(me);
   if (lob && !lob.pl.includes(me)) lob.pl.push(me);
-  if (lob) regroup(L, lob);
+  if (lob) {
+    regroup(L, lob);
+    if (lob.pl.length >= LV.size) startAccept(lob, now);
+  }
   return { ok: true, notify: [{ k: p.lead, text: "joined" }] };
 }
 __name(acceptInvite, "acceptInvite");
@@ -3104,11 +3112,11 @@ function startAccept(l, now) {
   for (const k of l.pl) if (isBot(k)) l.botAt[k] = now + rnd(LV.botAcc[0], LV.botAcc[1]);
 }
 __name(startAccept, "startAccept");
-function acceptMatch(L, me, now) {
+function acceptMatch(L, me, now, info = () => null) {
   const l = lobbyOf(L, me);
   if (!l || l.st !== "acc") return no("no_match");
   if (!l.acc.includes(me)) l.acc.push(me);
-  if (l.acc.length >= l.pl.length) toCap(L, l, now);
+  if (l.acc.length >= l.pl.length) toCap(L, l, now, info);
   return OK;
 }
 __name(acceptMatch, "acceptMatch");
@@ -3154,16 +3162,18 @@ function elo(L, info, k) {
   return isBot(k) ? L.bots[k]?.elo ?? 1e3 : info(k)?.elo ?? 1e3;
 }
 __name(elo, "elo");
-function toCap(L, l, now) {
+function toCap(L, l, now, info) {
+  const top = shuf(l.pl).sort((a, b) => elo(L, info, b) - elo(L, info, a));
   let caps = null;
-  for (let t = 0; t < 80 && !caps; t++) {
-    const sh = shuf(l.pl), c0 = sh[0], c1 = sh.find((k) => k !== c0 && splitOk(l, c0, k));
-    if (c1) caps = [c0, c1];
+  for (let i = 0; i < top.length && !caps; i++) {
+    const c1 = top.slice(i + 1).find((k) => splitOk(l, top[i], k));
+    if (c1) caps = [top[i], c1];
   }
   if (!caps) {
     l.grp = {};
-    caps = shuf(l.pl).slice(0, 2);
+    caps = top.slice(0, 2);
   }
+  caps = shuf(caps);
   l.caps = caps;
   l.st = "cap";
   l.due = now + LV.capMs;
@@ -3281,18 +3291,19 @@ function toRoom(l, now) {
   l.host = !isBot(l.caps[0]) ? l.caps[0] : real(l.tA)[0] || real(l.tB)[0] || l.caps[0];
   l.sid = String(rnd(1e7, 99999999));
   l.st = "room";
+  l.rs = now;
   l.due = now + LV.roomTtl;
   l.chat = [];
   l.cv = [];
   l.left = [];
 }
 __name(toRoom, "toRoom");
-function chat(L, me, text, now) {
+function chat(L, me, text, now, img = "") {
   const l = lobbyOf(L, me);
   if (!l || l.st !== "room") return no("no_room");
   const t = String(text || "").replace(/\s+/g, " ").trim().slice(0, 200);
-  if (!t) return no("empty");
-  l.chat.push([me, t, now]);
+  if (!t && !img) return no("empty");
+  l.chat.push(img ? [me, t, now, img] : [me, t, now]);
   if (l.chat.length > LV.chat) l.chat.splice(0, l.chat.length - LV.chat);
   return OK;
 }
@@ -3333,6 +3344,19 @@ function matchSent(L, matchNo, me) {
   return l;
 }
 __name(matchSent, "matchSent");
+function expel(L, me, blocked) {
+  const p = partyOf(L, me), l = lobbyOf(L, me);
+  for (const x of L.parties) x.inv = x.inv.filter((i) => i.k !== me);
+  if (!l || l.st === "wait") {
+    if (!p && !l) return false;
+    leave(L, me);
+    return true;
+  }
+  if (l.st === "acc") l.acc = l.acc.filter((k) => k !== me);
+  if (l.st === "room" && blocked) l.left.push(me);
+  return true;
+}
+__name(expel, "expel");
 async function tick(L, info, now, hooks) {
   let changed = false;
   for (let guard = 0; guard < 50; guard++) {
@@ -3344,7 +3368,7 @@ async function tick(L, info, now, hooks) {
           moved = true;
         }
         if (l.acc.length >= l.pl.length) {
-          toCap(L, l, now);
+          toCap(L, l, now, info);
           moved = true;
           continue;
         }
@@ -3395,7 +3419,7 @@ __name(nextDue, "nextDue");
 function cleanup(L, now) {
   const before = JSON.stringify([L.parties.length, L.lobbies.length, Object.keys(L.bots).length]);
   L.lobbies = L.lobbies.filter((l) => {
-    if (l.st === "room") return l.pl.some((k) => !isBot(k) && !l.left.includes(k)) && now - l.at < LV.roomTtl + 36e5;
+    if (l.st === "room") return l.pl.some((k) => !isBot(k) && !l.left.includes(k)) && now - (l.rs ?? l.at) < LV.roomTtl + 36e5;
     if (l.st === "wait") {
       l.pl = l.pl.filter((k) => !isBot(k) || l.pl.some((q) => !isBot(q)));
       return true;
@@ -3505,6 +3529,9 @@ var MAX_FRIENDS = 100;
 var WARN_LIMIT = 3;
 var AUTO_MUTE_MS = 2 * 36e5;
 var SYSTEM_NICK = "System (Bot)";
+var REF_COINS = 2e3;
+var REF_MATCHES = 10;
+var REPORT_REASONS = { cheat: "\u0427\u0438\u0442\u044B (\u043F. 2.3)", ruin: "\u0420\u0443\u0438\u043D \u0438\u0433\u0440\u044B (\u043F. 3.3)", noshow: "\u041D\u0435 \u0437\u0430\u0448\u0451\u043B \u0432 \u043B\u043E\u0431\u0431\u0438 (\u043F. 3.1)", toxic: "\u041E\u0441\u043A\u043E\u0440\u0431\u043B\u0435\u043D\u0438\u044F (\u043F. 5.1)", other: "\u0414\u0440\u0443\u0433\u043E\u0435" };
 function nickKey(n) {
   return n.normalize("NFKC").toLowerCase();
 }
@@ -3708,6 +3735,13 @@ var Hub = class extends DurableObject {
     if (!acols.has("ach_maxelo")) this.sql.exec("ALTER TABLE players ADD COLUMN ach_maxelo INTEGER NOT NULL DEFAULT 0");
     if (!acols.has("ach_seeded")) this.sql.exec("ALTER TABLE players ADD COLUMN ach_seeded INTEGER NOT NULL DEFAULT 0");
     this.sql.exec("CREATE TABLE IF NOT EXISTS match_shots (match_id INTEGER NOT NULL, n INTEGER NOT NULL, tg_id INTEGER, file_id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (match_id, n))");
+    if (!acols.has("ref_paid")) this.sql.exec("ALTER TABLE players ADD COLUMN ref_paid INTEGER NOT NULL DEFAULT 0");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS chat_imgs (id TEXT PRIMARY KEY, match_id INTEGER NOT NULL, tg_id INTEGER NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS match_skips (match_id INTEGER NOT NULL, tg_id INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (match_id, tg_id))");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS inv_log (from_id INTEGER NOT NULL, to_id INTEGER NOT NULL, at INTEGER NOT NULL, dm INTEGER NOT NULL DEFAULT 0, no INTEGER NOT NULL DEFAULT 0)");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS inv_log_from ON inv_log (from_id, at)");
+    const mc = new Set(this.sql.exec("PRAGMA table_info(matches)").toArray().map((c) => String(c.name)));
+    if (!mc.has("cancelled")) this.sql.exec("ALTER TABLE matches ADD COLUMN cancelled INTEGER NOT NULL DEFAULT 0");
     this.sql.exec("CREATE TABLE IF NOT EXISTS ach_seen (tg_id INTEGER NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (tg_id, id))");
   }
   row(tgId) {
@@ -3792,6 +3826,8 @@ var Hub = class extends DurableObject {
     return { ok: true, ach: A ? { done: A.done, total: A.total, ready: A.ready } : void 0, profile: this.profileOf(r), progress, unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ""), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id), cfg: this.econCfg(), clan: this.myClan(user.id), clanCfg: CLAN, liveBots: await this.liveBotsOn() };
   }
   async register(user, body) {
+    const mine = this.row(user.id);
+    if (mine) return { ok: true, profile: this.profileOf(mine), fresh: false };
     const nick = cleanNick2(body.nick);
     if (!nick) return { ok: false, error: "bad_nick" };
     const gid = cleanGid(body.gid);
@@ -4379,6 +4415,7 @@ var Hub = class extends DurableObject {
     for (const c of changes) if (this.row(c.tg)) {
       this.achSync(c.tg);
       this.achKick(c.tg);
+      this.refPay(c.tg);
     }
     return true;
   }
@@ -4444,6 +4481,7 @@ var Hub = class extends DurableObject {
     const id = Number(this.sql.exec("SELECT last_insert_rowid() AS id").one().id);
     this.logAction(by, byNick, "punish", target, `${PUNISH_NAME[type] || type} \xB7 ${until ? "\u0434\u043E " + msk(until) : type === "warn" ? "warn" : "\u043D\u0430\u0432\u0441\u0435\u0433\u0434\u0430"} \xB7 ${reason}`);
     const p = this.punRow(this.sql.exec("SELECT * FROM punishments WHERE id = ?", id).one());
+    if (type === "ban" || type === "mm") await this.liveExpel(target, type === "ban");
     if (type !== "warn") return { ok: true, p, nick: String(t.nick) };
     const warns = this.activeWarns(target);
     if (warns < WARN_LIMIT) return { ok: true, p, nick: String(t.nick), warns };
@@ -4451,6 +4489,7 @@ var Hub = class extends DurableObject {
     this.sql.exec("UPDATE punishments SET lifted_at = ?, lifted_by = '\u0410\u0432\u0442\u043E: 3/3' WHERE tg_id = ? AND type = 'warn' AND lifted_at IS NULL", now, target);
     this.sql.exec("INSERT INTO punishments (tg_id, type, reason, until, by, by_nick, at) VALUES (?, 'mm', ?, ?, 0, ?, ?)", target, why, muteUntil, SYSTEM_NICK, now);
     const mid = Number(this.sql.exec("SELECT last_insert_rowid() AS id").one().id);
+    await this.liveExpel(target, false);
     this.logAction(0, SYSTEM_NICK, "punish", target, `${PUNISH_NAME.mm} \xB7 \u0434\u043E ${msk(muteUntil)} \xB7 ${why}`);
     return { ok: true, p, nick: String(t.nick), warns, auto: this.punRow(this.sql.exec("SELECT * FROM punishments WHERE id = ?", mid).one()) };
   }
@@ -5170,8 +5209,25 @@ var Hub = class extends DurableObject {
     if (ref === tgId || this.row(tgId)) return;
     this.sql.exec("UPDATE bot_users SET ref = COALESCE(ref, ?) WHERE tg_id = ?", ref, tgId);
   }
+  /** The invited player finished their matches: coins for the one who invited them, once. */
+  refPay(tg) {
+    const r = this.row(tg);
+    if (!r || r.ref_by == null || Number(r.ref_paid) || Number(r.played) < REF_MATCHES) return;
+    const by = Number(r.ref_by);
+    if (!this.row(by)) return;
+    this.econEnsure(by);
+    this.sql.exec("UPDATE players SET ref_paid = 1 WHERE tg_id = ?", tg);
+    this.sql.exec("UPDATE players SET bal = bal + ? WHERE tg_id = ?", REF_COINS, by);
+    this.elog(by, "ref", REF_COINS, `\u0417\u0430 \u0434\u0440\u0443\u0433\u0430 ${String(r.nick)}: \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \u043C\u0430\u0442\u0447\u0435\u0439`);
+    this.ctx.waitUntil((async () => {
+      await this.notify(by, "shop", `+${REF_COINS} \u043C\u043E\u043D\u0435\u0442 \u0437\u0430 \u0434\u0440\u0443\u0433\u0430`, `${String(r.nick)} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \u043C\u0430\u0442\u0447\u0435\u0439. \u0421\u043F\u0430\u0441\u0438\u0431\u043E, \u0447\u0442\u043E \u0437\u043E\u0432\u0451\u0448\u044C \u0434\u0440\u0443\u0437\u0435\u0439!`);
+      if (this.env.BOT_TOKEN && (await this.prefsOf(by)).ntfFriends)
+        await dm(this.env.BOT_TOKEN, await appHost(this), by, `\u{1F381} <b>+${REF_COINS} Clutch Coins \u0437\u0430 \u0434\u0440\u0443\u0433\u0430</b>
+${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \u043C\u0430\u0442\u0447\u0435\u0439.`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", icon: "game" });
+    })().catch(() => void 0));
+  }
   async refInfo(tgId) {
-    return { invited: this.sql.exec("SELECT nick, played, created_at FROM players WHERE ref_by = ? ORDER BY created_at DESC LIMIT 50", tgId).toArray().map((r) => ({ nick: String(r.nick), played: Number(r.played), at: Number(r.created_at) })) };
+    return { coins: REF_COINS, matches: REF_MATCHES, invited: this.sql.exec("SELECT nick, played, created_at, ref_paid FROM players WHERE ref_by = ? ORDER BY created_at DESC LIMIT 50", tgId).toArray().map((r) => ({ nick: String(r.nick), played: Number(r.played), at: Number(r.created_at), paid: !!Number(r.ref_paid) })) };
   }
   /** One daily reward per calendar day (Moscow time). */
   async dailyClaim(tgId, today) {
@@ -5601,30 +5657,58 @@ var Hub = class extends DurableObject {
     const L = this.liveGet(), me = "u" + a.tg, now = Date.now(), bots = await this.liveBotsOn();
     const key = /* @__PURE__ */ __name((v) => String(v ?? "").slice(0, 24), "key"), num = /* @__PURE__ */ __name((v) => Math.floor(Number(v)) || 0, "num");
     const nickOf = /* @__PURE__ */ __name(() => String(this.sql.exec("SELECT nick FROM players WHERE tg_id = ?", a.tg).toArray()[0]?.nick ?? "\u0418\u0433\u0440\u043E\u043A"), "nickOf");
-    if ((await this.activePunish(a.tg)).mm && ["l_join", "l_bots"].includes(String(m.a))) {
-      ws.send(JSON.stringify({ t: "err", e: "mm_ban", q: m.q ?? null }));
+    const err = /* @__PURE__ */ __name((e) => ws.send(JSON.stringify({ t: "err", e, q: m.q ?? null })), "err");
+    const pun = await this.activePunish(a.tg);
+    if (pun.ban) {
+      err("banned");
+      try {
+        ws.send('{"t":"bye","e":"banned"}');
+        ws.close(4003, "banned");
+      } catch {
+      }
       return;
+    }
+    if (pun.mm && ["l_join", "l_bots", "p_acc", "m_acc"].includes(String(m.a))) {
+      err("mm_ban");
+      return;
+    }
+    if (m.a === "l_join") {
+      for (const k of partyOf(L, me)?.mem || []) if (k !== me && !isBot(k)) {
+        const q = await this.activePunish(Number(k.slice(1)));
+        if (q.mm || q.ban) {
+          err("mate_ban");
+          return;
+        }
+      }
     }
     let r;
     switch (m.a) {
       case "p_inv": {
-        const who2 = key(m.k);
+        const who2 = key(m.k), lim = this.invLimit(a.tg, Number(who2.slice(1)));
+        if (lim) {
+          r = { ok: false, error: lim };
+          break;
+        }
         if (!/^u\d+$/.test(who2) || !this.sql.exec("SELECT 1 FROM players WHERE tg_id = ?", Number(who2.slice(1))).toArray().length) {
           r = { ok: false, error: "no_player" };
           break;
         }
         r = invite(L, me, who2, now, nickOf());
+        if (r.ok && r.notify) this.sql.exec("INSERT INTO inv_log (from_id, to_id, at) VALUES (?, ?, ?)", a.tg, Number(who2.slice(1)), now);
         break;
       }
       case "p_bot":
-        r = bots ? addBotToParty(L, me) : { ok: false, error: "bots_off" };
+        r = bots ? addBotToParty(L, me, now) : { ok: false, error: "bots_off" };
         break;
       case "p_acc":
         r = acceptInvite(L, me, num(m.id), now);
         break;
-      case "p_dec":
+      case "p_dec": {
+        const lead = L.parties.find((x) => x.id === num(m.id) && x.inv.some((i) => i.k === me))?.lead;
+        if (lead) this.sql.exec("UPDATE inv_log SET no = ? WHERE from_id = ? AND to_id = ? AND at > ?", now, Number(lead.slice(1)), a.tg, now - LV.invTtl - 5e3);
         r = declineInvite(L, me, num(m.id));
         break;
+      }
       case "p_kick":
         r = kick(L, me, key(m.k));
         break;
@@ -5641,7 +5725,7 @@ var Hub = class extends DurableObject {
         r = bots ? fillBots(L, me, now) : { ok: false, error: "bots_off" };
         break;
       case "m_acc":
-        r = acceptMatch(L, me, now);
+        r = acceptMatch(L, me, now, (k) => this.liveElo(k));
         break;
       case "m_pick":
         r = pick(L, me, key(m.k), now);
@@ -5652,16 +5736,26 @@ var Hub = class extends DurableObject {
       case "m_chat":
         r = chat(L, me, String(m.t ?? ""), now);
         break;
-      case "m_cancel":
+      case "m_cancel": {
+        const lob = lobbyOf(L, me);
+        if (lob?.match && (await this.matchGet(lob.match))?.status === "done") {
+          r = { ok: false, error: "registered" };
+          break;
+        }
         r = cancelVote(L, me, !!m.on);
+        if (r.ok && lob?.done === "cancel") this.ctx.waitUntil(this.liveCancelNote(lob.match).catch((e) => console.error("cancel note", String(e))));
         break;
+      }
       case "m_leave":
         r = leaveRoom(L, me);
         break;
       case "m_skip": {
         const lob = lobbyOf(L, me);
         r = skipRoom(L, me, now);
-        if (r.ok && lob) this.ctx.waitUntil(this.liveSkipNote(lob.match, a.tg).catch(() => void 0));
+        if (r.ok && lob && !lob.done) {
+          const over = !lob.pl.some((k) => !isBot(k) && !lob.left.includes(k));
+          this.ctx.waitUntil(this.liveSkipNote(lob.match, a.tg, over).catch((e) => console.error("skip note", String(e))));
+        }
         break;
       }
       default:
@@ -5675,9 +5769,11 @@ var Hub = class extends DurableObject {
       this.liveBroadcast();
     }
     ws.send(JSON.stringify({ t: "r", q: m.q ?? null, ok: r.ok, e: r.error ?? null, joined: r.joined ?? null }));
-    if (r.ok && (m.a === "l_join" || m.a === "l_bots")) await this.liveFound(a.host);
+    if (r.ok && ["l_join", "l_bots", "p_acc", "p_bot"].includes(String(m.a))) await this.liveFound(a.host);
     for (const n of r.notify || []) if (n.inv) {
       const tg = Number(n.k.slice(1));
+      if (this.sql.exec("SELECT 1 FROM inv_log WHERE from_id = ? AND to_id = ? AND dm > ?", a.tg, tg, now - 6e5).toArray().length) continue;
+      this.sql.exec("UPDATE inv_log SET dm = ? WHERE from_id = ? AND to_id = ? AND at = ?", now, a.tg, tg, now);
       await this.notify(tg, "friend", n.text, "");
       if (this.env.BOT_TOKEN && a.host && (await this.prefsOf(tg)).ntfFriends) await dm(this.env.BOT_TOKEN, a.host, tg, `\u{1F465} <b>${n.text.replace(/[<>&]/g, "")}</b>`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u043F\u0430\u0442\u0438", icon: "user" }).catch(() => false);
     }
@@ -5695,17 +5791,20 @@ var Hub = class extends DurableObject {
   }
   async liveTick() {
     const L = this.liveGet();
-    const host = this.ctx.getWebSockets()[0]?.deserializeAttachment()?.host || "";
+    const host = this.ctx.getWebSockets()[0]?.deserializeAttachment()?.host || await appHost(this);
+    const late = L.lobbies.filter((l) => l.st === "room" && l.due && l.due <= Date.now() && !l.done).map((l) => l.match);
     if (await tick(L, (k) => this.liveElo(k), Date.now(), { room: /* @__PURE__ */ __name((l) => this.liveRoom(l, host), "room") })) {
       this.liveSave();
       this.liveBroadcast();
       await this.liveFound(host);
     }
+    for (const id of late) if (!await this.matchGet(id)) await this.liveNoShot(id, "\u0432\u0440\u0435\u043C\u044F \u043C\u0430\u0442\u0447\u0430 \u0432\u044B\u0448\u043B\u043E").catch(() => void 0);
   }
   /** «Матч найден» from the bot when a live lobby fills (the app may be minimised): once per fill, real players who haven't accepted. */
   foundSent = /* @__PURE__ */ new Set();
   async liveFound(host) {
-    if (!this.env.BOT_TOKEN || !host) return;
+    if (!this.env.BOT_TOKEN) return;
+    host = host || await appHost(this);
     for (const l of this.liveGet().lobbies) {
       if (l.st !== "acc") continue;
       const key = l.id + ":" + l.due;
@@ -5740,7 +5839,8 @@ var Hub = class extends DurableObject {
       return { nick: p.nick, me: k === l.host, cap: l.caps[q] === k, elo: p.elo, kd: p.kd, avg: p.avg, wr: p.wr, tag: p.ct, tc: p.cc, nc: p.nc };
     }, "row");
     const body = { id: l.match, map: MAPS2[l.map] || "", host: String(P[l.host]?.nick ?? ""), sid: l.sid, ct: l.tA.map((k) => row(k, 0)), t: l.tB.map((k) => row(k, 1)) };
-    if (!host || isBot(l.host)) return;
+    if (isBot(l.host)) return;
+    host = host || await appHost(this);
     const me = await this.cardStats(hostTg);
     const card = me && buildRanked(host, { id: hostTg }, me, body);
     const dms = [];
@@ -5773,11 +5873,140 @@ var Hub = class extends DurableObject {
     }
   }
   /** «Без скрина»: a line in the match's topic in the registrars' group (when the topic is there). */
-  async liveSkipNote(match, tg) {
+  async liveSkipNote(match, tg, over) {
     const m = await this.matchGet(match), r = this.row(tg);
-    if (!m || !this.env.BOT_TOKEN) return;
+    if (!m) {
+      this.sql.exec("INSERT OR IGNORE INTO match_skips (match_id, tg_id, at) VALUES (?, ?, ?)", match, tg, Date.now());
+      if (over) await this.liveNoShot(match, "\u0432\u0441\u0435 \u0432\u044B\u0448\u043B\u0438 \u0431\u0435\u0437 \u0441\u043A\u0440\u0438\u043D\u0430");
+      return;
+    }
+    if (!this.env.BOT_TOKEN) return;
     const nick = String(r?.nick ?? tg).replace(/[<>&]/g, "");
     await botApi(this.env.BOT_TOKEN, "sendMessage", { chat_id: m.chat, message_thread_id: m.topic, parse_mode: "HTML", text: `\u{1F6AA} <b>${nick}</b> [<code>${tg}</code>] \u0432\u044B\u0448\u0435\u043B \u0438\u0437 \u043C\u0430\u0442\u0447\u0430 \u0431\u0435\u0437 \u0441\u043A\u0440\u0438\u043D\u0430` });
+  }
+  /** Who left the match without a screenshot before its topic appeared. */
+  async liveSkips(match) {
+    return this.sql.exec("SELECT s.tg_id, p.nick FROM match_skips s LEFT JOIN players p ON p.tg_id = s.tg_id WHERE s.match_id = ? ORDER BY s.at", match).toArray().map((x) => ({ tg: Number(x.tg_id), nick: String(x.nick ?? x.tg_id) }));
+  }
+  /** A match that ended with no screenshot at all: one line for the staff (or for the registrars' chat). */
+  async liveNoShot(match, why) {
+    if (!await this.once("noshot:" + match)) return;
+    const people = this.sql.exec("SELECT m.tg_id, p.nick FROM match_meta m LEFT JOIN players p ON p.tg_id = m.tg_id WHERE m.match_id = ?", match).toArray();
+    const text = `\u{1F6AA} <b>\u041C\u0430\u0442\u0447 #${match} \u0437\u0430\u043A\u0440\u044B\u0442 \u0431\u0435\u0437 \u0441\u043A\u0440\u0438\u043D\u0430</b> \xB7 ${why}
+ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u0435\u043D. \u0416\u0438\u0432\u044B\u0435 \u0438\u0433\u0440\u043E\u043A\u0438:
+` + people.map((p) => `\u2022 ${escHtml(String(p.nick ?? "\u2014"))} [<code>${p.tg_id}</code>]`).join("\n");
+    if (await staffSend(this.env, this, "cancelled", text)) return;
+    const chat2 = await this.getSetting("games_chat");
+    if (chat2 && this.env.BOT_TOKEN) await botApi(this.env.BOT_TOKEN, "sendMessage", { chat_id: chat2, parse_mode: "HTML", text });
+  }
+  /** The players voted the game off (7/10): a screenshot that already came must not turn into ELO. */
+  async liveCancelNote(match) {
+    await this.once("mcancel:" + match);
+    const m = await this.matchGet(match);
+    if (!m || m.status === "done") return;
+    this.sql.exec("UPDATE matches SET cancelled = 1, updated_at = ? WHERE id = ?", Date.now(), match);
+    const token = this.env.BOT_TOKEN;
+    if (!token) return;
+    await botApi(token, "editForumTopic", { chat_id: m.chat, message_thread_id: m.topic, name: `\u26D4 \u041C\u0430\u0442\u0447 #${match} \u043E\u0442\u043C\u0435\u043D\u0451\u043D` });
+    await botApi(token, "sendMessage", { chat_id: m.chat, message_thread_id: m.topic, parse_mode: "HTML", text: "\u26D4 <b>\u0418\u0433\u0440\u043E\u043A\u0438 \u043E\u0442\u043C\u0435\u043D\u0438\u043B\u0438 \u043C\u0430\u0442\u0447 \u0433\u043E\u043B\u043E\u0441\u043E\u0432\u0430\u043D\u0438\u0435\u043C (7 \u0438\u0437 10).</b>\nELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u044F\u0435\u0442\u0441\u044F. \u0415\u0441\u043B\u0438 \u043E\u0442\u043C\u0435\u043D\u0430 \u043D\u0435\u0447\u0435\u0441\u0442\u043D\u0430\u044F, \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u043C\u0430\u0442\u0447 \u043C\u043E\u0436\u0435\u0442 \u0430\u0434\u043C\u0438\u043D \u0438\u043B\u0438 \u0432\u043B\u0430\u0434\u0435\u043B\u0435\u0446." });
+  }
+  async isOnce(key) {
+    return this.sql.exec("SELECT 1 FROM once_keys WHERE k = ?", key).toArray().length > 0;
+  }
+  /** Punished: out of the party and the lobby now; a blocked player's app is cut off too. */
+  async liveExpel(tg, blocked) {
+    const L = this.liveGet();
+    if (expel(L, "u" + tg, blocked)) {
+      cleanup(L, Date.now());
+      this.liveSave();
+      await this.armAlarm();
+    }
+    if (blocked) for (const ws of this.ctx.getWebSockets("u" + tg)) {
+      try {
+        ws.send('{"t":"bye","e":"banned"}');
+        ws.close(4003, "banned");
+      } catch {
+      }
+    }
+    this.liveBroadcast();
+  }
+  /** Party invitations: 20 an hour from one player, and a minute of rest after a refusal. */
+  invLimit(from, to) {
+    const now = Date.now();
+    this.sql.exec("DELETE FROM inv_log WHERE at < ?", now - 864e5);
+    if (Number(this.sql.exec("SELECT COUNT(*) AS n FROM inv_log WHERE from_id = ? AND at > ?", from, now - 36e5).one().n) >= 20) return "inv_many";
+    if (this.sql.exec("SELECT 1 FROM inv_log WHERE from_id = ? AND to_id = ? AND no > ?", from, to, now - 6e4).toArray().length) return "inv_no";
+    return "";
+  }
+  /** A picture in the match chat: kept for a day, the chat carries only its id. */
+  async chatImg(tg, data) {
+    if (typeof data !== "string" || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(data) || data.length > 7e5) return { ok: false, error: "bad_image" };
+    const L = this.liveGet(), me = "u" + tg, l = lobbyOf(L, me), now = Date.now();
+    if (!l || l.st !== "room") return { ok: false, error: "no_room" };
+    this.sql.exec("DELETE FROM chat_imgs WHERE at < ?", now - 864e5);
+    if (Number(this.sql.exec("SELECT COUNT(*) AS n FROM chat_imgs WHERE match_id = ? AND tg_id = ?", l.match, tg).one().n) >= 10) return { ok: false, error: "img_many" };
+    const id = [...crypto.getRandomValues(new Uint8Array(12))].map((x) => x.toString(16).padStart(2, "0")).join("");
+    this.sql.exec("INSERT INTO chat_imgs (id, match_id, tg_id, data, at) VALUES (?, ?, ?, ?, ?)", id, l.match, tg, data, now);
+    chat(L, me, "", now, id);
+    this.liveSave();
+    this.liveBroadcast();
+    return { ok: true };
+  }
+  async chatImgGet(id) {
+    const r = this.sql.exec("SELECT data FROM chat_imgs WHERE id = ?", id).toArray()[0];
+    return r ? String(r.data) : null;
+  }
+  /** A complaint from the match room: a ticket for the admins, one per player and match. */
+  async matchReport(tg, key, reason, note) {
+    const why = REPORT_REASONS[reason];
+    if (!why) return { ok: false, error: "bad_reason" };
+    const L = this.liveGet(), l = lobbyOf(L, "u" + tg);
+    if (!l || l.st !== "room" || !l.pl.includes(key) || key === "u" + tg) return { ok: false, error: "no_room" };
+    if (isBot(key)) return { ok: false, error: "bot" };
+    const who2 = Number(key.slice(1)), r = this.row(who2);
+    if (!r) return { ok: false, error: "no_player" };
+    if (!await this.once(`rep:${l.match}:${tg}:${who2}`)) return { ok: false, error: "already" };
+    const text = `\u0416\u0430\u043B\u043E\u0431\u0430 \u043D\u0430 ${String(r.nick)} [${who2}] \xB7 WalkerX ID ${String(r.gid)}
+\u041C\u0430\u0442\u0447 #${l.match} \xB7 ${MAPS2[l.map] || "\u2014"}
+\u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${why}` + (note ? `
+\u041A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u0439: ${note}` : "");
+    const now = Date.now();
+    this.sql.exec("INSERT INTO tickets (tg_id, topic, match_id, status, at, updated) VALUES (?, 'player', ?, 'open', ?, ?)", tg, l.match, now, now);
+    const id = Number(this.sql.exec("SELECT last_insert_rowid() AS id").one().id);
+    this.sql.exec("INSERT INTO ticket_msgs (ticket_id, tg_id, staff, text, at) VALUES (?, ?, 0, ?, ?)", id, tg, text, now);
+    return { ok: true, id, text };
+  }
+  /* ---------- player rating ---------- */
+  avgOf(tg) {
+    const r = this.sql.exec("SELECT kills, played, base_played FROM players WHERE tg_id = ?", tg).one(), sp = Number(r.played) - Number(r.base_played ?? 0);
+    return sp > 0 ? (Number(r.kills) / sp).toFixed(1) : "\u2014";
+  }
+  topRow(p, n, me) {
+    return { ...p, n, me, avg: this.avgOf(Number(p.key.slice(1))), wr: p.sp ? Math.round(p.wins / p.sp * 100) : 0 };
+  }
+  /** Top 100 calibrated players by ELO; my neighbours when I am further down. Same ELO = same place, like in the profile. */
+  async top(tg) {
+    const rows = this.sql.exec("SELECT tg_id, elo FROM players WHERE played >= ? ORDER BY elo DESC, wins DESC, tg_id", CALIB_MATCHES).toArray().map((r) => ({ tg: Number(r.tg_id), elo: Number(r.elo) }));
+    const place = [];
+    rows.forEach((r, i) => {
+      place[i] = i && rows[i - 1].elo === r.elo ? place[i - 1] : i + 1;
+    });
+    const cut = /* @__PURE__ */ __name((a, b) => {
+      const part = rows.slice(a, b), P = /* @__PURE__ */ new Map();
+      for (let i = 0; i < part.length; i += 50) for (const p of this.players(part.slice(i, i + 50).map((x) => x.tg))) P.set(p.key, p);
+      return part.map((x, i) => {
+        const p = P.get("u" + x.tg);
+        return p ? this.topRow(p, place[a + i], x.tg === tg) : null;
+      }).filter((x) => !!x);
+    }, "cut");
+    const at = rows.findIndex((r) => r.tg === tg);
+    return { list: cut(0, 100), near: at >= 100 ? cut(at - 1, at + 2) : [], total: rows.length };
+  }
+  /** Another player's page: the last matches. During calibration only won or lost, never the numbers. */
+  async playerPage(key) {
+    const tg = /^u\d+$/.test(key) ? Number(key.slice(1)) : 0, p = tg ? this.players([tg])[0] : null;
+    if (!p) return { ok: false, error: "no_player" };
+    return { ok: true, player: p, avg: this.avgOf(tg), hist: this.hist(tg).map((m) => m.cal ? { ...m, before: 0, after: Math.sign(m.after - m.before) } : m) };
   }
   /** Extra screenshots of a match (the first one is matches.file_id): the registrar can pick which one the bot reads. */
   async shotAdd(match, tg, fileId) {
@@ -6044,7 +6273,8 @@ function toMatch(r) {
     tmplMsg: r.tmpl_msg == null ? null : Number(r.tmpl_msg),
     stats: r.stats ? JSON.parse(String(r.stats)) : null,
     winner: r.winner ?? null,
-    score: r.score ? JSON.parse(String(r.score)) : null
+    score: r.score ? JSON.parse(String(r.score)) : null,
+    cancelled: !!Number(r.cancelled ?? 0)
   };
 }
 __name(toMatch, "toMatch");
@@ -6408,6 +6638,13 @@ async function onCallback(env, h, cb) {
   if (!m) {
     await answer("\u042D\u0442\u043E \u0441\u0442\u0430\u0440\u044B\u0439 \u0442\u0435\u0441\u0442\u043E\u0432\u044B\u0439 \u043C\u0430\u0442\u0447 \u2014 \u043E\u0442\u043F\u0440\u0430\u0432\u044C \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442 \u0437\u0430\u043D\u043E\u0432\u043E \u0438\u0437 \u043C\u0438\u043D\u0438-\u0430\u043F\u043F\u0430.", true);
     return;
+  }
+  if (m.cancelled && ["take", "reg", "shot", "ocr", "win", "ok"].includes(act)) {
+    const role = await roleFor(env, h, cb.from.id);
+    if (!role || !["admin", "owner"].includes(role)) {
+      await answer("\u0418\u0433\u0440\u043E\u043A\u0438 \u043E\u0442\u043C\u0435\u043D\u0438\u043B\u0438 \u044D\u0442\u043E\u0442 \u043C\u0430\u0442\u0447 \u0433\u043E\u043B\u043E\u0441\u043E\u0432\u0430\u043D\u0438\u0435\u043C (7 \u0438\u0437 10). \u0417\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0435\u0433\u043E \u043C\u043E\u0436\u0435\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0430\u0434\u043C\u0438\u043D \u0438\u043B\u0438 \u0432\u043B\u0430\u0434\u0435\u043B\u0435\u0446.", true);
+      return;
+    }
   }
   if (act === "take") {
     const role = await roleFor(env, h, cb.from.id);
@@ -6939,9 +7176,9 @@ __name(readJson, "readJson");
 async function handleApi(req, env, url, ctx) {
   const route = url.pathname.slice("/api/".length);
   if (route === "health") return json2({ ok: true, token: !!env.BOT_TOKEN });
-  if (route.startsWith("av/") && req.method === "GET") {
-    const k = route.slice(3);
-    const data = /^c\d+$/.test(k) ? await hub(env).clanAvatar(Number(k.slice(1))) : await hub(env).avatarOf(k);
+  if ((route.startsWith("av/") || route.startsWith("cimg/")) && req.method === "GET") {
+    const k = route.slice(route.indexOf("/") + 1);
+    const data = route.startsWith("cimg/") ? /^[0-9a-f]{24}$/.test(k) ? await hub(env).chatImgGet(k) : null : /^c\d+$/.test(k) ? await hub(env).clanAvatar(Number(k.slice(1))) : await hub(env).avatarOf(k);
     const m = data && /^data:(image\/[a-z]+);base64,(.+)$/.exec(data);
     if (!m) return new Response("no avatar", { status: 404 });
     const bin = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
@@ -6982,6 +7219,8 @@ async function handleApi(req, env, url, ctx) {
     const bot = await botName(env);
     return json2({ ok: true, link: bot ? `https://t.me/${bot}?start=ref_${user.id}` : "", ...await h.refInfo(user.id) });
   }
+  if (route === "top" && req.method === "GET") return json2({ ok: true, ...await h.top(user.id) });
+  if (route === "player" && req.method === "GET") return json2(await h.playerPage(url.searchParams.get("key") || ""));
   if (route === "subs" && req.method === "GET") return json2({ ok: true, subs: await subsOf(env, user.id) });
   if (route === "friends" && req.method === "GET") return json2(await h.friends(user));
   if (route === "search" && req.method === "GET") return json2(await h.search(user, url.searchParams.get("q") || ""));
@@ -7000,7 +7239,7 @@ async function handleApi(req, env, url, ctx) {
     if (!b) return json2({ ok: false, error: "bad_body" }, 400);
     return json2(await sendMatchResult(env, url, user, b));
   }
-  const body = await readJson(req);
+  const body = await readJson(req, route === "match/img" ? 8e5 : void 0);
   if (!body) return json2({ ok: false, error: "bad_body" }, 400);
   if (route === "dev/report" && env.DEV_OWNER && String(user.id) === env.DEV_OWNER) {
     await onCron(env, h, Date.now());
@@ -7062,27 +7301,18 @@ async function handleApi(req, env, url, ctx) {
       return json2(await h.friendCancel(user, body.key));
     case "friends/remove":
       return json2(await h.friendRemove(user, body.key));
-    case "match/new": {
-      if (pun.mm) return json2({ ok: false, error: "mm_ban", until: pun.mm.until, reason: pun.mm.reason });
-      const id = await h.nextMatchNo();
-      await h.matchIssue(id, user.id);
-      return json2({ ok: true, id });
+    // Matches live only on the server now; old app versions that simulated them have to be reopened.
+    case "match/new":
+    case "match/start":
+    case "notify/match":
+      return json2({ ok: false, error: "old_app" });
+    case "match/report": {
+      const r = await h.matchReport(user.id, String(body.k ?? "").slice(0, 24), String(body.reason ?? ""), String(body.text ?? "").replace(/\s+/g, " ").trim().slice(0, 300));
+      if (r.ok) ctx.waitUntil(supportAlert(env, h, r.id, "player", r.text, user));
+      return json2(r);
     }
-    case "match/start": {
-      const id = Math.floor(Number(body.id));
-      if (!Number.isSafeInteger(id) || await h.matchIssuedTo(id) !== user.id) return json2({ ok: false, error: "bad_match" });
-      const me = await h.cardStats(user.id);
-      const card = me && buildRanked(url.host, user, me, body);
-      if (!card) return json2({ ok: false, error: "bad_match" });
-      const dms = (await h.prefsOf(user.id)).ntfMatch ? [{ tg: user.id, text: readyText(id, card.map, card.host.nick, String(body.sid ?? "")), button: { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u043C\u0430\u0442\u0447", icon: "game" } }] : [];
-      const queued = await h.postAdd("ranked", { card, dms, host: url.host }, "ranked:" + id);
-      if (await h.once("picks:" + id)) {
-        const rows = /* @__PURE__ */ __name((side) => (Array.isArray(body[side]) ? body[side].slice(0, 5) : []).map((p) => p && p.me ? { nick: me.nick, tg: user.id, elo: me.elo, played: me.played, cap: !!p.cap } : { nick: String(p?.nick ?? "\u2014").replace(/[<>\[\]]/g, "").slice(0, 24), tg: null, elo: Math.max(100, Math.min(5e3, Math.round(Number(p?.elo)) || 1e3)), played: null, cap: !!p?.cap }), "rows");
-        ctx.waitUntil(postPicks(env, h, id, card.map, rows("ct"), rows("t"), card.host.nick, String(body.sid ?? "")));
-      }
-      if (!queued && dms.length) ctx.waitUntil(dm(env.BOT_TOKEN, url.host, user.id, dms[0].text, dms[0].button));
-      return json2({ ok: true, queued });
-    }
+    case "match/img":
+      return json2(await h.chatImg(user.id, body.img));
     case "win":
       return json2({ ok: true, queued: false });
     case "notifs/read":
@@ -7126,9 +7356,6 @@ async function handleApi(req, env, url, ctx) {
       if (r.ok) ctx.waitUntil(postPayout(env, h, user, r.item));
       return json2(r);
     }
-    case "notify/match":
-      ctx.waitUntil(matchNotice(env, url, h, user, body));
-      return json2({ ok: true });
     case "progress":
       return json2(await h.setProgress(user, body.progress));
   }
@@ -7197,43 +7424,22 @@ async function sendMatchResult(env, url, user, b) {
   if (!chat2) return { ok: false, error: "no_group", text: "\u0411\u0435\u0441\u0435\u0434\u0430 \u043C\u043E\u0434\u0435\u0440\u0430\u0442\u043E\u0440\u043E\u0432 \u0435\u0449\u0451 \u043D\u0435 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D\u0430" };
   const me = await h.reporter(user);
   if (!me) return { ok: false, error: "not_registered" };
-  let id = Math.floor(Number(b.id));
+  const id = Math.floor(Number(b.id));
   if (!Number.isSafeInteger(id) || id <= 0) return { ok: false, error: "bad_match" };
   const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(b.img || ""));
   if (!m || m[2].length > 35e5) return { ok: false, error: "bad_image", text: "\u0421\u043A\u0440\u0438\u043D\u0448\u043E\u0442 \u043D\u0435 \u043F\u043E\u0434\u043E\u0448\u0451\u043B, \u0432\u044B\u0431\u0435\u0440\u0438 \u0434\u0440\u0443\u0433\u043E\u0439" };
-  const live = await h.liveRoster(id);
-  if (live && ![...live.ct, ...live.t].some((p) => p.tg === user.id)) return { ok: false, error: "bad_match" };
-  if (live) {
-    if (!await h.reportOnce(id, user.id)) return { ok: false, error: "already" };
-  } else {
-    for (let i = 0; i < 5 && !await h.reportOnce(id, user.id); i++) id = await h.nextMatchNo();
-    const clash = await h.matchGet(id);
-    if (clash && !clash.roster.some((p) => p.tg === user.id)) {
-      await h.reportUndo(id, user.id);
-      id = await h.nextMatchNo();
-      await h.reportOnce(id, user.id);
-    }
-  }
-  const side = /* @__PURE__ */ __name((v) => Array.isArray(v) ? v.slice(0, 5) : [], "side");
+  const live = await h.liveRoster(id), old = live ? null : await h.matchGet(id);
+  if (live ? ![...live.ct, ...live.t].some((p) => p.tg === user.id) : !old || !old.roster.some((p) => p.tg === user.id)) return { ok: false, error: "bad_match", text: "\u041C\u0430\u0442\u0447 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D \u0438\u043B\u0438 \u0443\u0436\u0435 \u0437\u0430\u043A\u0440\u044B\u0442" };
+  if (await h.isOnce("mcancel:" + id)) return { ok: false, error: "cancelled", text: "\u0418\u0433\u0440\u043E\u043A\u0438 \u043E\u0442\u043C\u0435\u043D\u0438\u043B\u0438 \u044D\u0442\u043E\u0442 \u043C\u0430\u0442\u0447" };
+  if (!await h.reportOnce(id, user.id)) return { ok: false, error: "already" };
   const roster = [];
   let demo = 0;
-  if (live) {
-    for (const [sd, list] of [["ct", live.ct], ["t", live.t]])
-      for (const p of list) roster.push(p.tg ? { key: String(p.tg), tg: p.tg, nick: p.nick, side: sd, cap: p.cap } : { key: "d" + ++demo, tg: null, nick: p.nick, side: sd, cap: p.cap, elo: p.elo });
-  } else
-    for (const [sd, list] of [["ct", side(b.ct)], ["t", side(b.t)]])
-      for (const p of list) {
-        const nick = String(p.nick ?? "\u2014").replace(/[\[\]\n]/g, "").slice(0, 24) || "\u2014";
-        roster.push(p.me ? { key: String(user.id), tg: user.id, nick: me.nick, side: sd, cap: !!p.cap } : { key: "d" + ++demo, tg: null, nick, side: sd, cap: !!p.cap, elo: Math.max(100, Math.min(5e3, Math.round(Number(p.elo)) || 1e3)) });
-      }
-  if (!roster.some((p) => p.tg)) {
-    await h.reportUndo(id, user.id);
-    return { ok: false, error: "bad_match" };
-  }
+  if (live) for (const [sd, list] of [["ct", live.ct], ["t", live.t]])
+    for (const p of list) roster.push(p.tg ? { key: String(p.tg), tg: p.tg, nick: p.nick, side: sd, cap: p.cap } : { key: "d" + ++demo, tg: null, nick: p.nick, side: sd, cap: p.cap, elo: p.elo });
   const line = /* @__PURE__ */ __name((p) => `${p.cap ? "\u{1F451} " : ""}${p.tg ? `<b>${esc(p.nick)}</b> \u2014 [<code>${p.tg}</code>]` : `${esc(p.nick)} \u2014 [\u0434\u0435\u043C\u043E-\u0438\u0433\u0440\u043E\u043A]`}`, "line");
-  const map = String(b.map ?? "").slice(0, 20);
+  const map = live ? live.map : old.map;
   const title = `\u041C\u0430\u0442\u0447 #${id} \xB7 Default`;
-  const caption = `<b>[\u0422\u0415\u0421\u0422] ${esc(title)}</b>
+  const caption = `<b>${demo ? "[\u0422\u0415\u0421\u0422] " : ""}${esc(title)}</b>
 \u041A\u0430\u0440\u0442\u0430: <b>${esc(map || "\u2014")}</b>
 
 \u{1F535} <b>CT</b> (\u043D\u0430\u0447\u0438\u043D\u0430\u043B\u0438 \u0437\u0430 \u0441\u043F\u0435\u0446\u043D\u0430\u0437)
@@ -7307,6 +7513,8 @@ ${roster.filter((p) => p.side === "t").map(line).join("\n")}
   const big = photos.reduce((x, p) => !x || p.width > x.width ? p : x, null);
   await h.matchCreate({ id, chat: chat2, topic: thread, msg: sent.result.message_id, caption, roster, map, fileId: big ? big.file_id : null });
   if (live) await h.liveSent(id, user.id);
+  const skips = await h.liveSkips(id);
+  if (skips.length) await botApi(token, "sendMessage", { chat_id: chat2, message_thread_id: thread, parse_mode: "HTML", text: "\u{1F6AA} \u0412\u044B\u0448\u043B\u0438 \u0438\u0437 \u043C\u0430\u0442\u0447\u0430 \u0431\u0435\u0437 \u0441\u043A\u0440\u0438\u043D\u0430: " + skips.map((p) => `<b>${esc(p.nick)}</b> [<code>${p.tg}</code>]`).join(", ") });
   return { ok: true };
 }
 __name(sendMatchResult, "sendMatchResult");
@@ -7324,33 +7532,6 @@ async function botName(env) {
   return botUser;
 }
 __name(botName, "botName");
-var lastNotice = /* @__PURE__ */ new Map();
-async function matchNotice(env, url, h, user, b) {
-  const phase = String(b.phase || "");
-  const key = user.id + ":" + phase;
-  if (Date.now() - (lastNotice.get(key) || 0) < 2e4) return;
-  lastNotice.set(key, Date.now());
-  if (!(await h.prefsOf(user.id)).ntfMatch) return;
-  const id = Math.floor(Number(b.id)) || 0;
-  const t = /* @__PURE__ */ __name((v, n = 24) => esc(String(v ?? "").slice(0, n)), "t");
-  if (phase === "found") {
-    await dm(env.BOT_TOKEN, url.host, user.id, foundText(), { text: "\u041F\u0440\u0438\u043D\u044F\u0442\u044C \u043C\u0430\u0442\u0447", icon: "yes" });
-  } else if (phase === "ready") {
-    await dm(
-      env.BOT_TOKEN,
-      url.host,
-      user.id,
-      `<blockquote>${em("swords")} <b>\u041C\u0410\u0422\u0427${id ? " #" + id : ""} \xB7 \u0413\u041E\u0422\u041E\u0412 \u041A \u0418\u0413\u0420\u0415</b></blockquote>
-${mapEm(String(b.map || ""))} \u041A\u0430\u0440\u0442\u0430: <b>${t(b.map)}</b>
-${em("user")} \u0425\u043E\u0441\u0442: <b>${t(b.host)}</b> \xB7 WalkerX ID <code>${t(b.sid, 16)}</code>
-${em("hourglass")} \u0417\u0430\u0439\u0434\u0438 \u0432 \u043B\u043E\u0431\u0431\u0438 \u0437\u0430 <b>5 \u043C\u0438\u043D\u0443\u0442</b>
-
-\u041F\u043E\u0441\u043B\u0435 \u0438\u0433\u0440\u044B \u043E\u0442\u043F\u0440\u0430\u0432\u044C \u0441\u043A\u0440\u0438\u043D \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u0430 \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 ${em("down")}`,
-      { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u043C\u0430\u0442\u0447", icon: "game" }
-    );
-  }
-}
-__name(matchNotice, "matchNotice");
 async function supportAlert(env, h, id, topic, text, user) {
   const staff = (await h.staff()).filter((s) => ["admin", "support"].includes(s.role));
   const owner = Number(await h.getSetting("owner_id") || 0);

@@ -292,6 +292,8 @@ s = PZ['CLAN_PATCH'](s)
 s = PZ['LIVE_PATCH'](s)
 # --- achievements (ach_ui.py): the clan row splits into clan | achievements ---
 s = PZ['ACH_PATCH'](s)
+# --- 22.12 fixes (fix_ui.py): real rating, complaints, chat pictures, shop search, player pages ---
+s = PZ['FIX_PATCH'](s)
 
 # --- profile card: «[TAG] nick», ID and device under the banner, not on it (banner 110 → 98, same card height) ---
 _r0 = s.index('padding: 0 12px 16px {{avPL}}; margin-top: -48px;')
