@@ -6379,13 +6379,27 @@ async function onCallback(env, h, cb) {
     return;
   }
   if (act === "reg") {
-    const t = await h.matchUpdate(id, ["taken"], { status: "reg" });
+    let t = await h.matchUpdate(id, ["taken"], { status: "reg" });
+    if (!t && m.status === "reg" && !m.tmplMsg && await h.once(`ocrrun:${id}:${Math.floor(Date.now() / 6e4)}`)) t = m;
     if (!t) {
       await answer(m.status === "done" ? "\u041C\u0430\u0442\u0447 \u0443\u0436\u0435 \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043D" : "\u0428\u0430\u0431\u043B\u043E\u043D \u0443\u0436\u0435 \u0432 \u0432\u0435\u0442\u043A\u0435 \u043D\u0438\u0436\u0435 \u2B07\uFE0F", true);
       return;
     }
     await answer("\u0427\u0438\u0442\u0430\u044E \u0441\u043A\u0440\u0438\u043D\u0448\u043E\u0442\u2026");
     await sendTemplate(env, h, t);
+    return;
+  }
+  if (act === "ocr") {
+    if (m.status !== "reg" || !m.tmplMsg) {
+      await answer("\u0423\u0436\u0435 \u043D\u0435\u043B\u044C\u0437\u044F", true);
+      return;
+    }
+    if (!await h.once(`ocrrun:${id}:${Math.floor(Date.now() / 6e4)}`)) {
+      await answer("\u0423\u0436\u0435 \u0447\u0438\u0442\u0430\u044E, \u043F\u043E\u0434\u043E\u0436\u0434\u0438 \u043D\u0435\u043C\u043D\u043E\u0433\u043E", true);
+      return;
+    }
+    await answer("\u0427\u0438\u0442\u0430\u044E \u0441\u043A\u0440\u0438\u043D\u0448\u043E\u0442 \u0435\u0449\u0451 \u0440\u0430\u0437\u2026");
+    await sendTemplate(env, h, m, m.tmplMsg);
     return;
   }
   if (act === "win") {
@@ -6485,21 +6499,28 @@ async function onCallback(env, h, cb) {
 }
 __name(onCallback, "onCallback");
 var SIDE_HEAD = { ct: "\u{1F535} CT", t: "\u{1F534} T" };
-async function sendTemplate(env, h, m) {
+var OCR_WAIT = 4e4;
+async function sendTemplate(env, h, m, editId = null) {
   const token = env.BOT_TOKEN;
-  const wait = await say(token, m, "\u23F3 \u0427\u0438\u0442\u0430\u044E \u0441\u043A\u0440\u0438\u043D\u0448\u043E\u0442, \u044D\u0442\u043E \u0437\u0430\u0439\u043C\u0451\u0442 \u0434\u043E \u043C\u0438\u043D\u0443\u0442\u044B\u2026");
+  const wait = editId ? await botApi(token, "editMessageText", { chat_id: m.chat, message_id: editId, text: "\u23F3 \u0427\u0438\u0442\u0430\u044E \u0441\u043A\u0440\u0438\u043D\u0448\u043E\u0442 \u0435\u0449\u0451 \u0440\u0430\u0437\u2026", parse_mode: "HTML" }).then((r) => ({ ...r, ok: true, result: { message_id: editId } })) : await say(token, m, "\u23F3 \u0427\u0438\u0442\u0430\u044E \u0441\u043A\u0440\u0438\u043D\u0448\u043E\u0442, \u044D\u0442\u043E \u0437\u0430\u0439\u043C\u0451\u0442 \u0434\u043E \u043C\u0438\u043D\u0443\u0442\u044B\u2026");
   let read = {};
   let score = null;
   let note = "";
   try {
-    const { rows, score: sc } = await ocrScoreboard(env, m.fileId);
+    let timer;
+    const { rows, score: sc } = await Promise.race([
+      ocrScoreboard(env, m.fileId),
+      new Promise((_, rej) => {
+        timer = setTimeout(() => rej(new Error("timeout")), OCR_WAIT);
+      })
+    ]).finally(() => clearTimeout(timer ?? null));
     read = matchRows(m.roster, rows);
     score = sc;
     const n = Object.keys(read).length;
     note = n === m.roster.length ? `\u{1F916} \u041F\u0440\u043E\u0447\u0438\u0442\u0430\u043B \u0441\u043E \u0441\u043A\u0440\u0438\u043D\u0430 \u0432\u0441\u0435\u0445 ${n} \u0438\u0433\u0440\u043E\u043A\u043E\u0432 \u2014 <b>\u0441\u0432\u0435\u0440\u044C \u0446\u0438\u0444\u0440\u044B \u0441\u043E \u0441\u043A\u0440\u0438\u043D\u043E\u043C</b>.` : `\u{1F916} \u041F\u0440\u043E\u0447\u0438\u0442\u0430\u043B \u0441\u043E \u0441\u043A\u0440\u0438\u043D\u0430 ${n} \u0438\u0437 ${m.roster.length} \u0438\u0433\u0440\u043E\u043A\u043E\u0432. \u0413\u0434\u0435 <code>? ? ?</code> \u2014 \u0432\u043F\u0438\u0448\u0438 \u0441\u0430\u043C \u0438 \u0441\u0432\u0435\u0440\u044C \u043E\u0441\u0442\u0430\u043B\u044C\u043D\u043E\u0435.`;
   } catch (e) {
     console.warn("ocr failed", m.id, String(e));
-    note = "\u{1F916} \u0421\u043A\u0440\u0438\u043D \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \u2014 \u0432\u043F\u0438\u0448\u0438 \u0446\u0438\u0444\u0440\u044B \u0441\u0430\u043C.";
+    note = /timeout/.test(String(e)) ? "\u{1F916} \u0421\u043A\u0440\u0438\u043D \u0447\u0438\u0442\u0430\u043B\u0441\u044F \u0441\u043B\u0438\u0448\u043A\u043E\u043C \u0434\u043E\u043B\u0433\u043E \u2014 \u0432\u043F\u0438\u0448\u0438 \u0446\u0438\u0444\u0440\u044B \u0441\u0430\u043C \u0438\u043B\u0438 \u043D\u0430\u0436\u043C\u0438 \xAB\u041F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0441\u043A\u0440\u0438\u043D \u0435\u0449\u0451 \u0440\u0430\u0437\xBB." : "\u{1F916} \u0421\u043A\u0440\u0438\u043D \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \u2014 \u0432\u043F\u0438\u0448\u0438 \u0446\u0438\u0444\u0440\u044B \u0441\u0430\u043C \u0438\u043B\u0438 \u043D\u0430\u0436\u043C\u0438 \xAB\u041F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0441\u043A\u0440\u0438\u043D \u0435\u0449\u0451 \u0440\u0430\u0437\xBB.";
   }
   const lines = /* @__PURE__ */ __name((side) => m.roster.filter((p) => p.side === side).map((p) => `${p.nick} \u2014 [${p.key}] ${read[p.key] ? read[p.key].join(" ") : "? ? ?"}`).join("\n"), "lines");
   const tmpl = `\u0421\u0447\u0451\u0442: ${score ? score.join(" ") : "? ?"}
@@ -6514,7 +6535,9 @@ ${note}
 
 \u0421\u043A\u043E\u043F\u0438\u0440\u0443\u0439 \u0448\u0430\u0431\u043B\u043E\u043D (\u043D\u0430\u0436\u043C\u0438 \u043D\u0430 \u043D\u0435\u0433\u043E), \u043F\u043E\u043F\u0440\u0430\u0432\u044C \u0446\u0438\u0444\u0440\u044B \u0432 \u0444\u043E\u0440\u043C\u0430\u0442\u0435 <b>K A D</b> \u2014 \u0443\u0431\u0438\u0439\u0441\u0442\u0432\u0430, \u043F\u043E\u043C\u043E\u0449\u0438, \u0441\u043C\u0435\u0440\u0442\u0438 \u2014 \u0438 \u043E\u0442\u043F\u0440\u0430\u0432\u044C \u0441\u044E\u0434\u0430 \u043E\u0442\u0432\u0435\u0442\u043E\u043C.
 <b>\u0421\u0447\u0451\u0442</b> \u2014 \u0441\u043D\u0430\u0447\u0430\u043B\u0430 \u0440\u0430\u0443\u043D\u0434\u044B \u043F\u043E\u0431\u0435\u0434\u0438\u0442\u0435\u043B\u0435\u0439, \u043F\u043E\u0442\u043E\u043C \u043F\u0440\u043E\u0438\u0433\u0440\u0430\u0432\u0448\u0438\u0445 (\u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 <code>\u0421\u0447\u0451\u0442: 13 11</code>).`;
-  const sent = wait.ok ? await botApi(token, "editMessageText", { chat_id: m.chat, message_id: wait.result.message_id, text, parse_mode: "HTML" }) : await say(token, m, text);
+  const all = Object.keys(read).length === m.roster.length && !!score;
+  const kb = all ? void 0 : { inline_keyboard: [[{ text: "\u{1F501} \u041F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0441\u043A\u0440\u0438\u043D \u0435\u0449\u0451 \u0440\u0430\u0437", callback_data: "ocr:" + m.id }]] };
+  const sent = wait.ok ? await botApi(token, "editMessageText", { chat_id: m.chat, message_id: wait.result.message_id, text, parse_mode: "HTML", ...kb ? { reply_markup: kb } : {} }) : await say(token, m, text, kb ? { reply_markup: kb } : {});
   const msgId = wait.ok ? wait.result.message_id : sent.result?.message_id ?? null;
   await h.matchUpdate(m.id, ["reg"], { tmplMsg: msgId });
 }

@@ -8,7 +8,7 @@ def lvx(sz, p):
 
 def lchip(l, j):
     p = f"lc{l}_{j}"
-    return f'''<div style="display: {H(p+"D")}; align-items: center; gap: 9px; min-width: 0; height: 44px; padding: 0 8px 0 7px; border-radius: 14px; background: rgba(255,255,255,0.035); border: 1px solid {H(p+"Bd")}; box-sizing: border-box">{qav(30,9)}<span style="flex: 1 1 0; min-width: 0; {FC}; font-size: 13.5px; font-weight: 700; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{H(p+"N")}</span>{lvx(22,p)}</div>'''
+    return f'''<div style="display: {H(p+"D")}; align-items: center; gap: 9px; min-width: 0; height: 44px; padding: 0 8px 0 7px; border-radius: 14px; background: rgba(255,255,255,0.035); border: 1px solid {H(p+"Bd")}; box-sizing: border-box">{qav(30,9)[:-6] + f'<img src="{H(p+"Av")}" alt="" style="display: {H(p+"AvD")}; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover"></div>'}<span style="flex: 1 1 0; min-width: 0; {FC}; font-size: 13.5px; font-weight: 700; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{H(p+"N")}</span>{lvx(22,p)}</div>'''
 
 def lrow(l):
     segs = "".join(f'<span style="flex: 1; height: 5px; border-radius: 3px; background: {H(f"lg{l}_{j}")}; box-shadow: {H(f"lgs{l}_{j}")}; transition: background 0.3s ease"></span>' for j in range(10))
@@ -38,7 +38,7 @@ def lslot(j):
     p = f"lv{j}"
     return f'''<div style="position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 4px 9px; border-radius: 18px; background: {H(p+"B")}; border: {H(p+"Bd")}; box-shadow: {H(p+"Sh")}; box-sizing: border-box; min-width: 0; transition: border-color 0.3s ease, box-shadow 0.3s ease">
 <div style="position: relative; width: 50px; height: 50px; flex-shrink: 0">
-<div style="position: absolute; inset: 0; display: {H(p+"FD")}; transform: scale({H(p+"K")}); transition: transform 0.4s cubic-bezier(.2,1.5,.4,1)"><div style="position: absolute; inset: 0; border-radius: 13px; overflow: hidden; background: #0B0B0C; display: flex; align-items: center; justify-content: center">{qinner(50)}<img src="{H("avShow")}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: {H(p+"Img")}"></div>
+<div style="position: absolute; inset: 0; display: {H(p+"FD")}; transform: scale({H(p+"K")}); transition: transform 0.4s cubic-bezier(.2,1.5,.4,1)"><div style="position: absolute; inset: 0; border-radius: 13px; overflow: hidden; background: #0B0B0C; display: flex; align-items: center; justify-content: center">{qinner(50)}<img src="{H(p+"Av")}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: {H(p+"Img")}"></div>
 <span style="position: absolute; right: -7px; bottom: -7px; line-height: 0; display: {H(p+"LvD")}; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.7))">{lvx(24,p)}</span><span style="position: absolute; right: -8px; bottom: -8px; line-height: 0; display: {H(p+"CalD")}">{calhex(26, "lch"+str(j))}</span></div>
 <div style="position: absolute; inset: 0; display: {H(p+"ED")}; border-radius: 13px; border: 1.5px dashed rgba(255,255,255,0.18); align-items: center; justify-content: center; color: rgba(255,255,255,0.35); font-size: 26px; line-height: 1">+</div></div>
 <span style="max-width: 100%; margin-top: 3px; {FC}; font-size: 12.5px; font-weight: 700; color: {H(p+"NC")}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{H(p+"N")}</span>

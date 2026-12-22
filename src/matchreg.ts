@@ -111,10 +111,20 @@ export async function onCallback(env: Env, h: HubStub, cb: CbQuery): Promise<voi
   }
 
   if (act === 'reg') {
-    const t = await h.matchUpdate(id, ['taken'], { status: 'reg' });
+    let t = await h.matchUpdate(id, ['taken'], { status: 'reg' });
+    // a read that never finished (no template yet): the button starts it again, at most once a minute
+    if (!t && m.status === 'reg' && !m.tmplMsg && await h.once(`ocrrun:${id}:${Math.floor(Date.now() / 60_000)}`)) t = m;
     if (!t) { await answer(m.status === 'done' ? 'Матч уже зарегистрирован' : 'Шаблон уже в ветке ниже ⬇️', true); return; }
     await answer('Читаю скриншот…');
     await sendTemplate(env, h, t);
+    return;
+  }
+
+  if (act === 'ocr') {
+    if (m.status !== 'reg' || !m.tmplMsg) { await answer('Уже нельзя', true); return; }
+    if (!(await h.once(`ocrrun:${id}:${Math.floor(Date.now() / 60_000)}`))) { await answer('Уже читаю, подожди немного', true); return; }
+    await answer('Читаю скриншот ещё раз…');
+    await sendTemplate(env, h, m, m.tmplMsg);
     return;
   }
 
@@ -202,14 +212,23 @@ export async function onCallback(env: Env, h: HubStub, cb: CbQuery): Promise<voi
 
 const SIDE_HEAD = { ct: '🔵 CT', t: '🔴 T' } as const;
 
-async function sendTemplate(env: Env, h: HubStub, m: MatchRow): Promise<void> {
+// Telegram gives a webhook about a minute: the read stops at OCR_WAIT and the template goes out anyway,
+// with a button to read the screenshot again.
+const OCR_WAIT = 40_000;
+async function sendTemplate(env: Env, h: HubStub, m: MatchRow, editId: number | null = null): Promise<void> {
   const token = env.BOT_TOKEN!;
-  const wait = await say(token, m, '⏳ Читаю скриншот, это займёт до минуты…');
+  const wait = editId
+    ? await botApi<{ message_id: number }>(token, 'editMessageText', { chat_id: m.chat, message_id: editId, text: '⏳ Читаю скриншот ещё раз…', parse_mode: 'HTML' }).then((r) => ({ ...r, ok: true, result: { message_id: editId } }))
+    : await say(token, m, '⏳ Читаю скриншот, это займёт до минуты…');
   let read: Record<string, number[]> = {};
   let score: number[] | null = null;
   let note = '';
   try {
-    const { rows, score: sc } = await ocrScoreboard(env, m.fileId);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const { rows, score: sc } = await Promise.race([
+      ocrScoreboard(env, m.fileId),
+      new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error('timeout')), OCR_WAIT); }),
+    ]).finally(() => clearTimeout(timer ?? null));
     read = matchRows(m.roster, rows);
     score = sc;
     const n = Object.keys(read).length;
@@ -218,7 +237,9 @@ async function sendTemplate(env: Env, h: HubStub, m: MatchRow): Promise<void> {
       : `🤖 Прочитал со скрина ${n} из ${m.roster.length} игроков. Где <code>? ? ?</code> — впиши сам и сверь остальное.`;
   } catch (e) {
     console.warn('ocr failed', m.id, String(e));
-    note = '🤖 Скрин прочитать не получилось — впиши цифры сам.';
+    note = /timeout/.test(String(e))
+      ? '🤖 Скрин читался слишком долго — впиши цифры сам или нажми «Прочитать скрин ещё раз».'
+      : '🤖 Скрин прочитать не получилось — впиши цифры сам или нажми «Прочитать скрин ещё раз».';
   }
   const lines = (side: 'ct' | 't') => m.roster.filter((p) => p.side === side)
     .map((p) => `${p.nick} — [${p.key}] ${read[p.key] ? read[p.key].join(' ') : '? ? ?'}`).join('\n');
@@ -228,9 +249,11 @@ async function sendTemplate(env: Env, h: HubStub, m: MatchRow): Promise<void> {
     `<pre>${esc(tmpl)}</pre>\n\n` +
     `Скопируй шаблон (нажми на него), поправь цифры в формате <b>K A D</b> — убийства, помощи, смерти — и отправь сюда ответом.\n` +
     `<b>Счёт</b> — сначала раунды победителей, потом проигравших (например <code>Счёт: 13 11</code>).`;
+  const all = Object.keys(read).length === m.roster.length && !!score;
+  const kb = all ? undefined : { inline_keyboard: [[{ text: '🔁 Прочитать скрин ещё раз', callback_data: 'ocr:' + m.id }]] };
   const sent = wait.ok
-    ? await botApi<{ message_id: number }>(token, 'editMessageText', { chat_id: m.chat, message_id: wait.result!.message_id, text, parse_mode: 'HTML' })
-    : await say(token, m, text);
+    ? await botApi<{ message_id: number }>(token, 'editMessageText', { chat_id: m.chat, message_id: wait.result!.message_id, text, parse_mode: 'HTML', ...(kb ? { reply_markup: kb } : {}) })
+    : await say(token, m, text, kb ? { reply_markup: kb } : {});
   const msgId = wait.ok ? wait.result!.message_id : sent.result?.message_id ?? null;
   await h.matchUpdate(m.id, ['reg'], { tmplMsg: msgId });
 }

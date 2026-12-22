@@ -113,7 +113,7 @@ liveApply_(S) {
       if (st === 'acc') this.plFound_();
       if (st === 'wait' && prev === 'acc') this.showToast('Не все приняли — ищем дальше');
       if (['cap', 'draft', 'teams', 'ban', 'load', 'room'].includes(st)) { this.swipe(); if (!s.pl) Object.assign(up, this.closeAll(), { pl: true }); }
-      if (st === 'cap') { if (prev === 'acc' || prev === 'wait') this.lvCapAnim_(up.caps && up.caps[0] >= 0 ? up.caps : L.caps.map(idx)); else up.caPh = 2; }
+      if (st === 'cap') { if (prev === 'acc' || prev === 'wait') { this.lvCapAnim_(up.caps && up.caps[0] >= 0 ? up.caps : L.caps.map(idx)); Object.assign(up, { caps: [-1, -1], caPh: 0, caRot: 0, caDur: 0 }); } else up.caPh = 2; }
       if (st === 'teams') this.plSnd_(392, 0.6, 0.05, 'triangle', 0, 2200);
       if (st === 'ban') { const now = new Date(), mo = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'][now.getMonth()]; up.mSel = -1; up.bnDate = now.getDate() + ' ' + mo + ' ' + now.getFullYear() + ' · ' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'); }
       if (st === 'load') { this.plSnd_(523.3, 0.8, 0.05, 'triangle', 0, 2400); this.plSnd_(784, 0.8, 0.04, 'triangle', 0.1, 2400); }
@@ -164,6 +164,11 @@ JS_ADD = JS_ADD.replace(_t, "this.tmK_ = [n, s.clV, this.RU, this.PLP]; this.tmV
 RENDER_FN = RENDER_FN + r"""
 liveVals(s) {
   const v = {}, LS = this.LS, L = LS && LS.lobby;
+  /* avatars: lobby list chips and the ten lobby tiles */
+  const avOf = (x) => typeof x === 'string' && /^(\/|https?:|data:)/.test(x) ? x : '', PP = this.PLP || [], FF = this.PLF || [];
+  const LVL = [['me']].concat((s.party || []).map(i => ['f', i])).concat((s.lobP || []).map(i => ['p', i]));
+  for (let j = 0; j < 10; j++) { const e = LVL[j], u = !e ? '' : e[0] === 'me' ? (s.avUrl || '') : e[0] === 'f' ? avOf((FF[e[1]] || [])[11]) : avOf((PP[e[1]] || [])[8]); v['lv' + j + 'Av'] = u; v['lv' + j + 'Img'] = u ? 1 : 0; }
+  for (let l = 0; l < 5; l++) { const o = (s.lobs || [])[l] || { p: [] }; for (let j = 0; j < 10; j++) { const i = o.p[j], u = i === undefined ? '' : avOf((PP[i] || [])[8]); v['lc' + l + '_' + j + 'Av'] = u; v['lc' + l + '_' + j + 'AvD'] = u ? 'block' : 'none'; } }
   v.lvInD = s.lvIn.length && s.phase === 5 ? 'flex' : 'none'; v.lvInY = s.lvIn.length ? '0px' : '-140%'; v.lvInT = s.lvIn.length ? s.lvIn[0].nick + ' зовёт тебя в пати' : ''; v.lvInOk = this.lvInOk; v.lvInNo = this.lvInNo;
   v.lvBotD = LS && s.lvBots && s.lvLead ? 'flex' : 'none'; v.lvAddBot = this.lvAddBot;
   v.lvFillD = LS && s.lvBots && L && L.st === 'wait' ? 'flex' : 'none'; v.lvFill = this.lvFill;

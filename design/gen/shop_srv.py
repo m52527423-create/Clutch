@@ -5,7 +5,9 @@
 import json as _sj
 
 NCL = _sj.load(open('/home/claude/clutch/src/nickcolors.json'))
-def ncg(c): return "linear-gradient(90deg, " + ", ".join(c + [c[0]]) + ")"
+# space-separated rgb(): the theme pass never touches these, so a gradient (the «Clutch» one too) looks the same in every theme
+def _ncrgb(h): return "rgb(%d %d %d)" % (int(h[1:3], 16), int(h[3:5], 16), int(h[5:7], 16))
+def ncg(c): return "linear-gradient(90deg, " + ", ".join(_ncrgb(x) for x in c + [c[0]]) + ")"
 NCCSS = (".nc{-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;background-size:200% 100%;text-shadow:none !important;animation:ncFlow 6s linear infinite}"
          "@keyframes ncFlow{from{background-position:0% 50%}to{background-position:-200% 50%}}"
          + "".join(f".nc-{n['id']}{{background-image:{ncg(n['c'])}}}" for n in NCL) +
