@@ -88,7 +88,7 @@ plVals2(s) {
   // accept
   v.acOp = s.acc ? 1 : 0; v.acPe = s.acc ? 'auto' : 'none'; v.acY = s.acc ? '0px' : '20px'; v.acT = String(s.accT).padStart(2, '0'); v.acTC = s.accT <= 5 ? '#FF3B45' : '#FFFFFF'; v.acW = (s.accT / 15 * 100).toFixed(1) + '%';
   const acc = s.accN + (s.iAcc ? 1 : 0); v.acN = acc; for (let j = 0; j < 10; j++) v['ad' + j] = j < acc ? '#2BD46A' : 'rgba(255,255,255,0.10)';
-  v.acBL = s.iAcc ? 'ПРИНЯТО' : 'ПРИНЯТЬ'; v.acBB = s.iAcc ? 'transparent' : '#FF5500'; v.acBF = s.iAcc ? '#2BD46A' : '#0B0B0C'; v.acBBd = s.iAcc ? '1px solid rgba(43,212,106,0.5)' : '0'; v.plAccept = this.plAccept;
+  v.acBL = s.iAcc ? 'ПРИНЯТО' : 'ПРИНЯТЬ'; v.acBB = s.iAcc ? 'rgba(43,212,106,0.08)' : 'linear-gradient(160deg, #FF8A3D, #FF5500)'; v.acBF = s.iAcc ? '#2BD46A' : '#0B0B0C'; v.acBBd = s.iAcc ? '1px solid rgba(43,212,106,0.5)' : '0'; v.plAccept = this.plAccept;
   // captains
   v.caOp = on('cap') ? 1 : 0; v.caPe = on('cap') ? 'auto' : 'none'; v.caRot = s.caRot; v.caDur = s.caDur; v.caCol = s.caPh === 0 ? '#4A8CFF' : (s.caPh === 1 ? '#FF8A3D' : '#FFFFFF');
   v.caTitle = s.caPh === 0 ? 'Капитан спецназа' : (s.caPh === 1 ? 'Капитан атаки' : 'Капитаны выбраны'); v.caSub = s.caPh === 2 ? 'Переходим к выбору игроков' : 'Стрелка случайно выберет одного из десяти';

@@ -71,7 +71,7 @@ liveApply_(S) {
   const pool = [], ix = {}, put = k => { if (ix[k] !== undefined) return ix[k]; const p = P[k] || {}; ix[k] = pool.length;
     pool.push([p.nick || '—', p.ct || '', '#FFFFFF', p.elo || 1000, p.kd || '—', p.avg || '—', p.wr || 0, k, p.av ? '/api/av/' + k : '', p.played || 0, !!p.bot, p.fEq == null ? -1 : p.fEq, p.bEq == null ? -1 : p.bEq, p.nc || '', p.cc || '']); return ix[k]; };
   const lobs = (S.lobbies || []).map(l => ({ id: l.id, p: l.pl.map(put), st: l.st === 'wait' ? 0 : 1 }));
-  const F = pk.map(k => { const p = P[k] || {}; return [p.nick || '—', p.ct || '', '#FFFFFF', p.elo || 1000, p.on || p.bot ? 'online' : 'offline', p.fEq == null ? -1 : p.fEq, p.bEq == null ? -1 : p.bEq, k, !!p.bot, p.cc || '', p.nc || '']; });
+  const F = pk.map(k => { const p = P[k] || {}; return [p.nick || '—', p.ct || '', '#FFFFFF', p.elo || 1000, p.on || p.bot ? 'online' : 'offline', p.fEq == null ? -1 : p.fEq, p.bEq == null ? -1 : p.bEq, k, !!p.bot, p.cc || '', p.nc || '', p.av ? '/api/av/' + k : '']; });
   const up = { lvIn: (S.invites || []).map(i => ({ id: i.id, nick: nick(i.from) })), lvBots: !!S.bots, lvBotsOn: !!S.bots, lvLead: !S.party || S.party.lead === me,
     lvInvK: S.party ? S.party.inv : [], lvMemK: pk, party: F.map((_, i) => i), invd: [], lobs, plOn: Math.max(1, Object.values(P).filter(p => p.on && !p.bot).length) };
   const L = S.lobby, prev = this.lvSt_ || '';
