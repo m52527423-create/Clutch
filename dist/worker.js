@@ -156,8 +156,8 @@ var PUNISH_NAME = {
 function termText(until, type) {
   if (type === "warn") return "\u0431\u0435\u0441\u0441\u0440\u043E\u0447\u043D\u043E (\u043E\u0441\u0442\u0430\u0451\u0442\u0441\u044F \u0432 \u0438\u0441\u0442\u043E\u0440\u0438\u0438)";
   if (!until) return "\u043D\u0430\u0432\u0441\u0435\u0433\u0434\u0430";
-  const left = until - Date.now();
-  const h = Math.round(left / 36e5);
+  const left2 = until - Date.now();
+  const h = Math.round(left2 / 36e5);
   const span2 = h < 24 ? `${Math.max(1, h)} \u0447` : `${Math.round(h / 24)} \u0434`;
   return `\u0434\u043E ${msk(until)} (${span2})`;
 }
@@ -196,7 +196,7 @@ var mapSlug = /* @__PURE__ */ __name((name) => {
   return MAPS[k] ? k : "";
 }, "mapSlug");
 var LVL_FROM = [0, 501, 751, 901, 1051, 1201, 1351, 1531, 1751, 2001];
-var levelOf = /* @__PURE__ */ __name((elo) => LVL_FROM.reduce((lv, from, i) => elo >= from ? i + 1 : lv, 1), "levelOf");
+var levelOf = /* @__PURE__ */ __name((elo2) => LVL_FROM.reduce((lv, from, i) => elo2 >= from ? i + 1 : lv, 1), "levelOf");
 function fonts(base) {
   const f = /* @__PURE__ */ __name((fam, file, w, style) => `@font-face{font-family:'${fam}';src:url(${base}card/fonts/${file}.woff2) format('woff2');font-weight:${w};font-style:${style};font-display:block}`, "f");
   const exo = ["500-normal", "600-normal", "700-normal", "700-italic", "800-italic", "900-italic"].map((x) => {
@@ -231,8 +231,8 @@ ${css}</style></head><body><div class="bg"></div><div class="wrap">${body}</div>
 __name(page, "page");
 var BRAND = `<div class="brand"><b>CLUTCH</b><i>FACEIT</i></div>`;
 var FOOT_BRAND = `<b>PLAY FAIR / CLUTCH FACEIT</b>`;
-function lvlImg(base, elo, calib, size) {
-  const f = calib ? "lvl-cal" : "lvl" + levelOf(elo);
+function lvlImg(base, elo2, calib, size) {
+  const f = calib ? "lvl-cal" : "lvl" + levelOf(elo2);
   return `<img src="${base}card/${f}.png" style="width:${size}px;height:${size}px;flex-shrink:0;margin:-${Math.round(size * 0.12)}px" alt="">`;
 }
 __name(lvlImg, "lvlImg");
@@ -519,7 +519,14 @@ ${em("hourglass")} \u0417\u0430\u0439\u0434\u0438 \u0432 \u043B\u043E\u0431\u043
 \u041F\u043E\u0441\u043B\u0435 \u0438\u0433\u0440\u044B \u043E\u0442\u043F\u0440\u0430\u0432\u044C \u0441\u043A\u0440\u0438\u043D \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u0430 \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 ${em("down")}`;
 }
 __name(readyText, "readyText");
-var tgLink = /* @__PURE__ */ __name((chat, id) => `https://t.me/c/${String(chat).replace(/^-100/, "")}/${id}`, "tgLink");
+function foundText() {
+  return `<blockquote>${em("game")} <b>\u041C\u0410\u0422\u0427 \u041D\u0410\u0419\u0414\u0415\u041D</b></blockquote>
+${em("timer")} \u0423 \u0442\u0435\u0431\u044F <b>15 \u0441\u0435\u043A\u0443\u043D\u0434</b>, \u0447\u0442\u043E\u0431\u044B \u043F\u0440\u0438\u043D\u044F\u0442\u044C \u043C\u0430\u0442\u0447 \u2014 \u0438\u043D\u0430\u0447\u0435 \u043C\u0435\u0441\u0442\u043E \u0443\u0439\u0434\u0451\u0442 \u0434\u0440\u0443\u0433\u043E\u043C\u0443.
+
+${em("right")} \u0416\u043C\u0438 \xAB\u041F\u0440\u0438\u043D\u044F\u0442\u044C \u043C\u0430\u0442\u0447\xBB`;
+}
+__name(foundText, "foundText");
+var tgLink = /* @__PURE__ */ __name((chat2, id) => `https://t.me/c/${String(chat2).replace(/^-100/, "")}/${id}`, "tgLink");
 function kindByName(name) {
   const n = name.toLowerCase();
   if (n.includes("ranked") || n.includes("\u0440\u0430\u043D\u043A\u0435\u0434")) return "ranked";
@@ -530,15 +537,15 @@ function kindByName(name) {
 }
 __name(kindByName, "kindByName");
 async function hubCommand(env, h, host, m) {
-  const token = env.BOT_TOKEN, chat = m.chat.id;
+  const token = env.BOT_TOKEN, chat2 = m.chat.id;
   const reply = /* @__PURE__ */ __name((text) => botApi(token, "sendMessage", {
-    chat_id: chat,
+    chat_id: chat2,
     text,
     parse_mode: "HTML",
     message_thread_id: m.message_thread_id,
     reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true }
   }), "reply");
-  const who2 = await botApi(token, "getChatMember", { chat_id: chat, user_id: m.from.id });
+  const who2 = await botApi(token, "getChatMember", { chat_id: chat2, user_id: m.from.id });
   if (!who2.ok || !["creator", "administrator"].includes(who2.result.status)) {
     await reply("\u041D\u0430\u0441\u0442\u0440\u043E\u0438\u0442\u044C \u0433\u0440\u0443\u043F\u043F\u0443 \u043C\u043E\u0436\u0435\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0430\u0434\u043C\u0438\u043D.");
     return;
@@ -558,15 +565,15 @@ async function hubCommand(env, h, host, m) {
     return;
   }
   const me = await botApi(token, "getMe", {});
-  const rights = me.ok ? await botApi(token, "getChatMember", { chat_id: chat, user_id: me.result.id }) : null;
+  const rights = me.ok ? await botApi(token, "getChatMember", { chat_id: chat2, user_id: me.result.id }) : null;
   if (!rights || !rights.ok || rights.result.status !== "administrator" || !rights.result.can_manage_topics) {
     await reply("\u0421\u0434\u0435\u043B\u0430\u0439 \u0431\u043E\u0442\u0430 \u0430\u0434\u043C\u0438\u043D\u043E\u043C \u0441 \u043F\u0440\u0430\u0432\u043E\u043C \xAB\u0423\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435 \u0442\u0435\u043C\u0430\u043C\u0438\xBB, \u043F\u043E\u0442\u043E\u043C \u0441\u043D\u043E\u0432\u0430 \u043D\u0430\u043F\u0438\u0448\u0438 /hub.");
     return;
   }
   await h.setSetting("app_host", host);
   const prevChat = await h.getSetting("hub_chat");
-  if (prevChat !== String(chat)) for (const t of TOPICS) await h.setSetting("hub_" + t.kind, null);
-  await h.setSetting("hub_chat", String(chat));
+  if (prevChat !== String(chat2)) for (const t of TOPICS) await h.setSetting("hub_" + t.kind, null);
+  await h.setSetting("hub_chat", String(chat2));
   if (m.message_thread_id) {
     const kind = KIND_ARG[arg] || kindByName(m.reply_to_message?.forum_topic_created?.name || "");
     if (!kind) {
@@ -582,7 +589,7 @@ async function hubCommand(env, h, host, m) {
     return;
   }
   const icons = await botApi(token, "getForumTopicIconStickers", {});
-  const pick = /* @__PURE__ */ __name((want) => {
+  const pick2 = /* @__PURE__ */ __name((want) => {
     for (const w of want) {
       const s = (icons.result || []).find((x) => x.emoji && x.emoji.replace(/\uFE0F/g, "") === w.replace(/\uFE0F/g, ""));
       if (s && s.custom_emoji_id) return s.custom_emoji_id;
@@ -595,13 +602,13 @@ async function hubCommand(env, h, host, m) {
       lines.push(`\u2022 ${t.name} \u2014 \u0443\u0436\u0435 \u0435\u0441\u0442\u044C`);
       continue;
     }
-    const made = await botApi(token, "createForumTopic", { chat_id: chat, name: t.name, icon_custom_emoji_id: pick(t.icons) });
+    const made = await botApi(token, "createForumTopic", { chat_id: chat2, name: t.name, icon_custom_emoji_id: pick2(t.icons) });
     if (!made.ok) {
       lines.push(`\u2022 ${t.name} \u2014 \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C: ${esc(made.description || "?")}`);
       continue;
     }
     await h.setSetting("hub_" + t.kind, String(made.result.message_thread_id));
-    await botApi(token, "closeForumTopic", { chat_id: chat, message_thread_id: made.result.message_thread_id });
+    await botApi(token, "closeForumTopic", { chat_id: chat2, message_thread_id: made.result.message_thread_id });
     lines.push(`\u2022 ${t.name} \u2014 \u0441\u043E\u0437\u0434\u0430\u043D\u0430`);
   }
   await reply(`\u2705 \u0413\u0440\u0443\u043F\u043F\u0430 <b>${esc(m.chat.title || "")}</b> \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0430.
@@ -611,12 +618,12 @@ ${lines.join("\n")}
 }
 __name(hubCommand, "hubCommand");
 async function hubStatus(h) {
-  const chat = await h.getSetting("hub_chat");
-  if (!chat) return "\u0413\u0440\u0443\u043F\u043F\u0430 \u043D\u0435 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0430. \u041D\u0430\u043F\u0438\u0448\u0438 /hub.";
+  const chat2 = await h.getSetting("hub_chat");
+  if (!chat2) return "\u0413\u0440\u0443\u043F\u043F\u0430 \u043D\u0435 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0430. \u041D\u0430\u043F\u0438\u0448\u0438 /hub.";
   const lines = [];
   for (const t of TOPICS) {
     const id = await h.getSetting("hub_" + t.kind);
-    lines.push(`\u2022 ${t.name}: ${id ? `<a href="${tgLink(chat, id)}">\u0442\u0435\u043C\u0430 #${id}</a>` : "\u043D\u0435 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D\u0430"}`);
+    lines.push(`\u2022 ${t.name}: ${id ? `<a href="${tgLink(chat2, id)}">\u0442\u0435\u043C\u0430 #${id}</a>` : "\u043D\u0435 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D\u0430"}`);
   }
   const st = await h.postStatus();
   const log = st.log.map((l) => `${l.ok ? "\u2705" : "\u26A0\uFE0F"} ${l.kind} \xB7 ${l.link ? `<a href="${l.link}">\u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435</a>` : esc(l.info)}`).join("\n");
@@ -677,7 +684,11 @@ function buildRanked(host, user, me, b) {
       kd: numStr(p?.kd, /^\d{1,2}\.\d{1,2}$/),
       avg: numStr(p?.avg, /^\d{1,3}(\.\d)?$/),
       banner: null,
-      cap: !!p?.cap
+      cap: !!p?.cap,
+      // live lobbies send the other real players' clan tag and gradient nick too
+      tag: /^[A-Za-z0-9]{2,5}$/.test(String(p?.tag ?? "")) ? String(p.tag) : void 0,
+      tc: p?.tc && ncById(String(p.tc)) ? String(p.tc) : void 0,
+      nc: p?.nc && ncById(String(p.nc)) ? String(p.nc) : void 0
     };
   }), "side");
   const ct = side("ct"), t = side("t");
@@ -809,12 +820,12 @@ async function runPost(env, h, kind, raw, textOnly = false) {
   const data = job.card;
   const dms = job.dms || [];
   const token = env.BOT_TOKEN;
-  const chat = await h.getSetting("hub_chat");
-  const topic = chat ? await h.getSetting("hub_" + kind) : null;
+  const chat2 = await h.getSetting("hub_chat");
+  const topic = chat2 ? await h.getSetting("hub_" + kind) : null;
   const host = await h.getSetting("app_host") || job.host || "app.clutchfaceit.com";
-  if (!token || (!chat || !topic) && !dms.length) return null;
+  if (!token || (!chat2 || !topic) && !dms.length) return null;
   const caption = captionOf(kind, data);
-  const where = { chat_id: chat, message_thread_id: topic, parse_mode: "HTML" };
+  const where = { chat_id: chat2, message_thread_id: topic, parse_mode: "HTML" };
   const day = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);
   let used = await h.getSetting("render_day") === day ? Number(await h.getSetting("render_n") || 0) : 0;
   let img = null;
@@ -833,7 +844,7 @@ async function runPost(env, h, kind, raw, textOnly = false) {
   }
   let posted = null;
   let fileId = null;
-  if (chat && topic) {
+  if (chat2 && topic) {
     if (img) {
       const send = /* @__PURE__ */ __name((cap) => botApiForm(
         token,
@@ -844,14 +855,14 @@ async function runPost(env, h, kind, raw, textOnly = false) {
       let r = await send(caption);
       if (!r.ok && /emoji|entit/i.test(r.description || "")) r = await send(plain2(caption));
       if (!r.ok) throw new Error("sendPhoto: " + r.description);
-      posted = { chat, msg: r.result.message_id };
+      posted = { chat: chat2, msg: r.result.message_id };
       const big = (r.result.photo || []).reduce((x, p) => !x || p.width > x.width ? p : x, null);
       fileId = big ? big.file_id : null;
     } else {
       let r = await botApi(token, "sendMessage", { ...where, text: caption });
       if (!r.ok) r = await botApi(token, "sendMessage", { ...where, text: plain2(caption) });
       if (!r.ok) throw new Error("sendMessage: " + r.description);
-      posted = { chat, msg: r.result.message_id, text: true };
+      posted = { chat: chat2, msg: r.result.message_id, text: true };
     }
   }
   for (const d of dms) {
@@ -876,14 +887,14 @@ var MIN_ELO = 100;
 var MAX_GAIN = 30;
 var MAX_LOSS = 25;
 var LEVEL_FROM = [0, 501, 751, 901, 1051, 1201, 1351, 1531, 1751, 2001];
-function levelOf2(elo) {
+function levelOf2(elo2) {
   let lv = 1;
-  for (let i = 0; i < LEVEL_FROM.length; i++) if (elo >= LEVEL_FROM[i]) lv = i + 1;
+  for (let i = 0; i < LEVEL_FROM.length; i++) if (elo2 >= LEVEL_FROM[i]) lv = i + 1;
   return lv;
 }
 __name(levelOf2, "levelOf");
-function nextLevelAt(elo) {
-  const lv = levelOf2(elo);
+function nextLevelAt(elo2) {
+  const lv = levelOf2(elo2);
   return lv >= 10 ? null : LEVEL_FROM[lv];
 }
 __name(nextLevelAt, "nextLevelAt");
@@ -927,9 +938,9 @@ var STAFF_TOPICS = [
 var LINE = "\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501";
 var plain3 = /* @__PURE__ */ __name((html) => html.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, "$1"), "plain");
 var KEYCAP = ["", "1\uFE0F\u20E3", "2\uFE0F\u20E3", "3\uFE0F\u20E3", "4\uFE0F\u20E3", "5\uFE0F\u20E3", "6\uFE0F\u20E3", "7\uFE0F\u20E3", "8\uFE0F\u20E3", "9\uFE0F\u20E3", "\u{1F51F}"];
-function lvlBadge(elo, played) {
+function lvlBadge(elo2, played) {
   if (played !== null && played < CALIB_MATCHES) return "\u{1F512}";
-  return KEYCAP[levelOf2(elo)] || "\u25AB\uFE0F";
+  return KEYCAP[levelOf2(elo2)] || "\u25AB\uFE0F";
 }
 __name(lvlBadge, "lvlBadge");
 function personLink(name, tg, user) {
@@ -957,9 +968,9 @@ var head = /* @__PURE__ */ __name((title) => `<blockquote>${em("shield")} <b>Clu
 <blockquote>${title}</blockquote>
 `, "head");
 async function staffTopic(h, kind) {
-  const chat = await h.getSetting("staff_chat");
+  const chat2 = await h.getSetting("staff_chat");
   const topic = await h.getSetting("staff_" + kind);
-  return chat && topic ? { chat, topic: Number(topic) } : null;
+  return chat2 && topic ? { chat: chat2, topic: Number(topic) } : null;
 }
 __name(staffTopic, "staffTopic");
 async function staffSend(env, h, kind, html, markup) {
@@ -989,8 +1000,8 @@ async function staffPhoto(env, h, kind, fileId, html, markup) {
 }
 __name(staffPhoto, "staffPhoto");
 async function staffCommand(env, h, m, projectRole) {
-  const token = env.BOT_TOKEN, chat = m.chat.id;
-  const reply = /* @__PURE__ */ __name((text) => botApi(token, "sendMessage", { chat_id: chat, text, parse_mode: "HTML", message_thread_id: m.message_thread_id, reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true } }), "reply");
+  const token = env.BOT_TOKEN, chat2 = m.chat.id;
+  const reply = /* @__PURE__ */ __name((text) => botApi(token, "sendMessage", { chat_id: chat2, text, parse_mode: "HTML", message_thread_id: m.message_thread_id, reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true } }), "reply");
   if (!projectRole || !["owner", "admin"].includes(projectRole)) {
     await reply("\u041F\u0440\u0438\u0432\u044F\u0437\u0430\u0442\u044C \u0441\u0442\u0430\u0444\u0444-\u0433\u0440\u0443\u043F\u043F\u0443 \u043C\u043E\u0436\u0435\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0432\u043B\u0430\u0434\u0435\u043B\u0435\u0446 \u0438\u043B\u0438 \u0430\u0434\u043C\u0438\u043D \u043F\u0440\u043E\u0435\u043A\u0442\u0430.");
     return;
@@ -1010,14 +1021,14 @@ async function staffCommand(env, h, m, projectRole) {
     return;
   }
   const me = await botApi(token, "getMe", {});
-  const rights = me.ok ? await botApi(token, "getChatMember", { chat_id: chat, user_id: me.result.id }) : null;
+  const rights = me.ok ? await botApi(token, "getChatMember", { chat_id: chat2, user_id: me.result.id }) : null;
   if (!rights || !rights.ok || rights.result.status !== "administrator" || !rights.result.can_manage_topics) {
     await reply("\u0421\u0434\u0435\u043B\u0430\u0439 \u0431\u043E\u0442\u0430 \u0430\u0434\u043C\u0438\u043D\u043E\u043C \u0441 \u043F\u0440\u0430\u0432\u043E\u043C \xAB\u0423\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435 \u0442\u0435\u043C\u0430\u043C\u0438\xBB, \u043F\u043E\u0442\u043E\u043C \u0441\u043D\u043E\u0432\u0430 \u043D\u0430\u043F\u0438\u0448\u0438 /staff.");
     return;
   }
   const prev = await h.getSetting("staff_chat");
-  if (prev !== String(chat)) for (const t of STAFF_TOPICS) await h.setSetting("staff_" + t.kind, null);
-  await h.setSetting("staff_chat", String(chat));
+  if (prev !== String(chat2)) for (const t of STAFF_TOPICS) await h.setSetting("staff_" + t.kind, null);
+  await h.setSetting("staff_chat", String(chat2));
   if (m.message_thread_id) {
     const t = STAFF_TOPICS.find((x) => x.kind === arg) || STAFF_TOPICS.find((x) => x.name.toLowerCase() === (m.reply_to_message?.forum_topic_created?.name || "").toLowerCase());
     if (!t) {
@@ -1029,7 +1040,7 @@ async function staffCommand(env, h, m, projectRole) {
     return;
   }
   const icons = await botApi(token, "getForumTopicIconStickers", {});
-  const pick = /* @__PURE__ */ __name((want) => {
+  const pick2 = /* @__PURE__ */ __name((want) => {
     for (const w of want) {
       const s = (icons.result || []).find((x) => x.emoji && x.emoji.replace(/\uFE0F/g, "") === w.replace(/\uFE0F/g, ""));
       if (s && s.custom_emoji_id) return s.custom_emoji_id;
@@ -1042,13 +1053,13 @@ async function staffCommand(env, h, m, projectRole) {
       lines.push(`\u2022 ${esc(t.name)} \u2014 \u0443\u0436\u0435 \u0435\u0441\u0442\u044C`);
       continue;
     }
-    const made = await botApi(token, "createForumTopic", { chat_id: chat, name: t.name, icon_custom_emoji_id: pick(t.icons) });
+    const made = await botApi(token, "createForumTopic", { chat_id: chat2, name: t.name, icon_custom_emoji_id: pick2(t.icons) });
     if (!made.ok) {
       lines.push(`\u2022 ${esc(t.name)} \u2014 \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C: ${esc(made.description || "?")}`);
       continue;
     }
     await h.setSetting("staff_" + t.kind, String(made.result.message_thread_id));
-    await botApi(token, "closeForumTopic", { chat_id: chat, message_thread_id: made.result.message_thread_id });
+    await botApi(token, "closeForumTopic", { chat_id: chat2, message_thread_id: made.result.message_thread_id });
     lines.push(`\u2022 ${esc(t.name)} \u2014 \u0441\u043E\u0437\u0434\u0430\u043D\u0430`);
   }
   await reply(`<b>\u0421\u0442\u0430\u0444\u0444-\u0433\u0440\u0443\u043F\u043F\u0430 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0430</b>
@@ -1059,12 +1070,12 @@ ${lines.join("\n")}
 }
 __name(staffCommand, "staffCommand");
 async function staffStatus(h) {
-  const chat = await h.getSetting("staff_chat");
-  if (!chat) return "\u0421\u0442\u0430\u0444\u0444-\u0433\u0440\u0443\u043F\u043F\u0430 \u043D\u0435 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0430. \u041D\u0430\u043F\u0438\u0448\u0438 /staff.";
+  const chat2 = await h.getSetting("staff_chat");
+  if (!chat2) return "\u0421\u0442\u0430\u0444\u0444-\u0433\u0440\u0443\u043F\u043F\u0430 \u043D\u0435 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0430. \u041D\u0430\u043F\u0438\u0448\u0438 /staff.";
   const lines = [];
   for (const t of STAFF_TOPICS) {
     const id = await h.getSetting("staff_" + t.kind);
-    lines.push(`\u2022 ${esc(t.name)}: ${id ? `<a href="https://t.me/c/${chat.replace(/^-100/, "")}/${id}">\u0442\u0435\u043C\u0430 #${id}</a>` : "\u043D\u0435 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D\u0430"}`);
+    lines.push(`\u2022 ${esc(t.name)}: ${id ? `<a href="https://t.me/c/${chat2.replace(/^-100/, "")}/${id}">\u0442\u0435\u043C\u0430 #${id}</a>` : "\u043D\u0435 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D\u0430"}`);
   }
   return `\u{1F4CB} <b>\u0421\u0442\u0430\u0444\u0444-\u0433\u0440\u0443\u043F\u043F\u0430</b>
 ${lines.join("\n")}`;
@@ -1091,9 +1102,9 @@ function punishHtml(p, b, by, warns) {
 }
 __name(punishHtml, "punishHtml");
 async function hubPunish(env, h, html) {
-  const chat = await h.getSetting("hub_chat"), topic = await h.getSetting("hub_punish");
-  if (!chat || !topic || !env.BOT_TOKEN) return;
-  const body = { chat_id: chat, message_thread_id: Number(topic), text: html, parse_mode: "HTML", link_preview_options: { is_disabled: true } };
+  const chat2 = await h.getSetting("hub_chat"), topic = await h.getSetting("hub_punish");
+  if (!chat2 || !topic || !env.BOT_TOKEN) return;
+  const body = { chat_id: chat2, message_thread_id: Number(topic), text: html, parse_mode: "HTML", link_preview_options: { is_disabled: true } };
   const r = await botApi(env.BOT_TOKEN, "sendMessage", body);
   if (!r.ok) await botApi(env.BOT_TOKEN, "sendMessage", { ...body, text: plain3(html) });
 }
@@ -1220,16 +1231,16 @@ ${LINE}
   );
 }
 __name(postPicks, "postPicks");
-function teamBlock(m, side, elo) {
+function teamBlock(m, side, elo2) {
   const stats = m.stats || {};
   return m.roster.filter((p) => p.side === side).map((p) => {
-    const s = stats[p.key] || [0, 0, 0], c = elo[p.key];
+    const s = stats[p.key] || [0, 0, 0], c = elo2[p.key];
     const tail = c ? c.calib ? "\u043A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430" : `${c.after} ELO (${c.delta > 0 ? "+" : ""}${c.delta})` : "\u0434\u0435\u043C\u043E";
     return `${p.cap ? "\u{1F451} " : ""}${esc(p.nick)} \xB7 <code>${s.join("/")}</code> \xB7 ${tail}`;
   }).join("\n");
 }
 __name(teamBlock, "teamBlock");
-function shotCaption(m, from, elo) {
+function shotCaption(m, from, elo2) {
   const won = m.winner || "ct";
   return `\u{1F4F8} <b>\u041C\u0410\u0422\u0427 \u0417\u0410\u0420\u0415\u0413\u0418\u0421\u0422\u0420\u0418\u0420\u041E\u0412\u0410\u041D</b>
 ${LINE}
@@ -1241,10 +1252,10 @@ ${mapEm(m.map)} <b>\u041A\u0430\u0440\u0442\u0430:</b> ${esc(m.map || "\u2014")}
 \u2705 <b>\u0417\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043B:</b> ${m.takerName ? personLink(m.takerName, m.taker) : "\u2014"}
 ${LINE}
 \u{1F499} <b>CT</b> (\u0441\u0442\u0430\u0440\u0442) ${won === "ct" ? "\u{1F3C6}" : ""}
-${teamBlock(m, "ct", elo)}
+${teamBlock(m, "ct", elo2)}
 
 \u{1F9E1} <b>T</b> (\u0441\u0442\u0430\u0440\u0442) ${won === "t" ? "\u{1F3C6}" : ""}
-${teamBlock(m, "t", elo)}`;
+${teamBlock(m, "t", elo2)}`;
 }
 __name(shotCaption, "shotCaption");
 function cancelText(m, score, reason, by, players) {
@@ -1612,8 +1623,8 @@ var catalog_default = {
 
 // src/econ.ts
 var C = catalog_default;
-var pickWeighted = /* @__PURE__ */ __name((weights, rnd) => {
-  let r = rnd() * weights.reduce((a, b) => a + b, 0);
+var pickWeighted = /* @__PURE__ */ __name((weights, rnd2) => {
+  let r = rnd2() * weights.reduce((a, b) => a + b, 0);
   for (let i = 0; i < weights.length; i++) {
     if (r < weights[i]) return i;
     r -= weights[i];
@@ -1700,11 +1711,11 @@ function validateCfg(raw, lenient = false) {
   }
 }
 __name(validateCfg, "validateCfg");
-function rollCase(ci, cfg, rnd = Math.random) {
+function rollCase(ci, cfg, rnd2 = Math.random) {
   const [key] = C.cases[ci], price = cfg.cases[ci];
   const named = C.named.includes(key);
   const rars = ["common", "rare", "epic", "legend"];
-  const rar = rars[pickWeighted(rars.map((r) => cfg.weights[r]), rnd)];
+  const rar = rars[pickWeighted(rars.map((r) => cfg.weights[r]), rnd2)];
   const pool = [];
   const noCase = C.noCase && C.noCase.frames || [];
   if (!named) C.frames.forEach((f, i) => {
@@ -1719,17 +1730,17 @@ function rollCase(ci, cfg, rnd = Math.random) {
       pool.push(["skin", i]);
     }
   });
-  if (rar === "common" || !pool.length || rnd() < 0.35) return ["coin", Math.round(price * C.coinMult[rar] / 100) * 100, rar];
-  const p = pool[Math.floor(rnd() * pool.length)];
+  if (rar === "common" || !pool.length || rnd2() < 0.35) return ["coin", Math.round(price * C.coinMult[rar] / 100) * 100, rar];
+  const p = pool[Math.floor(rnd2() * pool.length)];
   return [p[0], p[1], rar];
 }
 __name(rollCase, "rollCase");
-function rollWheel(fOwn, rnd = Math.random) {
-  const k = pickWeighted(C.wheel.weights, rnd);
+function rollWheel(fOwn, rnd2 = Math.random) {
+  const k = pickWeighted(C.wheel.weights, rnd2);
   let drop = C.wheel.prizes[k].slice();
   if (drop[0] === "frame") {
     const cand = C.frames.map((_, i) => i).filter((i) => !fOwn[i] && C.frames[i][1] === "rare");
-    drop = ["frame", cand.length ? cand[Math.floor(rnd() * cand.length)] : C.frames.findIndex((f) => f[1] === "rare"), "rare"];
+    drop = ["frame", cand.length ? cand[Math.floor(rnd2() * cand.length)] : C.frames.findIndex((f) => f[1] === "rare"), "rare"];
   }
   return { k, drop };
 }
@@ -1917,6 +1928,558 @@ async function onPaid(env, h, host, from, p) {
   await dm(token, host, from.id, back.ok ? `\u26A0\uFE0F \u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u0438\u043C\u0435\u043D\u0438\u0442\u044C \u043F\u043E\u043A\u0443\u043F\u043A\u0443 (${SHOP_ERR[r.error] || r.error}). \u0417\u0432\u0451\u0437\u0434\u044B \u0432\u0435\u0440\u043D\u0443\u043B\u0438\u0441\u044C \u043D\u0430 \u0442\u0432\u043E\u0439 \u0441\u0447\u0451\u0442.` : `\u26A0\uFE0F \u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u0438\u043C\u0435\u043D\u0438\u0442\u044C \u043F\u043E\u043A\u0443\u043F\u043A\u0443 (${SHOP_ERR[r.error] || r.error}). \u041D\u0430\u043F\u0438\u0448\u0438 \u0432 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u0443 \u2014 \u0432\u0435\u0440\u043D\u0451\u043C \u0437\u0432\u0451\u0437\u0434\u044B \u0432\u0440\u0443\u0447\u043D\u0443\u044E. \u0417\u0430\u043A\u0430\u0437 #${id}.`);
 }
 __name(onPaid, "onPaid");
+
+// src/live.ts
+var LV = {
+  party: 3,
+  size: 10,
+  shown: 5,
+  accMs: 15e3,
+  capMs: 9e3,
+  pickMs: 2e4,
+  teamsMs: 3600,
+  banMs: 25e3,
+  loadMs: 4600,
+  botAcc: [700, 6e3],
+  botPick: [1500, 3500],
+  botBan: [2500, 6e3],
+  invTtl: 12e4,
+  roomTtl: 3 * 36e5,
+  chat: 40,
+  cancelVotes: 7
+};
+var MAPS2 = ["Sandstone", "Rust", "Province", "Zone 7", "Dune", "Breeze", "Sakura"];
+var BOT_NAMES = [
+  "Halcyon",
+  "Feelz",
+  "Nova",
+  "Ferox",
+  "Rexa",
+  "NeoN",
+  "Hex",
+  "Oldfrager",
+  "Raze",
+  "Kira",
+  "Volt",
+  "Myth",
+  "Toxa",
+  "Saint",
+  "Rush",
+  "Draco",
+  "Lumen",
+  "Zephyr",
+  "Krait",
+  "Vexa",
+  "Onyx",
+  "Pulse",
+  "Sable",
+  "Tempo",
+  "Wraith",
+  "Axel",
+  "Blitz",
+  "Cobra",
+  "Dusk",
+  "Ember"
+];
+function newLive() {
+  return { v: 1, pSeq: 0, lSeq: 0, bSeq: 0, parties: [], lobbies: [], bots: {} };
+}
+__name(newLive, "newLive");
+var isBot = /* @__PURE__ */ __name((k) => k[0] === "b", "isBot");
+var rnd = /* @__PURE__ */ __name((a, b) => a + Math.floor(Math.random() * (b - a + 1)), "rnd");
+var shuf = /* @__PURE__ */ __name((a) => a.map((x) => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map((p) => p[1]), "shuf");
+function partyOf(L, k) {
+  return L.parties.find((p) => p.mem.includes(k));
+}
+__name(partyOf, "partyOf");
+function lobbyOf(L, k) {
+  return L.lobbies.find((l) => l.pl.includes(k) && !l.left.includes(k));
+}
+__name(lobbyOf, "lobbyOf");
+function unitOf(L, k) {
+  const p = partyOf(L, k);
+  return p ? p.mem.slice() : [k];
+}
+__name(unitOf, "unitOf");
+function makeBot(L) {
+  const used = new Set(Object.values(L.bots).map((b) => b.nick));
+  const free = BOT_NAMES.filter((n) => !used.has(n));
+  const nick = free.length ? free[rnd(0, free.length - 1)] : "Bot" + (L.bSeq + 1);
+  const k = "b" + ++L.bSeq, elo2 = rnd(850, 2250), played = rnd(25, 400);
+  const bot = { k, nick, elo: elo2, played, kd: (0.75 + Math.random() * 0.8).toFixed(2), avg: (11 + Math.random() * 12).toFixed(1), wr: rnd(38, 66), fEq: Math.random() < 0.5 ? rnd(0, 9) : -1, bEq: Math.random() < 0.6 ? rnd(0, 12) : -1 };
+  L.bots[k] = bot;
+  return bot;
+}
+__name(makeBot, "makeBot");
+var no = /* @__PURE__ */ __name((error) => ({ ok: false, error }), "no");
+var OK = { ok: true };
+function leadParty(L, k) {
+  let p = partyOf(L, k);
+  if (!p) {
+    p = { id: ++L.pSeq, lead: k, mem: [k], inv: [] };
+    L.parties.push(p);
+  }
+  return p;
+}
+__name(leadParty, "leadParty");
+function busy(L, k) {
+  const l = lobbyOf(L, k);
+  return !!l && l.st !== "wait";
+}
+__name(busy, "busy");
+function invite(L, me, who2, now, nick) {
+  if (me === who2) return no("self");
+  if (busy(L, me)) return no("in_match");
+  const p = leadParty(L, me);
+  if (p.lead !== me) return no("not_lead");
+  if (p.mem.includes(who2)) return no("in_party");
+  p.inv = p.inv.filter((i) => now - i.at < LV.invTtl);
+  if (p.mem.length + p.inv.length >= LV.party) return no("party_full");
+  if (!p.inv.some((i) => i.k === who2)) p.inv.push({ k: who2, at: now });
+  return { ok: true, notify: [{ k: who2, text: nick + " \u0437\u043E\u0432\u0451\u0442 \u0442\u0435\u0431\u044F \u0432 \u043F\u0430\u0442\u0438", inv: p.id }] };
+}
+__name(invite, "invite");
+function addBotToParty(L, me) {
+  if (busy(L, me)) return no("in_match");
+  const p = leadParty(L, me);
+  if (p.lead !== me) return no("not_lead");
+  if (p.mem.length + p.inv.length >= LV.party) return no("party_full");
+  const l = lobbyOf(L, me);
+  if (l && l.pl.length >= LV.size) return no("lobby_full");
+  const b = makeBot(L);
+  p.mem.push(b.k);
+  if (l) l.pl.push(b.k), regroup(L, l);
+  return OK;
+}
+__name(addBotToParty, "addBotToParty");
+function acceptInvite(L, me, id, now) {
+  const p = L.parties.find((x) => x.id === id);
+  if (!p || !p.inv.some((i) => i.k === me && now - i.at < LV.invTtl)) return no("no_invite");
+  if (busy(L, me)) return no("in_match");
+  if (p.mem.length >= LV.party) return no("party_full");
+  const lob = lobbyOf(L, p.lead);
+  if (lob && lob.st !== "wait") return no("in_match");
+  if (lob && !lob.pl.includes(me) && lob.pl.length >= LV.size) return no("lobby_full");
+  leave(L, me);
+  p.inv = p.inv.filter((i) => i.k !== me);
+  p.mem.push(me);
+  if (lob && !lob.pl.includes(me)) lob.pl.push(me);
+  if (lob) regroup(L, lob);
+  return { ok: true, notify: [{ k: p.lead, text: "joined" }] };
+}
+__name(acceptInvite, "acceptInvite");
+function declineInvite(L, me, id) {
+  const p = L.parties.find((x) => x.id === id);
+  if (p) p.inv = p.inv.filter((i) => i.k !== me);
+  return OK;
+}
+__name(declineInvite, "declineInvite");
+function kick(L, me, who2) {
+  const p = partyOf(L, me);
+  if (!p || p.lead !== me || who2 === me) return no("not_lead");
+  if (busy(L, me)) return no("in_match");
+  if (!p.mem.includes(who2)) {
+    p.inv = p.inv.filter((i) => i.k !== who2);
+    return OK;
+  }
+  p.mem = p.mem.filter((k) => k !== who2);
+  const l = lobbyOf(L, me);
+  if (l) {
+    l.pl = l.pl.filter((k) => k !== who2);
+    regroup(L, l);
+  }
+  return OK;
+}
+__name(kick, "kick");
+function leave(L, me) {
+  const p = partyOf(L, me);
+  const l = lobbyOf(L, me);
+  if (l && l.st !== "wait") return no("in_match");
+  if (p) {
+    p.mem = p.mem.filter((k) => k !== me);
+    if (p.lead === me) p.lead = p.mem.find((k) => !isBot(k)) || "";
+    if (!p.lead) {
+      if (l) l.pl = l.pl.filter((k) => !p.mem.includes(k));
+      p.mem = [];
+    }
+  }
+  if (l) {
+    l.pl = l.pl.filter((k) => k !== me);
+    regroup(L, l);
+  }
+  return OK;
+}
+__name(leave, "leave");
+function newLobby(L, now) {
+  const l = { id: ++L.lSeq, st: "wait", due: 0, at: now, pl: [], acc: [], botAt: {}, grp: {}, caps: [], tA: [], tB: [], picks: [], bans: [], map: -1, host: "", sid: "", match: 0, chat: [], cv: [], left: [], done: "" };
+  L.lobbies.push(l);
+  return l;
+}
+__name(newLobby, "newLobby");
+function keepOpen(L, now) {
+  if (!L.lobbies.some((l) => l.st === "wait" && l.pl.length === 0)) newLobby(L, now);
+}
+__name(keepOpen, "keepOpen");
+function regroup(L, l) {
+  l.grp = {};
+  for (const k of l.pl) {
+    const p = partyOf(L, k);
+    if (p && p.mem.length > 1) l.grp[k] = p.id;
+  }
+}
+__name(regroup, "regroup");
+function join(L, me, id, now) {
+  const p = partyOf(L, me);
+  if (p && p.lead !== me) return no("not_lead");
+  const cur = lobbyOf(L, me);
+  if (cur && cur.st !== "wait") return no("in_match");
+  const l = id ? L.lobbies.find((x) => x.id === id) : L.lobbies.find((x) => x.st === "wait" && x.pl.length === 0);
+  if (!l || l.st !== "wait") return no("started");
+  const unit = unitOf(L, me);
+  if (cur === l) return OK;
+  if (l.pl.length + unit.length > LV.size) return no("lobby_full");
+  if (cur) cur.pl = cur.pl.filter((k) => !unit.includes(k));
+  l.pl.push(...unit);
+  regroup(L, l);
+  keepOpen(L, now);
+  if (l.pl.length >= LV.size) startAccept(l, now);
+  return { ok: true, joined: l.id };
+}
+__name(join, "join");
+function leaveLobby(L, me) {
+  const l = lobbyOf(L, me);
+  if (!l) return OK;
+  if (l.st !== "wait") return no("in_match");
+  const p = partyOf(L, me);
+  if (p && p.lead !== me) return leave(L, me);
+  const unit = unitOf(L, me);
+  l.pl = l.pl.filter((k) => !unit.includes(k));
+  regroup(L, l);
+  return OK;
+}
+__name(leaveLobby, "leaveLobby");
+function fillBots(L, me, now) {
+  const l = lobbyOf(L, me);
+  if (!l || l.st !== "wait") return no("no_lobby");
+  while (l.pl.length < LV.size) l.pl.push(makeBot(L).k);
+  regroup(L, l);
+  startAccept(l, now);
+  return OK;
+}
+__name(fillBots, "fillBots");
+function startAccept(l, now) {
+  l.st = "acc";
+  l.due = now + LV.accMs;
+  l.acc = [];
+  l.botAt = {};
+  for (const k of l.pl) if (isBot(k)) l.botAt[k] = now + rnd(LV.botAcc[0], LV.botAcc[1]);
+}
+__name(startAccept, "startAccept");
+function acceptMatch(L, me, now) {
+  const l = lobbyOf(L, me);
+  if (!l || l.st !== "acc") return no("no_match");
+  if (!l.acc.includes(me)) l.acc.push(me);
+  if (l.acc.length >= l.pl.length) toCap(L, l, now);
+  return OK;
+}
+__name(acceptMatch, "acceptMatch");
+function units(l, ks) {
+  const U = [], by = {};
+  for (const k of ks) {
+    const g = l.grp[k];
+    if (g) {
+      if (!by[g]) {
+        by[g] = [];
+        U.push(by[g]);
+      }
+      by[g].push(k);
+    } else U.push([k]);
+  }
+  return U;
+}
+__name(units, "units");
+function fits(U, a, b) {
+  if (a < 0 || b < 0) return false;
+  const n = U.length;
+  if (n > 16) return true;
+  for (let m = 0; m < 1 << n; m++) {
+    let x = 0, y = 0;
+    for (let q = 0; q < n; q++) m >> q & 1 ? x += U[q].length : y += U[q].length;
+    if (x === a && y === b) return true;
+  }
+  return false;
+}
+__name(fits, "fits");
+var grpOf = /* @__PURE__ */ __name((l, k) => {
+  const g = l.grp[k];
+  return g ? l.pl.filter((q) => l.grp[q] === g) : [k];
+}, "grpOf");
+function splitOk(l, c0, c1) {
+  const g0 = grpOf(l, c0), g1 = grpOf(l, c1);
+  if (g0.includes(c1) || g0.length > 5 || g1.length > 5) return false;
+  const rest = l.pl.filter((k) => !g0.includes(k) && !g1.includes(k));
+  return fits(units(l, rest), 5 - g0.length, 5 - g1.length);
+}
+__name(splitOk, "splitOk");
+function elo(L, info, k) {
+  return isBot(k) ? L.bots[k]?.elo ?? 1e3 : info(k)?.elo ?? 1e3;
+}
+__name(elo, "elo");
+function toCap(L, l, now) {
+  let caps = null;
+  for (let t = 0; t < 80 && !caps; t++) {
+    const sh = shuf(l.pl), c0 = sh[0], c1 = sh.find((k) => k !== c0 && splitOk(l, c0, k));
+    if (c1) caps = [c0, c1];
+  }
+  if (!caps) {
+    l.grp = {};
+    caps = shuf(l.pl).slice(0, 2);
+  }
+  l.caps = caps;
+  l.st = "cap";
+  l.due = now + LV.capMs;
+  l.tA = [];
+  l.tB = [];
+  l.picks = [];
+  l.bans = [];
+  l.botAt = {};
+}
+__name(toCap, "toCap");
+function toDraft(l, now) {
+  l.tA = grpOf(l, l.caps[0]).sort((a, b) => a === l.caps[0] ? -1 : b === l.caps[0] ? 1 : 0);
+  l.tB = grpOf(l, l.caps[1]).sort((a, b) => a === l.caps[1] ? -1 : b === l.caps[1] ? 1 : 0);
+  l.st = "draft";
+  nextPick(l, now);
+}
+__name(toDraft, "toDraft");
+function dueTeam(l) {
+  const a = l.tA.length, b = l.tB.length;
+  if (a !== b) return a < b ? "A" : "B";
+  return l.picks.length ? l.picks[l.picks.length - 1][1] === "A" ? "B" : "A" : "A";
+}
+__name(dueTeam, "dueTeam");
+function left(l) {
+  const s = /* @__PURE__ */ new Set([...l.tA, ...l.tB]);
+  return l.pl.filter((k) => !s.has(k));
+}
+__name(left, "left");
+function nextPick(l, now) {
+  if (!left(l).length) {
+    l.st = "teams";
+    l.due = now + LV.teamsMs;
+    return;
+  }
+  const cap = l.caps[dueTeam(l) === "A" ? 0 : 1];
+  l.due = now + (isBot(cap) ? rnd(LV.botPick[0], LV.botPick[1]) : LV.pickMs);
+}
+__name(nextPick, "nextPick");
+function canPick(l, unit, team) {
+  const rA = 5 - l.tA.length, rB = 5 - l.tB.length, U = units(l, left(l)).filter((u) => u.join() !== unit.join());
+  return unit.length <= (team === "A" ? rA : rB) && fits(U, team === "A" ? rA - unit.length : rA, team === "B" ? rB - unit.length : rB);
+}
+__name(canPick, "canPick");
+function applyPick(l, unit, team, now) {
+  (team === "A" ? l.tA : l.tB).push(...unit);
+  l.picks.push(...unit.map((k) => [k, team]));
+  nextPick(l, now);
+}
+__name(applyPick, "applyPick");
+function autoPick(L, info, l, now) {
+  let team = dueTeam(l);
+  const U = units(l, left(l));
+  let cand = U.filter((u) => canPick(l, u, team));
+  if (!cand.length) {
+    const o = team === "A" ? "B" : "A";
+    cand = U.filter((u) => canPick(l, u, o));
+    if (cand.length) team = o;
+  }
+  if (!cand.length) {
+    team = l.tA.length <= l.tB.length ? "A" : "B";
+    cand = U.filter((u) => u.length <= 5 - (team === "A" ? l.tA : l.tB).length);
+    if (!cand.length) cand = [U[0]];
+  }
+  const avg = /* @__PURE__ */ __name((u) => u.reduce((x, k) => x + elo(L, info, k), 0) / u.length, "avg");
+  cand.sort((a, b) => avg(b) - avg(a));
+  applyPick(l, cand[Math.random() < 0.7 ? 0 : rnd(0, Math.min(2, cand.length - 1))], team, now);
+}
+__name(autoPick, "autoPick");
+function pick(L, me, who2, now) {
+  const l = lobbyOf(L, me);
+  if (!l || l.st !== "draft") return no("no_draft");
+  const team = dueTeam(l);
+  if (l.caps[team === "A" ? 0 : 1] !== me) return no("not_turn");
+  const unit = units(l, left(l)).find((u) => u.includes(who2));
+  if (!unit) return no("taken");
+  if (!canPick(l, unit, team)) return no("no_room");
+  applyPick(l, unit, team, now);
+  return OK;
+}
+__name(pick, "pick");
+function toBan(l, now) {
+  l.st = "ban";
+  l.bans = [];
+  nextBan(l, now);
+}
+__name(toBan, "toBan");
+function nextBan(l, now) {
+  if (l.bans.length >= 6) {
+    l.map = MAPS2.map((_, i) => i).find((m) => !l.bans.some((b) => b[0] === m)) ?? 5;
+    l.st = "load";
+    l.due = now + LV.loadMs;
+    return;
+  }
+  const cap = l.caps[l.bans.length % 2];
+  l.due = now + (isBot(cap) ? rnd(LV.botBan[0], LV.botBan[1]) : LV.banMs);
+}
+__name(nextBan, "nextBan");
+function doBan(l, m, now) {
+  l.bans.push([m, l.bans.length % 2]);
+  nextBan(l, now);
+}
+__name(doBan, "doBan");
+var freeMaps = /* @__PURE__ */ __name((l) => MAPS2.map((_, i) => i).filter((m) => !l.bans.some((b) => b[0] === m)), "freeMaps");
+function ban(L, me, m, now) {
+  const l = lobbyOf(L, me);
+  if (!l || l.st !== "ban") return no("no_ban");
+  if (l.caps[l.bans.length % 2] !== me) return no("not_turn");
+  if (!freeMaps(l).includes(m)) return no("taken");
+  doBan(l, m, now);
+  return OK;
+}
+__name(ban, "ban");
+function toRoom(l, now) {
+  const real = /* @__PURE__ */ __name((t) => t.filter((k) => !isBot(k)), "real");
+  l.host = !isBot(l.caps[0]) ? l.caps[0] : real(l.tA)[0] || real(l.tB)[0] || l.caps[0];
+  l.sid = String(rnd(1e7, 99999999));
+  l.st = "room";
+  l.due = now + LV.roomTtl;
+  l.chat = [];
+  l.cv = [];
+  l.left = [];
+}
+__name(toRoom, "toRoom");
+function chat(L, me, text, now) {
+  const l = lobbyOf(L, me);
+  if (!l || l.st !== "room") return no("no_room");
+  const t = String(text || "").replace(/\s+/g, " ").trim().slice(0, 200);
+  if (!t) return no("empty");
+  l.chat.push([me, t, now]);
+  if (l.chat.length > LV.chat) l.chat.splice(0, l.chat.length - LV.chat);
+  return OK;
+}
+__name(chat, "chat");
+function cancelVote(L, me, on) {
+  const l = lobbyOf(L, me);
+  if (!l || l.st !== "room" || l.done) return no("no_room");
+  l.cv = l.cv.filter((k) => k !== me);
+  if (on) {
+    l.cv.push(me);
+    for (const k of l.pl) if (isBot(k) && !l.cv.includes(k)) l.cv.push(k);
+  } else if (!l.cv.some((k) => !isBot(k))) l.cv = [];
+  if (l.cv.length >= LV.cancelVotes) l.done = "cancel";
+  return OK;
+}
+__name(cancelVote, "cancelVote");
+function leaveRoom(L, me) {
+  const l = L.lobbies.find((x) => x.pl.includes(me));
+  if (!l || l.st !== "room") return no("no_room");
+  if (!l.left.includes(me)) l.left.push(me);
+  return OK;
+}
+__name(leaveRoom, "leaveRoom");
+function matchSent(L, matchNo) {
+  const l = L.lobbies.find((x) => x.st === "room" && x.match === matchNo);
+  if (l && !l.done) l.done = "sent";
+  return l;
+}
+__name(matchSent, "matchSent");
+async function tick(L, info, now, hooks) {
+  let changed = false;
+  for (let guard = 0; guard < 50; guard++) {
+    let moved = false;
+    for (const l of L.lobbies.slice()) {
+      if (l.st === "acc") {
+        for (const k of Object.keys(l.botAt)) if (l.botAt[k] <= now && !l.acc.includes(k)) {
+          l.acc.push(k);
+          moved = true;
+        }
+        if (l.acc.length >= l.pl.length) {
+          toCap(L, l, now);
+          moved = true;
+          continue;
+        }
+        if (l.due <= now) {
+          const out = /* @__PURE__ */ new Set();
+          for (const k of l.pl) if (!l.acc.includes(k)) for (const q of unitOf(L, k)) out.add(q);
+          l.pl = l.pl.filter((k) => !out.has(k) && !isBot(k) || isBot(k) && !out.has(k) && partyOf(L, k));
+          l.st = "wait";
+          l.acc = [];
+          l.botAt = {};
+          l.due = 0;
+          regroup(L, l);
+          moved = true;
+        }
+        continue;
+      }
+      if (!l.due || l.due > now) continue;
+      moved = true;
+      if (l.st === "cap") toDraft(l, now);
+      else if (l.st === "draft") autoPick(L, info, l, now);
+      else if (l.st === "teams") toBan(l, now);
+      else if (l.st === "ban") {
+        const f = freeMaps(l);
+        doBan(l, f[rnd(0, f.length - 1)], now);
+      } else if (l.st === "load") {
+        toRoom(l, now);
+        await hooks.room(l);
+      } else if (l.st === "room") l.done = l.done || "timeout", l.due = 0;
+    }
+    if (!moved) break;
+    changed = true;
+  }
+  if (cleanup(L, now)) changed = true;
+  return changed;
+}
+__name(tick, "tick");
+function nextDue(L) {
+  let t = Infinity;
+  for (const l of L.lobbies) {
+    if (l.due) t = Math.min(t, l.due);
+    if (l.st === "acc") {
+      for (const k of Object.keys(l.botAt)) if (!l.acc.includes(k)) t = Math.min(t, l.botAt[k]);
+    }
+  }
+  return t;
+}
+__name(nextDue, "nextDue");
+function cleanup(L, now) {
+  const before = JSON.stringify([L.parties.length, L.lobbies.length, Object.keys(L.bots).length]);
+  L.lobbies = L.lobbies.filter((l) => {
+    if (l.st === "room") return l.pl.some((k) => !isBot(k) && !l.left.includes(k)) && now - l.at < LV.roomTtl + 36e5;
+    if (l.st === "wait") {
+      l.pl = l.pl.filter((k) => !isBot(k) || l.pl.some((q) => !isBot(q)));
+      return true;
+    }
+    return l.pl.some((k) => !isBot(k));
+  });
+  for (const p of L.parties) {
+    p.inv = p.inv.filter((i) => now - i.at < LV.invTtl);
+    if (!p.mem.some((k) => !isBot(k))) p.mem = [];
+  }
+  L.parties = L.parties.filter((p) => p.mem.length > 1 || p.inv.length > 0);
+  const used = /* @__PURE__ */ new Set();
+  for (const p of L.parties) p.mem.forEach((k) => used.add(k));
+  for (const l of L.lobbies) l.pl.forEach((k) => used.add(k));
+  for (const k of Object.keys(L.bots)) if (!used.has(k)) delete L.bots[k];
+  const empty = L.lobbies.filter((l) => l.st === "wait" && !l.pl.length);
+  if (empty.length > 1) {
+    const keep = empty[empty.length - 1];
+    L.lobbies = L.lobbies.filter((l) => !(l.st === "wait" && !l.pl.length) || l === keep);
+  }
+  keepOpen(L, now);
+  return before !== JSON.stringify([L.parties.length, L.lobbies.length, Object.keys(L.bots).length]);
+}
+__name(cleanup, "cleanup");
 
 // src/clans.ts
 var CLAN = {
@@ -2197,6 +2760,7 @@ var Hub = class extends DurableObject {
     this.sql.exec("CREATE INDEX IF NOT EXISTS econ_log_at ON econ_log (at)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS activity (day TEXT NOT NULL, tg_id INTEGER NOT NULL, PRIMARY KEY (day, tg_id))");
     this.clanSchema();
+    this.sql.exec("CREATE TABLE IF NOT EXISTS live_kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)");
   }
   row(tgId) {
     const rows = this.sql.exec("SELECT * FROM players WHERE tg_id = ?", tgId).toArray();
@@ -2223,11 +2787,11 @@ var Hub = class extends DurableObject {
       ...this.rankOf(Number(r.elo ?? 1e3), Number(r.played ?? 0))
     };
   }
-  rankOf(elo, played) {
+  rankOf(elo2, played) {
     const ranked = Number(this.sql.exec("SELECT COUNT(*) AS n FROM players WHERE played >= 10").one().n);
     if (played < 10) return { rank: null, ranked, toNext: null };
-    const above = this.sql.exec("SELECT COUNT(*) AS n, MIN(elo) AS next FROM players WHERE played >= 10 AND elo > ?", elo).one();
-    return { rank: Number(above.n) + 1, ranked, toNext: above.next == null ? null : Number(above.next) - elo };
+    const above = this.sql.exec("SELECT COUNT(*) AS n, MIN(elo) AS next FROM players WHERE played >= 10 AND elo > ?", elo2).one();
+    return { rank: Number(above.n) + 1, ranked, toNext: above.next == null ? null : Number(above.next) - elo2 };
   }
   hist(tgId) {
     return this.sql.exec(`SELECT l.match_id, l.win, l.k, l.a, l.d, l.before, l.after, l.created_at, m.map
@@ -2250,7 +2814,7 @@ var Hub = class extends DurableObject {
     } catch {
       progress = null;
     }
-    return { ok: true, profile: this.profileOf(r), progress, unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ""), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id), cfg: this.econCfg(), clan: this.myClan(user.id), clanCfg: CLAN };
+    return { ok: true, profile: this.profileOf(r), progress, unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ""), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id), cfg: this.econCfg(), clan: this.myClan(user.id), clanCfg: CLAN, liveBots: await this.liveBotsOn() };
   }
   async register(user, body) {
     const nick = cleanNick2(body.nick);
@@ -2552,10 +3116,7 @@ var Hub = class extends DurableObject {
     }
     if (Number(this.sql.exec("SELECT COUNT(*) AS n FROM post_queue").one().n) >= 200) return false;
     this.sql.exec("INSERT INTO post_queue (kind, data, key, at) VALUES (?, ?, ?, ?)", kind, JSON.stringify(data), key, Date.now());
-    if (await this.ctx.storage.getAlarm() == null) {
-      const last = Number(await this.getSetting("post_last") || 0);
-      await this.ctx.storage.setAlarm(Math.max(Date.now() + 200, last + POST_GAP_MS));
-    }
+    await this.armAlarm();
     return true;
   }
   /** Forgets a posted card (registration undone) and returns where it was, to delete it. */
@@ -2577,6 +3138,27 @@ var Hub = class extends DurableObject {
     return { queue, renders, log };
   }
   async alarm() {
+    await this.liveTick();
+    const now = Date.now();
+    if (now + 300 < Number(await this.getSetting("post_next") || 0)) {
+      await this.armAlarm();
+      return;
+    }
+    await this.postStep();
+    await this.armAlarm();
+  }
+  /** One alarm for two clocks: live lobby timers and the group card queue (one card every POST_GAP_MS). */
+  async armAlarm() {
+    let t = nextDue(this.liveGet());
+    if (this.sql.exec("SELECT 1 FROM post_queue LIMIT 1").toArray().length) {
+      const next = Number(await this.getSetting("post_next") || 0) || Number(await this.getSetting("post_last") || 0) + POST_GAP_MS;
+      t = Math.min(t, Math.max(Date.now() + 200, next));
+    }
+    if (t === Infinity) return;
+    const cur = await this.ctx.storage.getAlarm();
+    if (cur == null || cur > t + 50 || cur < Date.now() - 1e3) await this.ctx.storage.setAlarm(Math.max(Date.now() + 50, t));
+  }
+  async postStep() {
     const job = this.sql.exec("SELECT * FROM post_queue ORDER BY id LIMIT 1").toArray()[0];
     if (!job) return;
     const id = Number(job.id), key = job.key == null ? null : String(job.key);
@@ -2596,15 +3178,15 @@ var Hub = class extends DurableObject {
     }
     if (done) this.sql.exec("DELETE FROM post_queue WHERE id = ?", id);
     await this.setSetting("post_last", String(Date.now()));
-    if (this.sql.exec("SELECT 1 FROM post_queue LIMIT 1").toArray().length) await this.ctx.storage.setAlarm(Date.now() + POST_GAP_MS + (done ? 0 : 1e4));
+    await this.setSetting("post_next", String(Date.now() + POST_GAP_MS + (done ? 0 : 1e4)));
   }
   /** A free match number (test matches are numbered by each player's own app, so they collide). */
   async matchFreeId(want) {
     const max = Number(this.sql.exec("SELECT COALESCE(MAX(id), 0) AS n FROM matches").one().n);
     return Math.max(want, max + 1);
   }
-  async matchByTopic(chat, topic) {
-    const r = this.sql.exec("SELECT * FROM matches WHERE chat = ? AND topic = ?", chat, topic).toArray()[0];
+  async matchByTopic(chat2, topic) {
+    const r = this.sql.exec("SELECT * FROM matches WHERE chat = ? AND topic = ?", chat2, topic).toArray()[0];
     return r ? toMatch(r) : null;
   }
   async matchCreate(m) {
@@ -2713,8 +3295,8 @@ var Hub = class extends DurableObject {
     } else if (item === "unwarn") {
       const w = this.sql.exec("SELECT id FROM punishments WHERE tg_id = ? AND type = 'warn' AND lifted_at IS NULL ORDER BY id DESC LIMIT 1", tg).one();
       this.sql.exec("UPDATE punishments SET lifted_at = ?, lifted_by = '\u041C\u0430\u0433\u0430\u0437\u0438\u043D' WHERE id = ?", now, Number(w.id));
-      const left = Number(this.sql.exec("SELECT COUNT(*) AS n FROM punishments WHERE tg_id = ? AND type = 'warn' AND lifted_at IS NULL", tg).one().n);
-      text = `\u2705 \u041F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u0435 \u0441\u043D\u044F\u0442\u043E. \u041E\u0441\u0442\u0430\u043B\u043E\u0441\u044C \u0430\u043A\u0442\u0438\u0432\u043D\u044B\u0445: <b>${left}</b>`;
+      const left2 = Number(this.sql.exec("SELECT COUNT(*) AS n FROM punishments WHERE tg_id = ? AND type = 'warn' AND lifted_at IS NULL", tg).one().n);
+      text = `\u2705 \u041F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u0435 \u0441\u043D\u044F\u0442\u043E. \u041E\u0441\u0442\u0430\u043B\u043E\u0441\u044C \u0430\u043A\u0442\u0438\u0432\u043D\u044B\u0445: <b>${left2}</b>`;
       log = `warn #${w.id}`;
     } else if (item.startsWith("pack")) {
       const coins = Number(arg) || itemsFor(this.econCfg())[item].coins;
@@ -2901,12 +3483,12 @@ var Hub = class extends DurableObject {
     return out;
   }
   /** A registration that was undone goes back to the registrars: new topic, status «new». */
-  async matchReopen(id, chat, topic, msg) {
+  async matchReopen(id, chat2, topic, msg) {
     const cur = await this.matchGet(id);
     if (!cur || cur.status === "done") return null;
     this.sql.exec(
       "UPDATE matches SET chat = ?, topic = ?, msg = ?, status = 'new', taker = NULL, taker_name = NULL, tmpl_msg = NULL, stats = NULL, winner = NULL, score = NULL, updated_at = ? WHERE id = ?",
-      chat,
+      chat2,
       topic,
       msg,
       Date.now(),
@@ -3073,8 +3655,8 @@ var Hub = class extends DurableObject {
     this.elog(tg, "withdraw", 0, `\u0417\u0430\u044F\u0432\u043A\u0430 \u043D\u0430 \u0432\u044B\u0432\u043E\u0434: ${itemName("skin", Number(it.idx))} (#${id})`);
     return { ok: true, item: { id, idx: Number(it.idx), src: String(it.src ?? ""), at: Number(it.at), legacy: !!Number(it.legacy) }, state: this.econState(tg) };
   }
-  async econPayMsg(id, chat, msg) {
-    this.sql.exec("UPDATE items SET pay_chat = ?, pay_msg = ? WHERE id = ?", chat, msg, id);
+  async econPayMsg(id, chat2, msg) {
+    this.sql.exec("UPDATE items SET pay_chat = ?, pay_msg = ? WHERE id = ?", chat2, msg, id);
   }
   /** Staff answer to a withdrawal: paid (the skin leaves the inventory) or declined (it comes back). */
   async econPayout(id, ok, by) {
@@ -3537,11 +4119,11 @@ var Hub = class extends DurableObject {
       hist: this.hist(id)
     };
   }
-  async setElo(by, byNick, id, elo, reason) {
+  async setElo(by, byNick, id, elo2, reason) {
     const r = this.row(id);
     if (!r) return { ok: false, error: "no_player" };
-    this.sql.exec("UPDATE players SET elo = ? WHERE tg_id = ?", elo, id);
-    this.logAction(by, byNick, "elo", id, `${r.elo} \u2192 ${elo} \xB7 ${reason}`);
+    this.sql.exec("UPDATE players SET elo = ? WHERE tg_id = ?", elo2, id);
+    this.logAction(by, byNick, "elo", id, `${r.elo} \u2192 ${elo2} \xB7 ${reason}`);
     return { ok: true, before: Number(r.elo) };
   }
   async recentMatches() {
@@ -3906,6 +4488,286 @@ var Hub = class extends DurableObject {
     const r = this.sql.exec("SELECT avatar FROM clans WHERE id = ?", id).toArray()[0];
     return r && r.avatar ? String(r.avatar) : null;
   }
+  /* ================= live parties and lobbies (src/live.ts) ================= */
+  liveS;
+  liveGet() {
+    if (!this.liveS) {
+      const r = this.sql.exec("SELECT v FROM live_kv WHERE k = 'state'").toArray()[0];
+      try {
+        this.liveS = r ? JSON.parse(String(r.v)) : newLive();
+      } catch {
+        this.liveS = newLive();
+      }
+    }
+    return this.liveS;
+  }
+  liveSave() {
+    this.sql.exec("INSERT OR REPLACE INTO live_kv (k, v) VALUES ('state', ?)", JSON.stringify(this.liveGet()));
+  }
+  async liveBotsOn() {
+    return await this.getSetting("live_bots") === "1";
+  }
+  async liveBotsSet(on) {
+    await this.setSetting("live_bots", on ? "1" : null);
+    this.liveBroadcast();
+  }
+  /** Everything the app shows about one player of a lobby or a party. */
+  livePeople(keys) {
+    const L = this.liveGet(), out = {};
+    const ids = [...new Set(keys.filter((k) => !isBot(k)).map((k) => Number(k.slice(1))).filter((x) => Number.isSafeInteger(x)))];
+    const avg = {};
+    if (ids.length) for (const r of this.sql.exec(`SELECT tg_id, kills, played FROM players WHERE tg_id IN (${ids.map(() => "?").join(",")})`, ...ids).toArray())
+      avg[Number(r.tg_id)] = Number(r.played) ? (Number(r.kills) / Number(r.played)).toFixed(1) : "\u2014";
+    for (const p of this.players(ids)) {
+      const tg = Number(p.key.slice(1));
+      out[p.key] = { k: p.key, nick: p.nick, elo: p.elo, played: p.played, kd: p.kd, avg: avg[tg] ?? "\u2014", wr: p.sp ? Math.round(p.wins / p.sp * 100) : 0, ct: p.ct || "", cc: p.cc || "", nc: p.nc || "", av: p.av, fEq: p.fEq, bEq: p.bEq, on: this.liveOnline(tg), bot: false };
+    }
+    for (const k of keys) if (isBot(k) && L.bots[k]) {
+      const b = L.bots[k];
+      out[k] = { k, nick: b.nick, elo: b.elo, played: b.played, kd: b.kd, avg: b.avg, wr: b.wr, ct: "BOT", cc: "", nc: "", av: false, fEq: b.fEq, bEq: b.bEq, on: true, bot: true };
+    }
+    return out;
+  }
+  liveOnline(tg) {
+    return this.ctx.getWebSockets("u" + tg).length > 0;
+  }
+  /** What one player sees: the party, invites to them, the lobby list and their lobby. */
+  liveSnap(tg, bots) {
+    const L = this.liveGet(), me = "u" + tg, now = Date.now();
+    const party = partyOf(L, me), lob = lobbyOf(L, me);
+    const keys = /* @__PURE__ */ new Set([me]);
+    party?.mem.forEach((k) => keys.add(k));
+    party?.inv.forEach((i) => keys.add(i.k));
+    const shown = L.lobbies.filter((l) => l.st !== "room").sort((a, b) => (a.st === "wait" ? 0 : 1) - (b.st === "wait" ? 0 : 1) || b.pl.length - a.pl.length || a.id - b.id).slice(0, LV.shown);
+    shown.forEach((l) => l.pl.forEach((k) => keys.add(k)));
+    lob?.pl.forEach((k) => keys.add(k));
+    const invites = L.parties.filter((p) => p.inv.some((i) => i.k === me && now - i.at < LV.invTtl)).map((p) => {
+      keys.add(p.lead);
+      return { id: p.id, from: p.lead };
+    });
+    lob?.chat.forEach((c) => keys.add(c[0]));
+    return {
+      now,
+      me,
+      bots,
+      people: this.livePeople([...keys]),
+      party: party ? { id: party.id, lead: party.lead, mem: party.mem, inv: party.inv.map((i) => i.k) } : null,
+      invites,
+      lobbies: shown.map((l) => ({ id: l.id, st: l.st, pl: l.pl })),
+      lobby: lob ? { id: lob.id, st: lob.st, due: lob.due, at: lob.at, pl: lob.pl, acc: lob.acc, grp: lob.grp, caps: lob.caps, tA: lob.tA, tB: lob.tB, picks: lob.picks, bans: lob.bans, map: lob.map, host: lob.host, sid: lob.sid, match: lob.match, chat: lob.chat, cv: lob.cv, done: lob.done, due2: lob.st === "draft" ? dueTeam(lob) : "" } : null
+    };
+  }
+  liveBroadcast() {
+    const socks = this.ctx.getWebSockets();
+    if (!socks.length) return;
+    this.getSetting("live_bots").then((v) => {
+      const bots = v === "1", cache = /* @__PURE__ */ new Map();
+      for (const ws of socks) {
+        const a = ws.deserializeAttachment();
+        if (!a?.tg) continue;
+        let msg = cache.get(a.tg);
+        if (!msg) {
+          msg = JSON.stringify({ t: "s", v: this.liveSnap(a.tg, bots) });
+          cache.set(a.tg, msg);
+        }
+        try {
+          ws.send(msg);
+        } catch {
+        }
+      }
+    });
+  }
+  /** WebSocket from the app (the Worker checked the Telegram login and passes the user). */
+  async fetch(req) {
+    const tg = Number(req.headers.get("X-Live-User"));
+    if (req.headers.get("Upgrade") !== "websocket" || !Number.isSafeInteger(tg) || tg <= 0) return new Response("expected websocket", { status: 426 });
+    if (!this.sql.exec("SELECT 1 FROM players WHERE tg_id = ?", tg).toArray().length) return new Response("not registered", { status: 403 });
+    const pair = new WebSocketPair();
+    this.ctx.acceptWebSocket(pair[1], ["u" + tg]);
+    pair[1].serializeAttachment({ tg, host: req.headers.get("X-Live-Host") || "" });
+    const L = this.liveGet();
+    keepOpen(L, Date.now());
+    this.liveSave();
+    pair[1].send(JSON.stringify({ t: "s", v: this.liveSnap(tg, await this.liveBotsOn()) }));
+    this.liveBroadcast();
+    return new Response(null, { status: 101, webSocket: pair[0] });
+  }
+  async webSocketMessage(ws, raw) {
+    const a = ws.deserializeAttachment();
+    if (!a?.tg || typeof raw !== "string" || raw.length > 2e3) return;
+    let m;
+    try {
+      m = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    if (m.a === "ping") {
+      ws.send('{"t":"pong"}');
+      return;
+    }
+    const L = this.liveGet(), me = "u" + a.tg, now = Date.now(), bots = await this.liveBotsOn();
+    const key = /* @__PURE__ */ __name((v) => String(v ?? "").slice(0, 24), "key"), num = /* @__PURE__ */ __name((v) => Math.floor(Number(v)) || 0, "num");
+    const nickOf = /* @__PURE__ */ __name(() => String(this.sql.exec("SELECT nick FROM players WHERE tg_id = ?", a.tg).toArray()[0]?.nick ?? "\u0418\u0433\u0440\u043E\u043A"), "nickOf");
+    if ((await this.activePunish(a.tg)).mm && ["l_join", "l_bots"].includes(String(m.a))) {
+      ws.send(JSON.stringify({ t: "err", e: "mm_ban", q: m.q ?? null }));
+      return;
+    }
+    let r;
+    switch (m.a) {
+      case "p_inv": {
+        const who2 = key(m.k);
+        if (!/^u\d+$/.test(who2) || !this.sql.exec("SELECT 1 FROM players WHERE tg_id = ?", Number(who2.slice(1))).toArray().length) {
+          r = { ok: false, error: "no_player" };
+          break;
+        }
+        r = invite(L, me, who2, now, nickOf());
+        break;
+      }
+      case "p_bot":
+        r = bots ? addBotToParty(L, me) : { ok: false, error: "bots_off" };
+        break;
+      case "p_acc":
+        r = acceptInvite(L, me, num(m.id), now);
+        break;
+      case "p_dec":
+        r = declineInvite(L, me, num(m.id));
+        break;
+      case "p_kick":
+        r = kick(L, me, key(m.k));
+        break;
+      case "p_leave":
+        r = leave(L, me);
+        break;
+      case "l_join":
+        r = join(L, me, num(m.id), now);
+        break;
+      case "l_leave":
+        r = leaveLobby(L, me);
+        break;
+      case "l_bots":
+        r = bots ? fillBots(L, me, now) : { ok: false, error: "bots_off" };
+        break;
+      case "m_acc":
+        r = acceptMatch(L, me, now);
+        break;
+      case "m_pick":
+        r = pick(L, me, key(m.k), now);
+        break;
+      case "m_ban":
+        r = ban(L, me, num(m.m), now);
+        break;
+      case "m_chat":
+        r = chat(L, me, String(m.t ?? ""), now);
+        break;
+      case "m_cancel":
+        r = cancelVote(L, me, !!m.on);
+        break;
+      case "m_leave":
+        r = leaveRoom(L, me);
+        break;
+      default:
+        return;
+    }
+    if (r.ok && (m.a === "m_acc" || m.a === "m_pick" || m.a === "m_ban")) await tick(L, (k) => this.liveElo(k), now, { room: /* @__PURE__ */ __name((l) => this.liveRoom(l, a.host), "room") });
+    if (r.ok) {
+      cleanup(L, now);
+      this.liveSave();
+      await this.armAlarm();
+      this.liveBroadcast();
+    }
+    ws.send(JSON.stringify({ t: "r", q: m.q ?? null, ok: r.ok, e: r.error ?? null, joined: r.joined ?? null }));
+    if (r.ok && (m.a === "l_join" || m.a === "l_bots")) await this.liveFound(a.host);
+    for (const n of r.notify || []) if (n.inv) {
+      const tg = Number(n.k.slice(1));
+      await this.notify(tg, "friend", n.text, "");
+      if (this.env.BOT_TOKEN && a.host && (await this.prefsOf(tg)).ntfFriends) await dm(this.env.BOT_TOKEN, a.host, tg, `\u{1F465} <b>${n.text.replace(/[<>&]/g, "")}</b>`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u043F\u0430\u0442\u0438", icon: "user" }).catch(() => false);
+    }
+  }
+  async webSocketClose() {
+    this.liveBroadcast();
+  }
+  async webSocketError() {
+    this.liveBroadcast();
+  }
+  liveElo(k) {
+    if (isBot(k)) return null;
+    const r = this.sql.exec("SELECT elo FROM players WHERE tg_id = ?", Number(k.slice(1))).toArray()[0];
+    return r ? { elo: Number(r.elo) } : null;
+  }
+  async liveTick() {
+    const L = this.liveGet();
+    const host = this.ctx.getWebSockets()[0]?.deserializeAttachment()?.host || "";
+    if (await tick(L, (k) => this.liveElo(k), Date.now(), { room: /* @__PURE__ */ __name((l) => this.liveRoom(l, host), "room") })) {
+      this.liveSave();
+      this.liveBroadcast();
+      await this.liveFound(host);
+    }
+  }
+  /** «Матч найден» from the bot when a live lobby fills (the app may be minimised): once per fill, real players who haven't accepted. */
+  foundSent = /* @__PURE__ */ new Set();
+  async liveFound(host) {
+    if (!this.env.BOT_TOKEN || !host) return;
+    for (const l of this.liveGet().lobbies) {
+      if (l.st !== "acc") continue;
+      const key = l.id + ":" + l.due;
+      if (this.foundSent.has(key)) continue;
+      this.foundSent.add(key);
+      for (const k of l.pl) {
+        if (isBot(k) || l.acc.includes(k)) continue;
+        const tg = Number(k.slice(1));
+        if (!(await this.prefsOf(tg)).ntfMatch) continue;
+        await dm(this.env.BOT_TOKEN, host, tg, foundText(), { text: "\u041F\u0440\u0438\u043D\u044F\u0442\u044C \u043C\u0430\u0442\u0447", icon: "yes" }).catch(() => false);
+      }
+    }
+    if (this.foundSent.size > 500) this.foundSent.clear();
+  }
+  /** The room starts: a match number, the Ranked card in the public group and «Пики» for the staff. */
+  async liveRoom(l, host) {
+    l.match = await this.nextMatchNo();
+    const hostTg = Number(l.host.slice(1));
+    if (!isBot(l.host)) {
+      await this.matchIssue(l.match, hostTg);
+      const g = this.sql.exec("SELECT gid FROM players WHERE tg_id = ?", hostTg).toArray()[0]?.gid;
+      if (g) l.sid = String(g);
+    }
+    const P = this.livePeople(l.pl);
+    const row = /* @__PURE__ */ __name((k, q) => {
+      const p = P[k] || {};
+      return { nick: p.nick, me: k === l.host, cap: l.caps[q] === k, elo: p.elo, kd: p.kd, avg: p.avg, wr: p.wr, tag: p.ct, tc: p.cc, nc: p.nc };
+    }, "row");
+    const body = { id: l.match, map: MAPS2[l.map] || "", host: String(P[l.host]?.nick ?? ""), sid: l.sid, ct: l.tA.map((k) => row(k, 0)), t: l.tB.map((k) => row(k, 1)) };
+    if (!host || isBot(l.host)) return;
+    const me = await this.cardStats(hostTg);
+    const card = me && buildRanked(host, { id: hostTg }, me, body);
+    const dms = [];
+    if (card) for (const k of l.pl) {
+      if (isBot(k)) continue;
+      const tg = Number(k.slice(1));
+      if ((await this.prefsOf(tg)).ntfMatch) dms.push({ tg, text: readyText(l.match, body.map, body.host, l.sid), button: { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u043C\u0430\u0442\u0447", icon: "game" } });
+    }
+    if (card) await this.postAdd("ranked", { card, dms, host }, "ranked:" + l.match);
+    if (await this.once("picks:" + l.match)) {
+      const rows = /* @__PURE__ */ __name((t, q) => t.map((k) => {
+        const p = P[k] || {};
+        return { nick: String(p.nick ?? "\u2014"), tg: isBot(k) ? null : Number(k.slice(1)), elo: Number(p.elo ?? 1e3), played: isBot(k) ? null : Number(p.played ?? 0), cap: l.caps[q] === k };
+      }), "rows");
+      await postPicks(this.env, this, l.match, MAPS2[l.map] || "", rows(l.tA, 0), rows(l.tB, 1), String(P[l.host]?.nick ?? ""), l.sid).catch((e) => console.error("picks", String(e)));
+    }
+  }
+  /** The teams of a live match, for the result the players send (real players linked by Telegram id). */
+  async liveRoster(match) {
+    const l = this.liveGet().lobbies.find((x) => x.match === match && x.st === "room");
+    if (!l) return null;
+    const P = this.livePeople(l.pl);
+    const side = /* @__PURE__ */ __name((t, q) => t.map((k) => ({ tg: isBot(k) ? null : Number(k.slice(1)), nick: String(P[k]?.nick ?? "\u2014"), cap: l.caps[q] === k, elo: Number(P[k]?.elo ?? 1e3) })), "side");
+    return { ct: side(l.tA, 0), t: side(l.tB, 1), map: MAPS2[l.map] || "" };
+  }
+  async liveSent(match) {
+    if (matchSent(this.liveGet(), match)) {
+      this.liveSave();
+      this.liveBroadcast();
+    }
+  }
   async stats() {
     const one = /* @__PURE__ */ __name((q) => Number(this.sql.exec(q).one().n), "one");
     return {
@@ -3978,9 +4840,9 @@ async function roleFor(env, h, userId) {
   const owner = await h.getSetting("owner_id");
   if (owner && Number(owner) === userId) return "owner";
   if (!owner) {
-    const chat = await h.getSetting("games_chat");
-    if (chat && env.BOT_TOKEN) {
-      const r = await botApi(env.BOT_TOKEN, "getChatMember", { chat_id: chat, user_id: userId });
+    const chat2 = await h.getSetting("games_chat");
+    if (chat2 && env.BOT_TOKEN) {
+      const r = await botApi(env.BOT_TOKEN, "getChatMember", { chat_id: chat2, user_id: userId });
       if (r.ok && r.result.status === "creator") {
         await h.setSetting("owner_id", String(userId));
         return "owner";
@@ -4103,13 +4965,13 @@ ${esc(PUNISH_NAME[r.p.type])} \u0441\u043D\u044F\u0442 \u0434\u043E\u0441\u0440\
     }
     case "admin/elo": {
       if (!can(role, "elo") || !body) return deny();
-      const target = id(body.id), elo = Math.round(Number(body.elo)), reason = String(body.reason || "").trim().slice(0, 200);
-      if (!target || !Number.isFinite(elo) || elo < 100 || elo > 5e3) return json({ ok: false, error: "bad_elo" });
+      const target = id(body.id), elo2 = Math.round(Number(body.elo)), reason = String(body.reason || "").trim().slice(0, 200);
+      if (!target || !Number.isFinite(elo2) || elo2 < 100 || elo2 > 5e3) return json({ ok: false, error: "bad_elo" });
       if (reason.length < 3) return json({ ok: false, error: "bad_reason" });
-      const r = await h.setElo(user.id, myNick, target, elo, reason);
+      const r = await h.setElo(user.id, myNick, target, elo2, reason);
       if (r.ok) {
-        await h.notify(target, "elo", `ELO \u0438\u0437\u043C\u0435\u043D\u0451\u043D: ${r.before} \u2192 ${elo}`, `\u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${reason}`);
-        ctx.waitUntil(logElo(env, h, target, r.before, elo, reason, meAct));
+        await h.notify(target, "elo", `ELO \u0438\u0437\u043C\u0435\u043D\u0451\u043D: ${r.before} \u2192 ${elo2}`, `\u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${reason}`);
+        ctx.waitUntil(logElo(env, h, target, r.before, elo2, reason, meAct));
       }
       return json(r);
     }
@@ -4197,6 +5059,12 @@ ${em("right")} \u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${esc(reason)}`, { te
       if (r.ok) ctx.waitUntil(logEcon(env, h, target, false, r.text, reason, meAct));
       return json(r);
     }
+    /* ---------- test mode: bots in parties and lobbies ---------- */
+    case "admin/livebots":
+      if (!body) return json({ ok: true, on: await h.liveBotsOn() });
+      if (!can(role, "settings") && !can(role, "economy")) return deny();
+      await h.liveBotsSet(!!body.on);
+      return json({ ok: true, on: await h.liveBotsOn() });
     /* ---------- project settings ---------- */
     case "admin/cfg":
       if (!can(role, "settings")) return deny();
@@ -4272,8 +5140,8 @@ async function say(token, m, text, extra = {}) {
   });
 }
 __name(say, "say");
-async function isOwner(token, chat, userId) {
-  const r = await botApi(token, "getChatMember", { chat_id: chat, user_id: userId });
+async function isOwner(token, chat2, userId) {
+  const r = await botApi(token, "getChatMember", { chat_id: chat2, user_id: userId });
   return !!r.ok && r.result.status === "creator";
 }
 __name(isOwner, "isOwner");
@@ -4659,9 +5527,9 @@ async function senderOf(h, m) {
 }
 __name(senderOf, "senderOf");
 async function postShot(env, h, m, changes) {
-  const elo = {};
-  for (const c of changes) elo[c.key] = { after: c.after, delta: c.delta, calib: c.calib };
-  const caption = shotCaption(m, await senderOf(h, m), elo);
+  const elo2 = {};
+  for (const c of changes) elo2[c.key] = { after: c.after, delta: c.delta, calib: c.calib };
+  const caption = shotCaption(m, await senderOf(h, m), elo2);
   const markup = { inline_keyboard: [[{ text: "\u21A9\uFE0F \u041E\u0442\u043C\u0435\u043D\u0438\u0442\u044C \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E", callback_data: "su:" + m.id }]] };
   const r = m.fileId ? await staffPhoto(env, h, "shots", m.fileId, caption, markup) : await staffSend(env, h, "shots", caption, markup);
   if (r) await h.setSetting("shot_msg:" + m.id, `${r.chat}:${r.msg}`);
@@ -4710,12 +5578,12 @@ async function staffAction(env, h, cb, act, m, answer) {
     await answer("\u041C\u0430\u0442\u0447 \u0443\u0436\u0435 \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043D", true);
     return;
   }
-  const chat = await h.getSetting("games_chat");
-  if (!chat) {
+  const chat2 = await h.getSetting("games_chat");
+  if (!chat2) {
     await answer("\u0411\u0435\u0441\u0435\u0434\u0430 \u0433\u0435\u0439\u043C-\u0440\u0435\u0433\u043E\u0432 \u043D\u0435 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D\u0430", true);
     return;
   }
-  const topic = await botApi(token, "createForumTopic", { chat_id: chat, name: `\u{1F504} \u041C\u0430\u0442\u0447 #${m.id} \xB7 Default`, icon_color: 16478047 });
+  const topic = await botApi(token, "createForumTopic", { chat_id: chat2, name: `\u{1F504} \u041C\u0430\u0442\u0447 #${m.id} \xB7 Default`, icon_color: 16478047 });
   if (!topic.ok) {
     await answer("\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \u0441\u043E\u0437\u0434\u0430\u0442\u044C \u0432\u0435\u0442\u043A\u0443: " + (topic.description || "?"), true);
     return;
@@ -4724,12 +5592,12 @@ async function staffAction(env, h, cb, act, m, answer) {
   const caption = m.caption + `
 
 \u{1F504} <b>\u041F\u0435\u0440\u0435\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F</b> \xB7 ${actor(me)}`;
-  const sent = m.fileId ? await botApi(token, "sendPhoto", { chat_id: chat, message_thread_id: thread, photo: m.fileId, caption, parse_mode: "HTML", reply_markup: firstButtons(m.id) }) : await botApi(token, "sendMessage", { chat_id: chat, message_thread_id: thread, text: caption, parse_mode: "HTML", reply_markup: firstButtons(m.id) });
+  const sent = m.fileId ? await botApi(token, "sendPhoto", { chat_id: chat2, message_thread_id: thread, photo: m.fileId, caption, parse_mode: "HTML", reply_markup: firstButtons(m.id) }) : await botApi(token, "sendMessage", { chat_id: chat2, message_thread_id: thread, text: caption, parse_mode: "HTML", reply_markup: firstButtons(m.id) });
   if (!sent.ok) {
     await answer("\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0432 \u0432\u0435\u0442\u043A\u0443", true);
     return;
   }
-  const t = await h.matchReopen(m.id, chat, thread, sent.result.message_id);
+  const t = await h.matchReopen(m.id, chat2, thread, sent.result.message_id);
   if (!t) {
     await answer("\u0423\u0436\u0435 \u043D\u0435\u043B\u044C\u0437\u044F", true);
     return;
@@ -4743,10 +5611,10 @@ __name(staffAction, "staffAction");
 var MAX_BODY = 3e5;
 var SUB_CHATS = ["@clutchfaceit", "@clutchhubwx"];
 async function subsOf(env, userId) {
-  return Promise.all(SUB_CHATS.map(async (chat) => {
-    const r = await botApi(env.BOT_TOKEN, "getChatMember", { chat_id: chat, user_id: userId });
+  return Promise.all(SUB_CHATS.map(async (chat2) => {
+    const r = await botApi(env.BOT_TOKEN, "getChatMember", { chat_id: chat2, user_id: userId });
     if (!r.ok) {
-      console.warn("getChatMember failed", chat, r.description);
+      console.warn("getChatMember failed", chat2, r.description);
       return true;
     }
     const st = r.result.status;
@@ -4788,6 +5656,15 @@ async function handleApi(req, env, url, ctx) {
     return new Response(bin, { headers: { "Content-Type": m[1], "Cache-Control": "public, max-age=300" } });
   }
   if (!env.BOT_TOKEN) return json2({ ok: false, error: "no_token" }, 503);
+  if (route === "live") {
+    if (req.headers.get("Upgrade") !== "websocket") return json2({ ok: false, error: "websocket" }, 426);
+    const u = await checkInitData(url.searchParams.get("init") || "", env.BOT_TOKEN);
+    if (!u) return new Response("auth", { status: 401 });
+    const pun2 = await hub(env).activePunish(u.id);
+    if (pun2.ban) return new Response("banned", { status: 403 });
+    const fwd = new Request(req.url, { headers: { Upgrade: "websocket", "X-Live-User": String(u.id), "X-Live-Host": url.host } });
+    return hub(env).fetch(fwd);
+  }
   const user = await checkInitData(req.headers.get("X-Init-Data") || "", env.BOT_TOKEN);
   if (route === "log" && req.method === "POST") {
     const b = await readJson(req);
@@ -5018,29 +5895,39 @@ ${esc(skin)} \u0432\u0435\u0440\u043D\u0443\u043B\u0441\u044F \u0432 \u0438\u043
 __name(payoutAction, "payoutAction");
 async function sendMatchResult(env, url, user, b) {
   const h = hub(env), token = env.BOT_TOKEN;
-  const chat = await h.getSetting("games_chat");
-  if (!chat) return { ok: false, error: "no_group", text: "\u0411\u0435\u0441\u0435\u0434\u0430 \u043C\u043E\u0434\u0435\u0440\u0430\u0442\u043E\u0440\u043E\u0432 \u0435\u0449\u0451 \u043D\u0435 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D\u0430" };
+  const chat2 = await h.getSetting("games_chat");
+  if (!chat2) return { ok: false, error: "no_group", text: "\u0411\u0435\u0441\u0435\u0434\u0430 \u043C\u043E\u0434\u0435\u0440\u0430\u0442\u043E\u0440\u043E\u0432 \u0435\u0449\u0451 \u043D\u0435 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D\u0430" };
   const me = await h.reporter(user);
   if (!me) return { ok: false, error: "not_registered" };
   let id = Math.floor(Number(b.id));
   if (!Number.isSafeInteger(id) || id <= 0) return { ok: false, error: "bad_match" };
   const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(b.img || ""));
   if (!m || m[2].length > 35e5) return { ok: false, error: "bad_image", text: "\u0421\u043A\u0440\u0438\u043D\u0448\u043E\u0442 \u043D\u0435 \u043F\u043E\u0434\u043E\u0448\u0451\u043B, \u0432\u044B\u0431\u0435\u0440\u0438 \u0434\u0440\u0443\u0433\u043E\u0439" };
-  for (let i = 0; i < 5 && !await h.reportOnce(id, user.id); i++) id = await h.nextMatchNo();
-  const clash = await h.matchGet(id);
-  if (clash && !clash.roster.some((p) => p.tg === user.id)) {
-    await h.reportUndo(id, user.id);
-    id = await h.nextMatchNo();
-    await h.reportOnce(id, user.id);
+  const live = await h.liveRoster(id);
+  if (live && ![...live.ct, ...live.t].some((p) => p.tg === user.id)) return { ok: false, error: "bad_match" };
+  if (live) {
+    if (!await h.reportOnce(id, user.id)) return { ok: false, error: "already" };
+  } else {
+    for (let i = 0; i < 5 && !await h.reportOnce(id, user.id); i++) id = await h.nextMatchNo();
+    const clash = await h.matchGet(id);
+    if (clash && !clash.roster.some((p) => p.tg === user.id)) {
+      await h.reportUndo(id, user.id);
+      id = await h.nextMatchNo();
+      await h.reportOnce(id, user.id);
+    }
   }
   const side = /* @__PURE__ */ __name((v) => Array.isArray(v) ? v.slice(0, 5) : [], "side");
   const roster = [];
   let demo = 0;
-  for (const [sd, list] of [["ct", side(b.ct)], ["t", side(b.t)]])
-    for (const p of list) {
-      const nick = String(p.nick ?? "\u2014").replace(/[\[\]\n]/g, "").slice(0, 24) || "\u2014";
-      roster.push(p.me ? { key: String(user.id), tg: user.id, nick: me.nick, side: sd, cap: !!p.cap } : { key: "d" + ++demo, tg: null, nick, side: sd, cap: !!p.cap, elo: Math.max(100, Math.min(5e3, Math.round(Number(p.elo)) || 1e3)) });
-    }
+  if (live) {
+    for (const [sd, list] of [["ct", live.ct], ["t", live.t]])
+      for (const p of list) roster.push(p.tg ? { key: String(p.tg), tg: p.tg, nick: p.nick, side: sd, cap: p.cap } : { key: "d" + ++demo, tg: null, nick: p.nick, side: sd, cap: p.cap, elo: p.elo });
+  } else
+    for (const [sd, list] of [["ct", side(b.ct)], ["t", side(b.t)]])
+      for (const p of list) {
+        const nick = String(p.nick ?? "\u2014").replace(/[\[\]\n]/g, "").slice(0, 24) || "\u2014";
+        roster.push(p.me ? { key: String(user.id), tg: user.id, nick: me.nick, side: sd, cap: !!p.cap } : { key: "d" + ++demo, tg: null, nick, side: sd, cap: !!p.cap, elo: Math.max(100, Math.min(5e3, Math.round(Number(p.elo)) || 1e3)) });
+      }
   if (!roster.some((p) => p.tg)) {
     await h.reportUndo(id, user.id);
     return { ok: false, error: "bad_match" };
@@ -5076,9 +5963,10 @@ ${roster.filter((p) => p.side === "t").map(line).join("\n")}
       await h.reportUndo(id, user.id);
       return { ok: false, error: "tg", text: "\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0441\u043A\u0440\u0438\u043D \u043C\u043E\u0434\u0435\u0440\u0430\u0442\u043E\u0440\u0430\u043C" };
     }
+    if (live) await h.liveSent(id);
     return { ok: true };
   }
-  const topic = await botApi(token, "createForumTopic", { chat_id: chat, name: title.slice(0, 128), icon_color: 16478047 });
+  const topic = await botApi(token, "createForumTopic", { chat_id: chat2, name: title.slice(0, 128), icon_color: 16478047 });
   if (!topic.ok) {
     await h.reportUndo(id, user.id);
     console.error("createForumTopic", topic.description);
@@ -5086,7 +5974,7 @@ ${roster.filter((p) => p.side === "t").map(line).join("\n")}
   }
   const thread = topic.result.message_thread_id;
   const sent = await botApiForm(token, "sendPhoto", {
-    chat_id: chat,
+    chat_id: chat2,
     message_thread_id: String(thread),
     caption,
     parse_mode: "HTML",
@@ -5099,7 +5987,8 @@ ${roster.filter((p) => p.side === "t").map(line).join("\n")}
   }
   const photos = sent.result.photo || [];
   const big = photos.reduce((x, p) => !x || p.width > x.width ? p : x, null);
-  await h.matchCreate({ id, chat, topic: thread, msg: sent.result.message_id, caption, roster, map, fileId: big ? big.file_id : null });
+  await h.matchCreate({ id, chat: chat2, topic: thread, msg: sent.result.message_id, caption, roster, map, fileId: big ? big.file_id : null });
+  if (live) await h.liveSent(id);
   return { ok: true };
 }
 __name(sendMatchResult, "sendMatchResult");
@@ -5127,16 +6016,7 @@ async function matchNotice(env, url, h, user, b) {
   const id = Math.floor(Number(b.id)) || 0;
   const t = /* @__PURE__ */ __name((v, n = 24) => esc(String(v ?? "").slice(0, n)), "t");
   if (phase === "found") {
-    await dm(
-      env.BOT_TOKEN,
-      url.host,
-      user.id,
-      `<blockquote>${em("game")} <b>\u041C\u0410\u0422\u0427 \u041D\u0410\u0419\u0414\u0415\u041D</b></blockquote>
-${em("timer")} \u0423 \u0442\u0435\u0431\u044F <b>15 \u0441\u0435\u043A\u0443\u043D\u0434</b>, \u0447\u0442\u043E\u0431\u044B \u043F\u0440\u0438\u043D\u044F\u0442\u044C \u043C\u0430\u0442\u0447 \u2014 \u0438\u043D\u0430\u0447\u0435 \u043C\u0435\u0441\u0442\u043E \u0443\u0439\u0434\u0451\u0442 \u0434\u0440\u0443\u0433\u043E\u043C\u0443.
-
-${em("right")} \u0416\u043C\u0438 \xAB\u041F\u0440\u0438\u043D\u044F\u0442\u044C \u043C\u0430\u0442\u0447\xBB`,
-      { text: "\u041F\u0440\u0438\u043D\u044F\u0442\u044C \u043C\u0430\u0442\u0447", icon: "yes" }
-    );
+    await dm(env.BOT_TOKEN, url.host, user.id, foundText(), { text: "\u041F\u0440\u0438\u043D\u044F\u0442\u044C \u043C\u0430\u0442\u0447", icon: "yes" });
   } else if (phase === "ready") {
     await dm(
       env.BOT_TOKEN,
@@ -5323,7 +6203,7 @@ ${esc(PROMO_ERR[r.error] || "\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u
   if (r.ok) await logPromoUse(env, h, from.id, r.code, r.text, r.used, r.max, "\u0441\u0441\u044B\u043B\u043A\u0430 \u0432 \u0431\u043E\u0442\u0435");
 }
 __name(promoFromBot, "promoFromBot");
-async function sendEmojiIds(env, chat, text, emojis, sticker) {
+async function sendEmojiIds(env, chat2, text, emojis, sticker) {
   const lines = [];
   if (sticker) {
     if (sticker.custom_emoji_id) lines.push(`<tg-emoji emoji-id="${sticker.custom_emoji_id}">${esc(sticker.emoji || "\u2B50")}</tg-emoji> <code>${sticker.custom_emoji_id}</code>`);
@@ -5334,14 +6214,14 @@ async function sendEmojiIds(env, chat, text, emojis, sticker) {
     lines.push(`${lines.length + 1}. <tg-emoji emoji-id="${e.custom_emoji_id}">${esc(ch)}</tg-emoji> <code>${e.custom_emoji_id}</code>`);
   }
   const head2 = "\u{1F194} <b>ID \u044D\u043C\u043E\u0434\u0437\u0438</b> (\u043D\u0430\u0436\u043C\u0438, \u0447\u0442\u043E\u0431\u044B \u0441\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u0442\u044C):\n";
-  const r = await botApi(env.BOT_TOKEN, "sendMessage", { chat_id: chat, text: head2 + lines.join("\n"), parse_mode: "HTML" });
-  if (!r.ok) await botApi(env.BOT_TOKEN, "sendMessage", { chat_id: chat, text: head2 + lines.join("\n").replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, "$1"), parse_mode: "HTML" });
+  const r = await botApi(env.BOT_TOKEN, "sendMessage", { chat_id: chat2, text: head2 + lines.join("\n"), parse_mode: "HTML" });
+  if (!r.ok) await botApi(env.BOT_TOKEN, "sendMessage", { chat_id: chat2, text: head2 + lines.join("\n").replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, "$1"), parse_mode: "HTML" });
 }
 __name(sendEmojiIds, "sendEmojiIds");
 async function groupCommand(env, m) {
-  const token = env.BOT_TOKEN, chat = m.chat.id;
-  const reply = /* @__PURE__ */ __name((text) => botApi(token, "sendMessage", { chat_id: chat, text, parse_mode: "HTML", message_thread_id: m.message_thread_id, reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true } }), "reply");
-  const who2 = await botApi(token, "getChatMember", { chat_id: chat, user_id: m.from.id });
+  const token = env.BOT_TOKEN, chat2 = m.chat.id;
+  const reply = /* @__PURE__ */ __name((text) => botApi(token, "sendMessage", { chat_id: chat2, text, parse_mode: "HTML", message_thread_id: m.message_thread_id, reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true } }), "reply");
+  const who2 = await botApi(token, "getChatMember", { chat_id: chat2, user_id: m.from.id });
   if (!who2.ok || !["creator", "administrator"].includes(who2.result.status)) {
     await reply("\u041F\u0440\u0438\u0432\u044F\u0437\u0430\u0442\u044C \u0431\u0435\u0441\u0435\u0434\u0443 \u043C\u043E\u0436\u0435\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0430\u0434\u043C\u0438\u043D.");
     return;
@@ -5356,12 +6236,12 @@ async function groupCommand(env, m) {
     return;
   }
   const me = await botApi(token, "getMe", {});
-  const rights = me.ok ? await botApi(token, "getChatMember", { chat_id: chat, user_id: me.result.id }) : null;
+  const rights = me.ok ? await botApi(token, "getChatMember", { chat_id: chat2, user_id: me.result.id }) : null;
   if (!rights || !rights.ok || rights.result.status !== "administrator" || !rights.result.can_manage_topics) {
     await reply("\u0421\u0434\u0435\u043B\u0430\u0439 \u0431\u043E\u0442\u0430 \u0430\u0434\u043C\u0438\u043D\u043E\u043C \u0441 \u043F\u0440\u0430\u0432\u043E\u043C \xAB\u0423\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435 \u0442\u0435\u043C\u0430\u043C\u0438\xBB, \u043F\u043E\u0442\u043E\u043C \u0441\u043D\u043E\u0432\u0430 \u043D\u0430\u043F\u0438\u0448\u0438 /bind.");
     return;
   }
-  await hub(env).setSetting("games_chat", String(chat));
+  await hub(env).setSetting("games_chat", String(chat2));
   await reply(`\u2705 \u0411\u0435\u0441\u0435\u0434\u0430 <b>${esc(m.chat.title || "")}</b> \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D\u0430. \u0420\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u044B \u043C\u0430\u0442\u0447\u0435\u0439 \u0431\u0443\u0434\u0443\u0442 \u043F\u0440\u0438\u0445\u043E\u0434\u0438\u0442\u044C \u0441\u044E\u0434\u0430 \u043E\u0442\u0434\u0435\u043B\u044C\u043D\u044B\u043C\u0438 \u0432\u0435\u0442\u043A\u0430\u043C\u0438.`);
 }
 __name(groupCommand, "groupCommand");

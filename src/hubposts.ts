@@ -1,3 +1,4 @@
+import { ncById } from './nickcolor';
 // Public community group (t.me/clutchhubwx): the bot posts picture cards into three closed topics.
 //   Ranked       — a match has started (teams, map, host)
 //   История игр  — a registered result (score, K/A/D, rating, ELO, MVP)
@@ -59,6 +60,13 @@ export function readyText(id: number, map: string, host: string, sid: string): s
     `${em('user')} Хост: <b>${t(host)}</b> · WalkerX ID <code>${t(sid, 16) || '—'}</code>\n` +
     `${em('hourglass')} Зайди в лобби за <b>5 минут</b>\n\n` +
     `После игры отправь скрин результата в приложении ${em('down')}`;
+}
+
+/** The bot's «match found» message: 15 seconds to accept. */
+export function foundText(): string {
+  return `<blockquote>${em('game')} <b>МАТЧ НАЙДЕН</b></blockquote>\n` +
+    `${em('timer')} У тебя <b>15 секунд</b>, чтобы принять матч — иначе место уйдёт другому.\n\n` +
+    `${em('right')} Жми «Принять матч»`;
 }
 
 /** Link to a topic or a message in a supergroup. */
@@ -187,6 +195,9 @@ export function buildRanked(host: string, user: TgUser, me: CardStats, b: Record
     return {
       nick, elo: clampInt(p?.elo, 100, 5000, 1000), calib: false, played: 20 + (hashOf(nick) % 140),
       kd: numStr(p?.kd, /^\d{1,2}\.\d{1,2}$/), avg: numStr(p?.avg, /^\d{1,3}(\.\d)?$/), banner: null, cap: !!p?.cap,
+      // live lobbies send the other real players' clan tag and gradient nick too
+      tag: /^[A-Za-z0-9]{2,5}$/.test(String(p?.tag ?? '')) ? String(p!.tag) : undefined,
+      tc: p?.tc && ncById(String(p.tc)) ? String(p.tc) : undefined, nc: p?.nc && ncById(String(p.nc)) ? String(p.nc) : undefined,
     };
   });
   const ct = side('ct'), t = side('t');

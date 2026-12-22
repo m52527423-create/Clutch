@@ -304,6 +304,63 @@
   }
 
   var BOOT = { profile: null, progress: null, subs: null, me: null };
+
+  /* ---------- live parties and lobbies: WebSocket to the Hub (src/live.ts) ---------- */
+  // The server decides everything (party, lobby, accept, captains, draft, veto, room); every change comes as a
+  // snapshot {t:'s', v} that the screen turns into its state (liveApply_). Actions go as {a, q, ...}: q numbers the
+  // request (the reply {t:'r', q, ok, e} carries it back), id is a party or lobby id.
+  var LIVE = { ws: null, seq: 0, wait: {}, tries: 0, timer: 0, ping: 0 };
+  function liveUrl() { return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/live?init=' + encodeURIComponent(initData); }
+  function liveConnect() {
+    if (!online || (LIVE.ws && LIVE.ws.readyState <= 1)) return;
+    var ws;
+    try { ws = new WebSocket(liveUrl()); } catch (e) { liveRetry(); return; }
+    LIVE.ws = ws;
+    ws.onopen = function () {
+      LIVE.tries = 0;
+      clearInterval(LIVE.ping);
+      LIVE.ping = setInterval(function () { if (ws.readyState === 1) ws.send('{"a":"ping"}'); }, 25000);
+    };
+    ws.onmessage = function (ev) {
+      var m;
+      try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (m.t === 's') { var c = window.__clutch && window.__clutch.comp; if (c && c.liveApply_) c.liveApply_(m.v); return; }
+      if ((m.t === 'r' || m.t === 'err') && m.q != null && LIVE.wait[m.q]) {
+        var f = LIVE.wait[m.q]; delete LIVE.wait[m.q];
+        f({ ok: m.t === 'r' && !!m.ok, e: m.e || null, joined: m.joined || null });
+      }
+    };
+    ws.onclose = function () {
+      clearInterval(LIVE.ping);
+      if (LIVE.ws === ws) LIVE.ws = null;
+      Object.keys(LIVE.wait).forEach(function (id) { var f = LIVE.wait[id]; delete LIVE.wait[id]; f({ ok: false, e: 'network' }); });
+      liveRetry();
+    };
+    ws.onerror = function () {};
+  }
+  function liveRetry() {
+    clearTimeout(LIVE.timer);
+    var d = Math.min(20000, 800 * Math.pow(2, LIVE.tries++));
+    LIVE.timer = setTimeout(liveConnect, d);
+  }
+  function liveSend(o) {
+    return new Promise(function (res) {
+      var go = function () {
+        var ws = LIVE.ws;
+        if (!ws || ws.readyState !== 1) { res({ ok: false, e: 'network' }); return; }
+        var id = ++LIVE.seq; o.q = id; LIVE.wait[id] = res;
+        try { ws.send(JSON.stringify(o)); } catch (e) { delete LIVE.wait[id]; res({ ok: false, e: 'network' }); return; }
+        setTimeout(function () { if (LIVE.wait[id]) { delete LIVE.wait[id]; res({ ok: false, e: 'network' }); } }, 10000);
+      };
+      if (LIVE.ws && LIVE.ws.readyState === 1) { go(); return; }
+      liveConnect();
+      var n = 0, iv = setInterval(function () { if ((LIVE.ws && LIVE.ws.readyState === 1) || ++n > 50) { clearInterval(iv); go(); } }, 100);
+    });
+  }
+  // In Telegram every party and lobby is real (the canvas demo simulation stays for the design canvas only).
+  if (online) window.__clutchLive = liveSend;
+  // Connect once the player is on the main screen (also right after registration).
+  if (online) setInterval(function () { var c = window.__clutch && window.__clutch.comp; if (!LIVE.ws && !LIVE.tries && c && c.state && c.state.phase === 5 && c.state.hstep >= 5) liveConnect(); }, 3000);
   // Role, notices, settings and punishments from /api/me, in the screen's state names.
   function meState(m) {
     if (!m) return {};
@@ -320,6 +377,7 @@
     var cl = m.clan || {};
     o.myClan = cl.clan || null; o.myClR = cl.role || ''; o.myClReq = cl.reqs || 0; o.clAsked = cl.asked || [];
     if (m.clanCfg) o.clCfg = m.clanCfg;
+    o.lvBotsOn = !!m.liveBots;
     var e = m.econ;
     if (e) {
       o.bal = e.bal; o.spins = e.spins; o.freeOpen = e.freeOpen; o.fOwn = e.fOwn; o.bOwn = e.bOwn; o.sOwn = e.sOwn; o.bagL = e.inv || []; o.ckeys = e.keys || [e.freeOpen]; o.vch = e.vouch || {}; if (e.tOwn) o.tOwn = e.tOwn;
@@ -430,8 +488,9 @@
         super.setState(u, cb);
         if (prev && SLIDE_KEYS.some(function (k) { return prev[k] !== this.state[k]; }, this)) pauseFx(700);
         var st = this.state; window.__fxCover = COVER_KEYS.some(function (k) { return !!st[k]; });
-        if (online && prev && !prev.acc && this.state.acc) api('notify/match', { phase: 'found' });
-        if (online && prev && prev.plv !== 'match' && this.state.plv === 'match' && this.state.mLive && !this.restoring_) {
+        // Live matches: the server sends «матч найден» / «матч готов» and posts the Ranked card itself.
+        if (online && !window.__clutchLive && prev && !prev.acc && this.state.acc) api('notify/match', { phase: 'found' });
+        if (online && !window.__clutchLive && prev && prev.plv !== 'match' && this.state.plv === 'match' && this.state.mLive && !this.restoring_) {
           var t = this.state, host = t.M && t.M[t.mHost], mp = this.PLM && this.PLM[t.mMap];
           // Ranked card for the public group and the «match ready» message with the same picture.
           var row = function (k, q) { var p = t.M[k] || []; return { nick: p[0], me: k === 0, cap: t.caps[q] === k, elo: p[3], kd: p[4], avg: p[5], wr: p[6] }; };
@@ -473,7 +532,7 @@
       }
       plCapStart_() {
         super.plCapStart_();
-        if (!online) return;
+        if (!online || window.__clutchLive) return;
         var self = this;
         // Match numbers come from the server: 1, 2, 3… for everyone.
         api('match/new', {}).then(function (r) { if (r.ok && r.id) self.setState({ mId: r.id }); });
@@ -535,6 +594,7 @@
       /* ---------- the current match survives closing the app ---------- */
       saveMatch_() {
         var s = this.state;
+        if (window.__clutchLive) return; // the server keeps live matches
         try {
           if (!s.mLive) { localStorage.removeItem(MATCH_KEY); return; }
           var o = {};
@@ -545,6 +605,7 @@
         } catch (e) {}
       }
       restoreMatch_() {
+        if (window.__clutchLive) return false; // the live snapshot reopens the match room
         var o = null;
         try { o = JSON.parse(localStorage.getItem(MATCH_KEY) || 'null'); } catch (e) { o = null; }
         if (!o || !o.mLive || Date.now() - o.savedAt > 6 * 3600 * 1000) return false;
@@ -669,7 +730,7 @@
         document.addEventListener('visibilitychange', function () {
           var c = cur();
           if (document.hidden) c.flushProg_(true);
-          else { if (c.state.sb) c.sbCheck(true); c.loadFriends_(); c.loadMe_(); }
+          else { if (c.state.sb) c.sbCheck(true); c.loadFriends_(); c.loadMe_(); if (online) liveConnect(); }
         });
         if (tg) tgCall(function () { tg.onEvent('activated', function () { var c = cur(); if (c.state.sb) c.sbCheck(true); }); });
         if (online && BOOT.subs) {
@@ -687,6 +748,7 @@
           if (st.phase !== 5 || st.hstep < 5) return;
           clearInterval(waitMain);
           if (!st.mLive && self.restoreMatch_()) self.showToast('Матч ещё идёт — отправь скрин или отмените игру');
+          if (online) liveConnect();
         }, 500);
       }
     };

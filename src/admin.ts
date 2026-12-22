@@ -239,6 +239,12 @@ export async function handleAdmin(req: Request, env: Env, url: URL, ctx: Executi
       if (r.ok) ctx.waitUntil(logEcon(env, h, target, false, r.text, reason, meAct));
       return json(r);
     }
+    /* ---------- test mode: bots in parties and lobbies ---------- */
+    case 'admin/livebots':
+      if (!body) return json({ ok: true, on: await h.liveBotsOn() });
+      if (!can(role, 'settings') && !can(role, 'economy')) return deny();
+      await h.liveBotsSet(!!body.on);
+      return json({ ok: true, on: await h.liveBotsOn() });
     /* ---------- project settings ---------- */
     case 'admin/cfg':
       if (!can(role, 'settings')) return deny();

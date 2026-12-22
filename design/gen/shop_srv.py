@@ -195,6 +195,12 @@ fxHold_(on) { if (on === !!this.fxHeld_) return; this.fxHeld_ = on; if (this.fxP
 renderVals() { const v = this.renderVals0(); const s = this.state; this.fxHold_(!!(s.rv || s.opening || (s.coWin && s.co)));
   const me = s.myNc && this.ncOn_() ? 'nc nc-' + s.myNc : '', nick = s.nick || ''; const K = this.NCK || [];
   for (let i = 0; i < K.length; i++) { const k = K[i], c = k + 'Nc'; if (v[c]) continue; const t = v[k]; v[c] = me && nick && typeof t === 'string' && (t === nick || t.indexOf(nick + ' ') === 0) ? me : ''; }
+  /* Level pictures (build_app «level badges»): a number 1–10 shows the picture, anything else (calibration «?») the old hexagon. */
+  const LK = this.LVK || [], LU = this.LVURL || [], NOI = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+  for (let i = 0; i < LK.length; i++) { const k = LK[i], n = parseInt(v[k + 'LN'], 10), ok = n >= 1 && n <= 10 && String(n) === String(v[k + 'LN']).trim();
+    v[k + 'LI'] = ok ? LU[n - 1] : NOI; v[k + 'LID'] = ok ? 'block' : 'none'; v[k + 'LSD'] = ok ? 'none' : 'block'; }
+  ['meh', 'pfh', 'mrh'].forEach(p => { const n = parseInt(v[p + 'N'], 10), ok = n >= 1 && n <= 10 && String(n) === String(v[p + 'N']).trim();
+    v[p + 'I'] = ok ? LU[n - 1] : NOI; v[p + 'ID'] = ok ? 'block' : 'none'; v[p + 'SD'] = ok ? 'none' : 'block'; v[p + 'SpD'] = ok ? 'none' : 'flex'; });
   /* Clan tag before every nick (clan_ui.py): mine from myClan, real players from server lists, demo players from their pool. */
   const TG = this.TGK || [], TB = this.TGB_ || (this.TGB_ = (this.TGB || []).reduce((o, k) => (o[k] = 1, o), {})), MC = s.myClan, TM = this.tagMap_ ? this.tagMap_(s) : {};
   for (let i = 0; i < TG.length; i++) { const k = TG[i], t = v[k]; let e = null;

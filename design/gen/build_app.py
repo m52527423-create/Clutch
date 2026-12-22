@@ -238,8 +238,48 @@ for _h in ('height: 1820px', 'height: 1860px'):
     _a = '<div style="width: 390px; %s; position: relative; overflow: hidden;' % _h
     assert s.count(_a) == 1, _h
     s = s.replace(_a, '<div style="width: 390px; min-height: 100%; position: relative; overflow: hidden;', 1)
+# --- level badges: the owner's pictures (design/assets/lv1..10.webp, blob ids in lvids.json) instead of drawn hexagons ---
+LVIDS = json.load(open('/home/claude/gen/lvids.json'))
+LVURL = ['/_blob/' + i for i in LVIDS]
+_lvk = []
+_LVRE = re.compile(r'<svg width="(\d+)" height="\1" viewBox="0 0 32 32" aria-hidden="true" style="flex-shrink: 0">(<path d="M16 1\.5l12\.6[^"]*"[^>]*></path><path d="M16 5\.6l9[^"]*"[^>]*></path><text [^>]*>\{\{(\w+)LN\}\}</text>)</svg>')
+def _lvrep(m):
+    sz = int(m.group(1)); k = m.group(3); _lvk.append(k)
+    return ('<img src="{{%sLI}}" alt="" aria-hidden="true" style="display: {{%sLID}}; width: %dpx; height: %dpx; flex-shrink: 0; object-fit: contain">' % (k, k, sz + 2, sz + 2)
+            + '<svg width="%d" height="%d" viewBox="0 0 32 32" aria-hidden="true" style="flex-shrink: 0; display: {{%sLSD}}">%s</svg>' % (sz, sz, k, m.group(2)))
+s, _n = _LVRE.subn(_lvrep, s)
+assert _n >= 60, _n
+# big badges: profile (meh), player card (pfh), «Твоё место» (mrh)
+for _p in ('meh', 'pfh', 'mrh'):
+    _a = 'style="filter: drop-shadow(0 0 8px {{%sGl}})">' % _p
+    assert s.count(_a) == 1, _p
+    _i = s.index(_a); _sv = s.rindex('<svg', 0, _i)
+    s = s[:_sv] + '<img src="{{%sI}}" alt="" aria-hidden="true" style="display: {{%sID}}; position: absolute; left: -9%%; top: -9%%; width: 118%%; height: 118%%; object-fit: contain">' % (_p, _p) + s[_sv:]
+    s = s.replace(_a, 'style="display: {{%sSD}}; filter: drop-shadow(0 0 8px {{%sGl}})">' % (_p, _p), 1)
+    _b = '">{{%sN}}</span>' % _p
+    assert s.count(_b) == 1, _p
+    _j = s.index(_b); _sp = s.rindex('<span style="position: absolute; inset: 0; display: flex;', 0, _j)
+    s = s[:_sp] + '<span style="position: absolute; inset: 0; display: {{%sSpD}};' % _p + s[_sp + len('<span style="position: absolute; inset: 0; display: flex;'):]
+# fixed demo badges «Уровень N» (rating podium and rows)
+def _lvstatic(m):
+    n = int(m.group(1)); i = m.end(); w = re.compile(r'<div style="position: relative; width: (\d+)px; height: \1px">').search(s, i)
+    return n, w
+_out = []; _pos = 0
+for m in re.finditer(r'<div role="img" aria-label="Уровень (\d+)"', s):
+    n = int(m.group(1)); w = re.compile(r'<div style="position: relative; width: (\d+)px; height: \1px">').search(s, m.end())
+    assert w and w.start() - m.end() < 400
+    # balanced end of the inner box
+    d = 0; e = None
+    for t in re.finditer(r'<(/?)div\b[^>]*>', s[w.start():]):
+        d += -1 if t.group(1) else 1
+        if d == 0: e = w.start() + t.end(); break
+    _out.append(s[_pos:w.end()]); _out.append('<img src="%s" alt="" style="position: absolute; left: -9%%; top: -9%%; width: 118%%; height: 118%%; object-fit: contain"></div>' % LVURL[n - 1]); _pos = e
+_out.append(s[_pos:]); s = ''.join(_out)
+_rep('\nrenderVals() {\n', '\nLVK = ' + json.dumps(sorted(set(_lvk))) + ';\nLVURL = ' + json.dumps(LVURL) + ';\nrenderVals() {\n')
 # --- clans (clan_ui.py): row under the profile card, tag before the nick, rating tabs Default · Qual · Кланы ---
 s = PZ['CLAN_PATCH'](s)
+# --- live lobbies (live_ui.py): bot button, «Добить ботами», draft taps, admin test-mode switch ---
+s = PZ['LIVE_PATCH'](s)
 
 # --- profile card: «[TAG] nick», ID and device under the banner, not on it (banner 110 → 98, same card height) ---
 _r0 = s.index('padding: 0 12px 16px {{avPL}}; margin-top: -48px;')

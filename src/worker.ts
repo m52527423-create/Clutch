@@ -5,7 +5,7 @@ import { firstButtons, onCallback, onGroupText, type CbQuery, type GroupMsg } fr
 import type { RosterPlayer } from './hub';
 import { CALIB_MATCHES, levelOf } from './elo';
 import { E, em, esc, dm } from './botui';
-import { appHost, buildRanked, buildWin, hubCommand, readyText, mapEm, tagNick, type DmTarget } from './hubposts';
+import { appHost, buildRanked, buildWin, hubCommand, readyText, foundText, mapEm, tagNick, type DmTarget } from './hubposts';
 import { handleAdmin, perms, roleFor } from './admin';
 import { onPaid, onPreCheckout, prices, shopBuy, type Paid, type PreCheckout } from './shop';
 import { onCron, postPicks, postRegistration, staffCommand, staffSend, mskFull, type PickRow, personLink, logPromoUse } from './staff';
@@ -75,6 +75,16 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
   }
   if (!env.BOT_TOKEN) return json({ ok: false, error: 'no_token' }, 503);
 
+  // Live lobbies: a WebSocket to the Hub. Browsers can't set headers on it, so the login comes in the query.
+  if (route === 'live') {
+    if (req.headers.get('Upgrade') !== 'websocket') return json({ ok: false, error: 'websocket' }, 426);
+    const u = await checkInitData(url.searchParams.get('init') || '', env.BOT_TOKEN);
+    if (!u) return new Response('auth', { status: 401 });
+    const pun = await hub(env).activePunish(u.id);
+    if (pun.ban) return new Response('banned', { status: 403 });
+    const fwd = new Request(req.url, { headers: { Upgrade: 'websocket', 'X-Live-User': String(u.id), 'X-Live-Host': url.host } });
+    return hub(env).fetch(fwd);
+  }
   const user = await checkInitData(req.headers.get('X-Init-Data') || '', env.BOT_TOKEN);
 
   if (route === 'log' && req.method === 'POST') {
@@ -313,15 +323,25 @@ async function sendMatchResult(env: Env, url: URL, user: TgUser, b: Record<strin
   if (!Number.isSafeInteger(id) || id <= 0) return { ok: false, error: 'bad_match' };
   const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(b.img || ''));
   if (!m || m[2].length > 3_500_000) return { ok: false, error: 'bad_image', text: 'Скриншот не подошёл, выбери другой' };
-  // Test matches are numbered by the player's app, so the same number comes again: give it a fresh one.
-  for (let i = 0; i < 5 && !(await h.reportOnce(id, user.id)); i++) id = await h.nextMatchNo();
-
-  // Test matches are simulated in each player's app, so two players can send the same number.
-  const clash = await h.matchGet(id);
-  if (clash && !clash.roster.some((p) => p.tg === user.id)) { await h.reportUndo(id, user.id); id = await h.nextMatchNo(); await h.reportOnce(id, user.id); }
+  const live = await h.liveRoster(id);
+  if (live && ![...live.ct, ...live.t].some((p) => p.tg === user.id)) return { ok: false, error: 'bad_match' };
+  if (live) {
+    if (!(await h.reportOnce(id, user.id))) return { ok: false, error: 'already' };
+  } else {
+    // Test matches are numbered by the player's app, so the same number comes again: give it a fresh one.
+    for (let i = 0; i < 5 && !(await h.reportOnce(id, user.id)); i++) id = await h.nextMatchNo();
+    // Test matches are simulated in each player's app, so two players can send the same number.
+    const clash = await h.matchGet(id);
+    if (clash && !clash.roster.some((p) => p.tg === user.id)) { await h.reportUndo(id, user.id); id = await h.nextMatchNo(); await h.reportOnce(id, user.id); }
+  }
   const side = (v: unknown) => (Array.isArray(v) ? (v as Side[]).slice(0, 5) : []);
   const roster: RosterPlayer[] = [];
   let demo = 0;
+  if (live) {
+    // a live lobby: every real player is linked by Telegram id, bots are like demo players
+    for (const [sd, list] of [['ct', live.ct], ['t', live.t]] as const)
+      for (const p of list) roster.push(p.tg ? { key: String(p.tg), tg: p.tg, nick: p.nick, side: sd, cap: p.cap } : { key: 'd' + ++demo, tg: null, nick: p.nick, side: sd, cap: p.cap, elo: p.elo });
+  } else
   for (const [sd, list] of [['ct', side(b.ct)], ['t', side(b.t)]] as const)
     for (const p of list) {
       const nick = String(p.nick ?? '—').replace(/[\[\]\n]/g, '').slice(0, 24) || '—';
@@ -349,6 +369,7 @@ async function sendMatchResult(env: Env, url: URL, user: TgUser, b: Record<strin
       caption: `📸 Ещё скрин от <b>${esc(me.nick)}</b> [<code>${user.id}</code>]`,
     }, file);
     if (!more.ok) { await h.reportUndo(id, user.id); return { ok: false, error: 'tg', text: 'Не получилось отправить скрин модераторам' }; }
+    if (live) await h.liveSent(id);
     return { ok: true };
   }
 
@@ -374,6 +395,7 @@ async function sendMatchResult(env: Env, url: URL, user: TgUser, b: Record<strin
   const photos = sent.result!.photo || [];
   const big = photos.reduce<{ file_id: string; width: number } | null>((x, p) => (!x || p.width > x.width ? p : x), null);
   await h.matchCreate({ id, chat, topic: thread, msg: sent.result!.message_id, caption, roster, map, fileId: big ? big.file_id : null });
+  if (live) await h.liveSent(id); // everyone's match screen closes
   return { ok: true };
 }
 
@@ -401,13 +423,7 @@ async function matchNotice(env: Env, url: URL, h: ReturnType<typeof hub>, user: 
   const id = Math.floor(Number(b.id)) || 0;
   const t = (v: unknown, n = 24) => esc(String(v ?? '').slice(0, n));
   if (phase === 'found') {
-    await dm(env.BOT_TOKEN!, url.host, user.id,
-      `<blockquote>${em('game')} <b>МАТЧ НАЙДЕН</b></blockquote>
-` +
-      `${em('timer')} У тебя <b>15 секунд</b>, чтобы принять матч — иначе место уйдёт другому.
-
-` +
-      `${em('right')} Жми «Принять матч»`, { text: 'Принять матч', icon: 'yes' });
+    await dm(env.BOT_TOKEN!, url.host, user.id, foundText(), { text: 'Принять матч', icon: 'yes' });
   } else if (phase === 'ready') {
     await dm(env.BOT_TOKEN!, url.host, user.id,
       `<blockquote>${em('swords')} <b>МАТЧ${id ? ' #' + id : ''} · ГОТОВ К ИГРЕ</b></blockquote>

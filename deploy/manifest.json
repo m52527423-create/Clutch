@@ -1,20 +1,20 @@
 {
  "worker": "dist/worker.js",
- "worker_sha": "d93bcbed5cea3a9b",
+ "worker_sha": "f1a03a08b08fd88f",
  "headers": "public/_headers",
  "files": [
   {
-   "path": "/app-4ef4766506.js",
-   "src": "public/app-4ef4766506.js",
-   "hash": "6263a700d8d232f614c04228a648c22d",
-   "size": 39546,
+   "path": "/app-eb00f5704d.js",
+   "src": "public/app-eb00f5704d.js",
+   "hash": "b422d19ee3fc50322322ef6431d37b44",
+   "size": 43174,
    "type": "application/javascript",
    "binary": false
   },
   {
    "path": "/index.html",
    "src": "public/index.html",
-   "hash": "db7cd78e68fa7bafefe18679be4a5aca",
+   "hash": "fcab8289033dcefd22ed992c4aee388e",
    "size": 1458,
    "type": "text/html",
    "binary": false
@@ -28,10 +28,10 @@
    "binary": false
   },
   {
-   "path": "/screen-a7f89c8423.html",
-   "src": "public/screen-a7f89c8423.html",
-   "hash": "b587ba68ffdcd1502cfbc650407e75e1",
-   "size": 2061268,
+   "path": "/screen-3dce51bb79.html",
+   "src": "public/screen-3dce51bb79.html",
+   "hash": "dc913aae1f1239a5d139b7bfc7755427",
+   "size": 2081417,
    "type": "text/html",
    "binary": false
   },
@@ -46,7 +46,7 @@
   {
    "path": "/version.json",
    "src": "public/version.json",
-   "hash": "ad2575c37f95ba66bdc1c553b7f0d64b",
+   "hash": "3435c0567f38b5f5da7f2eb9c41ba9ad",
    "size": 24,
    "type": "application/json",
    "binary": false
@@ -268,6 +268,86 @@
    "binary": true
   },
   {
+   "path": "/img/lv1.webp",
+   "src": "public/img/lv1.webp",
+   "hash": "add0e6f6d67e18b8394f833b4313cdd1",
+   "size": 15838,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/img/lv10.webp",
+   "src": "public/img/lv10.webp",
+   "hash": "51d847ea281c8a2a7fa16db33e2bb49e",
+   "size": 17352,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/img/lv2.webp",
+   "src": "public/img/lv2.webp",
+   "hash": "b0bdaedab4530467dd520d5f3f4da239",
+   "size": 17374,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/img/lv3.webp",
+   "src": "public/img/lv3.webp",
+   "hash": "7a4ed383ec37c41b4388f9f77dffaa26",
+   "size": 17510,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/img/lv4.webp",
+   "src": "public/img/lv4.webp",
+   "hash": "7e8b8ab8a6d8c98af5e1c733695deb42",
+   "size": 17492,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/img/lv5.webp",
+   "src": "public/img/lv5.webp",
+   "hash": "5725b8ae5a7f75c8b1568a03a7ad09e8",
+   "size": 17758,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/img/lv6.webp",
+   "src": "public/img/lv6.webp",
+   "hash": "8090de99566304f1b4fbd93b2e85a5cf",
+   "size": 17870,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/img/lv7.webp",
+   "src": "public/img/lv7.webp",
+   "hash": "3dabf0cf07403a1f75389989d675f542",
+   "size": 17414,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/img/lv8.webp",
+   "src": "public/img/lv8.webp",
+   "hash": "3874c37159994947ff01473104a325ae",
+   "size": 17500,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/img/lv9.webp",
+   "src": "public/img/lv9.webp",
+   "hash": "c28faffe2c78e69baee3fd5bbec667fe",
+   "size": 17264,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
    "path": "/card/akr.webp",
    "src": "public/card/akr.webp",
    "hash": "ec14bea0ed66039f21ec4d946e481d16",
@@ -342,80 +422,80 @@
   {
    "path": "/card/lvl1.png",
    "src": "public/card/lvl1.png",
-   "hash": "df96ae6c9a335e558b67f321b544c494",
-   "size": 30566,
+   "hash": "5f97b4b74b9fdf6dd8fade08bf30ec69",
+   "size": 76169,
    "type": "image/png",
    "binary": true
   },
   {
    "path": "/card/lvl10.png",
    "src": "public/card/lvl10.png",
-   "hash": "e5c42311bb4bb2e0aa60f9995359850f",
-   "size": 26330,
+   "hash": "760d6002e57a48f88e0808e45ace6c49",
+   "size": 90219,
    "type": "image/png",
    "binary": true
   },
   {
    "path": "/card/lvl2.png",
    "src": "public/card/lvl2.png",
-   "hash": "b1c07e316c0aa58f9160430d7482defb",
-   "size": 32745,
+   "hash": "c20dadb04a5f74c46f7bcc387370f560",
+   "size": 84687,
    "type": "image/png",
    "binary": true
   },
   {
    "path": "/card/lvl3.png",
    "src": "public/card/lvl3.png",
-   "hash": "0f82551cee218ec63e98aeb65c94093c",
-   "size": 32672,
+   "hash": "667b3a7c71cbbf2f9a3b3eb79fb19440",
+   "size": 86385,
    "type": "image/png",
    "binary": true
   },
   {
    "path": "/card/lvl4.png",
    "src": "public/card/lvl4.png",
-   "hash": "a957cb4c9a687c598b364492ea5293a3",
-   "size": 29365,
+   "hash": "2a27ab3f18059f574cc9cbc2645cb6ae",
+   "size": 84850,
    "type": "image/png",
    "binary": true
   },
   {
    "path": "/card/lvl5.png",
    "src": "public/card/lvl5.png",
-   "hash": "b5d5d282cfd1ee279a72d708f82757dc",
-   "size": 29440,
+   "hash": "f64143c02f0c0de307db42119c40ca2a",
+   "size": 86832,
    "type": "image/png",
    "binary": true
   },
   {
    "path": "/card/lvl6.png",
    "src": "public/card/lvl6.png",
-   "hash": "0c3dd8b922c0aef31b452de315bf2d59",
-   "size": 29614,
+   "hash": "59fb686533c2d6e65db9559ca755f65d",
+   "size": 87883,
    "type": "image/png",
    "binary": true
   },
   {
    "path": "/card/lvl7.png",
    "src": "public/card/lvl7.png",
-   "hash": "f95b6bf6890983c1a79589038dad23cb",
-   "size": 29098,
+   "hash": "d22b32f21aaff9fca6bbd9e81257f59d",
+   "size": 83591,
    "type": "image/png",
    "binary": true
   },
   {
    "path": "/card/lvl8.png",
    "src": "public/card/lvl8.png",
-   "hash": "0ab87b61f60841170e5b5da4f3f84688",
-   "size": 27607,
+   "hash": "13140692872b99162f29be7cdf6f8947",
+   "size": 88102,
    "type": "image/png",
    "binary": true
   },
   {
    "path": "/card/lvl9.png",
    "src": "public/card/lvl9.png",
-   "hash": "503a8942c1f81dbb1c8e8ef6bb5932d3",
-   "size": 27562,
+   "hash": "626371f76f43a0756a629bb6dd2c9112",
+   "size": 86625,
    "type": "image/png",
    "binary": true
   },
