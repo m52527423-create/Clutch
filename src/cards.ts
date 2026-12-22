@@ -2,6 +2,7 @@
 // Each card is a small HTML page; Browser Run takes a screenshot of it (see hubposts.ts).
 // Layout follows the owner's references; colours and fonts are Clutch's own.
 // Every value that comes from players is escaped before it goes into the page.
+import { cardStyle } from './cardstyle';
 
 import { ncGradient } from './nickcolor';
 
@@ -199,7 +200,7 @@ export function rankedCard(base: string, d: RankedData): string {
   ${team('t', d.t, d.tWr, aT)}
 </div>
 <div class="foot"><span>Стартовые стороны · Подключайтесь к лобби хоста</span>${FOOT_BRAND}</div>`;
-  return page(base, RANKED_SIZE, css, body);
+  return page(base, RANKED_SIZE, css + cardStyle(base), body);
 }
 
 /* ---------------- История игр: the registered result ---------------- */
@@ -330,7 +331,7 @@ export function resultCard(base: string, d: ResultData): string {
     <div class="mvs"><div><small class="lab">RTG</small><b>${mvp.rating.toFixed(2)}</b></div><div><small class="lab">K/D</small><b>${(mvp.k / Math.max(1, mvp.d)).toFixed(2)}</b></div><div><small class="lab">K/A/D</small><b>${mvp.k}/${mvp.a}/${mvp.d}</b></div></div>` : ''}</div>
 </div>
 <div class="foot"><span>Стороны второй половины · K / A / D · изменение ELO</span>${FOOT_BRAND}</div>`;
-  return page(base, RESULT_SIZE, css, body);
+  return page(base, RESULT_SIZE, css + cardStyle(base), body);
 }
 
 /* ---------------- Выигрыши: a case drop ---------------- */

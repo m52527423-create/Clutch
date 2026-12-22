@@ -1,6 +1,6 @@
 {
  "worker": "dist/worker.js",
- "worker_sha": "f1a03a08b08fd88f",
+ "worker_sha": "c3d84e9e402d56c9",
  "headers": "public/_headers",
  "files": [
   {
@@ -632,6 +632,134 @@
    "src": "public/card/fonts/exo-2-latin-900-italic.woff2",
    "hash": "3046b5f54b60ae2d13f71eab4504a492",
    "size": 17596,
+   "type": "font/woff2",
+   "binary": true
+  },
+  {
+   "path": "/card/fonts/onest-cyrillic-400-normal.woff2",
+   "src": "public/card/fonts/onest-cyrillic-400-normal.woff2",
+   "hash": "6b4e767885bbd3b89ddbc24f54b563aa",
+   "size": 6680,
+   "type": "font/woff2",
+   "binary": true
+  },
+  {
+   "path": "/card/fonts/onest-cyrillic-500-normal.woff2",
+   "src": "public/card/fonts/onest-cyrillic-500-normal.woff2",
+   "hash": "95a57bddebdf0b2485d2c91dff005379",
+   "size": 6868,
+   "type": "font/woff2",
+   "binary": true
+  },
+  {
+   "path": "/card/fonts/onest-cyrillic-600-normal.woff2",
+   "src": "public/card/fonts/onest-cyrillic-600-normal.woff2",
+   "hash": "d9975b479a836c721e694fce8a478e0b",
+   "size": 6840,
+   "type": "font/woff2",
+   "binary": true
+  },
+  {
+   "path": "/card/fonts/onest-cyrillic-700-normal.woff2",
+   "src": "public/card/fonts/onest-cyrillic-700-normal.woff2",
+   "hash": "ea277c4d69e3eed1d977f6dd570649ff",
+   "size": 6800,
+   "type": "font/woff2",
+   "binary": true
+  },
+  {
+   "path": "/card/fonts/onest-cyrillic-800-normal.woff2",
+   "src": "public/card/fonts/onest-cyrillic-800-normal.woff2",
+   "hash": "bccc3d3635c4f241d907efa6097a0e07",
+   "size": 6808,
+   "type": "font/woff2",
+   "binary": true
+  },
+  {
+   "path": "/card/fonts/onest-latin-400-normal.woff2",
+   "src": "public/card/fonts/onest-latin-400-normal.woff2",
+   "hash": "3a3c15d6a025866abed45c4c239e86d1",
+   "size": 14748,
+   "type": "font/woff2",
+   "binary": true
+  },
+  {
+   "path": "/card/fonts/onest-latin-500-normal.woff2",
+   "src": "public/card/fonts/onest-latin-500-normal.woff2",
+   "hash": "fc0dfabaea34d1efc60ea1d679cc91cf",
+   "size": 15348,
+   "type": "font/woff2",
+   "binary": true
+  },
+  {
+   "path": "/card/fonts/onest-latin-600-normal.woff2",
+   "src": "public/card/fonts/onest-latin-600-normal.woff2",
+   "hash": "37289afd81bb07dfa4fc89cc07368914",
+   "size": 15412,
+   "type": "font/woff2",
+   "binary": true
+  },
+  {
+   "path": "/card/fonts/onest-latin-700-normal.woff2",
+   "src": "public/card/fonts/onest-latin-700-normal.woff2",
+   "hash": "852e3c05c23e29bf897cdc2b4314b4e0",
+   "size": 15488,
+   "type": "font/woff2",
+   "binary": true
+  },
+  {
+   "path": "/card/fonts/onest-latin-800-normal.woff2",
+   "src": "public/card/fonts/onest-latin-800-normal.woff2",
+   "hash": "7cfc332c27c06b1fddc52375a3b8166a",
+   "size": 15316,
+   "type": "font/woff2",
+   "binary": true
+  },
+  {
+   "path": "/card/fonts/unbounded-cyrillic-600-normal.woff2",
+   "src": "public/card/fonts/unbounded-cyrillic-600-normal.woff2",
+   "hash": "6b0ff2d469acdb1eba6e83d21be71d78",
+   "size": 12516,
+   "type": "font/woff2",
+   "binary": true
+  },
+  {
+   "path": "/card/fonts/unbounded-cyrillic-700-normal.woff2",
+   "src": "public/card/fonts/unbounded-cyrillic-700-normal.woff2",
+   "hash": "a732e46703a1da6afb0502a7e7b06cc7",
+   "size": 12812,
+   "type": "font/woff2",
+   "binary": true
+  },
+  {
+   "path": "/card/fonts/unbounded-cyrillic-800-normal.woff2",
+   "src": "public/card/fonts/unbounded-cyrillic-800-normal.woff2",
+   "hash": "ef34024df50403e7e0e0188e85cb3087",
+   "size": 13156,
+   "type": "font/woff2",
+   "binary": true
+  },
+  {
+   "path": "/card/fonts/unbounded-latin-600-normal.woff2",
+   "src": "public/card/fonts/unbounded-latin-600-normal.woff2",
+   "hash": "8156926bdda21243f78f1c0f1e14b04e",
+   "size": 20952,
+   "type": "font/woff2",
+   "binary": true
+  },
+  {
+   "path": "/card/fonts/unbounded-latin-700-normal.woff2",
+   "src": "public/card/fonts/unbounded-latin-700-normal.woff2",
+   "hash": "ad9beb66794050fc30be77712ab99cb7",
+   "size": 21092,
+   "type": "font/woff2",
+   "binary": true
+  },
+  {
+   "path": "/card/fonts/unbounded-latin-800-normal.woff2",
+   "src": "public/card/fonts/unbounded-latin-800-normal.woff2",
+   "hash": "c52df82ebc49045e390c9bf5da56f83b",
+   "size": 21828,
    "type": "font/woff2",
    "binary": true
   },
