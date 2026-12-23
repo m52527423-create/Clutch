@@ -194,7 +194,7 @@ dmy_(t) { const d = new Date(t), p = (x) => String(x).padStart(2, '0'); return p
 /* Case opening and the prize reveal: background effects (sparks, floating cases, animated art) stay paused until the reveal closes. */
 fxHold_(on) { if (on === !!this.fxHeld_) return; this.fxHeld_ = on; if (this.fxPause_) this.fxPause_(on); }
 /* Own nick in any wrapped nick hole gets the paid gradient (holes listed in NCK at build time). */
-renderVals() { const v = this.renderVals0(); const s = this.state; if (this.stNicks_) this.stNicks_(v, s); this.fxHold_(!!(s.rv || s.opening || (s.coWin && s.co)));
+renderVals() { const v = this.renderVals0(); const s = this.state; if (this.bdNicks_) this.bdNicks_(v, s); this.fxHold_(!!(s.rv || s.opening || (s.coWin && s.co)));
   const me = s.myNc && this.ncOn_() ? 'nc nc-' + s.myNc : '', nick = s.nick || ''; const K = this.NCK || [];
   const NM = this.ncMap_ ? this.ncMap_(s) : {};
   for (let i = 0; i < K.length; i++) { const k = K[i], c = k + 'Nc'; if (v[c]) continue; const t = v[k]; v[c] = me && nick && typeof t === 'string' && (t === nick || t.indexOf(nick + ' ') === 0) ? me : (typeof t === 'string' && NM[t] ? 'nc nc-' + NM[t] : ''); }

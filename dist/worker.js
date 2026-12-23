@@ -969,6 +969,11 @@ var catalog_default = {
       "DOX",
       "legend",
       2e4
+    ],
+    [
+      "Premium",
+      "legend",
+      0
     ]
   ],
   banners: [
@@ -1113,9 +1118,11 @@ var catalog_default = {
   ],
   noCase: {
     frames: [
-      10
+      10,
+      11
     ]
   },
+  premFrame: 11,
   rarityWeights: {
     common: 55,
     rare: 28,
@@ -2570,7 +2577,12 @@ var pickWeighted = /* @__PURE__ */ __name((weights, rnd2) => {
 }, "pickWeighted");
 var THEMES = [["orange", "\u041E\u0440\u0430\u043D\u0436\u0435\u0432\u044B\u0439"], ["red", "\u041A\u0440\u0430\u0441\u043D\u044B\u0439"], ["green", "\u0417\u0435\u043B\u0451\u043D\u044B\u0439"], ["blue", "\u0421\u0438\u043D\u0438\u0439"], ["yellow", "\u0416\u0451\u043B\u0442\u044B\u0439"], ["violet", "\u0424\u0438\u043E\u043B\u0435\u0442"], ["pink", "\u0420\u043E\u0437\u043E\u0432\u044B\u0439"], ["teal", "\u0411\u0438\u0440\u044E\u0437\u0430"], ["lime", "\u041B\u0430\u0439\u043C"], ["bw", "\u0427/\u0411"]];
 var THEME_PRICES = [0, 1e3, 1e3, 1e3, 1e3, 1500, 1500, 1500, 1500, 2500];
-var SERVICES = ["nick", "nc30", "nc90", "unwarn", "reset"];
+var SERVICES = ["nick", "nc30", "nc90", "unwarn", "reset", "pr30", "pr90", "pr180"];
+var PREM = { mult: 2, off: 10 };
+var premCfg = /* @__PURE__ */ __name((c) => {
+  const cut = /* @__PURE__ */ __name((a) => a.map((n) => Math.round(n * (100 - PREM.off) / 100)), "cut");
+  return { ...c, frames: cut(c.frames), banners: cut(c.banners), cases: cut(c.cases), themes: cut(c.themes), daily: c.daily.map((n) => n * PREM.mult) };
+}, "premCfg");
 function defaultCfg() {
   return {
     frames: C.frames.map((f) => f[2]),
@@ -2582,7 +2594,9 @@ function defaultCfg() {
     dupCoins: C.dupCoins,
     startBal: C.startBal,
     spinEvery: 3,
-    stars: { nick: 29, nc30: 29, nc90: 69, unwarn: 35, reset: 99 },
+    matchCoins: 20,
+    killCoins: 1,
+    stars: { nick: 29, nc30: 29, nc90: 69, unwarn: 35, reset: 99, pr30: 100, pr90: 250, pr180: 450 },
     packs: C.packs.map((p) => [p[0], p[1]])
   };
 }
@@ -2642,7 +2656,7 @@ function validateCfg(raw, lenient = false) {
       if ((c === null || s === null) && !lenient) throw "packs";
       return [c ?? def[0], s ?? def[1]];
     });
-    return { ok: true, cfg: { frames, banners, cases, themes, weights, daily, dupCoins: one("dupCoins", 0, 1e6), startBal: one("startBal", 0, 1e6), spinEvery: one("spinEvery", 1, 100), stars, packs } };
+    return { ok: true, cfg: { frames, banners, cases, themes, weights, daily, dupCoins: one("dupCoins", 0, 1e6), startBal: one("startBal", 0, 1e6), spinEvery: one("spinEvery", 1, 100), matchCoins: one("matchCoins", 0, 1e5), killCoins: one("killCoins", 0, 1e4), stars, packs } };
   } catch (e) {
     return { ok: false, error: "bad_" + String(e) };
   }
@@ -2714,7 +2728,7 @@ function cleanReward(raw, ncOk) {
   if (t === "frame" || t === "banner" || t === "skin") {
     const max = (t === "frame" ? C.frames : t === "banner" ? C.banners : C.skins).length - 1;
     const i = int(o.i, 0, max);
-    return i === null ? null : { t, i };
+    return i === null || t === "frame" && i === C.premFrame ? null : { t, i };
   }
   if (t === "nc") {
     const days = int(o.days, 1, 3650), g = String(o.g || "");
@@ -2755,12 +2769,16 @@ __name(rewardText, "rewardText");
 
 // src/shop.ts
 var fmt = /* @__PURE__ */ __name((n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " "), "fmt");
+var PREM_DESC = "\u041C\u043E\u043D\u0435\u0442\u044B \u0437\u0430 \u043C\u0430\u0442\u0447 \xD72, \u043D\u0430\u0433\u0440\u0430\u0434\u0430 \u0434\u043D\u044F \xD72, \u221210% \u0432 \u043C\u0430\u0433\u0430\u0437\u0438\u043D\u0435 \u0437\u0430 \u043C\u043E\u043D\u0435\u0442\u044B, \u043F\u0440\u043E\u043A\u0440\u0443\u0442\u043A\u0430 \u0440\u0443\u043B\u0435\u0442\u043A\u0438 \u043A\u0430\u0436\u0434\u044B\u0439 \u0434\u0435\u043D\u044C, \u0446\u0432\u0435\u0442\u043D\u043E\u0439 \u043D\u0438\u043A, \u0437\u043D\u0430\u0447\u043E\u043A \u0438 \u043A\u0430\u043F\u0438\u0442\u0430\u043D \u043F\u0435\u0440\u0432\u044B\u043C.";
 var ITEMS = {
   nick: { stars: 29, title: "\u0421\u043C\u0435\u043D\u0430 \u043D\u0438\u043A\u043D\u0435\u0439\u043C\u0430", desc: "\u041D\u043E\u0432\u044B\u0439 \u043D\u0438\u043A \u0432 Clutch Faceit." },
   nc30: { stars: 29, title: "\u0426\u0432\u0435\u0442\u043D\u043E\u0439 \u043D\u0438\u043A \xB7 30 \u0434\u043D\u0435\u0439", desc: "\u0413\u0440\u0430\u0434\u0438\u0435\u043D\u0442\u043D\u044B\u0439 \u043D\u0438\u043A \u043D\u0430 30 \u0434\u043D\u0435\u0439. \u0426\u0432\u0435\u0442 \u043C\u0435\u043D\u044F\u0435\u0448\u044C \u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0443\u0433\u043E\u0434\u043D\u043E, \u043F\u043E\u043A\u0430 \u0438\u0434\u0451\u0442 \u0441\u0440\u043E\u043A.", days: 30 },
   nc90: { stars: 69, title: "\u0426\u0432\u0435\u0442\u043D\u043E\u0439 \u043D\u0438\u043A \xB7 90 \u0434\u043D\u0435\u0439", desc: "\u0413\u0440\u0430\u0434\u0438\u0435\u043D\u0442\u043D\u044B\u0439 \u043D\u0438\u043A \u043D\u0430 90 \u0434\u043D\u0435\u0439. \u0426\u0432\u0435\u0442 \u043C\u0435\u043D\u044F\u0435\u0448\u044C \u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0443\u0433\u043E\u0434\u043D\u043E, \u043F\u043E\u043A\u0430 \u0438\u0434\u0451\u0442 \u0441\u0440\u043E\u043A.", days: 90 },
   unwarn: { stars: 35, title: "\u0421\u043D\u044F\u0442\u0438\u0435 \u043F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u044F", desc: "\u0421\u043D\u0438\u043C\u0430\u0435\u0442 \u043E\u0434\u043D\u043E \u0430\u043A\u0442\u0438\u0432\u043D\u043E\u0435 \u043F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u0435." },
   reset: { stars: 99, title: "\u0421\u0431\u0440\u043E\u0441 \u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0438", desc: "K/D, AVG, \u043F\u043E\u0431\u0435\u0434\u044B \u0438 \u0432\u0438\u043D\u0440\u0435\u0439\u0442 \u2014 \u0432 \u043D\u043E\u043B\u044C. \u041C\u0430\u0442\u0447\u0438, \u0438\u0441\u0442\u043E\u0440\u0438\u044F, ELO \u0438 \u0443\u0440\u043E\u0432\u0435\u043D\u044C \u043E\u0441\u0442\u0430\u044E\u0442\u0441\u044F." },
+  pr30: { stars: 100, title: "Premium \xB7 30 \u0434\u043D\u0435\u0439", desc: PREM_DESC, days: 30 },
+  pr90: { stars: 250, title: "Premium \xB7 90 \u0434\u043D\u0435\u0439", desc: PREM_DESC, days: 90 },
+  pr180: { stars: 450, title: "Premium \xB7 180 \u0434\u043D\u0435\u0439", desc: PREM_DESC, days: 180 },
   // Clutch Coins packs (catalog.json → packs: coins, stars, tag).
   ...Object.fromEntries(C.packs.map(([coins, stars], i) => [`pack${i}`, { stars, title: `${fmt(coins)} Clutch Coins`, desc: `${fmt(coins)} Clutch Coins \u043D\u0430 \u0431\u0430\u043B\u0430\u043D\u0441 \u0432 Clutch Faceit.`, coins }]))
 };
@@ -2811,7 +2829,7 @@ __name(ensurePayUpdates, "ensurePayUpdates");
 async function shopBuy(env, h, user, b) {
   if (!isItem(b.item)) return { ok: false, error: "bad_item" };
   const item = b.item, it = itemsFor((await h.getEconCfg()).cfg)[item];
-  const arg = item === "nick" ? String(b.nick ?? "") : item === "nc30" || item === "nc90" ? String(b.nc ?? "") : item.startsWith("pack") ? String(it.coins) : "";
+  const arg = item === "nick" ? String(b.nick ?? "") : item === "nc30" || item === "nc90" || item.startsWith("pr") ? String(b.nc ?? "") : item.startsWith("pack") ? String(it.coins) : "";
   if (VOUCHER_ITEMS.includes(item)) {
     const v = await h.voucherUse(user.id, item, arg);
     if (v.ok) {
@@ -3171,7 +3189,8 @@ function elo(L, info, k) {
 }
 __name(elo, "elo");
 function toCap(L, l, now, info) {
-  const top = shuf(l.pl).sort((a, b) => elo(L, info, b) - elo(L, info, a));
+  const pr = /* @__PURE__ */ __name((k) => info(k)?.prem ? 1 : 0, "pr");
+  const top = shuf(l.pl).sort((a, b) => pr(b) - pr(a) || elo(L, info, b) - elo(L, info, a));
   let caps = null;
   for (let i = 0; i < top.length && !caps; i++) {
     const c1 = top.slice(i + 1).find((k) => splitOk(l, top[i], k));
@@ -3497,7 +3516,7 @@ __name(cleanColor, "cleanColor");
 var clanKey = /* @__PURE__ */ __name((s) => s.normalize("NFKC").toLowerCase(), "clanKey");
 
 // src/hub.ts
-var STATUS_NAME = { f: "FPL", q: "QUAL", p: "Premium" };
+var STATUS_NAME = { f: "FPL", q: "QUAL", p: "Premium", v: "Verification", y: "YouTube", t: "TikTok" };
 var mskDay = /* @__PURE__ */ __name((ts) => new Date(ts + 3 * 36e5).toISOString().slice(0, 10), "mskDay");
 var ncName = /* @__PURE__ */ __name((id) => ncById(id)?.name ?? id, "ncName");
 function cfgDiff(a, b) {
@@ -3510,7 +3529,7 @@ function cfgDiff(a, b) {
     if (v !== b.themes[i]) out.push(`\u0426\u0432\u0435\u0442 \xAB${THEMES[i][1]}\xBB: ${v} \u2192 ${b.themes[i]}`);
   });
   a.frames.forEach((v, i) => {
-    if (v !== b.frames[i]) out.push(`\u0420\u0430\u043C\u043A\u0430 \xAB${C.frames[i][0]}\xBB: ${v} \u2192 ${b.frames[i]}`);
+    if (v !== b.frames[i] && i !== C.premFrame) out.push(`\u0420\u0430\u043C\u043A\u0430 \xAB${C.frames[i][0]}\xBB: ${v} \u2192 ${b.frames[i]}`);
   });
   a.banners.forEach((v, i) => {
     if (v !== b.banners[i]) out.push(`\u0411\u0430\u043D\u043D\u0435\u0440 \xAB${C.banners[i][0]}\xBB: ${v} \u2192 ${b.banners[i]}`);
@@ -3519,7 +3538,7 @@ function cfgDiff(a, b) {
   a.daily.forEach((v, i) => {
     if (v !== b.daily[i]) out.push(`\u041D\u0430\u0433\u0440\u0430\u0434\u0430 \u0434\u043D\u044F ${i + 1}: ${v} \u2192 ${b.daily[i]}`);
   });
-  const SV = { nick: "\u0421\u043C\u0435\u043D\u0430 \u043D\u0438\u043A\u0430", nc30: "\u0426\u0432\u0435\u0442\u043D\u043E\u0439 \u043D\u0438\u043A 30 \u0434\u043D.", nc90: "\u0426\u0432\u0435\u0442\u043D\u043E\u0439 \u043D\u0438\u043A 90 \u0434\u043D.", unwarn: "\u0421\u043D\u044F\u0442\u0438\u0435 \u0432\u0430\u0440\u043D\u0430", reset: "\u0421\u0431\u0440\u043E\u0441 \u0441\u0442\u0430\u0442\u044B" };
+  const SV = { nick: "\u0421\u043C\u0435\u043D\u0430 \u043D\u0438\u043A\u0430", nc30: "\u0426\u0432\u0435\u0442\u043D\u043E\u0439 \u043D\u0438\u043A 30 \u0434\u043D.", nc90: "\u0426\u0432\u0435\u0442\u043D\u043E\u0439 \u043D\u0438\u043A 90 \u0434\u043D.", unwarn: "\u0421\u043D\u044F\u0442\u0438\u0435 \u0432\u0430\u0440\u043D\u0430", reset: "\u0421\u0431\u0440\u043E\u0441 \u0441\u0442\u0430\u0442\u044B", pr30: "Premium 30 \u0434\u043D.", pr90: "Premium 90 \u0434\u043D.", pr180: "Premium 180 \u0434\u043D." };
   for (const k of Object.keys(a.stars)) if (a.stars[k] !== b.stars[k]) out.push(`${SV[k]}: ${a.stars[k]}\u2B50 \u2192 ${b.stars[k]}\u2B50`);
   a.packs.forEach((p, i) => {
     const q = b.packs[i];
@@ -3527,6 +3546,8 @@ function cfgDiff(a, b) {
   });
   if (a.dupCoins !== b.dupCoins) out.push(`\u041C\u043E\u043D\u0435\u0442 \u0437\u0430 \u043F\u043E\u0432\u0442\u043E\u0440: ${a.dupCoins} \u2192 ${b.dupCoins}`);
   if (a.startBal !== b.startBal) out.push(`\u0421\u0442\u0430\u0440\u0442\u043E\u0432\u044B\u0439 \u0431\u0430\u043B\u0430\u043D\u0441: ${a.startBal} \u2192 ${b.startBal}`);
+  if (a.matchCoins !== b.matchCoins) out.push(`\u041C\u043E\u043D\u0435\u0442 \u0437\u0430 \u043C\u0430\u0442\u0447: ${a.matchCoins} \u2192 ${b.matchCoins}`);
+  if (a.killCoins !== b.killCoins) out.push(`\u041C\u043E\u043D\u0435\u0442 \u0437\u0430 \u043A\u0438\u043B\u043B: ${a.killCoins} \u2192 ${b.killCoins}`);
   if (a.spinEvery !== b.spinEvery) out.push(`\u041C\u0430\u0442\u0447\u0435\u0439 \u043D\u0430 \u043F\u043E\u043F\u044B\u0442\u043A\u0443 \u0440\u0443\u043B\u0435\u0442\u043A\u0438: ${a.spinEvery} \u2192 ${b.spinEvery}`);
   return out;
 }
@@ -3547,15 +3568,13 @@ function nickKey(n) {
 __name(nickKey, "nickKey");
 var spOf = /* @__PURE__ */ __name((r) => Math.max(0, Number(r.played ?? 0) - Number(r.base_played ?? 0)), "spOf");
 var winsOf = /* @__PURE__ */ __name((r) => Math.max(0, Number(r.wins ?? 0) - Number(r.base_wins ?? 0)), "winsOf");
-var ncOf = /* @__PURE__ */ __name((r) => r.nc && Number(r.nc_until ?? 0) > Date.now() && ncById(r.nc) ? String(r.nc) : "", "ncOf");
-var vsOf = /* @__PURE__ */ __name((r) => {
-  const now = Date.now(), f = !!Number(r.st_fpl ?? 0);
-  return (f ? "f" : "") + (f || Number(r.st_ql ?? 0) > now ? "q" : "") + (Number(r.st_pr ?? 0) > now ? "p" : "");
-}, "vsOf");
-var stOf = /* @__PURE__ */ __name((r) => {
-  const now = Date.now(), t = /* @__PURE__ */ __name((x) => Number(x ?? 0) > now ? Number(x) : 0, "t");
-  return { vs: vsOf(r), fpl: !!Number(r.st_fpl ?? 0), ql: t(r.st_ql), pr: t(r.st_pr) };
-}, "stOf");
+var ncPaid = /* @__PURE__ */ __name((r) => Number(r.nc_until ?? 0) > Date.now(), "ncPaid");
+var ncOf = /* @__PURE__ */ __name((r) => ncPaid(r) ? ncById(r.nc) ? String(r.nc) : "" : Number(r.st_pr ?? 0) > Date.now() && ncById(r.pr_nc) ? String(r.pr_nc) : "", "ncOf");
+var premOn = /* @__PURE__ */ __name((r) => Number(r.st_pr ?? 0) > Date.now(), "premOn");
+var vsBase = /* @__PURE__ */ __name((r) => {
+  const f = !!Number(r.st_fpl ?? 0);
+  return (f ? "f" : "") + (f || Number(r.st_ql ?? 0) > Date.now() ? "q" : "") + (premOn(r) ? "p" : "") + (Number(r.st_v ?? 0) ? "v" : "") + (r.st_yt ? "y" : "") + (r.st_tt ? "t" : "");
+}, "vsBase");
 var escHtml = /* @__PURE__ */ __name((t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"), "escHtml");
 function cleanNick2(raw) {
   if (typeof raw !== "string") return null;
@@ -3724,7 +3743,12 @@ var Hub = class extends DurableObject {
       ["base_wins", "INTEGER NOT NULL DEFAULT 0"],
       ["st_fpl", "INTEGER NOT NULL DEFAULT 0"],
       ["st_ql", "INTEGER NOT NULL DEFAULT 0"],
-      ["st_pr", "INTEGER NOT NULL DEFAULT 0"]
+      ["st_pr", "INTEGER NOT NULL DEFAULT 0"],
+      ["st_v", "INTEGER NOT NULL DEFAULT 0"],
+      ["st_yt", "TEXT"],
+      ["st_tt", "TEXT"],
+      ["pr_nc", "TEXT"],
+      ["pr_day", "TEXT"]
     ])
       if (!pcols.has(c)) this.sql.exec(`ALTER TABLE players ADD COLUMN ${c} ${def}`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS orders (
@@ -3767,6 +3791,7 @@ var Hub = class extends DurableObject {
     this.sql.exec("CREATE INDEX IF NOT EXISTS inv_log_from ON inv_log (from_id, at)");
     const mc = new Set(this.sql.exec("PRAGMA table_info(matches)").toArray().map((c) => String(c.name)));
     if (!mc.has("cancelled")) this.sql.exec("ALTER TABLE matches ADD COLUMN cancelled INTEGER NOT NULL DEFAULT 0");
+    if (!this.sql.exec("PRAGMA table_info(elo_log)").toArray().some((c) => c.name === "coins")) this.sql.exec("ALTER TABLE elo_log ADD COLUMN coins INTEGER NOT NULL DEFAULT 0");
     this.sql.exec("CREATE TABLE IF NOT EXISTS ach_seen (tg_id INTEGER NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (tg_id, id))");
   }
   row(tgId) {
@@ -3792,7 +3817,7 @@ var Hub = class extends DurableObject {
       nc: ncOf(r),
       ncSel: ncById(r.nc) ? String(r.nc) : "",
       ncUntil: Number(r.nc_until ?? 0),
-      st: stOf(r),
+      st: this.stOf(r),
       ...this.rankOf(Number(r.elo ?? 1e3), Number(r.played ?? 0))
     };
   }
@@ -3849,7 +3874,7 @@ var Hub = class extends DurableObject {
     }
     const A = this.achState(user.id, false);
     if (A && !Number(r.ach_seeded)) this.achFresh(user.id, A);
-    return { ok: true, ach: A ? { done: A.done, total: A.total, ready: A.ready } : void 0, profile: this.profileOf(r), progress, unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ""), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id), cfg: this.econCfg(), clan: this.myClan(user.id), clanCfg: CLAN, liveBots: await this.liveBotsOn() };
+    return { ok: true, ach: A ? { done: A.done, total: A.total, ready: A.ready } : void 0, profile: this.profileOf(r), progress, unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ""), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id), cfg: this.cfgFor(r), clan: this.myClan(user.id), clanCfg: CLAN, liveBots: await this.liveBotsOn() };
   }
   async register(user, body) {
     const mine = this.row(user.id);
@@ -3902,7 +3927,7 @@ var Hub = class extends DurableObject {
     if (!all) return { ok: false, error: "bad_progress" };
     if (!this.row(user.id)) return { ok: false, error: "not_registered" };
     this.econEnsure(user.id);
-    const owns = /* @__PURE__ */ __name((kind, i) => typeof i === "number" && i >= 0 && !!this.sql.exec("SELECT 1 FROM items WHERE tg_id = ? AND kind = ? AND idx = ? AND status = 'own'", user.id, kind, i).toArray().length, "owns");
+    const owns = /* @__PURE__ */ __name((kind, i) => typeof i === "number" && i >= 0 && (kind === "frame" && i === C.premFrame ? premOn(this.row(user.id)) : !!this.sql.exec("SELECT 1 FROM items WHERE tg_id = ? AND kind = ? AND idx = ? AND status = 'own'", user.id, kind, i).toArray().length), "owns");
     let bEq = owns("banner", all.bEq) ? all.bEq : -1;
     if (bEq < 0 && typeof all.bEq === "number" && isLevelBanner(all.bEq)) bEq = this.achSync(user.id).cur ?? -1;
     const p = { fEq: owns("frame", all.fEq) ? all.fEq : -1, bEq, tEq: all.tEq && owns("theme", all.tEq) ? all.tEq : 0 };
@@ -3950,7 +3975,7 @@ var Hub = class extends DurableObject {
       gid: String(r.gid),
       device: r.device === "pc" ? "pc" : "mobile",
       av: !!r.avatar,
-      fEq: typeof prog.fEq === "number" ? prog.fEq : -1,
+      fEq: typeof prog.fEq === "number" && (prog.fEq !== C.premFrame || premOn(r)) ? prog.fEq : -1,
       bEq: typeof prog.bEq === "number" ? prog.bEq : -1,
       online: Date.now() - seen < ONLINE_MS,
       seen,
@@ -3960,12 +3985,14 @@ var Hub = class extends DurableObject {
       sp: spOf(r),
       kd: kdOf(Number(r.kills ?? 0), Number(r.deaths ?? 0)),
       nc: ncOf(r),
-      vs: vsOf(r)
+      vs: this.vs(r),
+      ...r.st_yt ? { yt: String(r.st_yt) } : {},
+      ...r.st_tt ? { tt: String(r.st_tt) } : {}
     };
   }
   players(ids) {
     if (!ids.length) return [];
-    const rows = this.sql.exec(`SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths, nc, nc_until, base_played, base_wins, st_fpl, st_ql, st_pr FROM players WHERE tg_id IN (${ids.map(() => "?").join(",")})`, ...ids).toArray();
+    const rows = this.sql.exec(`SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths, nc, nc_until, base_played, base_wins, st_fpl, st_ql, st_pr, st_v, st_yt, st_tt, pr_nc FROM players WHERE tg_id IN (${ids.map(() => "?").join(",")})`, ...ids).toArray();
     const tags = this.clanTags(ids);
     return rows.map((r) => {
       const p = this.pub(r), t = tags.get(Number(r.tg_id));
@@ -3991,7 +4018,7 @@ var Hub = class extends DurableObject {
     if (q.length < 2) return { ok: true, players: [] };
     const like = q.replace(/[\\%_]/g, (c) => "\\" + c);
     const rows = this.sql.exec(
-      `SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths, nc, nc_until, base_played, base_wins, st_fpl, st_ql, st_pr FROM players
+      `SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths, nc, nc_until, base_played, base_wins, st_fpl, st_ql, st_pr, st_v, st_yt, st_tt, pr_nc FROM players
        WHERE tg_id != ? AND (gid_key = ? OR gid_key LIKE ? ESCAPE '\\' OR nick_key LIKE ? ESCAPE '\\')
        ORDER BY (gid_key = ?) DESC, (nick_key = ?) DESC, (nick_key LIKE ? ESCAPE '\\') DESC, seen_at DESC LIMIT 8`,
       user.id,
@@ -4068,6 +4095,7 @@ var Hub = class extends DurableObject {
     return r ? String(r.v) : null;
   }
   async setSetting(k, v) {
+    if (k === "owner_id") this.staffIds = null;
     if (v === null) this.sql.exec("DELETE FROM settings WHERE k = ?", k);
     else this.sql.exec("INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", k, v);
   }
@@ -4285,6 +4313,7 @@ var Hub = class extends DurableObject {
     if (item === "unwarn" && !this.sql.exec("SELECT 1 FROM punishments WHERE tg_id = ? AND type = 'warn' AND lifted_at IS NULL", tg).toArray().length) return "no_warns";
     if (item === "reset" && !Number(r.kills) && !Number(r.deaths) && !Number(r.assists) && spOf(r) === 0) return "nothing_to_reset";
     if ((item === "nc30" || item === "nc90") && !ncById(arg)) return "bad_color";
+    if (item.startsWith("pr") && arg && !ncById(arg)) return "bad_color";
     return null;
   }
   async orderNew(tg, item, rawArg, stars) {
@@ -4352,6 +4381,13 @@ var Hub = class extends DurableObject {
       this.sql.exec("UPDATE players SET kills = 0, deaths = 0, assists = 0, base_played = played, base_wins = wins, updated_at = ? WHERE tg_id = ?", now, tg);
       text = "\u2705 \u0421\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0430 \u0441\u0431\u0440\u043E\u0448\u0435\u043D\u0430: K/D, AVG, \u043F\u043E\u0431\u0435\u0434\u044B \u0438 \u0432\u0438\u043D\u0440\u0435\u0439\u0442 \u0441\u0447\u0438\u0442\u0430\u044E\u0442\u0441\u044F \u0437\u0430\u043D\u043E\u0432\u043E. \u041C\u0430\u0442\u0447\u0438, \u0438\u0441\u0442\u043E\u0440\u0438\u044F \u0438 ELO \u043D\u0430 \u043C\u0435\u0441\u0442\u0435.";
       log = `played ${r.played}, wins ${r.wins}, K/D ${kdOf(Number(r.kills), Number(r.deaths))}`;
+    } else if (item.startsWith("pr")) {
+      const days = ITEMS[item].days, until = Math.max(now, Number(r.st_pr ?? 0)) + days * 864e5;
+      const nc = arg || (premOn(r) ? String(r.pr_nc ?? "") : "");
+      this.sql.exec("UPDATE players SET st_pr = ?, pr_nc = ?, updated_at = ? WHERE tg_id = ?", until, nc || null, now, tg);
+      text = `\u2705 <b>Premium</b> \u0432\u043A\u043B\u044E\u0447\u0451\u043D \u0434\u043E <b>${msk(until)}</b>. \u041C\u043E\u043D\u0435\u0442\u044B \u0437\u0430 \u043C\u0430\u0442\u0447 \u0438 \u043D\u0430\u0433\u0440\u0430\u0434\u0430 \u0434\u043D\u044F \xD72, \u221210% \u0432 \u043C\u0430\u0433\u0430\u0437\u0438\u043D\u0435, \u043F\u0440\u043E\u043A\u0440\u0443\u0442\u043A\u0430 \u0440\u0443\u043B\u0435\u0442\u043A\u0438 \u043A\u0430\u0436\u0434\u044B\u0439 \u0434\u0435\u043D\u044C \u0438 \u043A\u0430\u043F\u0438\u0442\u0430\u043D \u043F\u0435\u0440\u0432\u044B\u043C.`;
+      log = `${nc || "\u0431\u0435\u0437 \u0446\u0432\u0435\u0442\u0430"} +${days}\u0434 \u2192 ${msk(until)}`;
+      this.liveBroadcast();
     } else {
       const days = ITEMS[item].days, until = Math.max(now, Number(r.nc_until ?? 0)) + days * 864e5;
       this.sql.exec("UPDATE players SET nc = ?, nc_until = ?, updated_at = ? WHERE tg_id = ?", arg, until, now, tg);
@@ -4361,6 +4397,15 @@ var Hub = class extends DurableObject {
     this.logAction(tg, String(r.nick), "shop", null, `${title} \xB7 ${paid} \xB7 ${log}`);
     this.sql.exec("INSERT INTO notifs (tg_id, kind, title, body, at) VALUES (?, ?, ?, ?, ?)", tg, "shop", title, text.replace(/<[^>]+>/g, "").replace(/^✅ /, ""), now);
     return { text, title };
+  }
+  /** The one nick colour of Premium, when it was not picked with the purchase (or Premium came from the staff). */
+  async premNc(tg, id) {
+    const r = this.row(tg);
+    if (!r || !premOn(r)) return { ok: false, error: "no_prem" };
+    if (r.pr_nc) return { ok: false, error: "nc_set" };
+    if (!ncById(id)) return { ok: false, error: "bad_color" };
+    this.sql.exec("UPDATE players SET pr_nc = ? WHERE tg_id = ?", id, tg);
+    return { ok: true };
   }
   /** A free service use from a promo code (nick change, unwarn, stats reset). */
   async voucherUse(tg, item, rawArg) {
@@ -4424,8 +4469,13 @@ var Hub = class extends DurableObject {
           c.tg
         );
         this.sql.exec("UPDATE players SET spins = spins + 1 WHERE tg_id = ? AND played % ? = 0", c.tg, this.econCfg().spinEvery);
+        const cf = this.econCfg(), pr = premOn(this.row(c.tg)), coins = (cf.matchCoins + cf.killCoins * c.k) * (pr ? PREM.mult : 1);
+        if (coins) {
+          this.sql.exec("UPDATE players SET bal = bal + ? WHERE tg_id = ?", coins, c.tg);
+          this.elog(c.tg, "match", coins, `\u041C\u0430\u0442\u0447 #${id}: ${cf.matchCoins} + ${c.k} \xD7 ${cf.killCoins}${pr ? " \xB7 Premium \xD7" + PREM.mult : ""}`);
+        }
         this.sql.exec(
-          "INSERT OR REPLACE INTO elo_log (match_id, tg_id, win, k, a, d, before, after, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          "INSERT OR REPLACE INTO elo_log (match_id, tg_id, win, k, a, d, before, after, created_at, coins) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
           id,
           c.tg,
           c.win ? 1 : 0,
@@ -4434,7 +4484,8 @@ var Hub = class extends DurableObject {
           c.d,
           c.before,
           c.after,
-          now
+          now,
+          coins
         );
       }
       this.sql.exec("UPDATE matches SET status = 'done', updated_at = ? WHERE id = ?", now, id);
@@ -4445,6 +4496,15 @@ var Hub = class extends DurableObject {
       this.refPay(c.tg);
     }
     return true;
+  }
+  /** Coins the players got for a registered match. */
+  async matchCoinsOf(id) {
+    const out = {};
+    for (const l of this.sql.exec("SELECT tg_id, coins FROM elo_log WHERE match_id = ?", id).toArray()) {
+      const r = this.row(Number(l.tg_id));
+      if (r) out[Number(l.tg_id)] = { n: Number(l.coins ?? 0), prem: premOn(r) };
+    }
+    return out;
   }
   /** Takes a registered match back: every player gets the ELO change reversed. */
   async matchUndo(id) {
@@ -4464,6 +4524,10 @@ var Hub = class extends DurableObject {
           Number(l.d),
           Number(l.tg_id)
         );
+        if (Number(l.coins ?? 0) && this.row(Number(l.tg_id))) {
+          this.sql.exec("UPDATE players SET bal = MAX(0, bal - ?) WHERE tg_id = ?", Number(l.coins), Number(l.tg_id));
+          this.elog(Number(l.tg_id), "match", -Number(l.coins), `\u041C\u0430\u0442\u0447 #${id}: \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u0430`);
+        }
         out.push({ tg: Number(l.tg_id), delta });
       }
       this.sql.exec("DELETE FROM elo_log WHERE match_id = ?", id);
@@ -4473,6 +4537,20 @@ var Hub = class extends DurableObject {
     return out;
   }
   /* ---------- roles, punishments, notifications, tickets ---------- */
+  /** Everybody with a role in the project, the owner included: the red «Staff» badge. */
+  staffIds = null;
+  vs(r) {
+    if (!this.staffIds) {
+      this.staffIds = new Set(this.sql.exec("SELECT tg_id FROM roles").toArray().map((x) => Number(x.tg_id)));
+      const own = this.sql.exec("SELECT v FROM settings WHERE k = 'owner_id'").toArray()[0];
+      if (own) this.staffIds.add(Number(own.v));
+    }
+    return vsBase(r) + (this.staffIds.has(Number(r.tg_id)) ? "s" : "");
+  }
+  stOf(r) {
+    const now = Date.now(), t = /* @__PURE__ */ __name((x) => Number(x ?? 0) > now ? Number(x) : 0, "t");
+    return { vs: this.vs(r), fpl: !!Number(r.st_fpl ?? 0), ql: t(r.st_ql), pr: t(r.st_pr), nc: t(r.st_pr) && ncById(r.pr_nc) ? String(r.pr_nc) : "", v: !!Number(r.st_v ?? 0), y: String(r.st_yt ?? ""), t: String(r.st_tt ?? "") };
+  }
   async roleOf(tgId) {
     const r = this.sql.exec("SELECT role FROM roles WHERE tg_id = ?", tgId).toArray()[0];
     return r ? String(r.role) : null;
@@ -4481,7 +4559,9 @@ var Hub = class extends DurableObject {
     if (!this.row(target)) return { ok: false, error: "no_player" };
     if (role === null) this.sql.exec("DELETE FROM roles WHERE tg_id = ?", target);
     else this.sql.exec("INSERT INTO roles (tg_id, role, by, at) VALUES (?, ?, ?, ?) ON CONFLICT(tg_id) DO UPDATE SET role = excluded.role, by = excluded.by, at = excluded.at", target, role, by, Date.now());
+    this.staffIds = null;
     this.logAction(by, byNick, role ? "role" : "unrole", target, role ?? "");
+    this.liveBroadcast();
     return { ok: true };
   }
   async staff() {
@@ -4582,8 +4662,16 @@ var Hub = class extends DurableObject {
   ownsItem(tg, kind, idx) {
     return !!this.sql.exec("SELECT 1 FROM items WHERE tg_id = ? AND kind = ? AND idx = ? AND status IN ('own', 'pending')", tg, kind, idx).toArray().length;
   }
+  /** Premium: one wheel spin a day, given when the player opens the app that day (Moscow time). */
+  premSpin(tg) {
+    const r = this.row(tg), today = mskDay(Date.now());
+    if (!r || !premOn(r) || String(r.pr_day ?? "") === today) return;
+    this.sql.exec("UPDATE players SET spins = spins + 1, pr_day = ? WHERE tg_id = ?", today, tg);
+    this.elog(tg, "prem", 0, "Premium: \u043F\u0440\u043E\u043A\u0440\u0443\u0442\u043A\u0430 \u0440\u0443\u043B\u0435\u0442\u043A\u0438 \u043D\u0430 \u0441\u0435\u0433\u043E\u0434\u043D\u044F");
+  }
   econState(tg) {
     this.econEnsure(tg);
+    this.premSpin(tg);
     const r = this.row(tg);
     if (!r) return void 0;
     const today = mskDay(Date.now()), yesterday = mskDay(Date.now() - 864e5);
@@ -4603,6 +4691,7 @@ var Hub = class extends DurableObject {
     const at = String(r.daily_at ?? ""), n = Number(r.daily_n || 0);
     const daily = at === today ? { n: Math.max(1, n), claimed: true } : { n: at === yesterday && n ? n % 7 + 1 : 1, claimed: false };
     const keys = this.keysOf(r);
+    if (premOn(r)) fOwn[C.premFrame] = true;
     return { bal: Number(r.bal), spins: Number(r.spins), freeOpen: keys[0], keys, tOwn, vouch: this.vouchOf(r), fOwn, bOwn, sOwn, inv: inv.slice(0, 60), daily };
   }
   /** Gives a drop: coins, an item (a frame/banner already owned turns into coins), a free case. Returns the coins it added. */
@@ -4632,7 +4721,7 @@ var Hub = class extends DurableObject {
     this.econEnsure(tg);
     const r = this.row(tg);
     if (!r) return { ok: false, error: "not_registered" };
-    const cfg = this.econCfg(), name = C.cases[ci][1], price = cfg.cases[ci];
+    const cfg = this.econCfg(), name = C.cases[ci][1], price = this.cfgFor(r).cases[ci];
     const keys = this.keysOf(r), free = keys[ci] > 0;
     if (!free && Number(r.bal) < price) return { ok: false, error: "no_coins" };
     const drop = rollCase(ci, cfg);
@@ -4669,8 +4758,9 @@ var Hub = class extends DurableObject {
     this.econEnsure(tg);
     const r = this.row(tg);
     if (!r) return { ok: false, error: "not_registered" };
+    if (kind === "frame" && idx === C.premFrame) return { ok: false, error: "prem_only" };
     if (this.ownsItem(tg, kind, idx)) return { ok: false, error: "owned" };
-    const price = (kind === "frame" ? this.econCfg().frames : kind === "banner" ? this.econCfg().banners : this.econCfg().themes)[idx];
+    const price = (kind === "frame" ? this.cfgFor(r).frames : kind === "banner" ? this.cfgFor(r).banners : this.cfgFor(r).themes)[idx];
     if (Number(r.bal) < price) return { ok: false, error: "no_coins" };
     this.ctx.storage.transactionSync(() => {
       this.sql.exec("UPDATE players SET bal = bal - ? WHERE tg_id = ?", price, tg);
@@ -4685,7 +4775,7 @@ var Hub = class extends DurableObject {
     const st = this.econState(tg);
     if (!st) return { ok: false, error: "not_registered" };
     if (st.daily.claimed) return { ok: false, error: "already" };
-    const n = st.daily.n, drop = dailyReward(n, this.econCfg());
+    const n = st.daily.n, drop = dailyReward(n, this.cfgFor(this.row(tg)));
     let got = { dup: false, credit: 0 };
     this.ctx.storage.transactionSync(() => {
       this.sql.exec("UPDATE players SET daily_at = ?, daily_n = ? WHERE tg_id = ?", mskDay(Date.now()), n, tg);
@@ -4723,6 +4813,10 @@ var Hub = class extends DurableObject {
   /* ---------- project settings (admin panel) ---------- */
   cfgCache = null;
   /** Prices, chances and rewards: the defaults from catalog.json with the owner's changes on top. */
+  /** The settings as this player sees them: with Premium everything for coins is 10% off, the daily reward is doubled. */
+  cfgFor(r) {
+    return premOn(r) ? premCfg(this.econCfg()) : this.econCfg();
+  }
   econCfg() {
     if (this.cfgCache) return this.cfgCache;
     const raw = this.sql.exec("SELECT v FROM settings WHERE k = 'econ_cfg'").toArray()[0];
@@ -5159,7 +5253,7 @@ var Hub = class extends DurableObject {
       ok: true,
       player: {
         ...row,
-        st: stOf(r),
+        st: this.stOf(r),
         name: String(r.tg_name ?? ""),
         device: String(r.device),
         created: Number(r.created_at),
@@ -5175,20 +5269,23 @@ var Hub = class extends DurableObject {
     };
   }
   /** Gives or takes a status. days: 0 takes it away; QUAL and Premium add the days to a term that still runs; FPL has no term. */
-  async setStatus(by, byNick, id, st, days) {
+  async setStatus(by, byNick, id, st, days, url = "") {
     const r = this.row(id);
     if (!r) return { ok: false, error: "no_player" };
     const now = Date.now();
     let until = 0;
     if (st === "f") this.sql.exec("UPDATE players SET st_fpl = ? WHERE tg_id = ?", days ? now : 0, id);
+    else if (st === "v") this.sql.exec("UPDATE players SET st_v = ? WHERE tg_id = ?", days ? now : 0, id);
+    else if (st === "y" || st === "t") this.sql.exec(`UPDATE players SET ${st === "y" ? "st_yt" : "st_tt"} = ? WHERE tg_id = ?`, days ? url : null, id);
     else {
       const col = st === "q" ? "st_ql" : "st_pr";
       until = days ? Math.max(now, Number(r[col] ?? 0)) + days * 864e5 : 0;
       this.sql.exec(`UPDATE players SET ${col} = ? WHERE tg_id = ?`, until, id);
+      if (st === "p" && !(Number(r.st_pr ?? 0) > now && days)) this.sql.exec("UPDATE players SET pr_nc = NULL WHERE tg_id = ?", id);
     }
-    this.logAction(by, byNick, days ? "status" : "unstatus", id, STATUS_NAME[st] + (until ? " \xB7 \u0434\u043E " + msk(until) : ""));
+    this.logAction(by, byNick, days ? "status" : "unstatus", id, STATUS_NAME[st] + (until ? " \xB7 \u0434\u043E " + msk(until) : "") + (url ? " \xB7 " + url : ""));
     this.liveBroadcast();
-    return { ok: true, st: stOf(this.row(id)), until };
+    return { ok: true, st: this.stOf(this.row(id)), until };
   }
   async setElo(by, byNick, id, elo2, reason) {
     const r = this.row(id);
@@ -5613,7 +5710,7 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
       avg[Number(r.tg_id)] = Number(r.played) ? (Number(r.kills) / Number(r.played)).toFixed(1) : "\u2014";
     for (const p of this.players(ids)) {
       const tg = Number(p.key.slice(1));
-      out[p.key] = { k: p.key, nick: p.nick, elo: p.elo, played: p.played, kd: p.kd, avg: avg[tg] ?? "\u2014", wr: p.sp ? Math.round(p.wins / p.sp * 100) : 0, ct: p.ct || "", cc: p.cc || "", nc: p.nc || "", vs: p.vs, av: p.av, fEq: p.fEq, bEq: p.bEq, on: this.liveOnline(tg), bot: false };
+      out[p.key] = { k: p.key, nick: p.nick, elo: p.elo, played: p.played, kd: p.kd, avg: avg[tg] ?? "\u2014", wr: p.sp ? Math.round(p.wins / p.sp * 100) : 0, ct: p.ct || "", cc: p.cc || "", nc: p.nc || "", vs: p.vs, yt: p.yt, tt: p.tt, av: p.av, fEq: p.fEq, bEq: p.bEq, on: this.liveOnline(tg), bot: false };
     }
     for (const k of keys) if (isBot(k) && L.bots[k]) {
       const b = L.bots[k];
@@ -5830,8 +5927,8 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
   }
   liveElo(k) {
     if (isBot(k)) return null;
-    const r = this.sql.exec("SELECT elo FROM players WHERE tg_id = ?", Number(k.slice(1))).toArray()[0];
-    return r ? { elo: Number(r.elo) } : null;
+    const r = this.sql.exec("SELECT elo, st_pr FROM players WHERE tg_id = ?", Number(k.slice(1))).toArray()[0];
+    return r ? { elo: Number(r.elo), prem: premOn(r) } : null;
   }
   async liveTick() {
     const L = this.liveGet();
@@ -6384,6 +6481,16 @@ function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
 }
 __name(json, "json");
+function channelUrl(st, raw) {
+  try {
+    const u = new URL(/^https?:\/\//i.test(raw.trim()) ? raw.trim() : "https://" + raw.trim()), host = u.hostname.toLowerCase().replace(/^(www|m|vm|vt)\./, "");
+    const good = st === "y" ? host === "youtube.com" || host === "youtu.be" : host === "tiktok.com";
+    return good && u.pathname.length > 1 && u.href.length <= 200 ? "https://" + u.host + u.pathname + u.search : "";
+  } catch {
+    return "";
+  }
+}
+__name(channelUrl, "channelUrl");
 var DUR = { "1h": 36e5, "1d": 864e5, "3d": 3 * 864e5, "7d": 7 * 864e5, "30d": 30 * 864e5, "forever": null };
 async function punishNotice(env, h, host, tg, type, until, reason) {
   const name = PUNISH_NAME[type] || type;
@@ -6492,14 +6599,16 @@ ${esc(PUNISH_NAME[r.p.type])} \u0441\u043D\u044F\u0442 \u0434\u043E\u0441\u0440\
       if (!can(role, "roles") || !body) return deny();
       const target = id(body.id), st = String(body.st ?? ""), days = Math.round(Number(body.days));
       if (!target || !STATUS_NAME[st] || ![0, 7, 30, 90].includes(days)) return json({ ok: false, error: "bad_status" });
-      const r = await h.setStatus(user.id, myNick, target, st, days);
+      const badge = "vyt".includes(st), link = st === "y" || st === "t" ? channelUrl(st, String(body.url ?? "")) : "";
+      if (days && (st === "y" || st === "t") && !link) return json({ ok: false, error: "bad_url" });
+      const r = await h.setStatus(user.id, myNick, target, st, days, days ? link : "");
       if (r.ok) {
         const name = STATUS_NAME[st], till = r.until ? "\u0434\u043E " + msk(r.until) : "\u043D\u0430\u0432\u0441\u0435\u0433\u0434\u0430";
-        const title = days ? `\u0422\u0435\u0431\u0435 \u0432\u044B\u0434\u0430\u043D \u0441\u0442\u0430\u0442\u0443\u0441 ${name}` : `\u0421\u0442\u0430\u0442\u0443\u0441 ${name} \u0441\u043D\u044F\u0442`, more = days ? st === "f" ? "\u041D\u0430\u0432\u0441\u0435\u0433\u0434\u0430. \u0412\u043C\u0435\u0441\u0442\u0435 \u0441 \u043D\u0438\u043C \u043E\u0442\u043A\u0440\u044B\u0442\u0430 QUAL." : "\u0414\u0435\u0439\u0441\u0442\u0432\u0443\u0435\u0442 " + till + "." : "";
+        const title = days ? `\u0422\u0435\u0431\u0435 \u0432\u044B\u0434\u0430\u043D \u0441\u0442\u0430\u0442\u0443\u0441 ${name}` : `\u0421\u0442\u0430\u0442\u0443\u0441 ${name} \u0441\u043D\u044F\u0442`, more = days ? badge ? st === "v" ? "\u0421\u0438\u043D\u044F\u044F \u0433\u0430\u043B\u043E\u0447\u043A\u0430: \u0442\u0432\u043E\u0439 \u0430\u043A\u043A\u0430\u0443\u043D\u0442 \u043F\u0440\u043E\u0432\u0435\u0440\u0435\u043D." : "\u0417\u043D\u0430\u0447\u043E\u043A \u0432\u0435\u0434\u0451\u0442 \u043D\u0430 \u0442\u0432\u043E\u0439 \u043A\u0430\u043D\u0430\u043B." : st === "f" ? "\u041D\u0430\u0432\u0441\u0435\u0433\u0434\u0430. \u0412\u043C\u0435\u0441\u0442\u0435 \u0441 \u043D\u0438\u043C \u043E\u0442\u043A\u0440\u044B\u0442\u0430 QUAL." : "\u0414\u0435\u0439\u0441\u0442\u0432\u0443\u0435\u0442 " + till + "." : "";
         await h.notify(target, "role", title, more);
         ctx.waitUntil(logStatus(env, h, target, name, !!days, till, meAct));
         if (env.BOT_TOKEN) ctx.waitUntil(dm(env.BOT_TOKEN, url.host, target, days ? `<blockquote>${em("trophy")} <b>\u041D\u041E\u0412\u042B\u0419 \u0421\u0422\u0410\u0422\u0423\u0421: ${name.toUpperCase()}</b></blockquote>
-${esc(more)} \u041F\u043B\u0430\u0448\u043A\u0430 \u0443\u0436\u0435 \u0441\u0442\u043E\u0438\u0442 \u043F\u043E\u0434 \u0442\u0432\u043E\u0438\u043C \u043D\u0438\u043A\u043E\u043C \u0432 \u043F\u0440\u043E\u0444\u0438\u043B\u0435 \u0438 \u0432 \u043B\u043E\u0431\u0431\u0438.` : `${em("shield")} <b>${esc(title)}</b>`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u043F\u0440\u043E\u0444\u0438\u043B\u044C", icon: "game" }));
+${esc(more)} ${badge ? "\u0417\u043D\u0430\u0447\u043E\u043A \u0443\u0436\u0435 \u0441\u0442\u043E\u0438\u0442 \u0440\u044F\u0434\u043E\u043C \u0441 \u0442\u0432\u043E\u0438\u043C \u043D\u0438\u043A\u043E\u043C." : st === "p" ? "\u041A\u043E\u0440\u043E\u043D\u0430 \u0443\u0436\u0435 \u0441\u0442\u043E\u0438\u0442 \u0440\u044F\u0434\u043E\u043C \u0441 \u0442\u0432\u043E\u0438\u043C \u043D\u0438\u043A\u043E\u043C." : "\u041F\u043B\u0430\u0448\u043A\u0430 \u0443\u0436\u0435 \u0441\u0442\u043E\u0438\u0442 \u0432 \u0442\u0432\u043E\u0451\u043C \u043F\u0440\u043E\u0444\u0438\u043B\u0435."}` : `${em("shield")} <b>${esc(title)}</b>`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u043F\u0440\u043E\u0444\u0438\u043B\u044C", icon: "game" }));
       }
       return json(r);
     }
@@ -7081,6 +7190,7 @@ async function notifyPlayers(h, m, changes) {
   const dms = [];
   const ids = changes.map((c) => Number(c.key));
   const rating = await h.ratingOf(ids);
+  const coins = await h.matchCoinsOf(m.id);
   for (const c of changes) {
     const r = rating[c.key];
     const s = (m.stats || {})[c.key] || [0, 0, 0];
@@ -7102,7 +7212,8 @@ async function notifyPlayers(h, m, changes) {
       tg: Number(c.key),
       text: `${c.win ? "\u{1F3C6} <b>\u041F\u043E\u0431\u0435\u0434\u0430</b>" : "\u{1F480} <b>\u041F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0435</b>"} \xB7 \u043C\u0430\u0442\u0447 #${m.id}${m.map ? " \xB7 " + esc3(m.map) : ""}
 K/A/D: <b>${s.join("/")}</b>
-` + (c.calib ? "" : `ELO: ${c.before} \u2192 <b>${c.after}</b> (${sign(c.delta)})
+` + (coins[Number(c.key)]?.n ? `\u{1FA99} +<b>${coins[Number(c.key)].n}</b> Clutch Coins${coins[Number(c.key)].prem ? " (Premium \xD72)" : ""}
+` : "") + (c.calib ? "" : `ELO: ${c.before} \u2192 <b>${c.after}</b> (${sign(c.delta)})
 `) + tail
     });
   }
@@ -7314,6 +7425,8 @@ async function handleApi(req, env, url, ctx) {
       return json2(await shopBuy(env, h, user, body));
     case "shop/nc":
       return json2(await h.ncPick(user.id, String(body.id ?? "")));
+    case "shop/prnc":
+      return json2(await h.premNc(user.id, String(body.id ?? "")));
     case "register": {
       const subs = await subsOf(env, user.id);
       if (!subs[0] || !subs[1]) return json2({ ok: false, error: "not_subscribed", subs });

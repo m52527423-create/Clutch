@@ -322,11 +322,11 @@ _ea="editAcc = () => { this.click();"
 assert s.count(_ea)==1
 s=s.replace(_ea,"editAcc = () => { if (this.state.phase === 5) { this.peOpen(); return; } this.click();",1)
 # --- gradient nicks (paid): wrap nick holes in a span whose class the renderer fills (21.12) ---
-_NCRE = re.compile(r'\{\{((?:fq[abr]|iu|mr[AB]|tm[AB]|cn|lv|dp|ch|lc\d+_|pb\d+r)\d+N|pfN|nickT|nickShow|pcNick0|plPartyN)\}\}')
+_NCRE = re.compile(r'\{\{((?:fq[abr]|iu|mr[AB]|tm[AB]|cn|lv|dp|ch|pc|lc\d+_|pb\d+r)\d+N|pfN|nickT|nickShow|pcNick0|plPartyN|dc[AB]N|cc[AB]N)\}\}')
 _nck = []; _tgk = []; _tgb = []
 _TGBLK = re.compile(r'^(lv\d+N|lc\d+_\d+N|dp\d+N|cn\d+N)$')
 # these show their tag in a hole of their own (friends, profile popup, my card, party, podium) or are not nicks
-_TGSKIP = re.compile(r'^(fq[abr]\d+N|pfN|nickT|pcNick0|pb\d+r\d+N|plPartyN)$')
+_TGSKIP = re.compile(r'^(fq[abr]\d+N|pfN|nickT|pcNick0|pb\d+r\d+N|pc\d+N|plPartyN|dc[AB]N|cc[AB]N)$')
 def _wrap(m):
     st = m.string; i = m.start()
     if st.rfind('>', 0, i) < st.rfind('<', 0, i): return m.group(0)  # inside a tag: leave it
@@ -345,6 +345,8 @@ _rep('\nrenderVals() {\n', '\nNCK = ' + json.dumps(sorted(set(_nck))) + ';\nTGK 
 print('nick holes wrapped:', len(_nck))
 # --- player statuses FPL / QUAL / Premium (status_ui.py): chips by the nicks, rows on the profiles, admin block ---
 s = PZ['STATUS_PATCH'](s)
+# --- Premium for Stars and the badges by the nicks (premium_ui.py) ---
+s = PZ['PREMIUM_PATCH'](s)
 s_new=s.replace(_cdm,"componentDidMount() { try { document.addEventListener('touchstart', () => {}, { passive: true }); } catch (e) {} this.startEmbers(); try { localStorage.removeItem('clutch_reg'); } catch (e) {} }",1)
 s=s.replace(_cdm,"componentDidMount() { try { document.addEventListener('touchstart', () => {}, { passive: true }); } catch (e) {} this.startEmbers(); const r = this.loadReg_(); if (r && r.done) { this.setState({ nick: r.nick || '', nickT: r.nick || '', gid: r.gid || '', device: r.device || 'mobile', avUrl: r.av || '' }); this.later_(() => this.dealIn(), 250); } }",1)
 open(f"{P}/WelcomeNew.dc.html",'w').write(s_new)

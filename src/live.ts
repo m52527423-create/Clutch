@@ -220,11 +220,12 @@ function splitOk(l: Lobby, c0: Key, c1: Key): boolean {
   return fits(units(l, rest), 5 - g0.length, 5 - g1.length);
 }
 function elo(L: Live, info: Info, k: Key): number { return isBot(k) ? L.bots[k]?.elo ?? 1000 : info(k)?.elo ?? 1000; }
-export type Info = (k: Key) => { elo: number } | null;
+export type Info = (k: Key) => { elo: number; prem?: boolean } | null;
 
 /** Captains: the two highest ELO of the lobby that can lead different teams (not from one party); who picks first is random. */
 function toCap(L: Live, l: Lobby, now: number, info: Info): void {
-  const top = shuf(l.pl).sort((a, b) => elo(L, info, b) - elo(L, info, a));
+  const pr = (k: Key) => (info(k)?.prem ? 1 : 0);
+  const top = shuf(l.pl).sort((a, b) => pr(b) - pr(a) || elo(L, info, b) - elo(L, info, a)); // Premium first, then ELO
   let caps: Key[] | null = null;
   for (let i = 0; i < top.length && !caps; i++) { const c1 = top.slice(i + 1).find((k) => splitOk(l, top[i], k)); if (c1) caps = [top[i], c1]; }
   if (!caps) { l.grp = {}; caps = top.slice(0, 2); }

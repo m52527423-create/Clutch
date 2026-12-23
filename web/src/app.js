@@ -375,6 +375,7 @@
     var pr = m.profile || {};
     o.myNc = pr.nc || ''; o.myNcSel = pr.ncSel || pr.nc || ''; o.myNcUntil = pr.ncUntil || 0;
     o.mySt = (pr.st && pr.st.vs) || '';
+    o.myPr = (pr.st && pr.st.pr) || 0; o.myPrNc = (pr.st && pr.st.nc) || ''; o.myYt = (pr.st && pr.st.y) || ''; o.myTt = (pr.st && pr.st.t) || '';
     // Clan: always set, so the canvas demo clans never show in a real account.
     var cl = m.clan || {};
     o.myClan = cl.clan || null; o.myClR = cl.role || ''; o.myClReq = cl.reqs || 0; o.clAsked = cl.asked || [];
@@ -532,6 +533,7 @@
       }
       openLink_(u) {
         if (tg && tg.openTelegramLink && /^https:\/\/t\.me\//.test(u)) tgCall(function () { tg.openTelegramLink(u); });
+        else if (tg && tg.openLink && /^https:/.test(u)) tgCall(function () { tg.openLink(u); });
         else window.open(u, '_blank');
       }
       plCapStart_() {

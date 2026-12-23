@@ -433,6 +433,7 @@ async function notifyPlayers(h: HubStub, m: MatchRow, changes: EloChange[]): Pro
   const dms: DmTarget[] = [];
   const ids = changes.map((c) => Number(c.key));
   const rating = await h.ratingOf(ids);
+  const coins = await h.matchCoinsOf(m.id);
   for (const c of changes) {
     const r = rating[c.key];
     const s = (m.stats || {})[c.key] || [0, 0, 0];
@@ -451,6 +452,7 @@ async function notifyPlayers(h: HubStub, m: MatchRow, changes: EloChange[]): Pro
       tg: Number(c.key),
       text: `${c.win ? '🏆 <b>Победа</b>' : '💀 <b>Поражение</b>'} · матч #${m.id}${m.map ? ' · ' + esc(m.map) : ''}\n` +
         `K/A/D: <b>${s.join('/')}</b>\n` +
+        (coins[Number(c.key)]?.n ? `🪙 +<b>${coins[Number(c.key)].n}</b> Clutch Coins${coins[Number(c.key)].prem ? ' (Premium ×2)' : ''}\n` : '') +
         (c.calib ? '' : `ELO: ${c.before} → <b>${c.after}</b> (${sign(c.delta)})\n`) +
         tail,
     });

@@ -170,7 +170,7 @@
   // (rgb(var(--tN)), the original colours are TC_BASE[N]); values the component hands to the page pass
   // through tc() in runtime.js. Switching the theme only rewrites the variables: nothing is rebuilt,
   // open pages and scroll stay where they are.
-  var TC_BASE = [[255,85,0],[255,122,51],[42,18,6],[255,154,92],[255,106,26],[184,54,0],[255,138,61],[255,208,174],[42,14,4],[255,140,40],[240,150,90],[224,137,74],[247,196,154],[208,122,58],[154,82,34],[255,90,0],[196,96,10],[74,32,6],[255,74,0],[42,16,4],[255,154,74],[224,74,0],[36,19,10],[42,10,0],[255,138,58],[176,74,14],[90,30,4],[255,178,122],[255,210,184],[255,150,50],[181,86,46],[62,26,13],[201,138,85],[79,46,23],[31,18,10],[255,154,77],[199,62,0]], TC_PROT = {}, TC_IDX = {}, tcMap = null, rootStyle = document.documentElement.style;
+  var TC_BASE = [[255,85,0],[255,122,51],[42,18,6],[255,154,92],[255,106,26],[184,54,0],[255,138,61],[255,208,174],[42,14,4],[255,140,40],[240,150,90],[224,137,74],[247,196,154],[208,122,58],[154,82,34],[255,154,74],[224,74,0],[36,19,10],[42,10,0],[255,138,58],[176,74,14],[90,30,4],[255,178,122],[255,210,184],[255,150,50],[181,86,46],[62,26,13],[201,138,85],[79,46,23],[31,18,10],[255,154,77],[199,62,0]], TC_PROT = {}, TC_IDX = {}, tcMap = null, rootStyle = document.documentElement.style;
   (["0,240,255", "122,92,255", "124,255,79", "127,219,255", "143,107,255", "155,92,255", "192,0,42", "200,107,255", "224,138,0", "23,214,134", "230,251,255", "232,255,90", "255,107,213", "255,138,0", "255,138,91", "255,154,154", "255,156,198", "255,195,113", "255,197,61", "255,210,63", "255,225,238", "255,244,194", "255,43,214", "255,46,69", "255,59,69", "255,61,31", "255,78,122", "255,92,154", "43,168,255", "43,200,200", "43,212,106", "45,226,200", "60,140,255", "91,108,255"]).forEach(function (k) { TC_PROT[k] = 1; });
   function tcVar(i) {
     var o = TC_BASE[i], c = (tcMap && tcMap(o[0], o[1], o[2])) || o;
@@ -375,6 +375,7 @@
     var pr = m.profile || {};
     o.myNc = pr.nc || ''; o.myNcSel = pr.ncSel || pr.nc || ''; o.myNcUntil = pr.ncUntil || 0;
     o.mySt = (pr.st && pr.st.vs) || '';
+    o.myPr = (pr.st && pr.st.pr) || 0; o.myPrNc = (pr.st && pr.st.nc) || ''; o.myYt = (pr.st && pr.st.y) || ''; o.myTt = (pr.st && pr.st.t) || '';
     // Clan: always set, so the canvas demo clans never show in a real account.
     var cl = m.clan || {};
     o.myClan = cl.clan || null; o.myClR = cl.role || ''; o.myClReq = cl.reqs || 0; o.clAsked = cl.asked || [];
@@ -532,6 +533,7 @@
       }
       openLink_(u) {
         if (tg && tg.openTelegramLink && /^https:\/\/t\.me\//.test(u)) tgCall(function () { tg.openTelegramLink(u); });
+        else if (tg && tg.openLink && /^https:/.test(u)) tgCall(function () { tg.openLink(u); });
         else window.open(u, '_blank');
       }
       plCapStart_() {

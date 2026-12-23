@@ -15,14 +15,18 @@ import { ncById } from './nickcolor';
 
 import { C as CAT, type EconCfg } from './econ';
 
-export type ItemId = 'nick' | 'unwarn' | 'reset' | 'nc30' | 'nc90' | 'pack0' | 'pack1' | 'pack2' | 'pack3';
+export type ItemId = 'nick' | 'unwarn' | 'reset' | 'nc30' | 'nc90' | 'pr30' | 'pr90' | 'pr180' | 'pack0' | 'pack1' | 'pack2' | 'pack3';
 const fmt = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+const PREM_DESC = 'Монеты за матч ×2, награда дня ×2, −10% в магазине за монеты, прокрутка рулетки каждый день, цветной ник, значок и капитан первым.';
 export const ITEMS: Record<ItemId, { stars: number; title: string; desc: string; days?: number; coins?: number }> = {
   nick: { stars: 29, title: 'Смена никнейма', desc: 'Новый ник в Clutch Faceit.' },
   nc30: { stars: 29, title: 'Цветной ник · 30 дней', desc: 'Градиентный ник на 30 дней. Цвет меняешь сколько угодно, пока идёт срок.', days: 30 },
   nc90: { stars: 69, title: 'Цветной ник · 90 дней', desc: 'Градиентный ник на 90 дней. Цвет меняешь сколько угодно, пока идёт срок.', days: 90 },
   unwarn: { stars: 35, title: 'Снятие предупреждения', desc: 'Снимает одно активное предупреждение.' },
   reset: { stars: 99, title: 'Сброс статистики', desc: 'K/D, AVG, победы и винрейт — в ноль. Матчи, история, ELO и уровень остаются.' },
+  pr30: { stars: 100, title: 'Premium · 30 дней', desc: PREM_DESC, days: 30 },
+  pr90: { stars: 250, title: 'Premium · 90 дней', desc: PREM_DESC, days: 90 },
+  pr180: { stars: 450, title: 'Premium · 180 дней', desc: PREM_DESC, days: 180 },
   // Clutch Coins packs (catalog.json → packs: coins, stars, tag).
   ...(Object.fromEntries(CAT.packs.map(([coins, stars], i) => [`pack${i}`, { stars, title: `${fmt(coins)} Clutch Coins`, desc: `${fmt(coins)} Clutch Coins на баланс в Clutch Faceit.`, coins }])) as Record<'pack0' | 'pack1' | 'pack2' | 'pack3', { stars: number; title: string; desc: string; coins: number }>),
 };
@@ -75,7 +79,7 @@ export async function ensurePayUpdates(env: Env, h: HubStub): Promise<void> {
 export async function shopBuy(env: Env, h: HubStub, user: TgUser, b: Record<string, unknown>): Promise<Record<string, unknown>> {
   if (!isItem(b.item)) return { ok: false, error: 'bad_item' };
   const item = b.item, it = itemsFor((await h.getEconCfg()).cfg as EconCfg)[item];
-  const arg = item === 'nick' ? String(b.nick ?? '') : item === 'nc30' || item === 'nc90' ? String(b.nc ?? '') : item.startsWith('pack') ? String(it.coins) : '';
+  const arg = item === 'nick' ? String(b.nick ?? '') : item === 'nc30' || item === 'nc90' || item.startsWith('pr') ? String(b.nc ?? '') : item.startsWith('pack') ? String(it.coins) : '';
   // A free use from a promo code: applied right away, no invoice.
   if (VOUCHER_ITEMS.includes(item)) {
     const v = await h.voucherUse(user.id, item, arg);

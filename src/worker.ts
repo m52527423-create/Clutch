@@ -146,6 +146,8 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
       return json(await shopBuy(env, h, user, body));
     case 'shop/nc':
       return json(await h.ncPick(user.id, String(body.id ?? '')));
+    case 'shop/prnc':
+      return json(await h.premNc(user.id, String(body.id ?? '')));
     case 'register': {
       const subs = await subsOf(env, user.id);
       if (!subs[0] || !subs[1]) return json({ ok: false, error: 'not_subscribed', subs });

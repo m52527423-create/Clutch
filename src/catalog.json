@@ -54,6 +54,11 @@
    "DOX",
    "legend",
    20000
+  ],
+  [
+   "Premium",
+   "legend",
+   0
   ]
  ],
  "banners": [
@@ -198,9 +203,11 @@
  ],
  "noCase": {
   "frames": [
-   10
+   10,
+   11
   ]
  },
+ "premFrame": 11,
  "rarityWeights": {
   "common": 55,
   "rare": 28,

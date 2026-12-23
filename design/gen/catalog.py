@@ -10,9 +10,11 @@ CAT_FRAMES=[ # url, name, rarity, price
 ("/_blob/00434e38cd6656c1489845b30db76e0b","Лазурь","epic",14000),
 ("/_blob/b5aee1dd51e650d1ac37c5845ffad97c","Неон","rare",9000),
 ("/_blob/0220b1d66cf14501c75eebf643f134cc","DOX","legend",20000),
+("/_blob/f1c12a9f2919a8a6b11afa891156e28b","Premium","legend",0), # not sold: worn while Premium is active
 ]
 # frames sold only in the shop: never dropped by cases
-FRAME_NOCASE=[10]
+FRAME_NOCASE=[10,11]
+FRAME_PREM=11
 CAT_BANNERS=[ # 1600x400, upscaled x4 (Real-ESRGAN), subject on the right
 ("/_blob/f46e60b12adee3bea05fdc9a65ede604","Глубина","rare",9000),
 ("/_blob/63b2bf74ce7d0d1da0d492a93f8b4854","Кицунэ","epic",14000),
@@ -30,7 +32,7 @@ CAT_BANNERS=[ # 1600x400, upscaled x4 (Real-ESRGAN), subject on the right
 ]
 RAR={"common":("ОБЫЧНАЯ","#A8B0C0"),"rare":("РЕДКАЯ","#4A8CFF"),"epic":("ЭПИЧЕСКАЯ","#A35CFF"),"legend":("ЛЕГЕНДАРНАЯ","#FFB020")}
 # avatar opening of each frame image (360x360): side, centre x, centre y
-FRFIT=[[261.4,179.5,178.5],[243.0,180.0,181.0],[225.7,179.5,175.5],[272.2,179.0,179.0],[210.6,180.5,177.5],[233.3,172.0,167.0],[216.0,172.5,191.5],[222.5,180.0,178.0],[283.0,179.0,178.0],[200.3,181.5,161.0],[252.0,180.0,190.0]]
+FRFIT=[[261.4,179.5,178.5],[243.0,180.0,181.0],[225.7,179.5,175.5],[272.2,179.0,179.0],[210.6,180.5,177.5],[233.3,172.0,167.0],[216.0,172.5,191.5],[222.5,180.0,178.0],[283.0,179.0,178.0],[200.3,181.5,161.0],[252.0,180.0,190.0],[253.8,185.5,185.7]]
 # horizontal focus of each banner (object-position x %)
 BFOC=[75,75,55,70,65,45,65,85,60,80,70,85,80]
 # achievement and level banners (src/achievements.json): given by tasks, never sold or dropped

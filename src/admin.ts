@@ -65,6 +65,15 @@ function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 }
 
+/** A channel link the staff typed: only youtube.com / youtu.be or tiktok.com, always https. */
+function channelUrl(st: string, raw: string): string {
+  try {
+    const u = new URL(/^https?:\/\//i.test(raw.trim()) ? raw.trim() : 'https://' + raw.trim()), host = u.hostname.toLowerCase().replace(/^(www|m|vm|vt)\./, '');
+    const good = st === 'y' ? host === 'youtube.com' || host === 'youtu.be' : host === 'tiktok.com';
+    return good && u.pathname.length > 1 && u.href.length <= 200 ? 'https://' + u.host + u.pathname + u.search : '';
+  } catch { return ''; }
+}
+
 const DUR: Record<string, number | null> = { '1h': 3600_000, '1d': 86_400_000, '3d': 3 * 86_400_000, '7d': 7 * 86_400_000, '30d': 30 * 86_400_000, 'forever': null };
 
 /** Notice to a punished player: in the app and in a private message. */
@@ -162,14 +171,16 @@ export async function handleAdmin(req: Request, env: Env, url: URL, ctx: Executi
       if (!can(role, 'roles') || !body) return deny();
       const target = id(body.id), st = String(body.st ?? ''), days = Math.round(Number(body.days));
       if (!target || !STATUS_NAME[st] || ![0, 7, 30, 90].includes(days)) return json({ ok: false, error: 'bad_status' });
-      const r = await h.setStatus(user.id, myNick, target, st, days);
+      const badge = 'vyt'.includes(st), link = st === 'y' || st === 't' ? channelUrl(st, String(body.url ?? '')) : '';
+      if (days && (st === 'y' || st === 't') && !link) return json({ ok: false, error: 'bad_url' });
+      const r = await h.setStatus(user.id, myNick, target, st, days, days ? link : '');
       if (r.ok) {
         const name = STATUS_NAME[st], till = r.until ? 'до ' + msk(r.until) : 'навсегда';
-        const title = days ? `Тебе выдан статус ${name}` : `Статус ${name} снят`, more = days ? (st === 'f' ? 'Навсегда. Вместе с ним открыта QUAL.' : 'Действует ' + till + '.') : '';
+        const title = days ? `Тебе выдан статус ${name}` : `Статус ${name} снят`, more = days ? (badge ? (st === 'v' ? 'Синяя галочка: твой аккаунт проверен.' : 'Значок ведёт на твой канал.') : st === 'f' ? 'Навсегда. Вместе с ним открыта QUAL.' : 'Действует ' + till + '.') : '';
         await h.notify(target, 'role', title, more);
         ctx.waitUntil(logStatus(env, h, target, name, !!days, till, meAct));
         if (env.BOT_TOKEN) ctx.waitUntil(dm(env.BOT_TOKEN, url.host, target, days
-          ? `<blockquote>${em('trophy')} <b>НОВЫЙ СТАТУС: ${name.toUpperCase()}</b></blockquote>\n${esc(more)} Плашка уже стоит под твоим ником в профиле и в лобби.`
+          ? `<blockquote>${em('trophy')} <b>НОВЫЙ СТАТУС: ${name.toUpperCase()}</b></blockquote>\n${esc(more)} ${badge ? 'Значок уже стоит рядом с твоим ником.' : st === 'p' ? 'Корона уже стоит рядом с твоим ником.' : 'Плашка уже стоит в твоём профиле.'}`
           : `${em('shield')} <b>${esc(title)}</b>`, { text: 'Открыть профиль', icon: 'game' }));
       }
       return json(r);

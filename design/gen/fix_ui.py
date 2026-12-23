@@ -124,7 +124,7 @@ fixVals(s) {
   const T = s.tpS || [], SZ = [78, 62, 62];
   for (let i = 0; i < 3; i++) { const p = T[i], k = 'tp' + i, x = p ? this.tpItem_(p, SZ[i]) : null;
     if (x) Object.keys(x).forEach(q => { v[k + q] = x[q]; }); else ['Nc', 'T', 'TNc', 'Av', 'Fr', 'Bn', 'L', 'E', 'Kd'].forEach(q => { v[k + q] = ''; });
-    if (!x) { this.stPut_(v, k, ''); v[k + 'N'] = 'Свободно'; v[k + 'TD'] = v[k + 'AvD'] = v[k + 'FrD'] = v[k + 'BnD'] = 'none'; v[k + 'FrL'] = v[k + 'FrT'] = v[k + 'FrW'] = '0px'; v[k + 'BnP'] = '50%'; }
+    if (!x) { this.bdPut_(v, k, '', 4); v[k + 'N'] = 'Свободно'; v[k + 'TD'] = v[k + 'AvD'] = v[k + 'FrD'] = v[k + 'BnD'] = 'none'; v[k + 'FrL'] = v[k + 'FrT'] = v[k + 'FrW'] = '0px'; v[k + 'BnP'] = '50%'; }
     v[k + 'ED'] = x ? 'flex' : 'none'; v[k + 'S'] = x ? ' · ' + x.avg + ' · ' + x.wr + '%' : 'место ждёт игрока'; v[k + 'Go'] = x ? x.go : () => {}; }
   v.tpD = T.length ? 'flex' : 'none'; const end = s.tpFull ? 100 : 10; v.tpL = T.slice(3, end).map(p => this.tpItem_(p, 40));
   const mi = T.findIndex(p => p.me), nr = s.tpNear && s.tpNear.length ? s.tpNear : mi >= end ? T.slice(mi - 1, mi + 2) : [];
