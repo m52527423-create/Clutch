@@ -80,3 +80,6 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 
 /* Tablets and computers: the app is a centred column; the page around it keeps the dark glow. */
 html.wide #app { box-shadow: 0 0 0 1px rgba(255,255,255,.06), 0 30px 120px rgba(0,0,0,.7); border-radius: 0; }
+
+/* Pages nobody sees right now (app.js pkSweep): nothing of them is kept in video memory. */
+#app [data-pk], #app [data-pk] * { visibility: hidden !important; }

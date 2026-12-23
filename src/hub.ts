@@ -408,7 +408,7 @@ export class Hub extends DurableObject<Env> {
         cal: played - i <= CALIB_MATCHES })); // one of the 10 calibration matches: its ELO stays «?» for good
   }
 
-  async me(user: TgUser): Promise<Res<{ profile: Profile | null; progress: Record<string, unknown> | null; unread?: number; prefs?: Prefs; daily?: string; punish?: { ban: Punishment | null; mm: Punishment | null; warns: number }; role?: string | null; econ?: EconState; cfg?: EconCfg; clan?: ReturnType<Hub['myClan']>; clanCfg?: typeof CLAN; liveBots?: boolean; pt?: string; ptPos?: number; ach?: { done: number; total: number; ready: number } }>> {
+  async me(user: TgUser): Promise<Res<{ profile: Profile | null; progress: Record<string, unknown> | null; unread?: number; prefs?: Prefs; daily?: string; punish?: { ban: Punishment | null; mm: Punishment | null; warns: number }; role?: string | null; econ?: EconState; cfg?: EconCfg; clan?: ReturnType<Hub['myClan']>; clanCfg?: typeof CLAN; liveBots?: boolean; pt?: string; ach?: { done: number; total: number; ready: number } }>> {
     const r = this.row(user.id);
     if (!r) return { ok: true, profile: null, progress: null };
     this.achSync(user.id);
@@ -419,7 +419,7 @@ export class Hub extends DurableObject<Env> {
     try { const r2 = this.row(user.id); progress = r2 && r2.progress ? JSON.parse(String(r2.progress)) : null; } catch { progress = null; }
     const A = this.achState(user.id, false);
     if (A && !Number(r.ach_seeded)) this.achFresh(user.id, A);
-    return { ok: true, ach: A ? { done: A.done, total: A.total, ready: A.ready } : undefined, profile: this.profileOf(r), progress, pt: this.patchesOf(user.id), ptPos: await this.patchPos(), unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ''), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id), cfg: this.cfgFor(r), clan: this.myClan(user.id), clanCfg: CLAN, liveBots: await this.liveBotsOn() };
+    return { ok: true, ach: A ? { done: A.done, total: A.total, ready: A.ready } : undefined, profile: this.profileOf(r), progress, pt: this.patchesOf(user.id), unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ''), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id), cfg: this.cfgFor(r), clan: this.myClan(user.id), clanCfg: CLAN, liveBots: await this.liveBotsOn() };
   }
 
   async register(user: TgUser, body: { nick?: unknown; gid?: unknown; device?: unknown }): Promise<Res<{ profile: Profile; fresh?: boolean }>> {
@@ -2520,8 +2520,6 @@ export class Hub extends DurableObject<Env> {
     return PATCHES.filter(([id]) => got.has(id)).map(([, l]) => l).join('');
   }
   /** Where the profile shows the patches: 1 on the banner, 2 a strip under the card (the owner is choosing, 24.12). */
-  async patchPos(): Promise<number> { return (await this.getSetting('patch_pos')) === '2' ? 2 : 1; }
-  async patchPosSet(n: number): Promise<void> { await this.setSetting('patch_pos', n === 2 ? '2' : null); }
 
   async playerPage(key: string): Promise<Res<{ player: PublicPlayer; avg: string; hist: MatchHist[] }>> {
     const tg = /^u\d+$/.test(key) ? Number(key.slice(1)) : 0, p = tg ? this.players([tg])[0] : null;

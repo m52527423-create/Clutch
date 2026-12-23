@@ -375,7 +375,7 @@
     var pr = m.profile || {};
     o.myNc = pr.nc || ''; o.myNcSel = pr.ncSel || pr.nc || ''; o.myNcUntil = pr.ncUntil || 0;
     o.mySt = (pr.st && pr.st.vs) || '';
-    o.myPt = m.pt || ''; o.ptPos = m.ptPos === 2 ? 2 : 1;
+    o.myPt = m.pt || '';
     o.myPr = (pr.st && pr.st.pr) || 0; o.myPrNc = (pr.st && pr.st.nc) || ''; o.myYt = (pr.st && pr.st.y) || ''; o.myTt = (pr.st && pr.st.t) || '';
     // Clan: always set, so the canvas demo clans never show in a real account.
     var cl = m.clan || {};
@@ -447,6 +447,62 @@
     } catch (e) {}
   }
   setInterval(fxGuard, 1500);
+  // Pages nobody can see must not keep their pictures in the phone's video memory: with 40+ pages alive the
+  // Telegram WebView ran out of it (~350 MB) and left whole blocks of the open page undrawn (24.12).
+  // Closed pages and dialogs, pages covered by an open one and the finished welcome steps get `data-pk`
+  // (visibility: hidden, style.css). The mark goes on after the slide and comes off in the same frame
+  // the page's style changes (MutationObserver runs before paint).
+  var PK = null, pkT = 0, pkAt = 0;
+  function pkPanels() {
+    var top = [], main = window.__clutch.comp.cv.nextElementSibling;
+    Array.prototype.forEach.call(main.children, function (e) { top.push(e); });
+    Array.prototype.forEach.call(main.parentElement.children, function (e) { if (e !== main && e.tagName === 'DIV') top.push(e); });
+    var steps = Array.prototype.slice.call(main.children[0].children).concat(Array.prototype.slice.call(main.children[0].querySelectorAll('.deck')));
+    return { top: top, steps: steps };
+  }
+  function pkZ(e) { return Number(e.style.zIndex) || 0; }
+  function pkOpen(e) { // a page that stands on the screen and hides what is under it
+    if (!e.classList.contains('scr') || e.style.pointerEvents === 'none' || e.style.display === 'none') return false;
+    var m = /translateX\(\s*(-?[\d.]+)/.exec(e.style.transform);
+    return !(m && Number(m[1])) && e.style.opacity !== '0';
+  }
+  function pkClosed(e) {
+    if (e.style.pointerEvents !== 'none') return false;
+    if (getComputedStyle(e).opacity === '0') return true;
+    var W = window.innerWidth, H = window.innerHeight, out = function (x) { var r = x.getBoundingClientRect(); return r.right <= 1 || r.left >= W - 1 || r.bottom <= 1 || r.top >= H - 1 || !r.width || !r.height; };
+    if (out(e)) return true;
+    if (e.classList.contains('scr') || !e.children.length) return false;
+    for (var i = 0; i < e.children.length; i++) if (getComputedStyle(e.children[i]).opacity !== '0' && !out(e.children[i])) return false; // a sheet: the shade and the box
+    return true;
+  }
+  function pkSet(e, on) { if (on !== e.hasAttribute('data-pk')) { if (on) e.setAttribute('data-pk', ''); else e.removeAttribute('data-pk'); return true; } return false; }
+  function pkCover() { var z = -1; PK.top.forEach(function (e) { if (pkOpen(e)) z = Math.max(z, pkZ(e)); }); return z; }
+  function pkWake(list) { // synchronous: whatever may become visible comes back at once
+    var woke = false, z = pkCover();
+    list.forEach(function (m) { if (m.target.hasAttribute('data-pk')) woke = pkSet(m.target, false) || woke; });
+    PK.top.forEach(function (e) { if (e.hasAttribute('data-pk') && e.style.pointerEvents !== 'none' && pkZ(e) >= z) woke = pkSet(e, false) || woke; });
+    if (woke) fxGuardSoon();
+    pkAt = performance.now(); clearTimeout(pkT); pkT = setTimeout(pkSweep, 900);
+  }
+  function pkSweep() {
+    var c = window.__clutch && window.__clutch.comp;
+    if (!PK || !c || performance.now() - pkAt < 850) return; // a slide may be running
+    if (!PK.top[0].isConnected) { PK = null; pkStart(); return; } // the screen was mounted again
+    var z = pkCover();
+    PK.top.forEach(function (e) { pkSet(e, pkClosed(e) || (e.classList.contains('scr') && pkZ(e) < z)); });
+    var done = c.state.phase === 5 && !c.state.opening;
+    PK.steps.forEach(function (e) { pkSet(e, done && e.style.opacity === '0' && getComputedStyle(e).opacity === '0'); });
+  }
+  function pkStart() {
+    if (PK || !window.MutationObserver) return;
+    try {
+      PK = pkPanels();
+      var mo = new MutationObserver(pkWake);
+      PK.top.concat(PK.steps).forEach(function (e) { mo.observe(e, { attributes: true, attributeFilter: ['style'] }); });
+      setInterval(pkSweep, 3000); pkSweep();
+    } catch (e) { PK = null; }
+  }
+  setTimeout(function w() { if (window.__clutch && window.__clutch.comp && window.__clutch.comp.cv) pkStart(); else setTimeout(w, 500); }, 3000);
   var fxSoon = 0;
   function fxGuardSoon() { clearTimeout(fxSoon); fxSoon = setTimeout(fxGuard, 120); }
 

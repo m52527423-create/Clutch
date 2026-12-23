@@ -3890,7 +3890,7 @@ var Hub = class extends DurableObject {
     }
     const A = this.achState(user.id, false);
     if (A && !Number(r.ach_seeded)) this.achFresh(user.id, A);
-    return { ok: true, ach: A ? { done: A.done, total: A.total, ready: A.ready } : void 0, profile: this.profileOf(r), progress, pt: this.patchesOf(user.id), ptPos: await this.patchPos(), unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ""), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id), cfg: this.cfgFor(r), clan: this.myClan(user.id), clanCfg: CLAN, liveBots: await this.liveBotsOn() };
+    return { ok: true, ach: A ? { done: A.done, total: A.total, ready: A.ready } : void 0, profile: this.profileOf(r), progress, pt: this.patchesOf(user.id), unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ""), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id), cfg: this.cfgFor(r), clan: this.myClan(user.id), clanCfg: CLAN, liveBots: await this.liveBotsOn() };
   }
   async register(user, body) {
     const mine = this.row(user.id);
@@ -6166,12 +6166,6 @@ ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u0435\u043D. \u0416\u0438\
     return PATCHES.filter(([id]) => got.has(id)).map(([, l]) => l).join("");
   }
   /** Where the profile shows the patches: 1 on the banner, 2 a strip under the card (the owner is choosing, 24.12). */
-  async patchPos() {
-    return await this.getSetting("patch_pos") === "2" ? 2 : 1;
-  }
-  async patchPosSet(n) {
-    await this.setSetting("patch_pos", n === 2 ? "2" : null);
-  }
   async playerPage(key) {
     const tg = /^u\d+$/.test(key) ? Number(key.slice(1)) : 0, p = tg ? this.players([tg])[0] : null;
     if (!p) return { ok: false, error: "no_player" };
@@ -6744,10 +6738,6 @@ ${em("right")} \u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${esc(reason)}`, { te
       if (!can(role, "settings") && !can(role, "economy")) return deny();
       await h.liveBotsSet(!!body.on);
       return json({ ok: true, on: await h.liveBotsOn() });
-    case "admin/patchpos":
-      if (!can(role, "settings") && !can(role, "economy")) return deny();
-      if (body) await h.patchPosSet(Number(body.pos));
-      return json({ ok: true, pos: await h.patchPos() });
     /* ---------- project settings ---------- */
     case "admin/cfg":
       if (!can(role, "settings")) return deny();

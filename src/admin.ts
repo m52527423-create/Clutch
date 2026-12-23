@@ -273,10 +273,6 @@ export async function handleAdmin(req: Request, env: Env, url: URL, ctx: Executi
       if (!can(role, 'settings') && !can(role, 'economy')) return deny();
       await h.liveBotsSet(!!body.on);
       return json({ ok: true, on: await h.liveBotsOn() });
-    case 'admin/patchpos':
-      if (!can(role, 'settings') && !can(role, 'economy')) return deny();
-      if (body) await h.patchPosSet(Number(body.pos));
-      return json({ ok: true, pos: await h.patchPos() });
     /* ---------- project settings ---------- */
     case 'admin/cfg':
       if (!can(role, 'settings')) return deny();

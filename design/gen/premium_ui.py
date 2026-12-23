@@ -23,7 +23,7 @@ def _perk(ic, t, sub, right=''):
             f'<div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="{FC}; font-size: 15px; font-weight: 700; color: #FFFFFF">{t}</span><span style="font-size: 12.5px; line-height: 1.3; color: rgba(255,255,255,0.55)">{sub}</span></div>{right}</div>')
 _fl, _ft, _fw = frame_geo(FRAME_PREM, 27)
 _PFR = (f'<span style="position: relative; width: 27px; height: 27px; margin: 0 7px; flex-shrink: 0; border-radius: 4px; background: linear-gradient(160deg, #2A2A30, #141416)"><img src="{CAT_FRAMES[FRAME_PREM][0]}" alt="Рамка Premium" style="position: absolute; left: {_fl}px; top: {_ft}px; width: {_fw}px; height: {_fw}px; max-width: none"></span>')
-_PERKS = (_perk('coin', '×2 Clutch Coins за игру', H('prCoT'), f'<span style="{FC}; font-size: 14px; font-weight: 700; white-space: nowrap; color: {_G1}"><s style="color: rgba(255,255,255,0.35)">{H("prCo1")}</s> {H("prCo2")}</span>')
+_PERKS = (_perk('coin', '×2 Clutch Coins', 'В два раза больше Clutch Coins после игры', '')
           + _perk('crown', 'Корона у ника', 'Видна в профиле, лобби и рейтинге', f'<img src="{CROWN_IMG}" alt="" style="height: 25px; width: auto; flex-shrink: 0">')
           + _perk('frame', 'Рамка «Premium»', 'Только с Premium, купить нельзя', _PFR)
           + _perk('brush', 'Цветной ник', 'Один из 12 цветов на весь срок', f'<span style="{FC}; font-size: 14px; font-weight: 700; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap"><span class="{H("prNkC")}">{H("prNk")}</span></span>')
@@ -112,10 +112,9 @@ JS_ADD = JS_ADD.replace(_d, _d + "  if (path === 'shop/prnc') return new Promise
 
 RENDER_FN = RENDER_FN + r"""
 bdNicks_(v, s) { const K = this.BDK || [], M = this.stMap_(s), me = s.nick; for (let i = 0; i < K.length; i++) { const t = v[K[i][1]]; let e = ''; if (typeof t === 'string' && t) e = M[t] || (me && t.indexOf(me + ' ') === 0 ? s.mySt : '') || ''; this.bdPut_(v, K[i][0], e, K[i][2]); } return v; }
-premVals(s) { const v = {}, on = (s.myPr || 0) > Date.now(), P = s.shPr || {}, f = this.fmt.bind(this), c = s.cfg || {}, mc = c.matchCoins == null ? 20 : c.matchCoins, kc = c.killCoins == null ? 1 : c.killCoins, D = this.dmy_(s.myPr || 0), pr = { 30: P.pr30 || 100, 90: P.pr90 || 250, 180: P.pr180 || 450 };
+premVals(s) { const v = {}, on = (s.myPr || 0) > Date.now(), P = s.shPr || {}, f = this.fmt.bind(this), c = s.cfg || {}, D = this.dmy_(s.myPr || 0), pr = { 30: P.pr30 || 100, 90: P.pr90 || 250, 180: P.pr180 || 450 };
   v.prPe = s.prO ? 'auto' : 'none'; v.prOp = s.prO ? 1 : 0; v.prY = s.prO ? '0%' : '105%'; v.prX = this.prX; v.prOpen = this.prOpen;
   v.prSub = on ? 'Активен до ' + D : 'Больше монет и свой стиль'; v.prSubC = on ? '#2BD46A' : 'rgba(255,255,255,0.6)';
-  v.prCoT = mc + ' за матч + ' + kc + ' за килл, и всё ×2'; v.prCo1 = String(mc + 18 * kc); v.prCo2 = String(2 * (mc + 18 * kc));
   const sel = s.prS || s.myPrNc || 'gold'; v.prNk = s.nick || 'player'; v.prNkC = s.prO ? 'nc nc-' + sel : '';
   this.NCL.forEach((n, i) => { v['prC' + i] = () => { if (sel === n.id) return; this.tick(); this.setState({ prS: n.id }); }; v['prCB' + i] = sel === n.id ? '#FFFFFF' : 'transparent'; if (n.id === sel) v.prCN = n.name.toUpperCase(); });
   v.prNcD = on && !s.myPrNc ? 'block' : 'none'; v.prNcGo = this.prNcGo;
