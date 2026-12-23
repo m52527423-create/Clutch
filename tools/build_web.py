@@ -156,11 +156,6 @@ def theme_vars(s, prot):
             return 'rgba(var(--t%d), %.3f)' % (i, int(a, 16) / 255) if a else 'rgb(var(--t%d))' % i
         return 'rgb(var(--t%d))' % i if m.group(7) == ')' else 'rgba(var(--t%d),' % i
     head = TC_RX.sub(sub, head)
-    # No sparks behind a page that covers the screen (app.js sets __fxCover).
-    a = "document.documentElement.classList.contains('fxpause'))"
-    if script.count(a) != 1:
-        sys.exit('theme_vars: sparks pause check not found')
-    script = script.replace(a, "document.documentElement.classList.contains('fxpause') || window.__fxCover)")
     # The sparks are drawn on a canvas, which cannot read CSS variables: app.js gives their colours.
     a = "gr.addColorStop(0, 'rgba(255,190,120,1)'); gr.addColorStop(0.18, 'rgba(255,120,30,0.95)'); gr.addColorStop(0.45, 'rgba(255,85,0,0.35)'); gr.addColorStop(1, 'rgba(255,85,0,0)');"
     if a not in script:

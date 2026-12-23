@@ -448,8 +448,6 @@
   setInterval(fxGuard, 1500);
   var fxSoon = 0;
   function fxGuardSoon() { clearTimeout(fxSoon); fxSoon = setTimeout(fxGuard, 120); }
-  // While a page covers the main screen, the sparks behind it are not drawn.
-  var COVER_KEYS = ['free', 'fs', 'bs', 'cs', 'co', 'pl', 'fr', 'pf', 'more', 'mv', 'nt', 'ap', 'nk', 'sv', 'bag', 'pb', 'pe', 'thm', 'cln', 'clc', 'clf', 'ach'];
 
   function extend(Base) {
     return class App extends Base {
@@ -492,7 +490,6 @@
         var prev = this.state;
         super.setState(u, cb);
         if (prev && SLIDE_KEYS.some(function (k) { return prev[k] !== this.state[k]; }, this)) pauseFx(700);
-        var st = this.state; window.__fxCover = COVER_KEYS.some(function (k) { return !!st[k]; });
         // Live matches: the server sends «матч найден» / «матч готов» and posts the Ranked card itself.
         if (online && !window.__clutchLive && prev && !prev.acc && this.state.acc) api('notify/match', { phase: 'found' });
         if (online && !window.__clutchLive && prev && prev.plv !== 'match' && this.state.plv === 'match' && this.state.mLive && !this.restoring_) {

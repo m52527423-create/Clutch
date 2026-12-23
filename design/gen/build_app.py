@@ -347,6 +347,8 @@ print('nick holes wrapped:', len(_nck))
 s = PZ['STATUS_PATCH'](s)
 # --- Premium for Stars and the badges by the nicks (premium_ui.py) ---
 s = PZ['PREMIUM_PATCH'](s)
+# --- one background on every page: flat, with the sparks (bg_ui.py) ---
+s = PZ['BG_PATCH'](s)
 s_new=s.replace(_cdm,"componentDidMount() { try { document.addEventListener('touchstart', () => {}, { passive: true }); } catch (e) {} this.startEmbers(); try { localStorage.removeItem('clutch_reg'); } catch (e) {} }",1)
 s=s.replace(_cdm,"componentDidMount() { try { document.addEventListener('touchstart', () => {}, { passive: true }); } catch (e) {} this.startEmbers(); const r = this.loadReg_(); if (r && r.done) { this.setState({ nick: r.nick || '', nickT: r.nick || '', gid: r.gid || '', device: r.device || 'mobile', avUrl: r.av || '' }); this.later_(() => this.dealIn(), 250); } }",1)
 open(f"{P}/WelcomeNew.dc.html",'w').write(s_new)
