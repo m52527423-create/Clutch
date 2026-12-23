@@ -347,6 +347,8 @@ print('nick holes wrapped:', len(_nck))
 s = PZ['STATUS_PATCH'](s)
 # --- Premium for Stars and the badges by the nicks (premium_ui.py) ---
 s = PZ['PREMIUM_PATCH'](s)
+# --- patches on the profile (patch_ui.py) ---
+s = PZ['NSH_PATCH'](s)
 # --- one background on every page: flat, with the sparks (bg_ui.py) ---
 s = PZ['BG_PATCH'](s)
 s_new=s.replace(_cdm,"componentDidMount() { try { document.addEventListener('touchstart', () => {}, { passive: true }); } catch (e) {} this.startEmbers(); try { localStorage.removeItem('clutch_reg'); } catch (e) {} }",1)

@@ -18,8 +18,8 @@ export function cardHtml(id, look = 'b', level = 4) {
   const d = J.list.find((x) => x.id === id), [tn, tc] = TIER[d.tier], coins = J.tiers[d.tier].coins;
   const bi = d.bn != null ? d.bn : d.rw === 'lvl10' ? J.levelSets.at(-1)[9] : d.rw === 'lvl' ? J.levelSets.at(-1)[level - 1] : -1;
   const ban = bi >= 0 ? data(A + `banner${bi}.webp`, 'image/webp') : '', foc = bi >= 0 ? J.banners[bi - J.first][2] : 75;
-  const cup = data(A + `cupf_${d.tier}.webp`, 'image/webp'), logo = data(A + 'card/logo-w.png', 'image/png');
-  const rw = d.bn != null ? `и баннер «${d.t}»` : d.rw === 'lvl10' ? 'и баннер 10 уровня навсегда' : d.rw === 'lvl' ? 'и баннер твоего уровня' : '';
+  const cup = data(A + (d.pt ? `patch_${d.pt}.webp` : `cupf_${d.tier}.webp`), 'image/webp'), logo = data(A + 'card/logo-w.png', 'image/png');
+  const rw = d.pt ? 'и нашивка в профиль' : d.bn != null ? `и баннер «${d.t}»` : d.rw === 'lvl10' ? 'и баннер 10 уровня навсегда' : d.rw === 'lvl' ? 'и баннер твоего уровня' : '';
   const css = `${fonts}*{margin:0;padding:0;box-sizing:border-box}html,body{width:1200px;height:675px;background:#0D0D0F;color:#fff;font-family:On,sans-serif;overflow:hidden}
 .brand{position:absolute;left:56px;top:44px;display:flex;align-items:center;gap:12px;font:800 20px Unb;letter-spacing:.04em}.brand img{height:30px}.brand i{font:600 13px On;font-style:normal;letter-spacing:.3em;color:rgba(255,255,255,.45);margin-left:4px}
 .kick{font:700 18px On;letter-spacing:.32em;color:${tc}}.title{font:800 58px/1.06 Unb;letter-spacing:-.02em;text-transform:uppercase;margin-top:14px}.cond{font:500 24px On;color:rgba(255,255,255,.62);margin-top:14px}

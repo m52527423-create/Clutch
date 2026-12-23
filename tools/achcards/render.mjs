@@ -12,7 +12,9 @@ const out = new URL('../../design/assets/card/ach/', import.meta.url).pathname; 
 const jobs = J.list.filter((d) => d.id !== 'cal').map((d) => [d.id, d.id, 4]).concat(Array.from({ length: 10 }, (_, i) => ['cal_' + (i + 1), 'cal', i + 1]));
 const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'] });
 const p = await browser.newPage(); await p.setViewport({ width: 1200, height: 675, deviceScaleFactor: 1 });
+const only = process.argv[3]; // e.g. pt_ : only the pictures whose name starts so
 for (const [name, id, lv] of jobs) {
+  if (only && !name.startsWith(only)) continue;
   await p.setContent(cardHtml(id, 'b', lv), { waitUntil: 'load' }); await p.evaluate(() => document.fonts.ready); await new Promise((r) => setTimeout(r, 150));
   await p.screenshot({ path: out + name + '.jpg', type: 'jpeg', quality: 84 });
 }

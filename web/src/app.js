@@ -375,6 +375,7 @@
     var pr = m.profile || {};
     o.myNc = pr.nc || ''; o.myNcSel = pr.ncSel || pr.nc || ''; o.myNcUntil = pr.ncUntil || 0;
     o.mySt = (pr.st && pr.st.vs) || '';
+    o.myPt = m.pt || ''; o.ptPos = m.ptPos === 2 ? 2 : 1;
     o.myPr = (pr.st && pr.st.pr) || 0; o.myPrNc = (pr.st && pr.st.nc) || ''; o.myYt = (pr.st && pr.st.y) || ''; o.myTt = (pr.st && pr.st.t) || '';
     // Clan: always set, so the canvas demo clans never show in a real account.
     var cl = m.clan || {};

@@ -908,7 +908,12 @@ var achievements_default = {
       t: "\u0412\u0441\u0435\u0432\u0438\u0434\u044F\u0449\u0435\u0435 \u043E\u043A\u043E",
       c: "\u041A\u0440\u0443\u0442\u0438 \u043A\u043E\u043B\u0435\u0441\u043E \u043F\u0440\u0438\u0437\u043E\u0432 25 \u0440\u0430\u0437",
       goal: 25
-    }
+    },
+    { id: "pt_k", cat: "shoot", tier: "e", bn: null, rw: "", pt: "k", t: "\u0427\u0435\u0440\u0435\u043F", c: "\u041D\u0430\u0431\u0435\u0440\u0438 1 000 \u0443\u0431\u0438\u0439\u0441\u0442\u0432", goal: 1e3 },
+    { id: "pt_h", cat: "team", tier: "e", bn: null, rw: "", pt: "h", t: "\u0420\u0443\u043A\u0430 \u043F\u043E\u043C\u043E\u0449\u0438", c: "\u0421\u0434\u0435\u043B\u0430\u0439 250 \u0430\u0441\u0441\u0438\u0441\u0442\u043E\u0432", goal: 250 },
+    { id: "pt_t", cat: "team", tier: "r", bn: null, rw: "", pt: "t", t: "\u041A\u043E\u043C\u0430\u043D\u0434\u0430", c: "\u0412\u044B\u0438\u0433\u0440\u0430\u0439 25 \u043C\u0430\u0442\u0447\u0435\u0439 \u0432 \u043F\u0430\u0442\u0438", goal: 25 },
+    { id: "pt_l", cat: "team", tier: "r", bn: null, rw: "", pt: "l", t: "\u0421\u0435\u0440\u0434\u0446\u0430", c: "\u0414\u043E\u0431\u0430\u0432\u044C 10 \u0434\u0440\u0443\u0437\u0435\u0439", goal: 10 },
+    { id: "pt_w", cat: "econ", tier: "r", bn: null, rw: "", pt: "w", t: "\u041A\u043E\u043B\u0435\u0441\u043E", c: "\u041A\u0440\u0443\u0442\u0438 \u043A\u043E\u043B\u0435\u0441\u043E \u043F\u0440\u0438\u0437\u043E\u0432 50 \u0440\u0430\u0437", goal: 50 }
   ]
 };
 
@@ -1290,6 +1295,7 @@ function bannerInfo(idx) {
 }
 __name(bannerInfo, "bannerInfo");
 var bannerFocus = /* @__PURE__ */ __name((idx) => ACH.banners[idx - ACH.first]?.[2], "bannerFocus");
+var PATCHES = ACH.list.filter((d) => d.pt).map((d) => [d.id, d.pt]);
 function achHave(id, S) {
   const b = /* @__PURE__ */ __name((x) => x ? 1 : 0, "b");
   switch (id) {
@@ -1361,7 +1367,17 @@ function achHave(id, S) {
     case "daily7":
       return S.daily;
     case "spin25":
+    case "pt_w":
       return S.spins;
+    // the patches (pt): shown small on the profile once the task is claimed
+    case "pt_k":
+      return S.kills;
+    case "pt_h":
+      return S.assists;
+    case "pt_t":
+      return S.party;
+    case "pt_l":
+      return S.friends;
   }
   return 0;
 }
@@ -1376,7 +1392,7 @@ function achList(S, claimed) {
       note = "\u0423\u0436\u0435 \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C: \u0432 \u043A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0435 \u0431\u044B\u043B\u043E \u043F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0435";
     }
     if (!at && d.id.startsWith("lv") && !S.calibrated) note = "\u041F\u043E\u0441\u043B\u0435 \u043A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0438";
-    return { id: d.id, cat: d.cat, tier: d.tier, t: d.t, c: d.c, goal: d.goal, have: Math.min(have, d.goal), st, coins: ACH.tiers[d.tier].coins, bn: d.bn, rw: d.rw, note, at };
+    return { id: d.id, cat: d.cat, tier: d.tier, t: d.t, c: d.c, goal: d.goal, have: Math.min(have, d.goal), st, coins: ACH.tiers[d.tier].coins, bn: d.bn, rw: d.rw, note, at, ...d.pt ? { pt: d.pt } : {} };
   });
 }
 __name(achList, "achList");
@@ -1783,7 +1799,7 @@ function achDmText(list) {
   const n = /* @__PURE__ */ __name((v) => String(v).replace(/\B(?=(\d{3})+(?!\d))/g, " "), "n");
   if (list.length === 1) {
     const a = list[0];
-    const extra = a.bn != null ? ` \u0438 \u0431\u0430\u043D\u043D\u0435\u0440 \xAB${esc(a.t)}\xBB` : "";
+    const extra = a.bn != null ? ` \u0438 \u0431\u0430\u043D\u043D\u0435\u0440 \xAB${esc(a.t)}\xBB` : a.pt ? " \u0438 \u043D\u0430\u0448\u0438\u0432\u043A\u0430 \u0432 \u043F\u0440\u043E\u0444\u0438\u043B\u044C" : "";
     const note = a.rw === "lvl10" ? `
 ${em("rocket")} \u0411\u0430\u043D\u043D\u0435\u0440 10 \u0443\u0440\u043E\u0432\u043D\u044F \u0442\u0435\u043F\u0435\u0440\u044C \u0442\u0432\u043E\u0439 \u043D\u0430\u0432\u0441\u0435\u0433\u0434\u0430` : a.rw === "lvl" ? `
 ${em("rocket")} \u0411\u0430\u043D\u043D\u0435\u0440 \u0442\u0432\u043E\u0435\u0433\u043E \u0443\u0440\u043E\u0432\u043D\u044F \u0443\u0436\u0435 \u0432 \u043F\u0440\u043E\u0444\u0438\u043B\u0435` : "";
@@ -3874,7 +3890,7 @@ var Hub = class extends DurableObject {
     }
     const A = this.achState(user.id, false);
     if (A && !Number(r.ach_seeded)) this.achFresh(user.id, A);
-    return { ok: true, ach: A ? { done: A.done, total: A.total, ready: A.ready } : void 0, profile: this.profileOf(r), progress, unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ""), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id), cfg: this.cfgFor(r), clan: this.myClan(user.id), clanCfg: CLAN, liveBots: await this.liveBotsOn() };
+    return { ok: true, ach: A ? { done: A.done, total: A.total, ready: A.ready } : void 0, profile: this.profileOf(r), progress, pt: this.patchesOf(user.id), ptPos: await this.patchPos(), unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ""), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id), cfg: this.cfgFor(r), clan: this.myClan(user.id), clanCfg: CLAN, liveBots: await this.liveBotsOn() };
   }
   async register(user, body) {
     const mine = this.row(user.id);
@@ -6144,10 +6160,22 @@ ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u0435\u043D. \u0416\u0438\
     return { list: cut(0, 100), near: at >= 100 ? cut(at - 1, at + 2) : [], total: rows.length };
   }
   /** Another player's page: the last matches. During calibration only won or lost, never the numbers. */
+  /** Letters of the patches the player claimed, in the profile order. */
+  patchesOf(tg) {
+    const got = new Set(this.sql.exec("SELECT id FROM ach_claims WHERE tg_id = ? AND id LIKE 'pt!_%' ESCAPE '!'", tg).toArray().map((x) => String(x.id)));
+    return PATCHES.filter(([id]) => got.has(id)).map(([, l]) => l).join("");
+  }
+  /** Where the profile shows the patches: 1 on the banner, 2 a strip under the card (the owner is choosing, 24.12). */
+  async patchPos() {
+    return await this.getSetting("patch_pos") === "2" ? 2 : 1;
+  }
+  async patchPosSet(n) {
+    await this.setSetting("patch_pos", n === 2 ? "2" : null);
+  }
   async playerPage(key) {
     const tg = /^u\d+$/.test(key) ? Number(key.slice(1)) : 0, p = tg ? this.players([tg])[0] : null;
     if (!p) return { ok: false, error: "no_player" };
-    return { ok: true, player: p, avg: this.avgOf(tg), hist: this.hist(tg).map((m) => m.cal ? { ...m, before: 0, after: Math.sign(m.after - m.before) } : m) };
+    return { ok: true, player: { ...p, pt: this.patchesOf(tg) }, avg: this.avgOf(tg), hist: this.hist(tg).map((m) => m.cal ? { ...m, before: 0, after: Math.sign(m.after - m.before) } : m) };
   }
   /** Extra screenshots of a match (the first one is matches.file_id): the registrar can pick which one the bot reads. */
   async shotAdd(match, tg, fileId) {
@@ -6204,7 +6232,7 @@ ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u0435\u043D. \u0416\u0438\
     const r = this.row(tg);
     if (!r) return null;
     const played = Number(r.played), elo2 = Number(r.elo);
-    const rows = this.sql.exec(`SELECT e.match_id AS id, e.win, e.k, e.d, e.after, e.created_at AS at, m.map, m.score, m.roster, m.stats, m.winner, m.created_at AS mat
+    const rows = this.sql.exec(`SELECT e.match_id AS id, e.win, e.k, e.a, e.d, e.after, e.created_at AS at, m.map, m.score, m.roster, m.stats, m.winner, m.created_at AS mat
       FROM elo_log e LEFT JOIN matches m ON m.id = e.match_id WHERE e.tg_id = ? ORDER BY e.created_at, e.match_id`, tg).toArray();
     const meta = new Map(this.sql.exec("SELECT match_id, host, party FROM match_meta WHERE tg_id = ?", tg).toArray().map((x) => [Number(x.match_id), x]));
     const off = Math.max(0, played - rows.length);
@@ -6217,6 +6245,7 @@ ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u0435\u043D. \u0416\u0438\
       maxElo: played >= 10 ? Math.max(elo2, Number(r.ach_maxelo ?? 0)) : 0,
       streak: 0,
       kills: 0,
+      assists: 0,
       maxK: 0,
       kd2: false,
       kd3: false,
@@ -6253,6 +6282,7 @@ ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u0435\u043D. \u0416\u0438\
       run = win ? run + 1 : 0;
       S.streak = Math.max(S.streak, run);
       S.kills += k;
+      S.assists += Number(x.a);
       S.maxK = Math.max(S.maxK, k);
       if (k >= 15 && k >= 2 * Math.max(1, d)) S.kd2 = true;
       if (k >= 20 && k >= 3 * Math.max(1, d)) S.kd3 = true;
@@ -6382,7 +6412,7 @@ ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u0435\u043D. \u0416\u0438\
         coins += a.coins;
         this.sql.exec("UPDATE players SET bal = bal + ? WHERE tg_id = ?", a.coins, tg);
         if (a.bn != null && !this.ownsItem(tg, "banner", a.bn)) this.sql.exec("INSERT INTO items (tg_id, kind, idx, src, at) VALUES (?, 'banner', ?, '\u0414\u043E\u0441\u0442\u0438\u0436\u0435\u043D\u0438\u0435', ?)", tg, a.bn, now);
-        this.elog(tg, "ach", a.coins, `\u0414\u043E\u0441\u0442\u0438\u0436\u0435\u043D\u0438\u0435 \xAB${a.t}\xBB${a.bn != null ? " + \u0431\u0430\u043D\u043D\u0435\u0440" : ""}`);
+        this.elog(tg, "ach", a.coins, `\u0414\u043E\u0441\u0442\u0438\u0436\u0435\u043D\u0438\u0435 \xAB${a.t}\xBB${a.bn != null ? " + \u0431\u0430\u043D\u043D\u0435\u0440" : a.pt ? " + \u043D\u0430\u0448\u0438\u0432\u043A\u0430" : ""}`);
       }
     });
     return { ok: true, got: take.map((a) => ({ id: a.id, t: a.t, tier: a.tier, coins: a.coins, bn: a.bn })), coins, state: this.econState(tg), ach: this.achState(tg, false) };
@@ -6714,6 +6744,10 @@ ${em("right")} \u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${esc(reason)}`, { te
       if (!can(role, "settings") && !can(role, "economy")) return deny();
       await h.liveBotsSet(!!body.on);
       return json({ ok: true, on: await h.liveBotsOn() });
+    case "admin/patchpos":
+      if (!can(role, "settings") && !can(role, "economy")) return deny();
+      if (body) await h.patchPosSet(Number(body.pos));
+      return json({ ok: true, pos: await h.patchPos() });
     /* ---------- project settings ---------- */
     case "admin/cfg":
       if (!can(role, "settings")) return deny();

@@ -7,7 +7,7 @@ import C from './catalog.json';
 import { CALIB_MATCHES, levelOf } from './elo';
 
 export type Tier = 'c' | 'r' | 'e' | 'l';
-export interface AchDef { id: string; cat: string; tier: Tier; bn: number | null; rw: string; t: string; c: string; goal: number }
+export interface AchDef { id: string; cat: string; tier: Tier; bn: number | null; rw: string; t: string; c: string; goal: number; pt?: string }
 interface AchFile { tiers: Record<Tier, { name: string; coins: number }>; cats: [string, string][]; first: number; banners: [string, string, number][]; levelSets: number[][]; list: AchDef[] }
 
 export const ACH = A as unknown as AchFile;
@@ -31,10 +31,13 @@ export function bannerInfo(idx: number): { name: string; rarity: string } | null
 }
 export const bannerFocus = (idx: number): number | undefined => ACH.banners[idx - ACH.first]?.[2];
 
+/** The patches in the order they stand on the profile: letters of design/assets/patch_<letter>.webp. */
+export const PATCHES = ACH.list.filter((d) => d.pt).map((d) => [d.id, d.pt!] as const);
+
 /** What the counters of one player are (Hub.achStats fills it). */
 export interface AchStats {
   played: number; wins: number; calibrated: boolean; calWins: number; calFail: boolean; maxElo: number;
-  streak: number; kills: number; maxK: number; kd2: boolean; kd3: boolean; zen: boolean; mvp: number;
+  streak: number; kills: number; assists: number; maxK: number; kd2: boolean; kd3: boolean; zen: boolean; mvp: number;
   maps: number; close: number; clean: number; day: number; week: number; night: number;
   friends: number; clan: boolean; party: number; cap: number; host: number;
   cases: number; lucky: boolean; daily: number; spins: number;
@@ -69,13 +72,18 @@ export function achHave(id: string, S: AchStats): number {
     case 'case10': case 'case50': return S.cases;
     case 'lucky': return b(S.lucky);
     case 'daily7': return S.daily;
-    case 'spin25': return S.spins;
+    case 'spin25': case 'pt_w': return S.spins;
+    // the patches (pt): shown small on the profile once the task is claimed
+    case 'pt_k': return S.kills;
+    case 'pt_h': return S.assists;
+    case 'pt_t': return S.party;
+    case 'pt_l': return S.friends;
   }
   return 0;
 }
 
 export type AchSt = 'got' | 'ready' | 'prog' | 'lock' | 'fail';
-export interface AchItem { id: string; cat: string; tier: Tier; t: string; c: string; goal: number; have: number; st: AchSt; coins: number; bn: number | null; rw: string; note: string; at: number }
+export interface AchItem { id: string; cat: string; tier: Tier; t: string; c: string; goal: number; have: number; st: AchSt; coins: number; bn: number | null; rw: string; note: string; at: number; pt?: string }
 export interface AchState { list: AchItem[]; done: number; total: number; ready: number; coins: number; lv: { cur: number; level: number; set: number[]; ten: boolean } }
 
 export function achList(S: AchStats, claimed: Map<string, number>): AchItem[] {
@@ -85,7 +93,7 @@ export function achList(S: AchStats, claimed: Map<string, number>): AchItem[] {
     let note = '';
     if (!at && d.id === 'cal10' && S.calFail) { st = 'fail'; note = 'Уже не получить: в калибровке было поражение'; }
     if (!at && d.id.startsWith('lv') && !S.calibrated) note = 'После калибровки';
-    return { id: d.id, cat: d.cat, tier: d.tier, t: d.t, c: d.c, goal: d.goal, have: Math.min(have, d.goal), st, coins: ACH.tiers[d.tier].coins, bn: d.bn, rw: d.rw, note, at };
+    return { id: d.id, cat: d.cat, tier: d.tier, t: d.t, c: d.c, goal: d.goal, have: Math.min(have, d.goal), st, coins: ACH.tiers[d.tier].coins, bn: d.bn, rw: d.rw, note, at, ...(d.pt ? { pt: d.pt } : {}) };
   });
 }
 

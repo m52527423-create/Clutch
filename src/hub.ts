@@ -14,7 +14,7 @@ import { dm, dmPhoto } from './botui';
 import { botApi } from './telegram';
 import { postPicks, staffSend, type PickRow } from './staff';
 import { CLAN, cleanTag, cleanClanName, cleanDescr, cleanColor, clanKey, type ClanBrief } from './clans';
-import { BANNERS_TOTAL, LEVEL_ALL, LEVEL_TEN, LEVEL_SET, levelBanner, isLevelBanner, achList, longestRun, mskDayNo, mskHour, type AchStats, type AchState, type AchItem } from './ach';
+import { BANNERS_TOTAL, LEVEL_ALL, LEVEL_TEN, LEVEL_SET, levelBanner, isLevelBanner, achList, PATCHES, longestRun, mskDayNo, mskHour, type AchStats, type AchState, type AchItem } from './ach';
 import { ratingOf as cardRating } from './cards';
 import { levelOf, CALIB_MATCHES } from './elo';
 import { C as CAT, THEMES, rollCase, rollWheel, dailyReward, mergeCfg, validateCfg, defaultCfg, cleanReward, rewardText, itemName, VOUCHERS, type Drop, type EconCfg, type Reward, PREM, premCfg } from './econ';
@@ -114,6 +114,7 @@ export interface PublicPlayer {
   vs: string; // statuses shown by the nick: letters of f (FPL), q (QUAL), p (Premium); badges s (staff), v (verified), y (YouTube), t (TikTok)
   yt?: string; // channel links behind the badges
   tt?: string;
+  pt?: string; // patches (letters), only on the player's page
 }
 
 function nickKey(n: string): string {
@@ -407,7 +408,7 @@ export class Hub extends DurableObject<Env> {
         cal: played - i <= CALIB_MATCHES })); // one of the 10 calibration matches: its ELO stays «?» for good
   }
 
-  async me(user: TgUser): Promise<Res<{ profile: Profile | null; progress: Record<string, unknown> | null; unread?: number; prefs?: Prefs; daily?: string; punish?: { ban: Punishment | null; mm: Punishment | null; warns: number }; role?: string | null; econ?: EconState; cfg?: EconCfg; clan?: ReturnType<Hub['myClan']>; clanCfg?: typeof CLAN; liveBots?: boolean; ach?: { done: number; total: number; ready: number } }>> {
+  async me(user: TgUser): Promise<Res<{ profile: Profile | null; progress: Record<string, unknown> | null; unread?: number; prefs?: Prefs; daily?: string; punish?: { ban: Punishment | null; mm: Punishment | null; warns: number }; role?: string | null; econ?: EconState; cfg?: EconCfg; clan?: ReturnType<Hub['myClan']>; clanCfg?: typeof CLAN; liveBots?: boolean; pt?: string; ptPos?: number; ach?: { done: number; total: number; ready: number } }>> {
     const r = this.row(user.id);
     if (!r) return { ok: true, profile: null, progress: null };
     this.achSync(user.id);
@@ -418,7 +419,7 @@ export class Hub extends DurableObject<Env> {
     try { const r2 = this.row(user.id); progress = r2 && r2.progress ? JSON.parse(String(r2.progress)) : null; } catch { progress = null; }
     const A = this.achState(user.id, false);
     if (A && !Number(r.ach_seeded)) this.achFresh(user.id, A);
-    return { ok: true, ach: A ? { done: A.done, total: A.total, ready: A.ready } : undefined, profile: this.profileOf(r), progress, unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ''), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id), cfg: this.cfgFor(r), clan: this.myClan(user.id), clanCfg: CLAN, liveBots: await this.liveBotsOn() };
+    return { ok: true, ach: A ? { done: A.done, total: A.total, ready: A.ready } : undefined, profile: this.profileOf(r), progress, pt: this.patchesOf(user.id), ptPos: await this.patchPos(), unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ''), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id), cfg: this.cfgFor(r), clan: this.myClan(user.id), clanCfg: CLAN, liveBots: await this.liveBotsOn() };
   }
 
   async register(user: TgUser, body: { nick?: unknown; gid?: unknown; device?: unknown }): Promise<Res<{ profile: Profile; fresh?: boolean }>> {
@@ -2513,10 +2514,19 @@ export class Hub extends DurableObject<Env> {
   }
 
   /** Another player's page: the last matches. During calibration only won or lost, never the numbers. */
+  /** Letters of the patches the player claimed, in the profile order. */
+  private patchesOf(tg: number): string {
+    const got = new Set(this.sql.exec("SELECT id FROM ach_claims WHERE tg_id = ? AND id LIKE 'pt!_%' ESCAPE '!'", tg).toArray().map((x) => String(x.id)));
+    return PATCHES.filter(([id]) => got.has(id)).map(([, l]) => l).join('');
+  }
+  /** Where the profile shows the patches: 1 on the banner, 2 a strip under the card (the owner is choosing, 24.12). */
+  async patchPos(): Promise<number> { return (await this.getSetting('patch_pos')) === '2' ? 2 : 1; }
+  async patchPosSet(n: number): Promise<void> { await this.setSetting('patch_pos', n === 2 ? '2' : null); }
+
   async playerPage(key: string): Promise<Res<{ player: PublicPlayer; avg: string; hist: MatchHist[] }>> {
     const tg = /^u\d+$/.test(key) ? Number(key.slice(1)) : 0, p = tg ? this.players([tg])[0] : null;
     if (!p) return { ok: false, error: 'no_player' };
-    return { ok: true, player: p, avg: this.avgOf(tg), hist: this.hist(tg).map((m) => (m.cal ? { ...m, before: 0, after: Math.sign(m.after - m.before) } : m)) };
+    return { ok: true, player: { ...p, pt: this.patchesOf(tg) }, avg: this.avgOf(tg), hist: this.hist(tg).map((m) => (m.cal ? { ...m, before: 0, after: Math.sign(m.after - m.before) } : m)) };
   }
 
   /** Extra screenshots of a match (the first one is matches.file_id): the registrar can pick which one the bot reads. */
@@ -2573,12 +2583,12 @@ export class Hub extends DurableObject<Env> {
     const r = this.row(tg);
     if (!r) return null;
     const played = Number(r.played), elo = Number(r.elo);
-    const rows = this.sql.exec(`SELECT e.match_id AS id, e.win, e.k, e.d, e.after, e.created_at AS at, m.map, m.score, m.roster, m.stats, m.winner, m.created_at AS mat
+    const rows = this.sql.exec(`SELECT e.match_id AS id, e.win, e.k, e.a, e.d, e.after, e.created_at AS at, m.map, m.score, m.roster, m.stats, m.winner, m.created_at AS mat
       FROM elo_log e LEFT JOIN matches m ON m.id = e.match_id WHERE e.tg_id = ? ORDER BY e.created_at, e.match_id`, tg).toArray();
     const meta = new Map(this.sql.exec('SELECT match_id, host, party FROM match_meta WHERE tg_id = ?', tg).toArray().map((x) => [Number(x.match_id), x]));
     const off = Math.max(0, played - rows.length); // matches older than the log
     const S: AchStats = { played: Math.max(played, rows.length), wins: 0, calibrated: played >= 10, calWins: 0, calFail: off > 0, maxElo: played >= 10 ? Math.max(elo, Number(r.ach_maxelo ?? 0)) : 0,
-      streak: 0, kills: 0, maxK: 0, kd2: false, kd3: false, zen: false, mvp: 0, maps: 0, close: 0, clean: 0, day: 0, week: 0, night: 0,
+      streak: 0, kills: 0, assists: 0, maxK: 0, kd2: false, kd3: false, zen: false, mvp: 0, maps: 0, close: 0, clean: 0, day: 0, week: 0, night: 0,
       friends: 0, clan: false, party: 0, cap: 0, host: 0, cases: 0, lucky: false, daily: 0, spins: 0 };
     const pun = Number(this.sql.exec('SELECT MAX(at) AS t FROM punishments WHERE tg_id = ? AND lifted_at IS NULL', tg).one().t ?? 0);
     const maps = new Set<string>(), perDay = new Map<number, number>();
@@ -2590,7 +2600,7 @@ export class Hub extends DurableObject<Env> {
       if (n >= 10) S.maxElo = Math.max(S.maxElo, Number(x.after));
       if (win) S.wins++;
       run = win ? run + 1 : 0; S.streak = Math.max(S.streak, run);
-      S.kills += k; S.maxK = Math.max(S.maxK, k);
+      S.kills += k; S.assists += Number(x.a); S.maxK = Math.max(S.maxK, k);
       if (k >= 15 && k >= 2 * Math.max(1, d)) S.kd2 = true;
       if (k >= 20 && k >= 3 * Math.max(1, d)) S.kd3 = true;
       if (win && d === 0) S.zen = true;
@@ -2703,7 +2713,7 @@ export class Hub extends DurableObject<Env> {
         coins += a.coins;
         this.sql.exec('UPDATE players SET bal = bal + ? WHERE tg_id = ?', a.coins, tg);
         if (a.bn != null && !this.ownsItem(tg, 'banner', a.bn)) this.sql.exec("INSERT INTO items (tg_id, kind, idx, src, at) VALUES (?, 'banner', ?, 'Достижение', ?)", tg, a.bn, now);
-        this.elog(tg, 'ach', a.coins, `Достижение «${a.t}»${a.bn != null ? ' + баннер' : ''}`);
+        this.elog(tg, 'ach', a.coins, `Достижение «${a.t}»${a.bn != null ? ' + баннер' : a.pt ? ' + нашивка' : ''}`);
       }
     });
     return { ok: true, got: take.map((a) => ({ id: a.id, t: a.t, tier: a.tier, coins: a.coins, bn: a.bn })), coins, state: this.econState(tg)!, ach: this.achState(tg, false)! };
