@@ -14,7 +14,7 @@
   {
    "path": "/index.html",
    "src": "public/index.html",
-   "hash": "ba9b86ab9ccb4b2220624f5137db9f82",
+   "hash": "2b0ff10697ae7a43e85f41613cc0e051",
    "size": 1458,
    "type": "text/html",
    "binary": false
@@ -28,9 +28,9 @@
    "binary": false
   },
   {
-   "path": "/screen-97a6076e7e.html",
-   "src": "public/screen-97a6076e7e.html",
-   "hash": "b609f8214e48e78393fbcbae98e5f0b0",
+   "path": "/screen-0a328a6720.html",
+   "src": "public/screen-0a328a6720.html",
+   "hash": "aab6221b8a6ca69dcfaddd21b49bb808",
    "size": 2407706,
    "type": "text/html",
    "binary": false
@@ -46,7 +46,7 @@
   {
    "path": "/version.json",
    "src": "public/version.json",
-   "hash": "538e26c2aadaa10e6433b1b9e74aedac",
+   "hash": "64a5278c115962b9ffb9db143db072ef",
    "size": 24,
    "type": "application/json",
    "binary": false
@@ -550,8 +550,8 @@
   {
    "path": "/img/bd_st.webp",
    "src": "public/img/bd_st.webp",
-   "hash": "671a3cec7172f2dfde74859a94b417dd",
-   "size": 4714,
+   "hash": "0ed30094da131ce4ecfd20ede2a9b692",
+   "size": 4148,
    "type": "image/webp",
    "binary": true
   },
@@ -574,8 +574,8 @@
   {
    "path": "/img/bd_svt.webp",
    "src": "public/img/bd_svt.webp",
-   "hash": "7164d9c1c7ee771e838fb23f660175a9",
-   "size": 6940,
+   "hash": "049cc8b96cc7494125e1e70e675f7fa4",
+   "size": 6398,
    "type": "image/webp",
    "binary": true
   },
@@ -590,8 +590,8 @@
   {
    "path": "/img/bd_svyt.webp",
    "src": "public/img/bd_svyt.webp",
-   "hash": "c81d622d1047171c71a697adf1ff13e6",
-   "size": 8874,
+   "hash": "082be8326871938b707636e8cefdc63a",
+   "size": 8242,
    "type": "image/webp",
    "binary": true
   },
@@ -606,16 +606,16 @@
   {
    "path": "/img/bd_syt.webp",
    "src": "public/img/bd_syt.webp",
-   "hash": "4b8ad7ec5acd507086aba2e298a31f7e",
-   "size": 6790,
+   "hash": "ea7680fa37698a671c767e5cb92c2c73",
+   "size": 6154,
    "type": "image/webp",
    "binary": true
   },
   {
    "path": "/img/bd_tt.webp",
    "src": "public/img/bd_tt.webp",
-   "hash": "34d8308fcf8184dbb8d985930810caf4",
-   "size": 6694,
+   "hash": "231eaf61694c490833ee9e986a2bc360",
+   "size": 4742,
    "type": "image/webp",
    "binary": true
   },
@@ -630,8 +630,8 @@
   {
    "path": "/img/bd_vt.webp",
    "src": "public/img/bd_vt.webp",
-   "hash": "39abe5c79e676be4a6eba6034e70e072",
-   "size": 4902,
+   "hash": "07b9350c09b6fb9d0a2b940afc931bfd",
+   "size": 4374,
    "type": "image/webp",
    "binary": true
   },
@@ -646,16 +646,16 @@
   {
    "path": "/img/bd_vyt.webp",
    "src": "public/img/bd_vyt.webp",
-   "hash": "ef379a0121fa7ca2c4b374bfa193131a",
-   "size": 6954,
+   "hash": "013041dadff41a6ac4105e294175fd59",
+   "size": 6412,
    "type": "image/webp",
    "binary": true
   },
   {
    "path": "/img/bd_y_t.webp",
    "src": "public/img/bd_y_t.webp",
-   "hash": "d1c4bcc56f891e46e1b5101f39e8cbd9",
-   "size": 4740,
+   "hash": "1cc557b16ba65b766156bc2f021f1433",
+   "size": 4174,
    "type": "image/webp",
    "binary": true
   },
