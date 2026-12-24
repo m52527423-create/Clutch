@@ -90,10 +90,10 @@ _psw("t === 'frame' ? this.FR.map((x, i) => ({ img: x[0], n: x[1], r: x[2], i })
 _psw("row(['frames', i], x[1], { img: x[0], imgD: 'block' })) : [];", "row(['frames', i], x[1], { img: x[0], imgD: 'block' })).filter((x, i) => i !== this.FRPM) : [];")
 # settings: Premium prices, coins for a match
 _psw("P.st = ['nick', 'nc30', 'nc90', 'unwarn', 'reset'].map(", "P.st = ['nick', 'nc30', 'nc90', 'unwarn', 'reset', 'pr30', 'pr90', 'pr180'].map(")
-_psw("P.ms = [['startBal'], ['dupCoins'], ['spinEvery']]", "P.ms = [['startBal'], ['dupCoins'], ['matchCoins'], ['killCoins'], ['spinEvery']]")
-_psw("startBal: 1000, spinEvery: 3, stars: Object.assign({ nick: 29,", "startBal: 1000, spinEvery: 3, matchCoins: 20, killCoins: 1, stars: Object.assign({ pr30: 100, pr90: 250, pr180: 450, nick: 29,")
+_psw("P.ms = [['startBal'], ['dupCoins']]", "P.ms = [['startBal'], ['dupCoins'], ['matchCoins'], ['killCoins']]")
+_psw("startBal: 1000, stars: Object.assign({ nick: 29,", "startBal: 1000, matchCoins: 20, killCoins: 1, stars: Object.assign({ pr30: 100, pr90: 250, pr180: 450, nick: 29,")
 _psw("reset: 'Сброс статистики' };", "reset: 'Сброс статистики', pr30: 'Premium · 30 дн.', pr90: 'Premium · 90 дн.', pr180: 'Premium · 180 дн.' };")
-_psw("row(['dupCoins'], 'Монет за повтор предмета'),", "row(['dupCoins'], 'Монет за повтор предмета'), row(['matchCoins'], 'Монет за матч'), row(['killCoins'], 'Монет за килл'),")
+_psw("row(['dupCoins'], 'Монет за повтор предмета')", "row(['dupCoins'], 'Монет за повтор предмета'), row(['matchCoins'], 'Монет за матч'), row(['killCoins'], 'Монет за килл')")
 
 JS_ADD = JS_ADD + "\nFRPM = " + str(FRAME_PREM) + ";\nBDI = " + _pj.dumps(BDG) + ";\n" + r"""
 /* badges by a nick: one picture per combination (s staff, v verified, y YouTube, t TikTok), at most mx of them */

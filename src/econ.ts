@@ -43,7 +43,7 @@ export const premCfg = (c: EconCfg): EconCfg => {
 export interface EconCfg {
   frames: number[]; banners: number[]; cases: number[]; themes: number[];
   weights: Record<Rarity, number>;
-  daily: number[]; dupCoins: number; startBal: number; spinEvery: number;
+  daily: number[]; dupCoins: number; startBal: number;
   matchCoins: number; killCoins: number; // coins for a registered match and for every kill in it
   stars: Record<ServiceId, number>;
   packs: [number, number][];
@@ -52,7 +52,7 @@ export interface EconCfg {
 export function defaultCfg(): EconCfg {
   return {
     frames: C.frames.map((f) => f[2]), banners: C.banners.map((b) => b[2]), cases: C.cases.map((c) => c[2]), themes: THEME_PRICES.slice(),
-    weights: { ...C.rarityWeights }, daily: C.daily.slice(), dupCoins: C.dupCoins, startBal: C.startBal, spinEvery: 3, matchCoins: 20, killCoins: 1,
+    weights: { ...C.rarityWeights }, daily: C.daily.slice(), dupCoins: C.dupCoins, startBal: C.startBal, matchCoins: 20, killCoins: 1,
     stars: { nick: 29, nc30: 29, nc90: 69, unwarn: 35, reset: 99, pr30: 100, pr90: 250, pr180: 450, ql30: 300 },
     packs: C.packs.map((p) => [p[0], p[1]] as [number, number]),
   };
@@ -87,7 +87,7 @@ export function validateCfg(raw: unknown, lenient = false): { ok: true; cfg: Eco
     const weights = {} as Record<Rarity, number>;
     for (const r of ['common', 'rare', 'epic', 'legend'] as Rarity[]) { const n = int(w[r], 0, 100); if (n === null && !lenient) throw 'weights'; weights[r] = n ?? d.weights[r]; }
     if (weights.common + weights.rare + weights.epic + weights.legend !== 100) { if (!lenient) throw 'weights_sum'; Object.assign(weights, d.weights); }
-    const one = (key: 'dupCoins' | 'startBal' | 'spinEvery' | 'matchCoins' | 'killCoins', lo: number, hi: number) => { const n = int(o[key], lo, hi); if (n === null && !lenient) throw key; return n ?? d[key]; };
+    const one = (key: 'dupCoins' | 'startBal' | 'matchCoins' | 'killCoins', lo: number, hi: number) => { const n = int(o[key], lo, hi); if (n === null && !lenient) throw key; return n ?? d[key]; };
     const st = (o.stars && typeof o.stars === 'object' ? o.stars : {}) as Record<string, unknown>;
     const stars = {} as Record<ServiceId, number>;
     for (const k of SERVICES) { const n = int(st[k], 1, 100_000); if (n === null && !lenient && k !== 'ql30') throw 'stars'; stars[k] = n ?? d.stars[k]; }
@@ -98,7 +98,7 @@ export function validateCfg(raw: unknown, lenient = false): { ok: true; cfg: Eco
       if ((c === null || s === null) && !lenient) throw 'packs';
       return [c ?? def[0], s ?? def[1]] as [number, number];
     });
-    return { ok: true, cfg: { frames, banners, cases, themes, weights, daily, dupCoins: one('dupCoins', 0, 1_000_000), startBal: one('startBal', 0, 1_000_000), spinEvery: one('spinEvery', 1, 100), matchCoins: one('matchCoins', 0, 100_000), killCoins: one('killCoins', 0, 10_000), stars, packs } };
+    return { ok: true, cfg: { frames, banners, cases, themes, weights, daily, dupCoins: one('dupCoins', 0, 1_000_000), startBal: one('startBal', 0, 1_000_000), matchCoins: one('matchCoins', 0, 100_000), killCoins: one('killCoins', 0, 10_000), stars, packs } };
   } catch (e) {
     return { ok: false, error: 'bad_' + String(e) };
   }
@@ -130,6 +130,9 @@ export function rollWheel(fOwn: boolean[], rnd: () => number = Math.random): { k
   }
   return { k, drop };
 }
+
+/** The free spin comes back this long after the last free one. */
+export const SPIN_FREE_MS = 86_400_000;
 
 /** Daily reward for day n of the 7-day cycle: coins on days 1–6, a free case on day 7. */
 export function dailyReward(n: number, cfg: EconCfg): Drop {

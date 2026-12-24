@@ -11,10 +11,9 @@ _cat = {
   "rarityWeights": {"common": 55, "rare": 28, "epic": 13, "legend": 4},
   "coinMult": {"common": 0.3, "rare": 0.7, "epic": 1.4, "legend": 3},
   "dupCoins": 2000,
-  "wheel": {"prizes": [["coin", 50, "common"], ["case", 0, "epic"], ["coin", 100, "common"], ["boost", 0, "rare"], ["coin", 25, "common"], ["frame", -1, "rare"], ["coin", 200, "rare"], ["coin", 500, "epic"]],
-            "weights": [25, 1, 18, 10, 30, 5, 8, 3]},
+  "wheel": {"prizes": WH_PRIZES, "weights": WH_W},
   "daily": [25, 50, 75, 100, 150, 200],
   "packs": _PACKS,
-  "startBal": 1000, "startSpins": 1, "importCap": 100000,
+  "startBal": 1000, "startSpins": 0, "importCap": 100000,
 }
 open('/home/claude/clutch/src/catalog.json', 'w').write(_cj.dumps(_cat, ensure_ascii=False, indent=1))

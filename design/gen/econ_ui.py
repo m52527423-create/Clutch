@@ -4,7 +4,7 @@
 import json as _ej
 
 AMT_D = [25, 50, 75, 100, 150, 200]
-WHEEL_W = [25, 1, 18, 10, 30, 5, 8, 3]
+WHEEL_W = WH_W
 
 # ---------- daily grid: seven cells driven by the server's day number ----------
 def dcell(d, amt):
@@ -121,7 +121,7 @@ _swap("spin = () => {", r"""spin = () => { if (this.state.rv) this.setState({ rv
   this.srv_('econ/spin', {}).then(r => {
     if (!r || !r.ok) { this.setState({ spinning: false }); if (r && r.state) this.econApply_(r.state, 0); this.showToast(this.ECE[r && r.error] || 'Не получилось, попробуй ещё раз'); return; }
     const k = r.k, p = r.drop, dup = !!r.dup; this.econApply_(r.state, r.credit);
-    const w = this.state.wRot, base = Math.ceil(w / 360) * 360 + 360 * 6, target = base - k * 45 + (Math.random() - 0.5) * 28;
+    const w = this.state.wRot, base = Math.ceil(w / 360) * 360 + 360 * 6, target = base - k * 60 + (Math.random() - 0.5) * 42;
     this.setState({ wDur: 0, wRot: w }); this.later_(() => this.setState({ wDur: 5.2, wRot: target }), 40);
     const N = 48; for (let j = 0; j < N; j++) { const t = 5.2 * (1 - Math.pow(1 - j / N, 1 / 2.4)); this.later_(() => this.tick(), t * 1000); }
     this.later_(() => { this.setState({ spinning: false }); this.grant(p, 'Рулетка', 'wheel', dup); }, 5800);
@@ -156,19 +156,23 @@ JS_ADD = JS_ADD.replace(_d, _d + "  if (/^(econ\\/|daily\\/claim)/.test(path)) r
 
 JS_ADD = JS_ADD + "\nAMTD = " + _ej.dumps(AMT_D) + ";\nWHW = " + _ej.dumps(WHEEL_W) + ";\n" + r"""
 /* ---------- economy (server) ---------- */
-ECE = { no_coins: 'Не хватает монет — пополни в магазине', no_spins: 'Попыток нет — +1 за каждые 3 матча', already: 'Награда дня уже забрана', owned: 'Уже куплено', pending: 'Заявка уже у администрации', not_registered: 'Сначала пройди регистрацию', banned: 'Аккаунт заблокирован', network: 'Нет связи с сервером' };
-econApply_(st, credit) { if (!st) return; this.setState({ bal: Math.max(0, st.bal - (credit || 0)), spins: st.spins, freeOpen: st.freeOpen, ckeys: st.keys || [st.freeOpen], vch: st.vouch || {}, fOwn: st.fOwn, bOwn: st.bOwn, sOwn: st.sOwn, bagL: st.inv || [], claimed: st.daily ? st.daily.claimed : this.state.claimed, dayN: st.daily ? st.daily.n : this.state.dayN }); }
+ECE = { no_coins: 'Не хватает монет — пополни в магазине', no_spins: 'Попыток пока нет — бесплатная раз в 24 часа', already: 'Награда дня уже забрана', owned: 'Уже куплено', pending: 'Заявка уже у администрации', not_registered: 'Сначала пройди регистрацию', banned: 'Аккаунт заблокирован', network: 'Нет связи с сервером' };
+/* The free spin comes back 24 hours after the last one: the server tells how long is left, the app counts down while the tab is open. */
+spLeft_() { return Math.max(0, (this.state.spNx || 0) - Date.now()); }
+spTry_(s) { if (s.spins > 0 || s.spinning) return 'Попытки: ' + s.spins; const t = Math.ceil(this.spLeft_() / 1000); if (!s.spNx) return 'Попытки: 0'; const p = (n) => String(n).padStart(2, '0'); return 'Следующая прокрутка через ' + p(Math.floor(t / 3600)) + ':' + p(Math.floor(t / 60) % 60) + ':' + p(t % 60); }
+spWatch_() { clearInterval(this.spIv); this.spIv = setInterval(() => { const s = this.state; if (!s.free || !s.spNx) { clearInterval(this.spIv); return; } if (s.spinning) return; if (this.spLeft_() <= 0) { this.setState({ spNx: 0, spins: s.spins + 1 }); return; } if (s.ptab === 1 && s.spins <= 0) this.setState({ spK: (s.spK || 0) + 1 }); }, 1000); }
+econApply_(st, credit) { if (!st) return; this.setState({ spNx: st.spinIn ? Date.now() + st.spinIn : 0, bal: Math.max(0, st.bal - (credit || 0)), spins: st.spins, freeOpen: st.freeOpen, ckeys: st.keys || [st.freeOpen], vch: st.vouch || {}, fOwn: st.fOwn, bOwn: st.bOwn, sOwn: st.sOwn, bagL: st.inv || [], claimed: st.daily ? st.daily.claimed : this.state.claimed, dayN: st.daily ? st.daily.n : this.state.dayN }); if (st.spinIn) this.later_(() => this.spWatch_(), 60); }
 econLoad_(credit) { this.srv_('econ').then(r => { if (r && r.ok && r.state && !this.state.opening && !this.state.spinning) this.econApply_(r.state, this.state.rv ? (credit || 0) : 0); }); }
 /* Canvas demo: the same rules, worked out here. */
 econDemo_(path, b) {
-  const s = this.state, D = Date.now(); let bal = s.bal, spins = s.spins, keys = this.CASES.map((c, i) => (s.ckeys || [])[i] || 0), vouch = Object.assign({}, s.vch || {}), fOwn = s.fOwn.slice(), bOwn = s.bOwn.slice(), inv = (s.bagL || []).slice(), daily = { n: s.dayN || 1, claimed: !!s.claimed };
+  const s = this.state, D = Date.now(); let spinIn = this.spLeft_(), bal = s.bal, spins = s.spins, keys = this.CASES.map((c, i) => (s.ckeys || [])[i] || 0), vouch = Object.assign({}, s.vch || {}), fOwn = s.fOwn.slice(), bOwn = s.bOwn.slice(), inv = (s.bagL || []).slice(), daily = { n: s.dayN || 1, claimed: !!s.claimed };
   const give = (d, src) => { const [k, v] = d; if (k === 'coin') { bal += v; return { dup: false, credit: v }; } if (k === 'case') { keys[0]++; return { dup: false, credit: 0 }; }
     if (k === 'frame' || k === 'banner') { const o = k === 'frame' ? fOwn : bOwn; if (o[v]) { bal += 2000; return { dup: true, credit: 2000 }; } o[v] = true; return { dup: false, credit: 0 }; }
     if (k === 'skin') inv.unshift({ id: D, idx: v, src, at: D, status: 'own', legacy: false }); return { dup: false, credit: 0 }; };
-  const st = () => ({ bal, spins, freeOpen: keys[0], keys, vouch, fOwn, bOwn, inv, daily, sOwn: this.SK.map((x, i) => inv.filter(it => it.idx === i && it.status !== 'paid').length) });
+  const st = () => ({ bal, spins, spinIn, freeOpen: keys[0], keys, vouch, fOwn, bOwn, inv, daily, sOwn: this.SK.map((x, i) => inv.filter(it => it.idx === i && it.status !== 'paid').length) });
   const done = (o) => new Promise(res => setTimeout(() => res(Object.assign({ ok: true }, o, { state: st() })), 280));
   if (path === 'econ/case') { const C = this.CASES[b.ci] || this.CASES[0], free = keys[b.ci] > 0; if (!free && bal < C[2]) return done({ ok: false, error: 'no_coins' }); if (free) keys[b.ci]--; else bal -= C[2]; const drop = this.pickItem(b.ci); return done(Object.assign({ drop, free }, give(drop, 'Кейс ' + C[1]))); }
-  if (path === 'econ/spin') { if (spins <= 0) return done({ ok: false, error: 'no_spins' }); spins--; let r = Math.random() * 100, k = 4; for (let i = 0; i < this.WHW.length; i++) { if (r < this.WHW[i]) { k = i; break; } r -= this.WHW[i]; } let p = this.PRZ[k].slice(); if (p[0] === 'frame') { const c = this.FR.map((f, i) => i).filter(i => !fOwn[i] && this.FR[i][2] === 'rare'); p = ['frame', c.length ? c[Math.floor(Math.random() * c.length)] : 1, 'rare']; } return done(Object.assign({ k, drop: p }, give(p, 'Колесо призов'))); }
+  if (path === 'econ/spin') { if (spins <= 0) return done({ ok: false, error: 'no_spins' }); spins--; if (!spinIn) spinIn = 86400000; let r = Math.random() * 100, k = 4; for (let i = 0; i < this.WHW.length; i++) { if (r < this.WHW[i]) { k = i; break; } r -= this.WHW[i]; } let p = this.PRZ[k].slice(); if (p[0] === 'frame') { const c = this.FR.map((f, i) => i).filter(i => !fOwn[i] && this.FR[i][2] === 'rare'); p = ['frame', c.length ? c[Math.floor(Math.random() * c.length)] : 1, 'rare']; } return done(Object.assign({ k, drop: p }, give(p, 'Колесо призов'))); }
   if (path === 'econ/buy') { const L = b.kind === 'frame' ? this.FR : this.BN, o = b.kind === 'frame' ? fOwn : bOwn, it = L[b.idx]; if (!it || o[b.idx]) return done({ ok: false, error: 'owned' }); if (bal < it[3]) return done({ ok: false, error: 'no_coins' }); bal -= it[3]; o[b.idx] = true; return done({}); }
   if (path === 'daily/claim') { if (daily.claimed) return done({ ok: false, error: 'already' }); const n = daily.n, drop = n >= 7 ? ['case', 0, 'epic'] : ['coin', this.AMTD[n - 1], 'common']; daily = { n, claimed: true }; return done(Object.assign({ n, drop }, give(drop, 'Награда дня'))); }
   if (path === 'econ/withdraw') { const it = inv.find(x => x.id === b.id); if (!it || it.status !== 'own') return done({ ok: false, error: 'pending' }); it.status = 'pending'; return done({}); }

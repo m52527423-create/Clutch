@@ -386,7 +386,7 @@
     o.achSum = m.ach || null;
     var e = m.econ;
     if (e) {
-      o.bal = e.bal; o.spins = e.spins; o.freeOpen = e.freeOpen; o.fOwn = e.fOwn; o.bOwn = e.bOwn; o.sOwn = e.sOwn; o.bagL = e.inv || []; o.ckeys = e.keys || [e.freeOpen]; o.vch = e.vouch || {}; if (e.tOwn) o.tOwn = e.tOwn;
+      o.bal = e.bal; o.spins = e.spins; o.spNx = e.spinIn ? Date.now() + e.spinIn : 0; o.freeOpen = e.freeOpen; o.fOwn = e.fOwn; o.bOwn = e.bOwn; o.sOwn = e.sOwn; o.bagL = e.inv || []; o.ckeys = e.keys || [e.freeOpen]; o.vch = e.vouch || {}; if (e.tOwn) o.tOwn = e.tOwn;
       if (e.daily) { o.claimed = !!e.daily.claimed; o.dayN = e.daily.n; }
     } else if (m.daily && m.daily === mskDay()) o.claimed = true;
     return o;
@@ -645,7 +645,7 @@
           if (self.state.claimed) delete st.claimed;
           // A case, the wheel or a reveal is running: its own numbers finish first.
           var t = self.state;
-          if (t.opening || t.spinning || t.rv) ['bal', 'spins', 'freeOpen', 'ckeys', 'vch', 'fOwn', 'bOwn', 'sOwn', 'bagL'].forEach(function (k) { delete st[k]; });
+          if (t.opening || t.spinning || t.rv) ['bal', 'spins', 'spNx', 'freeOpen', 'ckeys', 'vch', 'fOwn', 'bOwn', 'sOwn', 'bagL'].forEach(function (k) { delete st[k]; });
           if (r.cfg && self.cfgApply_) self.cfgApply_(r.cfg);
           if (r.profile.nick && r.profile.nick !== self.state.nick) { st.nick = r.profile.nick; st.nickT = r.profile.nick; }
           self.setState(Object.assign({ meR: r.profile }, st));

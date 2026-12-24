@@ -1152,8 +1152,8 @@ var catalog_default = {
     prizes: [
       [
         "coin",
-        50,
-        "common"
+        500,
+        "rare"
       ],
       [
         "case",
@@ -1161,45 +1161,33 @@ var catalog_default = {
         "epic"
       ],
       [
-        "coin",
-        100,
-        "common"
-      ],
-      [
-        "boost",
-        0,
-        "rare"
+        "skin",
+        3,
+        "epic"
       ],
       [
         "coin",
-        25,
+        1e3,
+        "epic"
+      ],
+      [
+        "coin",
+        200,
         "common"
       ],
       [
         "frame",
         -1,
         "rare"
-      ],
-      [
-        "coin",
-        200,
-        "rare"
-      ],
-      [
-        "coin",
-        500,
-        "epic"
       ]
     ],
     weights: [
-      25,
-      1,
       18,
-      10,
-      30,
+      2,
+      0.1,
       5,
-      8,
-      3
+      70.4,
+      4.5
     ]
   },
   daily: [
@@ -1233,7 +1221,7 @@ var catalog_default = {
     ]
   ],
   startBal: 1e3,
-  startSpins: 1,
+  startSpins: 0,
   importCap: 1e5
 };
 
@@ -2562,7 +2550,6 @@ function defaultCfg() {
     daily: C.daily.slice(),
     dupCoins: C.dupCoins,
     startBal: C.startBal,
-    spinEvery: 3,
     matchCoins: 20,
     killCoins: 1,
     stars: { nick: 29, nc30: 29, nc90: 69, unwarn: 35, reset: 99, pr30: 100, pr90: 250, pr180: 450, ql30: 300 },
@@ -2625,7 +2612,7 @@ function validateCfg(raw, lenient = false) {
       if ((c === null || s === null) && !lenient) throw "packs";
       return [c ?? def[0], s ?? def[1]];
     });
-    return { ok: true, cfg: { frames, banners, cases, themes, weights, daily, dupCoins: one("dupCoins", 0, 1e6), startBal: one("startBal", 0, 1e6), spinEvery: one("spinEvery", 1, 100), matchCoins: one("matchCoins", 0, 1e5), killCoins: one("killCoins", 0, 1e4), stars, packs } };
+    return { ok: true, cfg: { frames, banners, cases, themes, weights, daily, dupCoins: one("dupCoins", 0, 1e6), startBal: one("startBal", 0, 1e6), matchCoins: one("matchCoins", 0, 1e5), killCoins: one("killCoins", 0, 1e4), stars, packs } };
   } catch (e) {
     return { ok: false, error: "bad_" + String(e) };
   }
@@ -2665,6 +2652,7 @@ function rollWheel(fOwn, rnd2 = Math.random) {
   return { k, drop };
 }
 __name(rollWheel, "rollWheel");
+var SPIN_FREE_MS = 864e5;
 function dailyReward(n, cfg) {
   return n >= 7 ? ["case", 0, "epic"] : ["coin", cfg.daily[Math.max(1, n) - 1], "common"];
 }
@@ -3527,7 +3515,6 @@ function cfgDiff(a, b) {
   if (a.startBal !== b.startBal) out.push(`\u0421\u0442\u0430\u0440\u0442\u043E\u0432\u044B\u0439 \u0431\u0430\u043B\u0430\u043D\u0441: ${a.startBal} \u2192 ${b.startBal}`);
   if (a.matchCoins !== b.matchCoins) out.push(`\u041C\u043E\u043D\u0435\u0442 \u0437\u0430 \u043C\u0430\u0442\u0447: ${a.matchCoins} \u2192 ${b.matchCoins}`);
   if (a.killCoins !== b.killCoins) out.push(`\u041C\u043E\u043D\u0435\u0442 \u0437\u0430 \u043A\u0438\u043B\u043B: ${a.killCoins} \u2192 ${b.killCoins}`);
-  if (a.spinEvery !== b.spinEvery) out.push(`\u041C\u0430\u0442\u0447\u0435\u0439 \u043D\u0430 \u043F\u043E\u043F\u044B\u0442\u043A\u0443 \u0440\u0443\u043B\u0435\u0442\u043A\u0438: ${a.spinEvery} \u2192 ${b.spinEvery}`);
   return out;
 }
 __name(cfgDiff, "cfgDiff");
@@ -3737,7 +3724,7 @@ var Hub = class extends DurableObject {
     this.sql.exec("CREATE INDEX IF NOT EXISTS orders_tg ON orders (tg_id, id)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS once_keys (k TEXT PRIMARY KEY, at INTEGER NOT NULL)");
     const ecols = new Set(this.sql.exec("PRAGMA table_info(players)").toArray().map((c) => String(c.name)));
-    for (const c of ["bal", "spins", "free_open", "daily_n", "econ_init"])
+    for (const c of ["bal", "spins", "free_open", "daily_n", "econ_init", "spin_at"])
       if (!ecols.has(c)) this.sql.exec(`ALTER TABLE players ADD COLUMN ${c} INTEGER NOT NULL DEFAULT 0`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS items (
       id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER NOT NULL, kind TEXT NOT NULL, idx INTEGER NOT NULL, src TEXT,
@@ -4585,7 +4572,6 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
           c.d,
           c.tg
         );
-        this.sql.exec("UPDATE players SET spins = spins + 1 WHERE tg_id = ? AND (played + q_played) % ? = 0", c.tg, this.econCfg().spinEvery);
         const cf = this.econCfg(), pr = premOn(this.row(c.tg)), coins = (cf.matchCoins + cf.killCoins * c.k) * (pr ? PREM.mult : 1);
         if (coins) {
           this.sql.exec("UPDATE players SET bal = bal + ? WHERE tg_id = ?", coins, c.tg);
@@ -4782,6 +4768,10 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
   ownsItem(tg, kind, idx) {
     return !!this.sql.exec("SELECT 1 FROM items WHERE tg_id = ? AND kind = ? AND idx = ? AND status IN ('own', 'pending')", tg, kind, idx).toArray().length;
   }
+  /** ms until the free spin (one per 24 hours, counted from the last free one); 0 = ready. */
+  spinIn(r) {
+    return Math.max(0, Number(r.spin_at || 0) + SPIN_FREE_MS - Date.now());
+  }
   /** Premium: one wheel spin a day, given when the player opens the app that day (Moscow time). */
   premSpin(tg) {
     const r = this.row(tg), today = mskDay(Date.now());
@@ -4812,7 +4802,8 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     const daily = at === today ? { n: Math.max(1, n), claimed: true } : { n: at === yesterday && n ? n % 7 + 1 : 1, claimed: false };
     const keys = this.keysOf(r);
     if (premOn(r)) fOwn[C.premFrame] = true;
-    return { bal: Number(r.bal), spins: Number(r.spins), freeOpen: keys[0], keys, tOwn, vouch: this.vouchOf(r), fOwn, bOwn, sOwn, inv: inv.slice(0, 60), daily };
+    const spinIn = this.spinIn(r);
+    return { bal: Number(r.bal), spins: Number(r.spins) + (spinIn ? 0 : 1), spinIn, freeOpen: keys[0], keys, tOwn, vouch: this.vouchOf(r), fOwn, bOwn, sOwn, inv: inv.slice(0, 60), daily };
   }
   /** Gives a drop: coins, an item (a frame/banner already owned turns into coins), a free case. Returns the coins it added. */
   give(tg, d, src) {
@@ -4860,12 +4851,13 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     this.econEnsure(tg);
     const r = this.row(tg);
     if (!r) return { ok: false, error: "not_registered" };
-    if (Number(r.spins) <= 0) return { ok: false, error: "no_spins" };
-    const st = this.econState(tg);
+    const st = this.econState(tg), free = !st.spinIn;
+    if (st.spins <= 0) return { ok: false, error: "no_spins" };
     const { k, drop } = rollWheel(st.fOwn);
     let got = { dup: false, credit: 0 };
     this.ctx.storage.transactionSync(() => {
-      this.sql.exec("UPDATE players SET spins = spins - 1 WHERE tg_id = ?", tg);
+      if (free) this.sql.exec("UPDATE players SET spin_at = ? WHERE tg_id = ?", Date.now(), tg);
+      else this.sql.exec("UPDATE players SET spins = spins - 1 WHERE tg_id = ?", tg);
       got = this.give(tg, drop, "\u041A\u043E\u043B\u0435\u0441\u043E \u043F\u0440\u0438\u0437\u043E\u0432");
       this.elog(tg, "spin", got.credit, `\u0420\u0443\u043B\u0435\u0442\u043A\u0430 \u2192 ${this.dropText(drop, got.dup)}`);
     });

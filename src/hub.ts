@@ -18,7 +18,7 @@ import { BANNERS_TOTAL, LEVEL_ALL, LEVEL_TEN, LEVEL_SET, levelBanner, isLevelBan
 import { ratingOf as cardRating } from './cards';
 import { levelOf, CALIB_MATCHES } from './elo';
 import { QUAL, DAY, stdFrom, stdOk, type League, type QualProfile, type QualStd } from './qual';
-import { C as CAT, THEMES, rollCase, rollWheel, dailyReward, mergeCfg, validateCfg, defaultCfg, cleanReward, rewardText, itemName, VOUCHERS, type Drop, type EconCfg, type Reward, PREM, premCfg } from './econ';
+import { C as CAT, SPIN_FREE_MS, THEMES, rollCase, rollWheel, dailyReward, mergeCfg, validateCfg, defaultCfg, cleanReward, rewardText, itemName, VOUCHERS, type Drop, type EconCfg, type Reward, PREM, premCfg } from './econ';
 
 export interface Profile {
   nick: string;
@@ -51,7 +51,8 @@ export interface Statuses { vs: string; fpl: boolean; ql: number; pr: number; nc
 export const STATUS_NAME: Record<string, string> = { f: 'FPL', q: 'QUAL', p: 'Premium', v: 'Verification', y: 'YouTube', t: 'TikTok' };
 
 export interface EconState {
-  bal: number; spins: number; freeOpen: number; keys: number[]; tOwn: boolean[]; vouch: Record<string, number>; fOwn: boolean[]; bOwn: boolean[]; sOwn: number[];
+  /** spins: all the player can use now (stored ones + the free one); spinIn: ms until the next free one, 0 = it is ready. */
+  bal: number; spins: number; spinIn: number; freeOpen: number; keys: number[]; tOwn: boolean[]; vouch: Record<string, number>; fOwn: boolean[]; bOwn: boolean[]; sOwn: number[];
   inv: { id: number; idx: number; src: string; at: number; status: string; legacy: boolean }[];
   daily: { n: number; claimed: boolean };
 }
@@ -75,7 +76,6 @@ function cfgDiff(a: EconCfg, b: EconCfg): string[] {
   if (a.startBal !== b.startBal) out.push(`Стартовый баланс: ${a.startBal} → ${b.startBal}`);
   if (a.matchCoins !== b.matchCoins) out.push(`Монет за матч: ${a.matchCoins} → ${b.matchCoins}`);
   if (a.killCoins !== b.killCoins) out.push(`Монет за килл: ${a.killCoins} → ${b.killCoins}`);
-  if (a.spinEvery !== b.spinEvery) out.push(`Матчей на попытку рулетки: ${a.spinEvery} → ${b.spinEvery}`);
   return out;
 }
 
@@ -312,7 +312,7 @@ export class Hub extends DurableObject<Env> {
     this.sql.exec('CREATE TABLE IF NOT EXISTS once_keys (k TEXT PRIMARY KEY, at INTEGER NOT NULL)');
     // Economy on the server: coins, spins, free case opens, the daily cycle; frames, banners and skins as items.
     const ecols = new Set(this.sql.exec('PRAGMA table_info(players)').toArray().map((c) => String(c.name)));
-    for (const c of ['bal', 'spins', 'free_open', 'daily_n', 'econ_init'])
+    for (const c of ['bal', 'spins', 'free_open', 'daily_n', 'econ_init', 'spin_at'])
       if (!ecols.has(c)) this.sql.exec(`ALTER TABLE players ADD COLUMN ${c} INTEGER NOT NULL DEFAULT 0`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS items (
       id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER NOT NULL, kind TEXT NOT NULL, idx INTEGER NOT NULL, src TEXT,
@@ -1129,7 +1129,6 @@ export class Hub extends DurableObject<Env> {
         this.sql.exec(q ? 'UPDATE players SET q_elo = ?, q_played = q_played + 1, q_wins = q_wins + ?, q_kills = q_kills + ?, q_assists = q_assists + ?, q_deaths = q_deaths + ? WHERE tg_id = ?'
           : 'UPDATE players SET elo = ?, played = played + 1, wins = wins + ?, kills = kills + ?, assists = assists + ?, deaths = deaths + ? WHERE tg_id = ?',
           c.after, c.win ? 1 : 0, c.k, c.a, c.d, c.tg);
-        this.sql.exec('UPDATE players SET spins = spins + 1 WHERE tg_id = ? AND (played + q_played) % ? = 0', c.tg, this.econCfg().spinEvery); // +1 prize-wheel spin every N matches
         const cf = this.econCfg(), pr = premOn(this.row(c.tg)!), coins = (cf.matchCoins + cf.killCoins * c.k) * (pr ? PREM.mult : 1);
         if (coins) {
           this.sql.exec('UPDATE players SET bal = bal + ? WHERE tg_id = ?', coins, c.tg);
@@ -1293,6 +1292,11 @@ export class Hub extends DurableObject<Env> {
     return !!this.sql.exec("SELECT 1 FROM items WHERE tg_id = ? AND kind = ? AND idx = ? AND status IN ('own', 'pending')", tg, kind, idx).toArray().length;
   }
 
+  /** ms until the free spin (one per 24 hours, counted from the last free one); 0 = ready. */
+  private spinIn(r: Record<string, unknown>): number {
+    return Math.max(0, Number(r.spin_at || 0) + SPIN_FREE_MS - Date.now());
+  }
+
   /** Premium: one wheel spin a day, given when the player opens the app that day (Moscow time). */
   private premSpin(tg: number): void {
     const r = this.row(tg), today = mskDay(Date.now());
@@ -1324,7 +1328,8 @@ export class Hub extends DurableObject<Env> {
     const daily = at === today ? { n: Math.max(1, n), claimed: true } : { n: at === yesterday && n ? (n % 7) + 1 : 1, claimed: false };
     const keys = this.keysOf(r);
     if (premOn(r)) fOwn[CAT.premFrame] = true;
-    return { bal: Number(r.bal), spins: Number(r.spins), freeOpen: keys[0], keys, tOwn, vouch: this.vouchOf(r), fOwn, bOwn, sOwn, inv: inv.slice(0, 60), daily };
+    const spinIn = this.spinIn(r);
+    return { bal: Number(r.bal), spins: Number(r.spins) + (spinIn ? 0 : 1), spinIn, freeOpen: keys[0], keys, tOwn, vouch: this.vouchOf(r), fOwn, bOwn, sOwn, inv: inv.slice(0, 60), daily };
   }
 
   /** Gives a drop: coins, an item (a frame/banner already owned turns into coins), a free case. Returns the coins it added. */
@@ -1369,12 +1374,13 @@ export class Hub extends DurableObject<Env> {
     this.econEnsure(tg);
     const r = this.row(tg);
     if (!r) return { ok: false, error: 'not_registered' };
-    if (Number(r.spins) <= 0) return { ok: false, error: 'no_spins' };
-    const st = this.econState(tg)!;
+    const st = this.econState(tg)!, free = !st.spinIn;
+    if (st.spins <= 0) return { ok: false, error: 'no_spins' };
     const { k, drop } = rollWheel(st.fOwn);
     let got = { dup: false, credit: 0 };
     this.ctx.storage.transactionSync(() => {
-      this.sql.exec('UPDATE players SET spins = spins - 1 WHERE tg_id = ?', tg);
+      if (free) this.sql.exec('UPDATE players SET spin_at = ? WHERE tg_id = ?', Date.now(), tg);
+      else this.sql.exec('UPDATE players SET spins = spins - 1 WHERE tg_id = ?', tg);
       got = this.give(tg, drop, 'Колесо призов');
       this.elog(tg, 'spin', got.credit, `Рулетка → ${this.dropText(drop, got.dup)}`);
     });

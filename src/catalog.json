@@ -225,8 +225,8 @@
   "prizes": [
    [
     "coin",
-    50,
-    "common"
+    500,
+    "rare"
    ],
    [
     "case",
@@ -234,45 +234,33 @@
     "epic"
    ],
    [
-    "coin",
-    100,
-    "common"
-   ],
-   [
-    "boost",
-    0,
-    "rare"
+    "skin",
+    3,
+    "epic"
    ],
    [
     "coin",
-    25,
+    1000,
+    "epic"
+   ],
+   [
+    "coin",
+    200,
     "common"
    ],
    [
     "frame",
     -1,
     "rare"
-   ],
-   [
-    "coin",
-    200,
-    "rare"
-   ],
-   [
-    "coin",
-    500,
-    "epic"
    ]
   ],
   "weights": [
-   25,
-   1,
    18,
-   10,
-   30,
+   2,
+   0.1,
    5,
-   8,
-   3
+   70.4,
+   4.5
   ]
  },
  "daily": [
@@ -306,6 +294,6 @@
   ]
  ],
  "startBal": 1000,
- "startSpins": 1,
+ "startSpins": 0,
  "importCap": 100000
 }

@@ -42,10 +42,10 @@ def wincard(ctx,top,origin,fill=False):
 <div style="display: flex; flex-direction: column; gap: 4px"><span style="{FC}; font-size: 22px; font-weight: 700; line-height: 1.15; color: #FFFFFF">{H("rvName")}</span><span style="font-size: 13px; line-height: 1.4; color: rgba(255,255,255,0.55)">{H("rvSub")}</span></div>
 <div style="display: flex; gap: 8px; margin-top: 2px"><button type="button" onClick="{H("rvMain")}" style="flex: 1.3; height: 48px; border-radius: 14px; border: 0; background: #FF5500; color: #0B0B0C; {FC}; font-size: 15px; font-weight: 700; letter-spacing: 1px">{H("rvB1")}</button><button type="button" onClick="{H("rvAlt")}" style="flex: 1; height: 48px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.14); background: transparent; color: #FFFFFF; {FC}; font-size: 14px; font-weight: 700; letter-spacing: 1px; display: {H("rvB2D")}">{H("rvB2")}</button></div></div></div>'''
 PANE0=f'<div style="width: 358px; flex-shrink: 0; display: flex; flex-direction: column; gap: 14px">{daily_head()}{DAILY}{CLAIM}{NEXT}</div>'
-PANE1=f'<div style="width: 358px; flex-shrink: 0; display: flex; flex-direction: column; gap: 14px"><div style="position: relative; display: flex; justify-content: center; padding: 4px 0"><div style="opacity: {H("wDim")}; transition: opacity 0.4s ease">{wheel(330, anim=True)}</div>@@WHEELCARD@@</div>{SPIN}{TRIES}{sec("ПОСЛЕДНИЕ ВЫИГРЫШИ")}<div style="display: flex; flex-direction: column; gap: 6px">{feed}</div>{sec("ШАНСЫ")}{chances}</div>'
-PANE1=PANE1.replace("@@WHEELCARD@@","")
+exec(open('/home/claude/gen/skins.py').read())
+exec(open('/home/claude/gen/wheel_ui.py').read())
 FREE=overlay("freeX","freePe",50,f'''{hdr("Бесплатные призы",H("freeSub"),"closeFree")}{TABS}
-<div style="overflow: hidden; margin: 0 -16px; padding: 0 16px"><div style="display: flex; gap: 32px; align-items: flex-start; transform: translateX({H("ptX")}); transition: transform 0.5s cubic-bezier(.77,0,.18,1)">{PANE0}{PANE1}</div></div>''')
+<div style="overflow: hidden; margin: -14px -16px 0; padding: 14px 16px 0"><div style="display: flex; gap: 32px; align-items: flex-start; transform: translateX({H("ptX")}); transition: transform 0.5s cubic-bezier(.77,0,.18,1)">{PANE0}{PANE1}</div></div>''')
 # ---------------- cosmetics ----------------
 def avatar_box(size, frame_hole_src, frame_hole_op, extra=""):
     pad=round(size*0.25)
@@ -170,10 +170,10 @@ JS_ADD=JS_DATA+r"""
 fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
 swipe() { const ac = this.audio(); if (!ac) return; try { const t = ac.currentTime, len = Math.floor(ac.sampleRate * 0.26), buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / len); const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = buf; f.type = 'bandpass'; f.Q.value = 1.4; f.frequency.setValueAtTime(2600, t); f.frequency.exponentialRampToValueAtTime(500, t + 0.24); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.26); src.connect(f); f.connect(g); g.connect(ac.destination); src.start(t); } catch (e) {} }
 closeAll() { return { free: false, fs: false, bs: false, cs: false, co: false, pl: false, inv: false, fr: false, frQ: '', pf: '', more: false, mv: '', nt: false, ap: false }; }
-openFree = () => { if (this.state.phase !== 5) return; this.click(); this.swipe(); this.setState({ free: true }); };
+openFree = () => { if (this.state.phase !== 5) return; this.click(); this.swipe(); this.setState({ free: true }); this.spWatch_(); };
 closeFree = () => { this.click(); this.swipe(); this.setState({ free: false }); };
 pt0 = () => { if (this.state.ptab === 0) return; this.swipe(); this.setState({ ptab: 0 }); };
-pt1 = () => { if (this.state.ptab === 1) return; this.swipe(); this.setState({ ptab: 1 }); };
+pt1 = () => { if (this.state.ptab === 1) return; this.swipe(); this.setState({ ptab: 1 }); this.spWatch_(); };
 openFrames = () => { if (this.state.phase !== 5) return; this.click(); this.swipe(); this.setState({ fs: true, fSel: this.state.fEq >= 0 ? this.state.fEq : 0 }); };
 closeFS = () => { this.click(); this.swipe(); this.setState({ fs: false }); };
 openBanners = () => { if (this.state.phase !== 5) return; this.click(); this.swipe(); this.setState({ bs: true, bSel: this.state.bEq >= 0 ? this.state.bEq : 0 }); };
@@ -217,11 +217,11 @@ rvAlt = () => { this.click(); this.setState({ rv: false, rvShow: false, coWin: f
 countUp(a, b) { const n = 14; let k = 0; clearInterval(this.cu); this.cu = setInterval(() => { k++; this.setState({ bal: Math.round(a + (b - a) * k / n) }); if (k >= n) clearInterval(this.cu); }, 45); }
 fg(i, A) { const f = this.FRFIT[i], W = A * 360 / f[0]; return [(A / 2 - f[1] / 360 * W).toFixed(1) + 'px', (A / 2 - f[2] / 360 * W).toFixed(1) + 'px', W.toFixed(1) + 'px']; }
 claim = () => { const s = this.state; if (s.claimed) return; this.click(); this.setState({ claimed: true }); this.rvWhere_ = 'daily'; this.showReveal({ rvKind: 'coin', rvAmt: 75, rvRar: 'common', rvFrom: 'Награда дня · день 3' }); };
-PRZ = [['coin', 50, 'common'], ['case', 0, 'epic'], ['coin', 100, 'common'], ['boost', 0, 'rare'], ['coin', 25, 'common'], ['frame', -1, 'rare'], ['coin', 200, 'rare'], ['coin', 500, 'epic']];
+PRZ = [['coin', 500, 'rare'], ['case', 0, 'epic'], ['skin', 3, 'epic'], ['coin', 1000, 'epic'], ['coin', 200, 'common'], ['frame', -1, 'rare']];
 spin = () => { if (this.state.rv) this.setState({ rv: false, rvShow: false }); const s = this.state; if (s.spinning || s.spins <= 0) return; this.click(); this.whoosh();
   const W = [[0, 25], [1, 1], [2, 18], [3, 10], [4, 30], [5, 5], [6, 8], [7, 3]];
   let r = Math.random() * 100, k = 4; for (const [i, w] of W) { if (r < w) { k = i; break; } r -= w; }
-  const base = Math.ceil(s.wRot / 360) * 360 + 360 * 6, target = base - k * 45 + (Math.random() - 0.5) * 28;
+  const base = Math.ceil(s.wRot / 360) * 360 + 360 * 6, target = base - k * 60 + (Math.random() - 0.5) * 28;
   this.setState({ spinning: true, spins: s.spins - 1, wDur: 0, wRot: this.state.wRot }); this.later_(() => this.setState({ wDur: 5.2, wRot: target }), 40);
   const N = 48; for (let j = 0; j < N; j++) { const t = 5.2 * (1 - Math.pow(1 - j / N, 1 / 2.4)); this.later_(() => this.tick(), t * 1000); }
   this.later_(() => { this.setState({ spinning: false }); let p = this.PRZ[k].slice(); if (p[0] === 'frame') { const own = this.state.fOwn; const cand = this.FR.map((f, i) => i).filter(i => !own[i] && this.FR[i][2] === 'rare'); p = ['frame', cand.length ? cand[Math.floor(Math.random() * cand.length)] : 1, 'rare']; } this.grant(p, 'Рулетка', 'wheel'); }, 5800); };
@@ -301,17 +301,16 @@ RENDER_ADD=r"""
     balS: this.fmt(s.bal), openFree: this.openFree, closeFree: this.closeFree, claim: this.claim, spin: this.spin, pt0: this.pt0, pt1: this.pt1,
     openFrames: this.openFrames, openBanners: this.openBanners, openCases: this.openCases, closeFS: this.closeFS, closeBS: this.closeBS, closeCS: this.closeCS, closeCO: this.closeCO, openIt: this.openIt,
     freeX: s.free ? '0%' : '105%', freePe: s.free ? 'auto' : 'none', fsX: s.fs ? '0%' : '105%', fsPe: s.fs ? 'auto' : 'none', bsX: s.bs ? '0%' : '105%', bsPe: s.bs ? 'auto' : 'none', csX: s.cs ? '0%' : '105%', csPe: s.cs ? 'auto' : 'none', coX: s.co ? '0%' : '105%', coPe: s.co ? 'auto' : 'none',
-    freeSub: (s.claimed ? 0 : 1) + (s.spins > 0 ? 1 : 0) > 0 ? ((s.claimed ? 0 : 1) + (s.spins > 0 ? 1 : 0)) + ' приза доступно' : 'Всё забрано · приходи завтра',
+    freeSub: ['Всё забрано · приходи завтра', '1 приз доступен', '2 приза доступно'][(s.claimed ? 0 : 1) + (s.spins > 0 ? 1 : 0)],
     ptX: s.ptab === 1 ? '-390px' : '0px', ptBg0: s.ptab === 0 ? 'linear-gradient(180deg, #2A2A30, #18181C)' : 'transparent', ptBg1: s.ptab === 1 ? 'linear-gradient(180deg, #2A2A30, #18181C)' : 'transparent', ptSh0: s.ptab === 0 ? 'inset 0 -2px 0 #FF5500' : 'none', ptSh1: s.ptab === 1 ? 'inset 0 -2px 0 #FF5500' : 'none', ptC0: s.ptab === 0 ? '#FFFFFF' : 'rgba(255,255,255,0.45)', ptC1: s.ptab === 1 ? '#FFFFFF' : 'rgba(255,255,255,0.45)',
     dotD: s.claimed ? 0 : 1, dotS: s.spins > 0 ? 1 : 0,
     d3Bg: s.claimed ? 'rgba(255,255,255,0.03)' : 'radial-gradient(circle at 50% 30%, rgba(255,85,0,0.35), rgba(255,85,0,0.05) 70%)', d3Bd: s.claimed ? '1px solid rgba(255,255,255,0.07)' : '1.5px solid #FF5500', d3Sh: s.claimed ? 'none' : '0 0 22px rgba(255,85,0,0.35)',
     d3Lab: s.claimed ? 'ДЕНЬ 3' : 'СЕГОДНЯ', d3LabC: s.claimed ? 'rgba(255,255,255,0.45)' : '#FF9A5C', d3CoinOp: s.claimed ? 0.45 : 1, d3AmtC: s.claimed ? 'rgba(255,255,255,0.4)' : '#FFFFFF',
     d3Bot: s.claimed ? '✓ ЗАБРАНО' : 'ЗАБРАТЬ', d3BotC: s.claimed ? '#2BD46A' : '#0B0B0C', d3BotBg: s.claimed ? 'transparent' : '#FF5500',
     clLbl: s.claimed ? 'ЗАБРАНО · ПРИХОДИ ЗАВТРА' : 'ЗАБРАТЬ +75', clBg: s.claimed ? '#1C1C20' : 'linear-gradient(180deg, #FF7A33, #FF5500)', clFg: s.claimed ? '#6E6E75' : '#0B0B0C', clSh: s.claimed ? 'none' : '0 8px 24px rgba(255,85,0,0.35)',
-    wRot: s.wRot, wDur: s.wDur,
-    spLbl: s.spinning ? 'КРУТИТСЯ…' : (s.spins > 0 ? 'КРУТИТЬ' : 'ПОПЫТОК НЕТ'), spSub: s.spins > 0 && !s.spinning ? '1 БЕСПЛАТНО' : '+1 ЗА 3 МАТЧА',
-    spBg: s.spins > 0 || s.spinning ? 'linear-gradient(180deg, #FFD66B, #E0A21A)' : '#1C1C20', spFg: s.spins > 0 || s.spinning ? '#2A1A00' : '#6E6E75', spSh: s.spins > 0 && !s.spinning ? '0 8px 26px rgba(255,180,40,0.35)' : 'none',
-    td0: s.spins >= 1 ? '#FFC53D' : 'rgba(255,255,255,0.12)', td1: 'rgba(255,255,255,0.12)', td2: 'rgba(255,255,255,0.12)',
+    wRot: s.wRot, wRotN: -s.wRot, wDur: s.wDur,
+    spLbl: s.spinning ? 'КРУТИТСЯ…' : 'КРУТИТЬ', spTry: this.spTry_(s),
+    spBg: s.spins > 0 || s.spinning ? 'linear-gradient(180deg, #FF7A33, #FF5500 45%, #D94800)' : '#17171A', spFg: s.spins > 0 || s.spinning ? '#FFFFFF' : '#6E6E75', spBd: s.spins > 0 || s.spinning ? '#FFA266' : 'rgba(255,255,255,0.10)', spSh: s.spins > 0 && !s.spinning ? '0 0 26px rgba(255,85,0,0.55)' : 'none',
     frUrl: s.fEq >= 0 ? this.FR[s.fEq][0] : this.FR[0][0], avGap: s.fEq >= 0 ? '28px' : '12px', avPL: s.fEq >= 0 ? '34px' : '16px', frL: this.fg(s.fEq >= 0 ? s.fEq : 0, 88)[0], frT: this.fg(s.fEq >= 0 ? s.fEq : 0, 88)[1], frW: this.fg(s.fEq >= 0 ? s.fEq : 0, 88)[2], banPos: this.BFOC[s.bEq >= 0 ? s.bEq : 0] + '%', frOp: s.fEq >= 0 ? 1 : 0, avBd: s.fEq >= 0 ? 'transparent' : '#FF5500',
     banUrl: s.bEq >= 0 ? this.BN[s.bEq][0] : this.BN[0][0], banOp: s.bEq >= 0 ? 1 : 0,
     ...this.cosmVals(s),"""
