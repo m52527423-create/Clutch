@@ -97,3 +97,21 @@ def MATCH_ROWS(s):
     for h in ('meMD', 'pfMD'):  # the common panel becomes a plain column
         s, n = _bre0.subn(r'<div style="(?=[^"]*display: \{\{%s\}\})[^"]*">' % h, '<div style="display: {{%s}}; flex-direction: column; gap: 8px">' % h, s); assert n == 1, (h, n)
     return s
+
+# «Я прочитал и принимаю правила»: our own button instead of the phone's native checkbox (25.12: it did not react in Telegram on some phones)
+RENDER_FN = RENDER_FN + r"""
+accVals(s) { const a = !!s.accepted; return { acChk: a ? 'true' : 'false', acBx: a ? '#FF5500' : 'rgba(255,255,255,0.06)', acBd: a ? '#FF5500' : 'rgba(255,255,255,0.45)', acOk: a ? '1' : '0' }; }
+"""
+RENDER_ADD = RENDER_ADD + " ...this.accVals(s),"
+def ACCEPT_BTN(s):
+    s, n = _bre0.subn(r'<label style="[^"]*"><input type="checkbox" checked="\{\{accepted\}\}"[^>]*>Я прочитал и принимаю правила</label>', '<button type="button" role="checkbox" aria-checked="{{acChk}}" onClick="{{toggleAccept}}" style="display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 0 4px; border: 0; background: transparent; font-family: inherit; font-size: 15px; color: #E6E6EA; text-align: left; touch-action: manipulation"><span style="width: 26px; height: 26px; box-sizing: border-box; border-radius: 8px; border: 2px solid {{acBd}}; background: {{acBx}}; flex-shrink: 0; display: flex; align-items: center; justify-content: center; pointer-events: none"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" style="opacity: {{acOk}}"><path d="M4.5 12.5l5 5L19.5 7" fill="none" stroke="#0B0B0C" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"></path></svg></span><span style="pointer-events: none">Я прочитал и принимаю правила</span></button>', s); assert n == 1, n
+    # the real cause: on lower phones an invisible text block of a later step lay over the checkbox and took the taps; text blocks of the welcome steps never catch them
+    for h in ('faceOp', 'tagOp', 'typeOp', 'barsOp', 'p2Op'):
+        m = [x for x in _bre0.finditer(r'<div style="position: absolute;[^"]*opacity: \{\{%s\}\}[^"]*">' % h, s)]; assert len(m) == 1, (h, len(m)); i = m[0].start(); d = 0
+        for t in _bre0.finditer(r'<(/?)div\b[^>]*>', s[i:]):
+            d += -1 if t[1] else 1
+            if d == 0: break
+        assert 'onClick' not in s[i:i + t.end()] and '<input' not in s[i:i + t.end()], h
+        s = s[:i] + '<div style="pointer-events: none; ' + s[i + len('<div style="'):]
+    a = "toggleAccept = () => { this.click(); this.setState({ accepted: !this.state.accepted }); };"; assert s.count(a) == 1
+    return s.replace(a, "toggleAccept = () => { this.setState({ accepted: !this.state.accepted }); try { this.click(); } catch (e) {} };")

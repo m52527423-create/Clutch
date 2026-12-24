@@ -354,6 +354,7 @@ s = PZ['QUAL_PATCH'](s)
 # --- the profile card like the try-on card (card_ui.py) ---
 s = PZ['CARD_PATCH'](s)
 s = PZ['MATCH_ROWS'](s)
+s = PZ['ACCEPT_BTN'](s)
 # --- one background on every page: flat, with the sparks (bg_ui.py) ---
 s = PZ['BG_PATCH'](s)
 s_new=s.replace(_cdm,"componentDidMount() { try { document.addEventListener('touchstart', () => {}, { passive: true }); } catch (e) {} this.startEmbers(); try { localStorage.removeItem('clutch_reg'); } catch (e) {} }",1)
