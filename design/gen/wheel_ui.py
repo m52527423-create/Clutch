@@ -8,7 +8,7 @@ WH_W = [18, 2, 0.1, 5, 70.4, 4.5]   # percent; the skin's 0.1 % was set by the o
 WH_NAMES = ["500 монет", "Кейс Crimson", "AKR «Necromancer»", "1000 монет", "200 монет", "Редкая рамка"]
 assert abs(sum(WH_W) - 100) < 1e-9
 _WNF = {v: '/_blob/' + k for k, v in _wj.load(open('/home/claude/clutch/design/assets/blobs.json')).items()}
-_WCASE = open('/home/claude/gen/wheel_case.txt').read().strip()
+_WCASE = 'M2.0 43.4 L3.4 40.2 L8.0 38.6 L11.0 38.2 L47.4 19.6 L53.0 19.8 L65.8 21.4 L66.6 10.0 L69.0 5.0 L74.0 2.2 L80.0 2.0 L117.0 5.8 L122.0 8.6 L125.0 14.0 L125.4 28.0 L178.0 33.4 L190.0 33.8 L194.2 36.2 L195.6 40.0 L195.2 52.0 L195.2 61.0 L195.0 131.0 L193.0 133.4 L156.2 158.6 L155.6 160.6 L152.0 163.8 L148.0 164.6 L133.4 161.8 L132.2 160.0 L132.2 158.2 L20.2 142.2 L20.2 143.8 L8.0 141.4 L4.2 139.8 L2.4 136.6 L2.4 123.0 L4.6 122.0 L4.2 68.0 L3.0 66.2 L3.4 57.0 L2.2 56.2 Z M75.8 21.4 L75.8 14.6 L77.4 11.4 L81.0 10.4 L112.0 14.4 L115.4 17.0 L116.4 21.0 L116.4 26.6 Z'
 
 def _wp(r, deg):
     a = _wm.radians(deg - 90); return f'{500 + r * _wm.cos(a):.1f} {500 + r * _wm.sin(a):.1f}'
