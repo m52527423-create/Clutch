@@ -14,7 +14,7 @@
   {
    "path": "/index.html",
    "src": "public/index.html",
-   "hash": "f5fa54ed683df5b22221fd0ca9bae36b",
+   "hash": "2fe7995bf1bba79105ddcb0b2ea8996f",
    "size": 1458,
    "type": "text/html",
    "binary": false
@@ -28,10 +28,10 @@
    "binary": false
   },
   {
-   "path": "/screen-18fb20028b.html",
-   "src": "public/screen-18fb20028b.html",
-   "hash": "6ce9ca728e62eb8dc12301e33944d655",
-   "size": 2479451,
+   "path": "/screen-2aa7b4b4af.html",
+   "src": "public/screen-2aa7b4b4af.html",
+   "hash": "550ab625d8371ccc0975c4770edf852c",
+   "size": 2479526,
    "type": "text/html",
    "binary": false
   },
@@ -46,7 +46,7 @@
   {
    "path": "/version.json",
    "src": "public/version.json",
-   "hash": "8c32213b3568986b5bb2ab245afedff4",
+   "hash": "a64c9f348f84b5bfc41571e9902ba00a",
    "size": 24,
    "type": "application/json",
    "binary": false
@@ -952,6 +952,14 @@
    "src": "public/img/patchtop.webp",
    "hash": "124d00e0debe29d183559b6cfc82eef8",
    "size": 93966,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/img/patchwood.webp",
+   "src": "public/img/patchwood.webp",
+   "hash": "25c31fd85ad15817298e1012695f2f64",
+   "size": 25400,
    "type": "image/webp",
    "binary": true
   },
