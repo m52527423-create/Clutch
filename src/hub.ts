@@ -1305,9 +1305,19 @@ export class Hub extends DurableObject<Env> {
     this.elog(tg, 'prem', 0, 'Premium: прокрутка рулетки на сегодня');
   }
 
+  /** Two spins for the project's owner, once (he asked for them on 25.12 to try the new wheel). */
+  private ownerGift(tg: number): void {
+    const own = this.sql.exec("SELECT v FROM settings WHERE k = 'owner_id'").toArray()[0], key = 'gift:spins2512';
+    if (!own || Number(own.v) !== tg || this.sql.exec('SELECT 1 FROM once_keys WHERE k = ?', key).toArray().length) return;
+    this.sql.exec('INSERT INTO once_keys (k, at) VALUES (?, ?)', key, Date.now());
+    this.sql.exec('UPDATE players SET spins = spins + 2 WHERE tg_id = ?', tg);
+    this.elog(tg, 'admin', 0, 'Подарок владельцу: 2 прокрутки рулетки');
+  }
+
   econState(tg: number): EconState | undefined {
     this.econEnsure(tg);
     this.premSpin(tg);
+    this.ownerGift(tg);
     const r = this.row(tg);
     if (!r) return undefined;
     const today = mskDay(Date.now()), yesterday = mskDay(Date.now() - 86_400_000);
@@ -1346,7 +1356,8 @@ export class Hub extends DurableObject<Env> {
       this.sql.exec('INSERT INTO items (tg_id, kind, idx, src, at) VALUES (?, ?, ?, ?, ?)', tg, kind, v, src, Date.now());
       return { dup: false, credit: 0, item: Number(this.sql.exec('SELECT last_insert_rowid() AS id').one().id) };
     }
-    return { dup: false, credit: 0 }; // boost: nothing stored yet
+    if (kind === 'spins') this.sql.exec('UPDATE players SET spins = spins + ? WHERE tg_id = ?', v, tg);
+    return { dup: false, credit: 0 };
   }
 
   async econCase(tg: number, ci: number): Promise<Res<{ drop: Drop; dup: boolean; credit: number; free: boolean; state: EconState }>> {
@@ -1529,7 +1540,7 @@ export class Hub extends DurableObject<Env> {
     const [k, v] = d;
     if (k === 'coin') return `${v} монет`;
     if (k === 'case') return 'бесплатный кейс';
-    if (k === 'boost') return 'буст';
+    if (k === 'spins') return `${v} прокрутки рулетки`;
     return itemName(k, v) + (dup ? ` (повтор → ${this.econCfg().dupCoins} монет)` : '');
   }
 

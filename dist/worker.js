@@ -1161,6 +1161,11 @@ var catalog_default = {
         "epic"
       ],
       [
+        "coin",
+        100,
+        "common"
+      ],
+      [
         "skin",
         3,
         "epic"
@@ -1169,6 +1174,11 @@ var catalog_default = {
         "coin",
         1e3,
         "epic"
+      ],
+      [
+        "spins",
+        2,
+        "rare"
       ],
       [
         "coin",
@@ -1182,11 +1192,13 @@ var catalog_default = {
       ]
     ],
     weights: [
-      18,
+      15,
       2,
+      30,
       0.1,
       5,
-      70.4,
+      5,
+      38.4,
       4.5
     ]
   },
@@ -4779,9 +4791,18 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     this.sql.exec("UPDATE players SET spins = spins + 1, pr_day = ? WHERE tg_id = ?", today, tg);
     this.elog(tg, "prem", 0, "Premium: \u043F\u0440\u043E\u043A\u0440\u0443\u0442\u043A\u0430 \u0440\u0443\u043B\u0435\u0442\u043A\u0438 \u043D\u0430 \u0441\u0435\u0433\u043E\u0434\u043D\u044F");
   }
+  /** Two spins for the project's owner, once (he asked for them on 25.12 to try the new wheel). */
+  ownerGift(tg) {
+    const own = this.sql.exec("SELECT v FROM settings WHERE k = 'owner_id'").toArray()[0], key = "gift:spins2512";
+    if (!own || Number(own.v) !== tg || this.sql.exec("SELECT 1 FROM once_keys WHERE k = ?", key).toArray().length) return;
+    this.sql.exec("INSERT INTO once_keys (k, at) VALUES (?, ?)", key, Date.now());
+    this.sql.exec("UPDATE players SET spins = spins + 2 WHERE tg_id = ?", tg);
+    this.elog(tg, "admin", 0, "\u041F\u043E\u0434\u0430\u0440\u043E\u043A \u0432\u043B\u0430\u0434\u0435\u043B\u044C\u0446\u0443: 2 \u043F\u0440\u043E\u043A\u0440\u0443\u0442\u043A\u0438 \u0440\u0443\u043B\u0435\u0442\u043A\u0438");
+  }
   econState(tg) {
     this.econEnsure(tg);
     this.premSpin(tg);
+    this.ownerGift(tg);
     const r = this.row(tg);
     if (!r) return void 0;
     const today = mskDay(Date.now()), yesterday = mskDay(Date.now() - 864e5);
@@ -4825,6 +4846,7 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
       this.sql.exec("INSERT INTO items (tg_id, kind, idx, src, at) VALUES (?, ?, ?, ?, ?)", tg, kind, v, src, Date.now());
       return { dup: false, credit: 0, item: Number(this.sql.exec("SELECT last_insert_rowid() AS id").one().id) };
     }
+    if (kind === "spins") this.sql.exec("UPDATE players SET spins = spins + ? WHERE tg_id = ?", v, tg);
     return { dup: false, credit: 0 };
   }
   async econCase(tg, ci) {
@@ -5012,7 +5034,7 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     const [k, v] = d;
     if (k === "coin") return `${v} \u043C\u043E\u043D\u0435\u0442`;
     if (k === "case") return "\u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u044B\u0439 \u043A\u0435\u0439\u0441";
-    if (k === "boost") return "\u0431\u0443\u0441\u0442";
+    if (k === "spins") return `${v} \u043F\u0440\u043E\u043A\u0440\u0443\u0442\u043A\u0438 \u0440\u0443\u043B\u0435\u0442\u043A\u0438`;
     return itemName(k, v) + (dup ? ` (\u043F\u043E\u0432\u0442\u043E\u0440 \u2192 ${this.econCfg().dupCoins} \u043C\u043E\u043D\u0435\u0442)` : "");
   }
   /** Gives a list of rewards (promo code, admin). Runs inside a transaction. Returns what each line became. */

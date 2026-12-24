@@ -1,6 +1,6 @@
 {
  "worker": "dist/worker.js",
- "worker_sha": "fb26476f0b1c3d34",
+ "worker_sha": "c329e4609d634bb2",
  "headers": "public/_headers",
  "files": [
   {
@@ -14,7 +14,7 @@
   {
    "path": "/index.html",
    "src": "public/index.html",
-   "hash": "ad3a928d08325187ef724b74881499d5",
+   "hash": "ae57c6209c6b55d0ee7c2a22da4d566e",
    "size": 1458,
    "type": "text/html",
    "binary": false
@@ -28,10 +28,10 @@
    "binary": false
   },
   {
-   "path": "/screen-2306d379ce.html",
-   "src": "public/screen-2306d379ce.html",
-   "hash": "3d658bfc118f4df32012e57d11843600",
-   "size": 2502021,
+   "path": "/screen-580c74b96a.html",
+   "src": "public/screen-580c74b96a.html",
+   "hash": "a3687cfb530d475746b995f7ddfc7740",
+   "size": 2506147,
    "type": "text/html",
    "binary": false
   },
@@ -46,7 +46,7 @@
   {
    "path": "/version.json",
    "src": "public/version.json",
-   "hash": "2ea353c0bf1dbbf7c955970bc8dca0f6",
+   "hash": "184cee560a6ee5823a2af57af1747aad",
    "size": 24,
    "type": "application/json",
    "binary": false
@@ -1052,10 +1052,10 @@
    "binary": true
   },
   {
-   "path": "/img/w_coins.webp",
-   "src": "public/img/w_coins.webp",
-   "hash": "12dd957c237248b803025dff04d7ab4d",
-   "size": 6892,
+   "path": "/img/w_cc.webp",
+   "src": "public/img/w_cc.webp",
+   "hash": "839813669b8314a55679ed3897fedb19",
+   "size": 10850,
    "type": "image/webp",
    "binary": true
   },

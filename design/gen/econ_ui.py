@@ -104,7 +104,7 @@ _swap("grant(item, from, where) {", r"""grant(item, from, where, dup) { const [k
   if (kind === 'banner') { const own = s.bOwn.slice(), d = srv ? dup : own[v]; if (!srv) { own[v] = true; this.setState({ bOwn: own }); } this.showReveal({ rvKind: 'banner', rvIdx: v, rvRar: this.BN[v][2], rvFrom: from, rvDup: d }); return; }
   if (kind === 'case') { if (!srv) this.setState({ freeOpen: s.freeOpen + 1 }); this.showReveal({ rvKind: 'case', rvRar: 'epic', rvFrom: from }); return; }
   if (kind === 'skin') { if (!srv) { const own = (s.sOwn || []).slice(); own[v] = (own[v] || 0) + 1; this.setState({ sOwn: own }); } this.showReveal({ rvKind: 'skin', rvIdx: v, rvRar: this.SK[v][1], rvFrom: from }); return; }
-  if (kind === 'boost') { this.showReveal({ rvKind: 'boost', rvRar: 'rare', rvFrom: from }); } }""")
+  if (kind === 'spins') { if (!srv) this.setState({ spins: s.spins + v }); this.showReveal({ rvKind: 'spins', rvAmt: v, rvRar: 'rare', rvFrom: from }); } }""")
 
 _swap("openIt = () => {", r"""openIt = () => { if (this.state.rv) this.setState({ rv: false, rvShow: false, coWin: false }); const s = this.state; if (s.opening) return; const ci = s.coIdx, price = this.CASES[ci][2]; const free = ((s.ckeys || [])[ci] || 0) > 0;
   if (!free && s.bal < price) { this.click(); this.showToast('Не хватает монет — пополни в магазине'); return; }
@@ -120,11 +120,11 @@ _swap("openIt = () => {", r"""openIt = () => { if (this.state.rv) this.setState(
 _swap("spin = () => {", r"""spin = () => { if (this.state.rv) this.setState({ rv: false, rvShow: false }); const s = this.state; if (s.spinning || s.spins <= 0) return; this.click(); this.whoosh(); this.setState({ spinning: true });
   this.srv_('econ/spin', {}).then(r => {
     if (!r || !r.ok) { this.setState({ spinning: false }); if (r && r.state) this.econApply_(r.state, 0); this.showToast(this.ECE[r && r.error] || 'Не получилось, попробуй ещё раз'); return; }
-    const k = r.k, p = r.drop, dup = !!r.dup; this.econApply_(r.state, r.credit);
-    const w = this.state.wRot, base = Math.ceil(w / 360) * 360 + 360 * 6, target = base - k * 60 + (Math.random() - 0.5) * 42;
+    const k = r.k, p = r.drop, dup = !!r.dup, more = p[0] === 'spins' ? p[1] : 0; this.econApply_(r.state, r.credit); if (more) this.setState({ spins: Math.max(0, this.state.spins - more) });
+    const w = this.state.wRot, base = Math.ceil(w / 360) * 360 + 360 * 6, target = base - k * 45 + (Math.random() - 0.5) * 32;
     this.setState({ wDur: 0, wRot: w }); this.later_(() => this.setState({ wDur: 5.2, wRot: target }), 40);
     const N = 48; for (let j = 0; j < N; j++) { const t = 5.2 * (1 - Math.pow(1 - j / N, 1 / 2.4)); this.later_(() => this.tick(), t * 1000); }
-    this.later_(() => { this.setState({ spinning: false }); this.grant(p, 'Рулетка', 'wheel', dup); }, 5800);
+    this.later_(() => { this.setState({ spinning: false, spins: this.state.spins + more }); this.grant(p, 'Рулетка', 'wheel', dup); }, 5800);
   }); };""")
 
 _swap("claim = () => {", r"""claim = () => { const s = this.state; if (s.claimed || this.clBusy_) return; this.click(); this.clBusy_ = true;
@@ -166,7 +166,7 @@ econLoad_(credit) { this.srv_('econ').then(r => { if (r && r.ok && r.state && !t
 /* Canvas demo: the same rules, worked out here. */
 econDemo_(path, b) {
   const s = this.state, D = Date.now(); let spinIn = this.spLeft_(), bal = s.bal, spins = s.spins, keys = this.CASES.map((c, i) => (s.ckeys || [])[i] || 0), vouch = Object.assign({}, s.vch || {}), fOwn = s.fOwn.slice(), bOwn = s.bOwn.slice(), inv = (s.bagL || []).slice(), daily = { n: s.dayN || 1, claimed: !!s.claimed };
-  const give = (d, src) => { const [k, v] = d; if (k === 'coin') { bal += v; return { dup: false, credit: v }; } if (k === 'case') { keys[0]++; return { dup: false, credit: 0 }; }
+  const give = (d, src) => { const [k, v] = d; if (k === 'coin') { bal += v; return { dup: false, credit: v }; } if (k === 'case') { keys[0]++; return { dup: false, credit: 0 }; } if (k === 'spins') { spins += v; return { dup: false, credit: 0 }; }
     if (k === 'frame' || k === 'banner') { const o = k === 'frame' ? fOwn : bOwn; if (o[v]) { bal += 2000; return { dup: true, credit: 2000 }; } o[v] = true; return { dup: false, credit: 0 }; }
     if (k === 'skin') inv.unshift({ id: D, idx: v, src, at: D, status: 'own', legacy: false }); return { dup: false, credit: 0 }; };
   const st = () => ({ bal, spins, spinIn, freeOpen: keys[0], keys, vouch, fOwn, bOwn, inv, daily, sOwn: this.SK.map((x, i) => inv.filter(it => it.idx === i && it.status !== 'paid').length) });

@@ -5,7 +5,7 @@ import { bannerInfo } from './ach';
 import CAT from './catalog.json';
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legend';
-export type ItemKind = 'coin' | 'frame' | 'banner' | 'skin' | 'case' | 'boost';
+export type ItemKind = 'coin' | 'frame' | 'banner' | 'skin' | 'case' | 'spins';
 /** [kind, index or coin amount, rarity] — the same shape the app uses. */
 export type Drop = [ItemKind, number, Rarity];
 

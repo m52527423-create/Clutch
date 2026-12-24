@@ -32,13 +32,12 @@ def wc_art(kind,html):
     return f'<div style="position: absolute; inset: 0; display: {H("rkf_"+kind)}; align-items: center; justify-content: center; opacity: {H("rk_"+kind)}">{html}</div>'
 WC_FRAME=f'<div style="position: relative; width: 92px; height: 92px"><div style="position: absolute; inset: 0; border-radius: 20px; overflow: hidden; background: linear-gradient(160deg, #2A2A30, #111113)"><img src="{H("avShow")}" alt="" style="width: 100%; height: 100%; object-fit: cover"></div><img src="{H("rvFrame")}" alt="" style="position: absolute; left: -24px; top: -24px; width: 140px; height: 140px"></div>'
 WC_BANNER=f'<div style="width: 300px; height: 92px; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,0.10)"><img src="{H("rvBanner")}" alt="" style="width: 100%; height: 100%; object-fit: cover; object-position: {H("rvBPos")} center"></div>'
-WC_BOOST='<svg width="64" height="64" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="#FFC53D"></path></svg>'
 def wincard(ctx,top,origin,fill=False):
     return f'''<div role="dialog" aria-label="Получен предмет" style="position: absolute; left: 0; right: 0; top: {top}; {"bottom: 0; display: flex; flex-direction: column;" if fill else ""} z-index: 5; opacity: {H("wc"+ctx+"Op")}; transform: scale({H("wc"+ctx+"S")}); transform-origin: {origin}; pointer-events: {H("wc"+ctx+"Pe")}; transition: opacity 0.3s ease, transform 0.45s cubic-bezier(.2,.8,.2,1)">
 <div style="border-radius: 20px; background: #111113; border: 1px solid rgba(255,255,255,0.10); border-top: 3px solid {H("rvRarC")}; box-shadow: 0 18px 44px rgba(0,0,0,0.65); padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; {"flex: 1;" if fill else ""}">
 <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px"><span style="font-size: 12px; color: rgba(255,255,255,0.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{H("rvHead")}</span><span style="display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; {FC}; font-size: 12px; font-weight: 700; color: {H("rvRarC")}"><span style="width: 7px; height: 7px; border-radius: 2px; background: {H("rvRarC")}"></span>{H("rvRarT")}</span></div>
 <div style="position: relative; {"flex: 1; min-height: 120px" if fill else "height: 140px"}; border-radius: 14px; background: #0B0B0D; border: 1px solid rgba(255,255,255,0.06); overflow: hidden">
-{wc_art("coin",coin_stack(120))}{wc_art("frame",WC_FRAME)}{wc_art("banner",WC_BANNER)}{wc_art("case",case3d(150,"crimson"))}{wc_art("boost",WC_BOOST)}</div>
+{wc_art("coin",coin_stack(120))}{wc_art("frame",WC_FRAME)}{wc_art("banner",WC_BANNER)}{wc_art("case",case3d(150,"crimson"))}</div>
 <div style="display: flex; flex-direction: column; gap: 4px"><span style="{FC}; font-size: 22px; font-weight: 700; line-height: 1.15; color: #FFFFFF">{H("rvName")}</span><span style="font-size: 13px; line-height: 1.4; color: rgba(255,255,255,0.55)">{H("rvSub")}</span></div>
 <div style="display: flex; gap: 8px; margin-top: 2px"><button type="button" onClick="{H("rvMain")}" style="flex: 1.3; height: 48px; border-radius: 14px; border: 0; background: #FF5500; color: #0B0B0C; {FC}; font-size: 15px; font-weight: 700; letter-spacing: 1px">{H("rvB1")}</button><button type="button" onClick="{H("rvAlt")}" style="flex: 1; height: 48px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.14); background: transparent; color: #FFFFFF; {FC}; font-size: 14px; font-weight: 700; letter-spacing: 1px; display: {H("rvB2D")}">{H("rvB2")}</button></div></div></div>'''
 PANE0=f'<div style="width: 358px; flex-shrink: 0; display: flex; flex-direction: column; gap: 14px">{daily_head()}{DAILY}{CLAIM}{NEXT}</div>'
@@ -131,7 +130,7 @@ REVEAL=f'''<div role="dialog" aria-modal="true" aria-label="Получен пр�
 <span style="position: relative; {FC}; font-size: 12px; font-weight: 700; letter-spacing: 5px; color: rgba(255,255,255,0.45)">{H("rvHead")}</span>
 <div style="position: relative; display: flex; align-items: center; gap: 12px; margin-top: 12px"><span style="width: 56px; height: 1px; background: linear-gradient(90deg, rgba(0,0,0,0), {H("rvRarC")}); transform: scaleX({H("rvLine")}); transform-origin: right; transition: transform 0.6s ease 0.15s"></span><span style="{FC}; font-size: 13px; font-weight: 700; letter-spacing: 4px; color: {H("rvRarC")}">{H("rvRar")}</span><span style="width: 56px; height: 1px; background: linear-gradient(270deg, rgba(0,0,0,0), {H("rvRarC")}); transform: scaleX({H("rvLine")}); transform-origin: left; transition: transform 0.6s ease 0.15s"></span></div>
 <div style="position: relative; width: 340px; height: 290px; margin-top: 10px; opacity: {H("rvItOp")}; transform: translateY({H("rvItY")}) scale({H("rvItS")}); filter: blur({H("rvItB")}); transition: opacity 0.5s ease 0.1s, transform 0.7s cubic-bezier(.2,.8,.2,1) 0.1s, filter 0.5s ease 0.1s">
-{rvart("coin",coin_stack(210))}{rvart("frame",RV_FRAME)}{rvart("banner",RV_BANNER)}{rvart("case",case3d(250,"crimson"))}{rvart("boost",'<svg width="120" height="120" viewBox="0 0 24 24" aria-hidden="true" style="filter: drop-shadow(0 0 18px rgba(255,197,61,0.55))"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="#FFC53D"></path></svg>')}</div>
+{rvart("coin",coin_stack(210))}{rvart("frame",RV_FRAME)}{rvart("banner",RV_BANNER)}{rvart("case",case3d(250,"crimson"))}{rvart("spins",SPIN2(130))}</div>
 <span style="position: relative; {RU}; font-size: 30px; line-height: 1.1; color: #FFFFFF; text-align: center; margin-top: 6px">{H("rvName")}</span>
 <span style="position: relative; font-size: 13.5px; color: rgba(255,255,255,0.55); text-align: center; margin-top: 8px; max-width: 300px; line-height: 1.45">{H("rvSub")}</span>
 <div style="flex-grow: 1"></div>
@@ -151,13 +150,13 @@ OVERLAYS=FREE+"\n"+FRAMES_OV+"\n"+BANNERS_OV+"\n"+CASES_OV+"\n"+OPEN_OV
 
 FLY_FRAME=f'<div style="position: relative; width: 132px; height: 132px"><div style="position: absolute; inset: 0; border-radius: 18px; overflow: hidden; background: linear-gradient(160deg, #2A2A30, #111113)"><img src="{H("avShow")}" alt="" style="width: 100%; height: 100%; object-fit: cover"></div><img src="{H("rvFrame")}" alt="" style="position: absolute; left: {H("rvFL")}; top: {H("rvFT")}; width: {H("rvFW")}; height: {H("rvFW")}"></div>'
 FLY_BANNER=f'<div style="width: 340px; height: 112px; border-radius: 16px; overflow: hidden"><img src="{H("rvBanner")}" alt="" style="width: 100%; height: 100%; object-fit: cover; object-position: {H("rvBPos")} center; transform: scale(1.04)"></div>'
-FLY_BOOST='<svg width="130" height="130" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="#FFC53D"></path></svg>'
+FLY_SPINS=SPIN2(140)
 def flyart(kind,html):
     return f'<div style="position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); opacity: {H("rk_"+kind)}; display: {H("rkd_"+kind)}; line-height: 0">{html}</div>'
 REVEAL=f'''<div role="dialog" aria-modal="true" aria-label="Получен приз" style="position: absolute; inset: 0; z-index: 95; background: rgba(5,5,6,0.95); opacity: {H("rvOp")}; pointer-events: {H("rvPe")}; transition: opacity 0.25s ease">
 <div style="position: absolute; left: 0; right: 0; top: 150px; display: flex; flex-direction: column; align-items: center; gap: 8px; opacity: {H("rvTxOp")}; transform: translateY({H("rvTxY")}); transition: opacity 0.35s ease 0.35s, transform 0.35s ease 0.35s"><span style="{FC}; font-size: 16px; font-weight: 700; letter-spacing: 5px; color: #FFFFFF">{H("rvTitle")}</span><span style="font-size: 13px; color: rgba(255,255,255,0.5)">{H("rvHead")}</span></div>
 <div style="position: absolute; left: 50%; top: 370px; width: 0; height: 0; transform: translate({H("rvFx")}, {H("rvFy")}) scale({H("rvSc")}); opacity: {H("rvItOp")}; transition: {H("rvTr")}; will-change: transform, opacity">
-{flyart("coin",coin(170))}{flyart("frame",FLY_FRAME)}{flyart("banner",FLY_BANNER)}{flyart("case",case3d(230,"crimson"))}{flyart("boost",FLY_BOOST)}{flyart("skin",'<img src="'+H("rvSkin")+'" alt="" style="width: 300px; height: 150px; filter: drop-shadow(0 12px 30px rgba(0,0,0,0.7))">')}</div>
+{flyart("coin",coin(170))}{flyart("frame",FLY_FRAME)}{flyart("banner",FLY_BANNER)}{flyart("case",case3d(230,"crimson"))}{flyart("spins",FLY_SPINS)}{flyart("skin",'<img src="'+H("rvSkin")+'" alt="" style="width: 300px; height: 150px; filter: drop-shadow(0 12px 30px rgba(0,0,0,0.7))">')}</div>
 <div style="position: absolute; left: 24px; right: 24px; top: 500px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; opacity: {H("rvTxOp")}; transform: translateY({H("rvTxY")}); transition: opacity 0.35s ease 0.5s, transform 0.35s ease 0.5s"><span style="{RU}; font-size: {H("rvNameFs")}; line-height: 1.05; color: #FFFFFF">{H("rvName")}</span><span style="{FC}; font-size: 13px; font-weight: 700; letter-spacing: 2px; color: {H("rvRarC")}">{H("rvSub")}</span></div>
 <div style="position: absolute; left: 24px; right: 24px; bottom: 40px; display: flex; flex-direction: column; gap: 8px; opacity: {H("rvTxOp")}; transition: opacity 0.3s ease 0.7s">
 <button type="button" onClick="{H("rvMain")}" style="height: 56px; border-radius: 16px; border: 0; background: #FF5500; color: #0B0B0C; {FC}; font-size: 16px; font-weight: 700; letter-spacing: 1.5px">{H("rvB1")}</button>
@@ -202,7 +201,7 @@ grant(item, from, where) { const [kind, v, rar] = item; const s = this.state; th
   if (kind === 'banner') { const own = s.bOwn.slice(); const dup = own[v]; own[v] = true; this.setState({ bOwn: own }); this.showReveal({ rvKind: 'banner', rvIdx: v, rvRar: this.BN[v][2], rvFrom: from, rvDup: dup }); return; }
   if (kind === 'case') { this.setState({ freeOpen: s.freeOpen + 1 }); this.showReveal({ rvKind: 'case', rvRar: 'epic', rvFrom: from }); return; }
   if (kind === 'skin') { const own = (s.sOwn || []).slice(); own[v] = (own[v] || 0) + 1; this.setState({ sOwn: own }); this.showReveal({ rvKind: 'skin', rvIdx: v, rvRar: this.SK[v][1], rvFrom: from }); return; }
-  if (kind === 'boost') { this.showReveal({ rvKind: 'boost', rvRar: 'rare', rvFrom: from }); } }
+  if (kind === 'spins') { this.setState({ spins: s.spins + v }); this.showReveal({ rvKind: 'spins', rvAmt: v, rvRar: 'rare', rvFrom: from }); } }
 caseDrops_(ci) { const C = this.CASES[ci] || this.CASES[0], k = C[0], named = !!this.NAMEDK[k], L = []; this.SK.forEach((x, i) => { if (x[3] === k) L.push(['skin', i, x[1]]); }); if (!named) this.FR.forEach((x, i) => { if (this.NOCASE.indexOf(i) < 0) L.push(['frame', i, x[2]]); }); this.BN.forEach((x, i) => { if (i < this.NBS) L.push(['banner', i, x[2]]); });
   [['legend', 3], ['epic', 1.4], ['rare', 0.7], ['common', 0.3]].forEach(([r, m]) => L.push(['coin', Math.round(C[2] * m / 100) * 100, r])); const o = { legend: 0, epic: 1, rare: 2, common: 3 }; return L.sort((a, b) => o[a[2]] - o[b[2]]); }
 showReveal(o) { this.whoosh(); this.later_(() => this.beep(392, 784, 0.35, 0.05, 'triangle'), 380); this.setState(Object.assign({ rv: true, rvShow: false, rvDup: false, rvWhere: this.rvWhere_ || 'case' }, o)); this.later_(() => this.setState({ rvShow: true }), 50); }
@@ -217,11 +216,11 @@ rvAlt = () => { this.click(); this.setState({ rv: false, rvShow: false, coWin: f
 countUp(a, b) { const n = 14; let k = 0; clearInterval(this.cu); this.cu = setInterval(() => { k++; this.setState({ bal: Math.round(a + (b - a) * k / n) }); if (k >= n) clearInterval(this.cu); }, 45); }
 fg(i, A) { const f = this.FRFIT[i], W = A * 360 / f[0]; return [(A / 2 - f[1] / 360 * W).toFixed(1) + 'px', (A / 2 - f[2] / 360 * W).toFixed(1) + 'px', W.toFixed(1) + 'px']; }
 claim = () => { const s = this.state; if (s.claimed) return; this.click(); this.setState({ claimed: true }); this.rvWhere_ = 'daily'; this.showReveal({ rvKind: 'coin', rvAmt: 75, rvRar: 'common', rvFrom: 'Награда дня · день 3' }); };
-PRZ = [['coin', 500, 'rare'], ['case', 0, 'epic'], ['skin', 3, 'epic'], ['coin', 1000, 'epic'], ['coin', 200, 'common'], ['frame', -1, 'rare']];
+PRZ = [['coin', 500, 'rare'], ['case', 0, 'epic'], ['coin', 100, 'common'], ['skin', 3, 'epic'], ['coin', 1000, 'epic'], ['spins', 2, 'rare'], ['coin', 200, 'common'], ['frame', -1, 'rare']];
 spin = () => { if (this.state.rv) this.setState({ rv: false, rvShow: false }); const s = this.state; if (s.spinning || s.spins <= 0) return; this.click(); this.whoosh();
   const W = [[0, 25], [1, 1], [2, 18], [3, 10], [4, 30], [5, 5], [6, 8], [7, 3]];
   let r = Math.random() * 100, k = 4; for (const [i, w] of W) { if (r < w) { k = i; break; } r -= w; }
-  const base = Math.ceil(s.wRot / 360) * 360 + 360 * 6, target = base - k * 60 + (Math.random() - 0.5) * 28;
+  const base = Math.ceil(s.wRot / 360) * 360 + 360 * 6, target = base - k * 45 + (Math.random() - 0.5) * 28;
   this.setState({ spinning: true, spins: s.spins - 1, wDur: 0, wRot: this.state.wRot }); this.later_(() => this.setState({ wDur: 5.2, wRot: target }), 40);
   const N = 48; for (let j = 0; j < N; j++) { const t = 5.2 * (1 - Math.pow(1 - j / N, 1 / 2.4)); this.later_(() => this.tick(), t * 1000); }
   this.later_(() => { this.setState({ spinning: false }); let p = this.PRZ[k].slice(); if (p[0] === 'frame') { const own = this.state.fOwn; const cand = this.FR.map((f, i) => i).filter(i => !own[i] && this.FR[i][2] === 'rare'); p = ['frame', cand.length ? cand[Math.floor(Math.random() * cand.length)] : 1, 'rare']; } this.grant(p, 'Рулетка', 'wheel'); }, 5800); };
@@ -276,7 +275,7 @@ cosmVals(s) {
   const rr = R[s.rvRar] || R.common; v.rvOp = s.rv ? 1 : 0; v.rvPe = s.rv ? 'auto' : 'none';
   v.rvRar = rr[0]; v.rvRarC = rr[1]; v.rvGlow = rr[1] + '40'; v.rvBeam = rr[1] + '33'; v.rvLine = s.rvShow ? 1 : 0;
   v.rvItOp = s.rvShow ? 1 : 0; v.rvItY0 = s.rvShow ? '0px' : '24px'; v.rvItS = s.rvShow ? 1 : 0.92; v.rvItB = s.rvShow ? '0px' : '8px';
-  ['coin', 'frame', 'banner', 'case', 'boost', 'skin'].forEach(k => { const a = s.rvKind === k; v['rk_' + k] = a ? 1 : 0; v['rkd_' + k] = a ? 'block' : 'none'; v['rkf_' + k] = a ? 'flex' : 'none'; }); v.rvSkin = this.SK[s.rvKind === 'skin' ? s.rvIdx : 0][2];
+  ['coin', 'frame', 'banner', 'case', 'spins', 'skin'].forEach(k => { const a = s.rvKind === k; v['rk_' + k] = a ? 1 : 0; v['rkd_' + k] = a ? 'block' : 'none'; v['rkf_' + k] = a ? 'flex' : 'none'; }); v.rvSkin = this.SK[s.rvKind === 'skin' ? s.rvIdx : 0][2];
   v.rvFrame = F[s.rvKind === 'frame' ? s.rvIdx : 0][0]; const rg = this.fg(s.rvKind === 'frame' ? s.rvIdx : 0, 132); v.rvFL = rg[0]; v.rvFT = rg[1]; v.rvFW = rg[2]; v.rvBPos = this.BFOC[s.rvKind === 'banner' ? s.rvIdx : 0] + '%'; v.rvBanner = B[s.rvKind === 'banner' ? s.rvIdx : 0][0];
   v.rvHead = s.rvFrom || ''; v.rvRarT = rr[0];
   const O = { case: [0, -14], wheel: [0, -60], daily: [45, -128], pay: [0, 300] }[s.rvWhere] || [0, 0];
@@ -291,7 +290,7 @@ cosmVals(s) {
   else if (s.rvKind === 'banner') { v.rvName = B[s.rvIdx][1]; v.rvSub = s.rvDup ? 'УЖЕ ЕСТЬ · +2 000 МОНЕТ' : 'БАННЕР · ' + rr[0]; v.rvB1 = s.rvDup ? 'ЗАБРАТЬ 2 000' : 'НАДЕТЬ'; v.rvB2 = s.rvDup ? '' : 'В ИНВЕНТАРЬ'; }
   else if (s.rvKind === 'skin') { v.rvName = this.SK[s.rvIdx][0]; v.rvNameFs = '28px'; v.rvSub = 'СКИН · ' + rr[0]; v.rvB1 = 'ЗАБРАТЬ'; v.rvB2 = ''; }
   else if (s.rvKind === 'case') { v.rvName = 'Кейс Crimson'; v.rvSub = 'БЕСПЛАТНОЕ ОТКРЫТИЕ'; v.rvB1 = 'ОТКРЫТЬ СЕЙЧАС'; v.rvB2 = 'ПОЗЖЕ'; }
-  else { v.rvName = 'Буст ×2'; v.rvSub = 'ДВОЙНЫЕ МОНЕТЫ · 3 МАТЧА'; v.rvB1 = 'ЗАБРАТЬ'; v.rvB2 = ''; }
+  else { v.rvName = '+2 прокрутки'; v.rvSub = 'РУЛЕТКА · КРУТИ СРАЗУ'; v.rvB1 = 'ЗАБРАТЬ'; v.rvB2 = ''; }
   v.rvB2D = v.rvB2 ? 'block' : 'none'; v.rvB2Op = v.rvB2 ? 1 : 0; v.rvB2Pe = v.rvB2 ? 'auto' : 'none'; v.rvMain = this.rvMain; v.rvAlt = this.rvAlt;
   // pay
   const P = this.PACKS[s.paIdx]; v.paOp = s.pa ? 1 : 0; v.paPe = s.pa ? 'auto' : 'none'; v.paY = s.pa ? '0%' : '100%'; v.paAmt = f(P[0]) + ' монет'; v.paSt = f(P[1]); v.payOk = this.payOk; v.payNo = this.payNo;
