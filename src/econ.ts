@@ -32,8 +32,8 @@ const pickWeighted = (weights: number[], rnd: () => number) => {
 export const THEMES: [string, string][] = [['orange', 'Оранжевый'], ['red', 'Красный'], ['green', 'Зелёный'], ['blue', 'Синий'], ['yellow', 'Жёлтый'], ['violet', 'Фиолет'], ['pink', 'Розовый'], ['teal', 'Бирюза'], ['lime', 'Лайм'], ['bw', 'Ч/Б']];
 export const THEME_PRICES = [0, 1000, 1000, 1000, 1000, 1500, 1500, 1500, 1500, 2500];
 
-export type ServiceId = 'nick' | 'nc30' | 'nc90' | 'unwarn' | 'reset' | 'pr30' | 'pr90' | 'pr180';
-export const SERVICES: ServiceId[] = ['nick', 'nc30', 'nc90', 'unwarn', 'reset', 'pr30', 'pr90', 'pr180'];
+export type ServiceId = 'nick' | 'nc30' | 'nc90' | 'unwarn' | 'reset' | 'pr30' | 'pr90' | 'pr180' | 'ql30';
+export const SERVICES: ServiceId[] = ['nick', 'nc30', 'nc90', 'unwarn', 'reset', 'pr30', 'pr90', 'pr180', 'ql30'];
 /** Premium: coins for a match ×2, the daily reward ×2, 10% off everything sold for coins, a free wheel spin a day. */
 export const PREM = { mult: 2, off: 10 };
 export const premCfg = (c: EconCfg): EconCfg => {
@@ -53,7 +53,7 @@ export function defaultCfg(): EconCfg {
   return {
     frames: C.frames.map((f) => f[2]), banners: C.banners.map((b) => b[2]), cases: C.cases.map((c) => c[2]), themes: THEME_PRICES.slice(),
     weights: { ...C.rarityWeights }, daily: C.daily.slice(), dupCoins: C.dupCoins, startBal: C.startBal, spinEvery: 3, matchCoins: 20, killCoins: 1,
-    stars: { nick: 29, nc30: 29, nc90: 69, unwarn: 35, reset: 99, pr30: 100, pr90: 250, pr180: 450 },
+    stars: { nick: 29, nc30: 29, nc90: 69, unwarn: 35, reset: 99, pr30: 100, pr90: 250, pr180: 450, ql30: 300 },
     packs: C.packs.map((p) => [p[0], p[1]] as [number, number]),
   };
 }
@@ -90,7 +90,7 @@ export function validateCfg(raw: unknown, lenient = false): { ok: true; cfg: Eco
     const one = (key: 'dupCoins' | 'startBal' | 'spinEvery' | 'matchCoins' | 'killCoins', lo: number, hi: number) => { const n = int(o[key], lo, hi); if (n === null && !lenient) throw key; return n ?? d[key]; };
     const st = (o.stars && typeof o.stars === 'object' ? o.stars : {}) as Record<string, unknown>;
     const stars = {} as Record<ServiceId, number>;
-    for (const k of SERVICES) { const n = int(st[k], 1, 100_000); if (n === null && !lenient) throw 'stars'; stars[k] = n ?? d.stars[k]; }
+    for (const k of SERVICES) { const n = int(st[k], 1, 100_000); if (n === null && !lenient && k !== 'ql30') throw 'stars'; stars[k] = n ?? d.stars[k]; }
     const pk = Array.isArray(o.packs) ? (o.packs as unknown[]) : [];
     const packs = d.packs.map((def, i) => {
       const p = Array.isArray(pk[i]) ? (pk[i] as unknown[]) : [];

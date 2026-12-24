@@ -6,6 +6,7 @@
 //   registrar checks it against the screenshot and sends it back → bot asks which side the winners STARTED on
 //   → preview of every ELO change → ✅ Подтвердить → ratings written, players notified, [↩️ Отменить регистрацию].
 // Only the registrar who pressed «Беру» or the group owner (creator) can press the buttons after «Беру».
+import { leagueName } from './qual';
 import type { Env } from './worker';
 import type { Hub, MatchRow, RosterPlayer } from './hub';
 import { botApi, type TgUser } from './telegram';
@@ -219,7 +220,7 @@ export async function onCallback(env: Env, h: HubStub, cb: CbQuery): Promise<voi
     if (card) await botApi(token, 'deleteMessage', { chat_id: card.chat, message_id: card.msg });
     const t = (await h.matchGet(id))!;
     await refreshPhoto(token, t);
-    await botApi(token, 'editForumTopic', { chat_id: m.chat, message_thread_id: m.topic, name: `Матч #${id} · Default` });
+    await botApi(token, 'editForumTopic', { chat_id: m.chat, message_thread_id: m.topic, name: `Матч #${id} · ${leagueName(m.lg)}` });
     await say(token, t, `↩️ <b>${esc(nameOf(cb.from))}</b> отменил регистрацию. ELO игрокам возвращён, можно регистрировать заново.`);
     for (const b of back) {
       await botApi(token, 'sendMessage', { chat_id: b.tg, parse_mode: 'HTML', text: `↩️ Регистрация матча <b>#${id}</b> отменена модератором. ELO возвращён (${b.delta > 0 ? '−' + b.delta : '+' + -b.delta}).` });
@@ -397,7 +398,7 @@ export async function onGroupText(env: Env, h: HubStub, msg: GroupMsg): Promise<
 
 async function computeChanges(h: HubStub, m: MatchRow): Promise<EloChange[]> {
   const ids = m.roster.filter((p) => p.tg).map((p) => p.tg!) ;
-  const rating = await h.ratingOf(ids);
+  const rating = await h.ratingOf(ids, m.lg);
   const stats = m.stats || {};
   return matchChanges(m.roster.map((p) => {
     const r = p.tg ? rating[p.tg] : undefined;
@@ -432,8 +433,8 @@ function doneText(m: MatchRow, changes: EloChange[]): string {
 async function notifyPlayers(h: HubStub, m: MatchRow, changes: EloChange[]): Promise<DmTarget[]> {
   const dms: DmTarget[] = [];
   const ids = changes.map((c) => Number(c.key));
-  const rating = await h.ratingOf(ids);
-  const coins = await h.matchCoinsOf(m.id);
+  const rating = await h.ratingOf(ids, m.lg);
+  const coins = await h.matchCoinsOf(m.id), std = m.lg === 'q' ? await h.qualStds(ids) : {};
   for (const c of changes) {
     const r = rating[c.key];
     const s = (m.stats || {})[c.key] || [0, 0, 0];
@@ -453,8 +454,9 @@ async function notifyPlayers(h: HubStub, m: MatchRow, changes: EloChange[]): Pro
       text: `${c.win ? '🏆 <b>Победа</b>' : '💀 <b>Поражение</b>'} · матч #${m.id}${m.map ? ' · ' + esc(m.map) : ''}\n` +
         `K/A/D: <b>${s.join('/')}</b>\n` +
         (coins[Number(c.key)]?.n ? `🪙 +<b>${coins[Number(c.key)].n}</b> Clutch Coins${coins[Number(c.key)].prem ? ' (Premium ×2)' : ''}\n` : '') +
-        (c.calib ? '' : `ELO: ${c.before} → <b>${c.after}</b> (${sign(c.delta)})\n`) +
-        tail,
+        (c.calib ? '' : `ELO${m.lg === 'q' ? ' QUAL' : ''}: ${c.before} → <b>${c.after}</b> (${sign(c.delta)})\n`) +
+        tail +
+        (std[c.key] ? `\n🎖 Стандарт QUAL: <b>${std[c.key].games}/${std[c.key].need}</b> игр · рейтинг <b>${std[c.key].rate.toFixed(2)}</b> (нужно от ${std[c.key].min.toFixed(2)})` : ''),
     });
   }
   return dms;
@@ -495,7 +497,7 @@ async function staffAction(env: Env, h: HubStub, cb: CbQuery, act: string, m: Ma
     if (card) await botApi(token, 'deleteMessage', { chat_id: card.chat, message_id: card.msg });
     if (cb.message) await botApi(token, 'editMessageReplyMarkup', { chat_id: cb.message.chat.id, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [[{ text: `↩️ Отменено · ${by}`.slice(0, 60), callback_data: 'noop' }]] } });
     const t = (await h.matchGet(m.id))!;
-    const players = await h.ratingOf(t.roster.filter((p) => p.tg).map((p) => p.tg!));
+    const players = await h.ratingOf(t.roster.filter((p) => p.tg).map((p) => p.tg!), t.lg);
     await staffSend(env, h, 'cancelled', cancelText(t, score, 'Регистрация отменена — ELO возвращён', me, players),
       { inline_keyboard: [[{ text: '🔄 Перерегистрировать', callback_data: 'rr:' + m.id }]] });
     for (const b of back) {
@@ -508,7 +510,7 @@ async function staffAction(env: Env, h: HubStub, cb: CbQuery, act: string, m: Ma
   if (m.status === 'done') { await answer('Матч уже зарегистрирован', true); return; }
   const chat = await h.getSetting('games_chat');
   if (!chat) { await answer('Беседа гейм-регов не привязана', true); return; }
-  const topic = await botApi<{ message_thread_id: number }>(token, 'createForumTopic', { chat_id: chat, name: `🔄 Матч #${m.id} · Default`, icon_color: 16478047 });
+  const topic = await botApi<{ message_thread_id: number }>(token, 'createForumTopic', { chat_id: chat, name: `🔄 Матч #${m.id} · ${leagueName(m.lg)}`, icon_color: 16478047 });
   if (!topic.ok) { await answer('Не получилось создать ветку: ' + (topic.description || '?'), true); return; }
   const thread = topic.result!.message_thread_id;
   const caption = m.caption + `\n\n🔄 <b>Перерегистрация</b> · ${actor(me)}`;

@@ -396,7 +396,7 @@
   var MATCH_KEYS = ['mLive', 'M', 'tA', 'tB', 'caps', 'mMap', 'mId', 'mHost', 'mSid', 'cnV', 'cnMy', 'mCan', 'chat'];
 
   // State keys whose change slides a whole screen (tabs, Play, shop pages, friends, profile).
-  var SLIDE_KEYS = ['tab', 'pl', 'plv', 'cs', 'fs', 'bs', 'fr', 'pf', 'co', 'free', 'pa', 'nk', 'sv', 'bag', 'pb', 'mv', 'ap', 'pe', 'thm', 'cln', 'clc', 'clf', 'ach'];
+  var SLIDE_KEYS = ['tab', 'pl', 'plv', 'cs', 'fs', 'bs', 'fr', 'pf', 'co', 'free', 'pa', 'nk', 'sv', 'bag', 'pb', 'mv', 'ap', 'pe', 'thm', 'cln', 'clc', 'clf', 'ach', 'pts'];
   var fxTimer = 0, fxOn = false;
   // Pause the sparks, gradient nicks and SVG animations for the length of a slide, so the phone only moves the screen.
   function pauseFx(ms) {

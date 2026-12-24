@@ -14,8 +14,9 @@ export { NICK_COLORS, ncById, ncGradient } from './nickcolor';
 import { ncById } from './nickcolor';
 
 import { C as CAT, type EconCfg } from './econ';
+import { QUAL } from './qual';
 
-export type ItemId = 'nick' | 'unwarn' | 'reset' | 'nc30' | 'nc90' | 'pr30' | 'pr90' | 'pr180' | 'pack0' | 'pack1' | 'pack2' | 'pack3';
+export type ItemId = 'nick' | 'unwarn' | 'reset' | 'nc30' | 'nc90' | 'pr30' | 'pr90' | 'pr180' | 'ql30' | 'pack0' | 'pack1' | 'pack2' | 'pack3';
 const fmt = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const PREM_DESC = 'Монеты за матч ×2, награда дня ×2, −10% в магазине за монеты, прокрутка рулетки каждый день, цветной ник, значок и капитан первым.';
 export const ITEMS: Record<ItemId, { stars: number; title: string; desc: string; days?: number; coins?: number }> = {
@@ -27,6 +28,7 @@ export const ITEMS: Record<ItemId, { stars: number; title: string; desc: string;
   pr30: { stars: 100, title: 'Premium · 30 дней', desc: PREM_DESC, days: 30 },
   pr90: { stars: 250, title: 'Premium · 90 дней', desc: PREM_DESC, days: 90 },
   pr180: { stars: 450, title: 'Premium · 180 дней', desc: PREM_DESC, days: 180 },
+  ql30: { stars: 300, title: 'QUAL Лига · 30 дней', desc: `Доступ в высшую лигу: свои лобби, свой ELO и топ. Выполни стандарт (${QUAL.games} игр со средним рейтингом от ${QUAL.rate.toFixed(2)}), и следующий месяц бесплатный.`, days: QUAL.days },
   // Clutch Coins packs (catalog.json → packs: coins, stars, tag).
   ...(Object.fromEntries(CAT.packs.map(([coins, stars], i) => [`pack${i}`, { stars, title: `${fmt(coins)} Clutch Coins`, desc: `${fmt(coins)} Clutch Coins на баланс в Clutch Faceit.`, coins }])) as Record<'pack0' | 'pack1' | 'pack2' | 'pack3', { stars: number; title: string; desc: string; coins: number }>),
 };
@@ -55,6 +57,7 @@ export const SHOP_ERR: Record<string, string> = {
   no_warns: 'У тебя нет активных предупреждений',
   nothing_to_reset: 'Статистика и так пустая',
   bad_color: 'Выбери цвет',
+  has_qual: 'QUAL у тебя уже открыта',
   not_registered: 'Сначала пройди регистрацию',
   banned: 'Аккаунт заблокирован',
   paid_already: 'Этот заказ уже оплачен',

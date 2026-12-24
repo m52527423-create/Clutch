@@ -1,3 +1,4 @@
+import { leagueName } from './qual';
 import { ncById } from './nickcolor';
 // Public community group (t.me/clutchhubwx): the bot posts picture cards into three closed topics.
 //   Ranked       — a match has started (teams, map, host)
@@ -226,7 +227,7 @@ export function buildRanked(host: string, user: TgUser, me: CardStats, b: Record
   const hostIsMe = Array.isArray(b.ct) && Array.isArray(b.t) && [...(b.ct as Record<string, unknown>[]), ...(b.t as Record<string, unknown>[])].some((p) => p && p.me && cleanNick(p.nick) === hostNick);
   void user;
   return {
-    id, league: 'Default', map, ct, t,
+    id, league: leagueName(String(b.lg ?? '')), map, ct, t,
     ctWr: Math.round(wrSum.ct / ct.length), tWr: Math.round(wrSum.t / t.length),
     host: { nick: hostIsMe ? me.nick : hostNick, avatar: hostIsMe && me.avatar ? `https://${host}/api/av/u${user.id}` : null, nc: hostIsMe && me.nc ? me.nc : undefined, tag: hostIsMe && me.tag ? me.tag : undefined, tc: hostIsMe && me.tc ? me.tc : undefined },
   };
@@ -250,7 +251,7 @@ export function buildResult(m: MatchRow, changes: EloChange[], nc: Record<string
   });
   const best = players.filter((p) => p.side === winner).sort((x, y) => y.rating - x.rating || y.k - x.k)[0];
   if (best) best.mvp = true;
-  return { id: m.id, league: 'Default', map: MAPS[mapSlug(m.map)] || m.map || '', winner, score: sc, players };
+  return { id: m.id, league: leagueName(m.lg), map: MAPS[mapSlug(m.map)] || m.map || '', winner, score: sc, players };
 }
 
 // Case items, in the same order as the app's tables (FR, BN, SK, CASES).

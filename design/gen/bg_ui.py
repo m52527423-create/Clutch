@@ -9,7 +9,7 @@ def BG_PATCH(s):
     x0, x1 = s.index('<x-dc>'), s.index('</x-dc>'); h = s[x0:x1]
     # the coloured light at the top of the pages goes
     h, n = _bre.subn(r'<div aria-hidden="true" style="position: absolute; (?:left: -\d+px; top: -?\d+px; width: [456]\d0px; height: [456]\d0px;|left: 50%; top: -160px; width: 620px; height: 620px; margin-left: -310px;) border-radius: 50%; background: radial-gradient\(circle, rgba\(255,(?:85|197),(?:0|61),0\.\d+\), rgba\(255,(?:85|197),(?:0|61),0\) 62%\)"></div>', '', h)
-    assert n == 37, n
+    assert n == 38, n
     # captains, draft and map bans had their own moving light and sparks
     a = '<div aria-hidden="true" style="position: sticky; top: 0; height: 844px; margin-bottom: -844px; overflow: hidden; pointer-events: none"><div class="fxa"'; k = 0
     while a in h:
@@ -21,7 +21,7 @@ def BG_PATCH(s):
     assert k == 3 and 'class="fxe' not in h, k
     # the pages
     r = _bre.compile(r'(<div class="scr"[^>]*style="[^"]*overflow-y: auto; overflow-x: hidden; background: )#070708(;[^"]*">)'); n = len(r.findall(h))
-    h = r.sub(lambda m: m[1] + _BG + m[2] + _EMB, h); assert n == 35, n
+    h = r.sub(lambda m: m[1] + _BG + m[2] + _EMB, h); assert n == 36, n
     b = 'min-height: 100%; position: relative; overflow: hidden; background: #070708;'; assert h.count(b) == 2; h = h.replace(b, b.replace(' background: #070708;', ''))
     s = s[:x0] + h + s[x1:]
     def one(a, b):

@@ -1,4 +1,5 @@
 // Clutch Faceit Worker: mini app files, API for the mini app, Telegram bot webhook.
+import { leagueName } from './qual';
 import { Hub } from './hub';
 import { botApi, botApiForm, checkInitData, webhookSecret, type TgUser } from './telegram';
 import { firstButtons, onCallback, onGroupText, type CbQuery, type GroupMsg } from './matchreg';
@@ -112,7 +113,7 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
     const bot = await botName(env);
     return json({ ok: true, link: bot ? `https://t.me/${bot}?start=ref_${user.id}` : '', ...(await h.refInfo(user.id)) });
   }
-  if (route === 'top' && req.method === 'GET') return json({ ok: true, ...((await h.top(user.id)) as object) });
+  if (route === 'top' && req.method === 'GET') return json({ ok: true, ...((await h.top(user.id, url.searchParams.get('lg') === 'q' ? 'q' : '')) as object) });
   if (route === 'player' && req.method === 'GET') return json(await h.playerPage(url.searchParams.get('key') || ''));
   if (route === 'subs' && req.method === 'GET') return json({ ok: true, subs: await subsOf(env, user.id) });
   if (route === 'friends' && req.method === 'GET') return json(await h.friends(user));
@@ -322,7 +323,7 @@ async function sendMatchResult(env: Env, url: URL, user: TgUser, b: Record<strin
     for (const p of list) roster.push(p.tg ? { key: String(p.tg), tg: p.tg, nick: p.nick, side: sd, cap: p.cap } : { key: 'd' + ++demo, tg: null, nick: p.nick, side: sd, cap: p.cap, elo: p.elo });
   const line = (p: RosterPlayer) => `${p.cap ? '👑 ' : ''}${p.tg ? `<b>${esc(p.nick)}</b> — [<code>${p.tg}</code>]` : `${esc(p.nick)} — [демо-игрок]`}`;
   const map = live ? live.map : old!.map;
-  const title = `Матч #${id} · Default`;
+  const lg = live ? live.lg : old!.lg, title = `Матч #${id} · ${leagueName(lg)}`;
   const caption =
     `<b>${demo ? '[ТЕСТ] ' : ''}${esc(title)}</b>\nКарта: <b>${esc(map || '—')}</b>\n\n` +
     `🔵 <b>CT</b> (начинали за спецназ)\n${roster.filter((p) => p.side === 'ct').map(line).join('\n')}\n\n` +
@@ -377,7 +378,7 @@ async function sendMatchResult(env: Env, url: URL, user: TgUser, b: Record<strin
   }
   const photos = sent.result!.photo || [];
   const big = photos.reduce<{ file_id: string; width: number } | null>((x, p) => (!x || p.width > x.width ? p : x), null);
-  await h.matchCreate({ id, chat, topic: thread, msg: sent.result!.message_id, caption, roster, map, fileId: big ? big.file_id : null });
+  await h.matchCreate({ id, chat, topic: thread, msg: sent.result!.message_id, caption, roster, map, lg, fileId: big ? big.file_id : null });
   if (live) await h.liveSent(id, user.id); // only the sender's match screen closes
   const skips = await h.liveSkips(id);
   if (skips.length) await botApi(token, 'sendMessage', { chat_id: chat, message_thread_id: thread, parse_mode: 'HTML', text: '🚪 Вышли из матча без скрина: ' + skips.map((p) => `<b>${esc(p.nick)}</b> [<code>${p.tg}</code>]`).join(', ') });

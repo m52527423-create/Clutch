@@ -7,6 +7,7 @@
 //   Скрины матчей            — registered matches (screenshot + result, «Отменить регистрацию»)
 //   Отменённые матчи         — undone registrations («Перерегистрировать»)
 // `/staff` in the group (by the project owner or an admin) creates the topics and closes them: only the bot writes there.
+import { leagueName } from './qual';
 import type { Env } from './worker';
 import type { Hub, MatchRow, RosterPlayer, Punishment } from './hub';
 import { botApi, botApiForm, type TgUser } from './telegram';
@@ -281,10 +282,10 @@ export async function postRegistration(env: Env, h: HubStub, user: TgUser, p: { 
 /* ---------------- picks (match start) ---------------- */
 
 export interface PickRow { nick: string; tg: number | null; elo: number; played: number | null; cap?: boolean }
-export async function postPicks(env: Env, h: HubStub, id: number, map: string, ct: PickRow[], t: PickRow[], host: string, sid: string): Promise<void> {
+export async function postPicks(env: Env, h: HubStub, id: number, map: string, ct: PickRow[], t: PickRow[], host: string, sid: string, lg = ''): Promise<void> {
   const row = (p: PickRow) => `${lvlBadge(p.elo, p.played)} ${p.cap ? '👑 ' : ''}${esc(p.nick)} — ID: ${p.tg ? `<code>${p.tg}</code>` : 'демо'} — <b>${p.played !== null && p.played < CALIB_MATCHES ? 'калибровка' : p.elo + ' ELO'}</b>`;
   await staffSend(env, h, 'picks',
-    `📋 <b>ПИКИ МАТЧА</b>\n${em('shield')} <b>Лига:</b> Default\n${mapEm(map)} <b>Карта:</b> ${esc(map || '—')}\n🆔 <b>Match ID:</b> #${id}\n${LINE}\n` +
+    `📋 <b>ПИКИ МАТЧА</b>\n${em('shield')} <b>Лига:</b> ${leagueName(lg)}\n${mapEm(map)} <b>Карта:</b> ${esc(map || '—')}\n🆔 <b>Match ID:</b> #${id}\n${LINE}\n` +
     `💙 <b>Команда 1 — CT</b>\n${ct.map(row).join('\n')}\n${LINE}\n` +
     `🧡 <b>Команда 2 — T</b>\n${t.map(row).join('\n')}\n${LINE}\n` +
     `👤 <b>Хост:</b> <code>${esc(host || '—')}</code>\n🆔 <b>WalkerX ID хоста:</b> <code>${esc(sid || '—')}</code>`);
@@ -305,7 +306,7 @@ function teamBlock(m: MatchRow, side: 'ct' | 't', elo: Record<string, { after: n
 export function shotCaption(m: MatchRow, from: string, elo: Record<string, { after: number; delta: number; calib: boolean }>): string {
   const won = m.winner || 'ct';
   return `📸 <b>МАТЧ ЗАРЕГИСТРИРОВАН</b>\n${LINE}\n` +
-    `🆔 <b>Match:</b> #${m.id}\n${em('shield')} <b>Лига:</b> Default\n${mapEm(m.map)} <b>Карта:</b> ${esc(m.map || '—')}\n` +
+    `🆔 <b>Match:</b> #${m.id}\n${em('shield')} <b>Лига:</b> ${leagueName(m.lg)}\n${mapEm(m.map)} <b>Карта:</b> ${esc(m.map || '—')}\n` +
     `📊 <b>Счёт:</b> ${m.score ? m.score.join(':') : '—'}\n👤 <b>От:</b> ${from}\n✅ <b>Зарегистрировал:</b> ${m.takerName ? personLink(m.takerName, m.taker) : '—'}\n${LINE}\n` +
     `💙 <b>CT</b> (старт) ${won === 'ct' ? '🏆' : ''}\n${teamBlock(m, 'ct', elo)}\n\n🧡 <b>T</b> (старт) ${won === 't' ? '🏆' : ''}\n${teamBlock(m, 't', elo)}`;
 }
@@ -315,7 +316,7 @@ export function cancelText(m: MatchRow, score: number[] | null, reason: string, 
     const r = p.tg ? players[p.tg] : undefined;
     return `${r ? lvlBadge(r.elo, r.played) : '▫️'} ${esc(p.nick)} — ID: ${p.tg ? `<code>${p.tg}</code>` : 'демо'} — <b>${r ? (r.played < CALIB_MATCHES ? 'калибровка' : r.elo + ' ELO') : (p.elo ?? 1000) + ' ELO'}</b>`;
   };
-  return `${em('no')} <b>МАТЧ ОТМЕНЁН</b>\n\n${em('shield')} <b>Лига:</b> Default\n🆔 <b>Match ID:</b> #${m.id}\n${mapEm(m.map)} <b>Карта:</b> ${esc(m.map || '—')}\n` +
+  return `${em('no')} <b>МАТЧ ОТМЕНЁН</b>\n\n${em('shield')} <b>Лига:</b> ${leagueName(m.lg)}\n🆔 <b>Match ID:</b> #${m.id}\n${mapEm(m.map)} <b>Карта:</b> ${esc(m.map || '—')}\n` +
     `📊 <b>Счёт:</b> ${score ? score.join(':') : '—'}\n📝 <b>Причина:</b> ${esc(reason)}\n👤 <b>Отменил:</b> ${actor(by)}\n${LINE}\n` +
     `💙 <b>Команда 1 — CT</b>\n${m.roster.filter((p) => p.side === 'ct').map(row).join('\n')}\n${LINE}\n` +
     `🧡 <b>Команда 2 — T</b>\n${m.roster.filter((p) => p.side === 't').map(row).join('\n')}`;

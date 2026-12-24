@@ -1,6 +1,13 @@
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
+// src/qual.ts
+var DAY = 864e5;
+var QUAL = { days: 30, games: 20, rate: 0.9, grace: 2 * DAY, warn: 3 * DAY };
+var leagueName = /* @__PURE__ */ __name((lg) => lg === "q" ? "Qual League" : "Default", "leagueName");
+var stdFrom = /* @__PURE__ */ __name((from, end) => Math.max(from, end - QUAL.days * DAY), "stdFrom");
+var stdOk = /* @__PURE__ */ __name((games, rate) => games >= QUAL.games && Math.round(rate * 100) >= Math.round(QUAL.rate * 100), "stdOk");
+
 // src/hub.ts
 import { DurableObject } from "cloudflare:workers";
 
@@ -1506,8 +1513,8 @@ ${css}</style></head><body><div class="bg"></div><div class="wrap">${body}</div>
 __name(page, "page");
 var BRAND = `<div class="brand"><b>CLUTCH</b><i>FACEIT</i></div>`;
 var FOOT_BRAND = `<b>PLAY FAIR / CLUTCH FACEIT</b>`;
-function lvlImg(base, elo2, calib, size) {
-  const f = calib ? "lvl-cal" : "lvl" + levelOf2(elo2);
+function lvlImg(base, elo2, calib, size, league = "Default") {
+  const f = calib ? "lvl-cal" : (league === "Default" ? "lvl" : "qlvl") + levelOf2(elo2);
   return `<img src="${base}card/${f}.png" style="width:${size}px;height:${size}px;flex-shrink:0;margin:-${Math.round(size * 0.12)}px" alt="">`;
 }
 __name(lvlImg, "lvlImg");
@@ -1545,7 +1552,7 @@ function rankedCard(base, d) {
     const rows = list.map((p) => `
       <div class="pc">
         ${p.banner ? `<div class="pban" style="background-image:url(${esc2(p.banner)});background-position:${Math.round(p.bpos ?? 70)}% center"></div>` : ""}
-        <div class="pt">${lvlImg(base, p.elo, p.calib, 54)}<div class="pnw"><div class="nick pn">${nickHtml(p.nick, p.nc, p.tag, p.tc)}</div>${p.cap ? `<span class="cap" style="color:${col};border-color:${col}66">\u041A\u0410\u041F\u0418\u0422\u0410\u041D</span>` : ""}</div>
+        <div class="pt">${lvlImg(base, p.elo, p.calib, 54, d.league)}<div class="pnw"><div class="nick pn">${nickHtml(p.nick, p.nc, p.tag, p.tc)}</div>${p.cap ? `<span class="cap" style="color:${col};border-color:${col}66">\u041A\u0410\u041F\u0418\u0422\u0410\u041D</span>` : ""}</div>
           <span class="pe"><small class="lab">ELO</small>${p.calib ? '<em class="cal">\u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430</em>' : `<em>${p.elo}</em>`}</span></div>
         <div class="ps"><div><small class="lab">\u041C\u0430\u0442\u0447\u0438</small><b>${p.played}</b></div><div><small class="lab">K/D</small><b>${esc2(p.kd)}</b></div><div><small class="lab">AVG</small><b>${esc2(p.avg)}</b></div></div>
       </div>`).join("");
@@ -1609,7 +1616,7 @@ function rankedCard(base, d) {
     <div class="chips">
       <div class="ch panel">${ICON.swords}<div><small>\u0424\u043E\u0440\u043C\u0430\u0442</small><b>5 \xD7 5 \xB7 BO1</b></div></div>
       <div class="ch panel">${slug ? `<img class="mthumb" src="${base}maps/${slug}-s.webp" alt="">` : ""}<div><small>\u041A\u0430\u0440\u0442\u0430</small><b>${esc2(d.map || "\u2014")}</b></div></div>
-      <div class="ch panel"><img src="${base}card/league-default.png" style="width:30px;height:30px;margin:-4px" alt=""><div><small>\u041B\u0438\u0433\u0430</small><b>${esc2(d.league)}</b></div></div>
+      <div class="ch panel"><img src="${base}card/league-${d.league === "Default" ? "default" : "qual"}.png" style="width:30px;height:30px;margin:-4px" alt=""><div><small>\u041B\u0438\u0433\u0430</small><b>${esc2(d.league)}</b></div></div>
       <div class="ch panel">${ICON.clock}<div><small>\u041D\u0430 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435</small><b>5 \u043C\u0438\u043D\u0443\u0442</b></div></div>
     </div>
     <div class="host panel">${avatar(base, d.host.avatar, 52)}<div class="hn"><small>\u0425\u043E\u0441\u0442 \u043C\u0430\u0442\u0447\u0430</small><div class="nick"${d.host.tag ? ' style="font-size:18px"' : ""}>${nickHtml(d.host.nick, d.host.nc, d.host.tag, d.host.tc)}</div></div><div class="hr">\u0425\u043E\u0441\u0442 \u0441\u043E\u0437\u0434\u0430\u0451\u0442<br>\u043B\u043E\u0431\u0431\u0438 \u0432 \u0438\u0433\u0440\u0435</div></div>
@@ -1647,7 +1654,7 @@ function resultCard(base, d) {
     const list = d.players.filter((p) => half2(p) === h2).sort((x, y) => y.rating - x.rating || y.k - x.k || x.d - y.d);
     const tint = h2 === "ct" ? "rgba(111,162,255,.10)" : "rgba(255,154,74,.09)";
     return `<div class="tb"><div class="tr hd"><div class="pl">\u0418\u0433\u0440\u043E\u043A</div><div>K</div><div>A</div><div>D</div><div>K/D</div><div>RTG</div></div>
-      ${list.map((p) => `<div class="tr row${p.mvp ? " mv" : ""}">${p.banner != null && p.banner >= 0 ? `<div class="rban" style="background-image:url(${base}img/banner${p.banner}.webp);background-position:${Math.round(p.bpos ?? 70)}% center"></div>` : ""}<div class="pl">${lvlImg(base, p.elo, hidden(p), 52)}<div class="pn"><div class="nick">${nickHtml(p.nick, p.nc, p.tag, p.tc)}${p.mvp ? ' <i class="st">\u2605</i>' : ""}</div><div class="ps">${sub(p)}</div></div></div>
+      ${list.map((p) => `<div class="tr row${p.mvp ? " mv" : ""}">${p.banner != null && p.banner >= 0 ? `<div class="rban" style="background-image:url(${base}img/banner${p.banner}.webp);background-position:${Math.round(p.bpos ?? 70)}% center"></div>` : ""}<div class="pl">${lvlImg(base, p.elo, hidden(p), 52, d.league)}<div class="pn"><div class="nick">${nickHtml(p.nick, p.nc, p.tag, p.tc)}${p.mvp ? ' <i class="st">\u2605</i>' : ""}</div><div class="ps">${sub(p)}</div></div></div>
         <div class="nums" style="background:${tint}"><div style="color:#9DBBFF">${p.k}</div><div>${p.a}</div><div style="color:#FF7F8E">${p.d}</div><div>${(p.k / Math.max(1, p.d)).toFixed(2)}</div><div class="rt">${p.rating.toFixed(2)}</div></div></div>`).join("")}</div>`;
   }, "table");
   const css = `
@@ -1705,7 +1712,7 @@ function resultCard(base, d) {
 <div class="head"><div><div class="lab kick">Match results</div><div class="title">${esc2(d.league)} <span>#${d.id}</span></div></div>
   <div class="chips"><div class="ch panel">${ICON.swords}<div><small>\u0424\u043E\u0440\u043C\u0430\u0442</small><b>5 \xD7 5</b></div></div>
     <div class="ch panel">${slug ? `<img class="mthumb" src="${base}maps/${slug}-s.webp" alt="">` : ""}<div><small>\u041A\u0430\u0440\u0442\u0430</small><b>${esc2(d.map || "\u2014")}</b></div></div>
-    <div class="ch panel"><img src="${base}card/league-default.png" style="width:28px;height:28px;margin:-4px" alt=""><div><small>\u041B\u0438\u0433\u0430</small><b>${esc2(d.league)}</b></div></div></div>
+    <div class="ch panel"><img src="${base}card/league-${d.league === "Default" ? "default" : "qual"}.png" style="width:28px;height:28px;margin:-4px" alt=""><div><small>\u041B\u0438\u0433\u0430</small><b>${esc2(d.league)}</b></div></div></div>
   ${BRAND}</div>
 <div class="score">
   <div class="sc l"><span class="chip">CT</span><div><div class="tn">COUNTER-TERRORISTS</div>${sideLine("ct")}</div></div>
@@ -1715,7 +1722,7 @@ function resultCard(base, d) {
 <div class="tabs">${table("ct")}${table("t")}</div>
 <div class="bot">
   <div class="bp panel">${slug ? `<div class="mi" style="background-image:url(${base}maps/${slug}.webp)"></div>` : ""}<div><small class="lab">\u041A\u0430\u0440\u0442\u0430</small><div class="big">${esc2(d.map || "\u2014")}</div></div><div class="rt2">${esc2(d.league)}<br>5 \xD7 5 \xB7 BO1</div></div>
-  <div class="bp panel">${mvp ? `${lvlImg(base, mvp.elo, hidden(mvp), 74)}<div style="min-width:0"><small class="lab" style="color:#FFC53D">\u2605 MVP \u043C\u0430\u0442\u0447\u0430${mvp.tag ? `<br>${nickHtml("", void 0, mvp.tag, mvp.tc).trim()}` : ""}</small><div class="big nick" style="max-width:150px">${nickOnly(mvp.nick, mvp.nc)}</div></div>
+  <div class="bp panel">${mvp ? `${lvlImg(base, mvp.elo, hidden(mvp), 74, d.league)}<div style="min-width:0"><small class="lab" style="color:#FFC53D">\u2605 MVP \u043C\u0430\u0442\u0447\u0430${mvp.tag ? `<br>${nickHtml("", void 0, mvp.tag, mvp.tc).trim()}` : ""}</small><div class="big nick" style="max-width:150px">${nickOnly(mvp.nick, mvp.nc)}</div></div>
     <div class="mvs"><div><small class="lab">RTG</small><b>${mvp.rating.toFixed(2)}</b></div><div><small class="lab">K/D</small><b>${(mvp.k / Math.max(1, mvp.d)).toFixed(2)}</b></div><div><small class="lab">K/A/D</small><b>${mvp.k}/${mvp.a}/${mvp.d}</b></div></div>` : ""}</div>
 </div>
 <div class="foot"><span>\u0421\u0442\u043E\u0440\u043E\u043D\u044B \u0432\u0442\u043E\u0440\u043E\u0439 \u043F\u043E\u043B\u043E\u0432\u0438\u043D\u044B \xB7 K / A / D \xB7 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0435 ELO</span>${FOOT_BRAND}</div>`;
@@ -2002,7 +2009,7 @@ function buildRanked(host, user, me, b) {
   void user;
   return {
     id,
-    league: "Default",
+    league: leagueName(String(b.lg ?? "")),
     map,
     ct,
     t,
@@ -2041,7 +2048,7 @@ function buildResult(m, changes, nc = {}, banners = {}, tags = {}) {
   });
   const best = players.filter((p) => p.side === winner).sort((x, y) => y.rating - x.rating || y.k - x.k)[0];
   if (best) best.mvp = true;
-  return { id: m.id, league: "Default", map: MAPS[mapSlug(m.map)] || m.map || "", winner, score: sc, players };
+  return { id: m.id, league: leagueName(m.lg), map: MAPS[mapSlug(m.map)] || m.map || "", winner, score: sc, players };
 }
 __name(buildResult, "buildResult");
 var FRAMES = [["\u041B\u0435\u0434\u044F\u043D\u043E\u0439 \u043A\u0440\u0438\u0441\u0442\u0430\u043B\u043B", "epic"], ["\u0410\u043C\u0435\u0442\u0438\u0441\u0442", "rare"], ["\u0420\u0443\u0431\u0438\u043D\u043E\u0432\u043E\u0435 \u0437\u043E\u043B\u043E\u0442\u043E", "legend"], ["\u0418\u043D\u0435\u0439", "rare"], ["\u041D\u0435\u043A\u0440\u043E\u043C\u0430\u043D\u0442", "legend"], ["\u041F\u043B\u0430\u043C\u044F", "common"], ["\xD3\u043D\u0438", "legend"], ["\u0421\u0438\u043D\u0435\u0435 \u043F\u043B\u0430\u043C\u044F", "epic"], ["\u041B\u0430\u0437\u0443\u0440\u044C", "epic"], ["\u041D\u0435\u043E\u043D", "rare"]];
@@ -2475,14 +2482,14 @@ ${LINE}
   );
 }
 __name(postRegistration, "postRegistration");
-async function postPicks(env, h, id, map, ct, t, host, sid) {
+async function postPicks(env, h, id, map, ct, t, host, sid, lg = "") {
   const row = /* @__PURE__ */ __name((p) => `${lvlBadge(p.elo, p.played)} ${p.cap ? "\u{1F451} " : ""}${esc(p.nick)} \u2014 ID: ${p.tg ? `<code>${p.tg}</code>` : "\u0434\u0435\u043C\u043E"} \u2014 <b>${p.played !== null && p.played < CALIB_MATCHES ? "\u043A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430" : p.elo + " ELO"}</b>`, "row");
   await staffSend(
     env,
     h,
     "picks",
     `\u{1F4CB} <b>\u041F\u0418\u041A\u0418 \u041C\u0410\u0422\u0427\u0410</b>
-${em("shield")} <b>\u041B\u0438\u0433\u0430:</b> Default
+${em("shield")} <b>\u041B\u0438\u0433\u0430:</b> ${leagueName(lg)}
 ${mapEm(map)} <b>\u041A\u0430\u0440\u0442\u0430:</b> ${esc(map || "\u2014")}
 \u{1F194} <b>Match ID:</b> #${id}
 ${LINE}
@@ -2511,7 +2518,7 @@ function shotCaption(m, from, elo2) {
   return `\u{1F4F8} <b>\u041C\u0410\u0422\u0427 \u0417\u0410\u0420\u0415\u0413\u0418\u0421\u0422\u0420\u0418\u0420\u041E\u0412\u0410\u041D</b>
 ${LINE}
 \u{1F194} <b>Match:</b> #${m.id}
-${em("shield")} <b>\u041B\u0438\u0433\u0430:</b> Default
+${em("shield")} <b>\u041B\u0438\u0433\u0430:</b> ${leagueName(m.lg)}
 ${mapEm(m.map)} <b>\u041A\u0430\u0440\u0442\u0430:</b> ${esc(m.map || "\u2014")}
 \u{1F4CA} <b>\u0421\u0447\u0451\u0442:</b> ${m.score ? m.score.join(":") : "\u2014"}
 \u{1F464} <b>\u041E\u0442:</b> ${from}
@@ -2531,7 +2538,7 @@ function cancelText(m, score, reason, by, players) {
   }, "row");
   return `${em("no")} <b>\u041C\u0410\u0422\u0427 \u041E\u0422\u041C\u0415\u041D\u0401\u041D</b>
 
-${em("shield")} <b>\u041B\u0438\u0433\u0430:</b> Default
+${em("shield")} <b>\u041B\u0438\u0433\u0430:</b> ${leagueName(m.lg)}
 \u{1F194} <b>Match ID:</b> #${m.id}
 ${mapEm(m.map)} <b>\u041A\u0430\u0440\u0442\u0430:</b> ${esc(m.map || "\u2014")}
 \u{1F4CA} <b>\u0421\u0447\u0451\u0442:</b> ${score ? score.join(":") : "\u2014"}
@@ -2593,7 +2600,7 @@ var pickWeighted = /* @__PURE__ */ __name((weights, rnd2) => {
 }, "pickWeighted");
 var THEMES = [["orange", "\u041E\u0440\u0430\u043D\u0436\u0435\u0432\u044B\u0439"], ["red", "\u041A\u0440\u0430\u0441\u043D\u044B\u0439"], ["green", "\u0417\u0435\u043B\u0451\u043D\u044B\u0439"], ["blue", "\u0421\u0438\u043D\u0438\u0439"], ["yellow", "\u0416\u0451\u043B\u0442\u044B\u0439"], ["violet", "\u0424\u0438\u043E\u043B\u0435\u0442"], ["pink", "\u0420\u043E\u0437\u043E\u0432\u044B\u0439"], ["teal", "\u0411\u0438\u0440\u044E\u0437\u0430"], ["lime", "\u041B\u0430\u0439\u043C"], ["bw", "\u0427/\u0411"]];
 var THEME_PRICES = [0, 1e3, 1e3, 1e3, 1e3, 1500, 1500, 1500, 1500, 2500];
-var SERVICES = ["nick", "nc30", "nc90", "unwarn", "reset", "pr30", "pr90", "pr180"];
+var SERVICES = ["nick", "nc30", "nc90", "unwarn", "reset", "pr30", "pr90", "pr180", "ql30"];
 var PREM = { mult: 2, off: 10 };
 var premCfg = /* @__PURE__ */ __name((c) => {
   const cut = /* @__PURE__ */ __name((a) => a.map((n) => Math.round(n * (100 - PREM.off) / 100)), "cut");
@@ -2612,7 +2619,7 @@ function defaultCfg() {
     spinEvery: 3,
     matchCoins: 20,
     killCoins: 1,
-    stars: { nick: 29, nc30: 29, nc90: 69, unwarn: 35, reset: 99, pr30: 100, pr90: 250, pr180: 450 },
+    stars: { nick: 29, nc30: 29, nc90: 69, unwarn: 35, reset: 99, pr30: 100, pr90: 250, pr180: 450, ql30: 300 },
     packs: C.packs.map((p) => [p[0], p[1]])
   };
 }
@@ -2662,7 +2669,7 @@ function validateCfg(raw, lenient = false) {
     const stars = {};
     for (const k of SERVICES) {
       const n = int(st[k], 1, 1e5);
-      if (n === null && !lenient) throw "stars";
+      if (n === null && !lenient && k !== "ql30") throw "stars";
       stars[k] = n ?? d.stars[k];
     }
     const pk = Array.isArray(o.packs) ? o.packs : [];
@@ -2795,6 +2802,7 @@ var ITEMS = {
   pr30: { stars: 100, title: "Premium \xB7 30 \u0434\u043D\u0435\u0439", desc: PREM_DESC, days: 30 },
   pr90: { stars: 250, title: "Premium \xB7 90 \u0434\u043D\u0435\u0439", desc: PREM_DESC, days: 90 },
   pr180: { stars: 450, title: "Premium \xB7 180 \u0434\u043D\u0435\u0439", desc: PREM_DESC, days: 180 },
+  ql30: { stars: 300, title: "QUAL \u041B\u0438\u0433\u0430 \xB7 30 \u0434\u043D\u0435\u0439", desc: `\u0414\u043E\u0441\u0442\u0443\u043F \u0432 \u0432\u044B\u0441\u0448\u0443\u044E \u043B\u0438\u0433\u0443: \u0441\u0432\u043E\u0438 \u043B\u043E\u0431\u0431\u0438, \u0441\u0432\u043E\u0439 ELO \u0438 \u0442\u043E\u043F. \u0412\u044B\u043F\u043E\u043B\u043D\u0438 \u0441\u0442\u0430\u043D\u0434\u0430\u0440\u0442 (${QUAL.games} \u0438\u0433\u0440 \u0441\u043E \u0441\u0440\u0435\u0434\u043D\u0438\u043C \u0440\u0435\u0439\u0442\u0438\u043D\u0433\u043E\u043C \u043E\u0442 ${QUAL.rate.toFixed(2)}), \u0438 \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439 \u043C\u0435\u0441\u044F\u0446 \u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u044B\u0439.`, days: QUAL.days },
   // Clutch Coins packs (catalog.json → packs: coins, stars, tag).
   ...Object.fromEntries(C.packs.map(([coins, stars], i) => [`pack${i}`, { stars, title: `${fmt(coins)} Clutch Coins`, desc: `${fmt(coins)} Clutch Coins \u043D\u0430 \u0431\u0430\u043B\u0430\u043D\u0441 \u0432 Clutch Faceit.`, coins }]))
 };
@@ -2820,6 +2828,7 @@ var SHOP_ERR = {
   no_warns: "\u0423 \u0442\u0435\u0431\u044F \u043D\u0435\u0442 \u0430\u043A\u0442\u0438\u0432\u043D\u044B\u0445 \u043F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u0439",
   nothing_to_reset: "\u0421\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0430 \u0438 \u0442\u0430\u043A \u043F\u0443\u0441\u0442\u0430\u044F",
   bad_color: "\u0412\u044B\u0431\u0435\u0440\u0438 \u0446\u0432\u0435\u0442",
+  has_qual: "QUAL \u0443 \u0442\u0435\u0431\u044F \u0443\u0436\u0435 \u043E\u0442\u043A\u0440\u044B\u0442\u0430",
   not_registered: "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u043F\u0440\u043E\u0439\u0434\u0438 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E",
   banned: "\u0410\u043A\u043A\u0430\u0443\u043D\u0442 \u0437\u0430\u0431\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u0430\u043D",
   paid_already: "\u042D\u0442\u043E\u0442 \u0437\u0430\u043A\u0430\u0437 \u0443\u0436\u0435 \u043E\u043F\u043B\u0430\u0447\u0435\u043D",
@@ -3028,7 +3037,7 @@ function addBotToParty(L, me, now) {
   return OK;
 }
 __name(addBotToParty, "addBotToParty");
-function acceptInvite(L, me, id, now) {
+function acceptInvite(L, me, id, now, can2 = anyone) {
   const p = L.parties.find((x) => x.id === id);
   if (!p || !p.inv.some((i) => i.k === me && now - i.at < LV.invTtl)) return no("no_invite");
   if (busy(L, me)) return no("in_match");
@@ -3036,6 +3045,7 @@ function acceptInvite(L, me, id, now) {
   const lob = lobbyOf(L, p.lead);
   if (lob && lob.st !== "wait") return no("in_match");
   if (lob && !lob.pl.includes(me) && lob.pl.length >= LV.size) return no("lobby_full");
+  if (lob && !mayPlay(lob, [me], can2)) return no("no_qual");
   leave(L, me);
   p.inv = p.inv.filter((i) => i.k !== me);
   p.mem.push(me);
@@ -3089,14 +3099,17 @@ function leave(L, me) {
   return OK;
 }
 __name(leave, "leave");
-function newLobby(L, now) {
-  const l = { id: ++L.lSeq, st: "wait", due: 0, at: now, pl: [], acc: [], botAt: {}, grp: {}, caps: [], tA: [], tB: [], picks: [], bans: [], map: -1, host: "", sid: "", match: 0, chat: [], cv: [], left: [], done: "" };
+function newLobby(L, now, lg = "") {
+  const l = { id: ++L.lSeq, ...lg === "q" ? { lg: "q" } : {}, st: "wait", due: 0, at: now, pl: [], acc: [], botAt: {}, grp: {}, caps: [], tA: [], tB: [], picks: [], bans: [], map: -1, host: "", sid: "", match: 0, chat: [], cv: [], left: [], done: "" };
   L.lobbies.push(l);
   return l;
 }
 __name(newLobby, "newLobby");
+var lgOf = /* @__PURE__ */ __name((l) => l.lg ?? "", "lgOf");
+var anyone = /* @__PURE__ */ __name(() => true, "anyone");
+var mayPlay = /* @__PURE__ */ __name((l, ks, can2) => !l.lg || ks.every((k) => isBot(k) || can2(k)), "mayPlay");
 function keepOpen(L, now) {
-  if (!L.lobbies.some((l) => l.st === "wait" && l.pl.length === 0)) newLobby(L, now);
+  for (const lg of ["", "q"]) if (!L.lobbies.some((l) => lgOf(l) === lg && l.st === "wait" && l.pl.length === 0)) newLobby(L, now, lg);
 }
 __name(keepOpen, "keepOpen");
 function regroup(L, l) {
@@ -3107,15 +3120,17 @@ function regroup(L, l) {
   }
 }
 __name(regroup, "regroup");
-function join(L, me, id, now) {
+function join(L, me, id, now, can2 = anyone) {
   const p = partyOf(L, me);
   if (p && p.lead !== me) return no("not_lead");
   const cur = lobbyOf(L, me);
   if (cur && cur.st !== "wait") return no("in_match");
-  const l = id ? L.lobbies.find((x) => x.id === id) : L.lobbies.find((x) => x.st === "wait" && x.pl.length === 0);
+  const l = id ? L.lobbies.find((x) => x.id === id) : L.lobbies.find((x) => !x.lg && x.st === "wait" && x.pl.length === 0);
   if (!l || l.st !== "wait") return no("started");
   const unit = unitOf(L, me);
   if (cur === l) return OK;
+  if (!mayPlay(l, [me], can2)) return no("no_qual");
+  if (!mayPlay(l, unit, can2)) return no("mate_qual");
   if (l.pl.length + unit.length > LV.size) return no("lobby_full");
   if (cur) cur.pl = cur.pl.filter((k) => !unit.includes(k));
   l.pl.push(...unit);
@@ -3200,13 +3215,13 @@ function splitOk(l, c0, c1) {
   return fits(units(l, rest), 5 - g0.length, 5 - g1.length);
 }
 __name(splitOk, "splitOk");
-function elo(L, info, k) {
-  return isBot(k) ? L.bots[k]?.elo ?? 1e3 : info(k)?.elo ?? 1e3;
+function elo(L, info, k, lg = "") {
+  return isBot(k) ? L.bots[k]?.elo ?? 1e3 : info(k, lg)?.elo ?? 1e3;
 }
 __name(elo, "elo");
 function toCap(L, l, now, info) {
   const pr = /* @__PURE__ */ __name((k) => info(k)?.prem ? 1 : 0, "pr");
-  const top = shuf(l.pl).sort((a, b) => pr(b) - pr(a) || elo(L, info, b) - elo(L, info, a));
+  const top = shuf(l.pl).sort((a, b) => pr(b) - pr(a) || elo(L, info, b, l.lg) - elo(L, info, a, l.lg));
   let caps = null;
   for (let i = 0; i < top.length && !caps; i++) {
     const c1 = top.slice(i + 1).find((k) => splitOk(l, top[i], k));
@@ -3280,7 +3295,7 @@ function autoPick(L, info, l, now) {
     cand = U.filter((u) => u.length <= 5 - (team === "A" ? l.tA : l.tB).length);
     if (!cand.length) cand = [U[0]];
   }
-  const avg = /* @__PURE__ */ __name((u) => u.reduce((x, k) => x + elo(L, info, k), 0) / u.length, "avg");
+  const avg = /* @__PURE__ */ __name((u) => u.reduce((x, k) => x + elo(L, info, k, l.lg), 0) / u.length, "avg");
   cand.sort((a, b) => avg(b) - avg(a));
   applyPick(l, cand[Math.random() < 0.7 ? 0 : rnd(0, Math.min(2, cand.length - 1))], team, now);
 }
@@ -3478,10 +3493,12 @@ function cleanup(L, now) {
   for (const p of L.parties) p.mem.forEach((k) => used.add(k));
   for (const l of L.lobbies) l.pl.forEach((k) => used.add(k));
   for (const k of Object.keys(L.bots)) if (!used.has(k)) delete L.bots[k];
-  const empty = L.lobbies.filter((l) => l.st === "wait" && !l.pl.length);
-  if (empty.length > 1) {
-    const keep = empty[empty.length - 1];
-    L.lobbies = L.lobbies.filter((l) => !(l.st === "wait" && !l.pl.length) || l === keep);
+  for (const lg of ["", "q"]) {
+    const empty = L.lobbies.filter((l) => lgOf(l) === lg && l.st === "wait" && !l.pl.length);
+    if (empty.length > 1) {
+      const keep = empty[empty.length - 1];
+      L.lobbies = L.lobbies.filter((l) => !empty.includes(l) || l === keep);
+    }
   }
   keepOpen(L, now);
   return before !== JSON.stringify([L.parties.length, L.lobbies.length, Object.keys(L.bots).length]);
@@ -3554,7 +3571,7 @@ function cfgDiff(a, b) {
   a.daily.forEach((v, i) => {
     if (v !== b.daily[i]) out.push(`\u041D\u0430\u0433\u0440\u0430\u0434\u0430 \u0434\u043D\u044F ${i + 1}: ${v} \u2192 ${b.daily[i]}`);
   });
-  const SV = { nick: "\u0421\u043C\u0435\u043D\u0430 \u043D\u0438\u043A\u0430", nc30: "\u0426\u0432\u0435\u0442\u043D\u043E\u0439 \u043D\u0438\u043A 30 \u0434\u043D.", nc90: "\u0426\u0432\u0435\u0442\u043D\u043E\u0439 \u043D\u0438\u043A 90 \u0434\u043D.", unwarn: "\u0421\u043D\u044F\u0442\u0438\u0435 \u0432\u0430\u0440\u043D\u0430", reset: "\u0421\u0431\u0440\u043E\u0441 \u0441\u0442\u0430\u0442\u044B", pr30: "Premium 30 \u0434\u043D.", pr90: "Premium 90 \u0434\u043D.", pr180: "Premium 180 \u0434\u043D." };
+  const SV = { nick: "\u0421\u043C\u0435\u043D\u0430 \u043D\u0438\u043A\u0430", nc30: "\u0426\u0432\u0435\u0442\u043D\u043E\u0439 \u043D\u0438\u043A 30 \u0434\u043D.", nc90: "\u0426\u0432\u0435\u0442\u043D\u043E\u0439 \u043D\u0438\u043A 90 \u0434\u043D.", unwarn: "\u0421\u043D\u044F\u0442\u0438\u0435 \u0432\u0430\u0440\u043D\u0430", reset: "\u0421\u0431\u0440\u043E\u0441 \u0441\u0442\u0430\u0442\u044B", pr30: "Premium 30 \u0434\u043D.", pr90: "Premium 90 \u0434\u043D.", pr180: "Premium 180 \u0434\u043D.", ql30: "QUAL \u041B\u0438\u0433\u0430" };
   for (const k of Object.keys(a.stars)) if (a.stars[k] !== b.stars[k]) out.push(`${SV[k]}: ${a.stars[k]}\u2B50 \u2192 ${b.stars[k]}\u2B50`);
   a.packs.forEach((p, i) => {
     const q = b.packs[i];
@@ -3587,6 +3604,7 @@ var winsOf = /* @__PURE__ */ __name((r) => Math.max(0, Number(r.wins ?? 0) - Num
 var ncPaid = /* @__PURE__ */ __name((r) => Number(r.nc_until ?? 0) > Date.now(), "ncPaid");
 var ncOf = /* @__PURE__ */ __name((r) => ncPaid(r) ? ncById(r.nc) ? String(r.nc) : "" : Number(r.st_pr ?? 0) > Date.now() && ncById(r.pr_nc) ? String(r.pr_nc) : "", "ncOf");
 var premOn = /* @__PURE__ */ __name((r) => Number(r.st_pr ?? 0) > Date.now(), "premOn");
+var qualOn = /* @__PURE__ */ __name((r) => !!Number(r.st_fpl ?? 0) || Number(r.st_ql ?? 0) > Date.now(), "qualOn");
 var vsBase = /* @__PURE__ */ __name((r) => {
   const f = !!Number(r.st_fpl ?? 0);
   return (f ? "f" : "") + (f || Number(r.st_ql ?? 0) > Date.now() ? "q" : "") + (premOn(r) ? "p" : "") + (Number(r.st_v ?? 0) ? "v" : "") + (r.st_yt ? "y" : "") + (r.st_tt ? "t" : "");
@@ -3808,6 +3826,14 @@ var Hub = class extends DurableObject {
     const mc = new Set(this.sql.exec("PRAGMA table_info(matches)").toArray().map((c) => String(c.name)));
     if (!mc.has("cancelled")) this.sql.exec("ALTER TABLE matches ADD COLUMN cancelled INTEGER NOT NULL DEFAULT 0");
     if (!this.sql.exec("PRAGMA table_info(elo_log)").toArray().some((c) => c.name === "coins")) this.sql.exec("ALTER TABLE elo_log ADD COLUMN coins INTEGER NOT NULL DEFAULT 0");
+    const qcols = new Set(this.sql.exec("PRAGMA table_info(players)").toArray().map((c) => String(c.name)));
+    for (const [c, def] of [["q_elo", 1e3], ["q_played", 0], ["q_wins", 0], ["q_kills", 0], ["q_assists", 0], ["q_deaths", 0], ["ql_from", 0], ["ql_end", 0], ["ql_warn", 0]])
+      if (!qcols.has(c)) this.sql.exec(`ALTER TABLE players ADD COLUMN ${c} INTEGER NOT NULL DEFAULT ${def}`);
+    if (!this.sql.exec("PRAGMA table_info(matches)").toArray().some((c) => c.name === "lg")) this.sql.exec("ALTER TABLE matches ADD COLUMN lg TEXT NOT NULL DEFAULT ''");
+    const lcols = new Set(this.sql.exec("PRAGMA table_info(elo_log)").toArray().map((c) => String(c.name)));
+    if (!lcols.has("lg")) this.sql.exec("ALTER TABLE elo_log ADD COLUMN lg TEXT NOT NULL DEFAULT ''");
+    if (!lcols.has("rt")) this.sql.exec("ALTER TABLE elo_log ADD COLUMN rt REAL");
+    this.sql.exec("UPDATE players SET ql_from = ?, ql_end = st_ql WHERE st_ql > ? AND ql_end = 0", Date.now(), Date.now());
     this.sql.exec("CREATE TABLE IF NOT EXISTS ach_seen (tg_id INTEGER NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (tg_id, id))");
   }
   row(tgId) {
@@ -3834,6 +3860,7 @@ var Hub = class extends DurableObject {
       ncSel: ncById(r.nc) ? String(r.nc) : "",
       ncUntil: Number(r.nc_until ?? 0),
       st: this.stOf(r),
+      q: qualOn(r) ? this.qualOf(r) : null,
       ...this.rankOf(Number(r.elo ?? 1e3), Number(r.played ?? 0))
     };
   }
@@ -3844,19 +3871,19 @@ var Hub = class extends DurableObject {
     return { rank: Number(above.n) + 1, ranked, toNext: above.next == null ? null : Number(above.next) - elo2 };
   }
   /** Profile after calibration: ELO after every match from the end of calibration (oldest first, last 300) and per-map numbers. */
-  pstats(tgId) {
-    const all = this.sql.exec("SELECT after, created_at FROM elo_log WHERE tg_id = ? ORDER BY created_at, match_id", tgId).toArray();
-    const played = Number(this.row(tgId)?.played ?? 0), skip = Math.max(0, CALIB_MATCHES - 1 - Math.max(0, played - all.length));
+  pstats(tgId, lg = "") {
+    const all = this.sql.exec("SELECT after, created_at FROM elo_log WHERE tg_id = ? AND lg = ? ORDER BY created_at, match_id", tgId, lg).toArray();
+    const played = lg ? 1e6 : Number(this.row(tgId)?.played ?? 0), skip = Math.max(0, lg ? 0 : CALIB_MATCHES - 1 - Math.max(0, played - all.length));
     const chart = all.slice(skip).slice(-300).map((x) => [Number(x.created_at), Number(x.after)]);
     if (played < CALIB_MATCHES) chart.length = 0;
     const maps = this.sql.exec(`SELECT m.map AS m, COUNT(*) AS n, SUM(l.win) AS w, SUM(l.k) AS k, SUM(l.d) AS d
-      FROM elo_log l JOIN matches m ON m.id = l.match_id WHERE l.tg_id = ? AND m.map IS NOT NULL AND m.map != '' GROUP BY m.map ORDER BY n DESC, w DESC`, tgId).toArray().map((x) => ({ m: String(x.m), n: Number(x.n), w: Number(x.w ?? 0), k: Number(x.k ?? 0), d: Number(x.d ?? 0) }));
+      FROM elo_log l JOIN matches m ON m.id = l.match_id WHERE l.tg_id = ? AND l.lg = ? AND m.map IS NOT NULL AND m.map != '' GROUP BY m.map ORDER BY n DESC, w DESC`, tgId, lg).toArray().map((x) => ({ m: String(x.m), n: Number(x.n), w: Number(x.w ?? 0), k: Number(x.k ?? 0), d: Number(x.d ?? 0) }));
     return { chart, maps };
   }
-  hist(tgId) {
+  hist(tgId, lg = "") {
     const played = Number(this.row(tgId)?.played ?? 0);
     return this.sql.exec(`SELECT l.match_id, l.win, l.k, l.a, l.d, l.before, l.after, l.created_at, m.map
-      FROM elo_log l LEFT JOIN matches m ON m.id = l.match_id WHERE l.tg_id = ? ORDER BY l.created_at DESC LIMIT 10`, tgId).toArray().map((x, i) => ({
+      FROM elo_log l LEFT JOIN matches m ON m.id = l.match_id WHERE l.tg_id = ? AND l.lg = ? ORDER BY l.created_at DESC LIMIT 10`, tgId, lg).toArray().map((x, i) => ({
       id: Number(x.match_id),
       map: String(x.map ?? ""),
       win: !!Number(x.win),
@@ -3866,12 +3893,130 @@ var Hub = class extends DurableObject {
       before: Number(x.before),
       after: Number(x.after),
       at: Number(x.created_at),
-      cal: played - i <= CALIB_MATCHES
+      cal: !lg && played - i <= CALIB_MATCHES
     }));
   }
+  /* ---------- the Qual League (src/qual.ts) ---------- */
+  hasQual(tg) {
+    const r = this.row(tg);
+    return !!r && qualOn(r);
+  }
+  qualStd(r) {
+    const end = Number(r.ql_end ?? 0);
+    if (!end) return null;
+    const from = stdFrom(Number(r.ql_from ?? 0), end);
+    const x = this.sql.exec(`SELECT COUNT(*) AS n, AVG(l.rt) AS rt FROM elo_log l LEFT JOIN matches m ON m.id = l.match_id
+      WHERE l.tg_id = ? AND l.lg = 'q' AND COALESCE(m.created_at, l.created_at) >= ? AND COALESCE(m.created_at, l.created_at) < ?`, Number(r.tg_id), from, end).one();
+    const games = Number(x.n), rate = Math.round(Number(x.rt ?? 0) * 100) / 100;
+    return { from, end, games, need: QUAL.games, rate, min: QUAL.rate, ok: stdOk(games, rate) };
+  }
+  qualOf(r) {
+    const tg = Number(r.tg_id), now = Date.now(), elo2 = Number(r.q_elo), played = Number(r.q_played), fpl = !!Number(r.st_fpl ?? 0);
+    const IN = "(st_fpl > 0 OR st_ql > ?) AND q_played > 0";
+    const ranked = Number(this.sql.exec(`SELECT COUNT(*) AS n FROM players WHERE ${IN}`, now).one().n);
+    const above = this.sql.exec(`SELECT COUNT(*) AS n, MIN(q_elo) AS next FROM players WHERE ${IN} AND q_elo > ?`, now, elo2).one();
+    const avg = this.sql.exec("SELECT AVG(rt) AS rt FROM elo_log WHERE tg_id = ? AND lg = 'q'", tg).one().rt;
+    return {
+      on: qualOn(r),
+      fpl,
+      until: Number(r.st_ql ?? 0) > now ? Number(r.st_ql) : 0,
+      std: fpl ? null : this.qualStd(r),
+      elo: elo2,
+      played,
+      wins: Number(r.q_wins),
+      kills: Number(r.q_kills),
+      deaths: Number(r.q_deaths),
+      assists: Number(r.q_assists),
+      rate: Math.round(Number(avg ?? 0) * 100) / 100,
+      rank: played ? Number(above.n) + 1 : null,
+      ranked,
+      toNext: played && above.next != null ? Number(above.next) - elo2 : null,
+      hist: this.hist(tg, "q"),
+      ...this.pstats(tg, "q")
+    };
+  }
+  /** The standard of each player, for the message after a match. */
+  async qualStds(ids) {
+    const out = {};
+    for (const id of ids) {
+      const r = this.row(id), s = r && !Number(r.st_fpl ?? 0) ? this.qualStd(r) : null;
+      if (s) out[id] = s;
+    }
+    return out;
+  }
+  /** A league match of the term that is still played or waits for a registrar. */
+  qualPending(tg, from, end) {
+    const l = lobbyOf(this.liveGet(), "u" + tg);
+    if (l && l.lg && l.st !== "wait") return true;
+    return this.sql.exec("SELECT roster FROM matches WHERE lg = 'q' AND status != 'done' AND cancelled = 0 AND created_at >= ? AND created_at < ?", from, end + QUAL.grace).toArray().some((m) => {
+      try {
+        return JSON.parse(String(m.roster)).some((p) => p.tg === tg);
+      } catch {
+        return false;
+      }
+    });
+  }
+  /** The end of the term: the standard is done → 30 more days for free, else the league closes. A match that is not registered yet is waited for (2 days at most). */
+  qualCheck(tg) {
+    const r = this.row(tg), now = Date.now(), end = Number(r?.ql_end ?? 0);
+    if (!r || !end) return;
+    const std = this.qualStd(r), fpl = !!Number(r.st_fpl ?? 0), rate = std.rate.toFixed(2);
+    if (now < end) {
+      if (Number(r.ql_warn) || now < end - QUAL.warn) return;
+      this.sql.exec("UPDATE players SET ql_warn = 1 WHERE tg_id = ?", tg);
+      if (!fpl && !std.ok) this.qualTell(tg, "QUAL: \u0441\u0442\u0430\u043D\u0434\u0430\u0440\u0442 \u0435\u0449\u0451 \u043D\u0435 \u0432\u044B\u043F\u043E\u043B\u043D\u0435\u043D", `\u0421\u0440\u043E\u043A \u0434\u043E ${msk(end)}. \u0421\u0435\u0439\u0447\u0430\u0441: \u0438\u0433\u0440 ${std.games} \u0438\u0437 ${std.need}, \u0441\u0440\u0435\u0434\u043D\u0438\u0439 \u0440\u0435\u0439\u0442\u0438\u043D\u0433 ${rate} (\u043D\u0443\u0436\u043D\u043E \u043E\u0442 ${std.min.toFixed(2)}).`, "\u23F3");
+      return;
+    }
+    if (std.ok) {
+      let next = end + QUAL.days * DAY;
+      while (next <= now) next += QUAL.days * DAY;
+      this.sql.exec("UPDATE players SET ql_from = ?, ql_end = ?, st_ql = ?, ql_warn = 0 WHERE tg_id = ?", next - QUAL.days * DAY, next, next, tg);
+      if (!fpl) this.qualTell(tg, "QUAL \u043F\u0440\u043E\u0434\u043B\u0435\u043D\u0430 \u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u043E", `\u0421\u0442\u0430\u043D\u0434\u0430\u0440\u0442 \u0432\u044B\u043F\u043E\u043B\u043D\u0435\u043D: \u0438\u0433\u0440 ${std.games}, \u0440\u0435\u0439\u0442\u0438\u043D\u0433 ${rate}. \u041B\u0438\u0433\u0430 \u043E\u0442\u043A\u0440\u044B\u0442\u0430 \u0434\u043E ${msk(next)}, \u043D\u043E\u0432\u044B\u0439 \u043E\u0442\u0441\u0447\u0451\u0442 \u0443\u0436\u0435 \u0438\u0434\u0451\u0442.`, "\u{1F3C6}");
+      return;
+    }
+    if (now < end + QUAL.grace && this.qualPending(tg, std.from, end)) {
+      this.sql.exec("UPDATE players SET st_ql = ? WHERE tg_id = ?", Math.min(end + QUAL.grace, now + 6 * 36e5), tg);
+      return;
+    }
+    this.sql.exec("UPDATE players SET st_ql = 0, ql_from = 0, ql_end = 0, ql_warn = 0 WHERE tg_id = ?", tg);
+    if (fpl) return;
+    const L = this.liveGet(), l = lobbyOf(L, "u" + tg);
+    if (l && l.lg && l.st === "wait") {
+      expel(L, "u" + tg, false);
+      cleanup(L, now);
+      this.liveSave();
+    }
+    this.liveBroadcast();
+    this.qualTell(tg, "QUAL \u0437\u0430\u043A\u0440\u044B\u0442\u0430", `\u0421\u0442\u0430\u043D\u0434\u0430\u0440\u0442 \u043D\u0435 \u0432\u044B\u043F\u043E\u043B\u043D\u0435\u043D: \u0438\u0433\u0440 ${std.games} \u0438\u0437 ${std.need}, \u0440\u0435\u0439\u0442\u0438\u043D\u0433 ${rate} (\u043D\u0443\u0436\u043D\u043E \u043E\u0442 ${std.min.toFixed(2)}). \u0412\u0435\u0440\u043D\u0443\u0442\u044C\u0441\u044F \u043C\u043E\u0436\u043D\u043E \u0447\u0435\u0440\u0435\u0437 \u043C\u0430\u0433\u0430\u0437\u0438\u043D, ELO \u0438 \u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0430 \u043B\u0438\u0433\u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u044B.`, "\u{1F512}");
+  }
+  qualTell(tg, title, text, icon) {
+    this.ctx.waitUntil((async () => {
+      await this.notify(tg, "match", title, text);
+      if (this.env.BOT_TOKEN) await dm(this.env.BOT_TOKEN, await appHost(this), tg, `${icon} <b>${escHtml(title)}</b>
+${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", icon: "game" });
+    })().catch((e) => console.error("qual dm", String(e))));
+  }
+  /** Everybody whose term ended or is about to. */
+  qualSweep() {
+    const now = Date.now();
+    for (const x of this.sql.exec("SELECT tg_id FROM players WHERE ql_end > 0 AND ((ql_end <= ? AND st_ql <= ?) OR (ql_warn = 0 AND ql_end - ? <= ?))", now, now, QUAL.warn, now).toArray()) this.qualCheck(Number(x.tg_id));
+  }
+  qualDue() {
+    const t = this.sql.exec("SELECT MIN(CASE WHEN ql_warn = 0 THEN ql_end - ? ELSE MAX(st_ql, ql_end) END) AS t FROM players WHERE ql_end > 0", QUAL.warn).one().t;
+    return t == null ? Infinity : Number(t);
+  }
+  /** Opens the league or adds days to the term that runs. */
+  qualAdd(tg, days) {
+    const r = this.row(tg), now = Date.now(), run = Number(r.st_ql ?? 0) > now && Number(r.ql_end) > now;
+    const until = Math.max(now, Number(r.st_ql ?? 0)) + days * DAY;
+    this.sql.exec("UPDATE players SET st_ql = ?, ql_from = ?, ql_end = ?, ql_warn = 0 WHERE tg_id = ?", until, run ? Number(r.ql_from) : now, until, tg);
+    this.ctx.waitUntil(this.armAlarm());
+    return until;
+  }
   async me(user) {
+    if (!this.row(user.id)) return { ok: true, profile: null, progress: null };
+    this.qualCheck(user.id);
     const r = this.row(user.id);
-    if (!r) return { ok: true, profile: null, progress: null };
     this.achSync(user.id);
     this.sql.exec(
       "UPDATE players SET seen_at = ?, tg_username = ?, tg_name = ? WHERE tg_id = ?",
@@ -4168,7 +4313,7 @@ var Hub = class extends DurableObject {
     return out;
   }
   /** What a card shows about a real player. */
-  async cardStats(tgId) {
+  async cardStats(tgId, lg = "") {
     const r = this.row(tgId);
     if (!r) return null;
     let banner = -1;
@@ -4177,6 +4322,7 @@ var Hub = class extends DurableObject {
       if (Number.isInteger(p.bEq)) banner = p.bEq;
     } catch {
     }
+    if (lg) return { nick: String(r.nick), elo: Number(r.q_elo), played: 100 + Number(r.q_played), sp: Number(r.q_played), wins: Number(r.q_wins), kills: Number(r.q_kills), deaths: Number(r.q_deaths), avatar: !!r.avatar, banner, nc: ncOf(r), ...this.tagOf(tgId) };
     return { nick: String(r.nick), elo: Number(r.elo), played: Number(r.played), sp: spOf(r), wins: winsOf(r), kills: Number(r.kills), deaths: Number(r.deaths), avatar: !!r.avatar, banner, nc: ncOf(r), ...this.tagOf(tgId) };
   }
   tagOf(tg) {
@@ -4225,6 +4371,7 @@ var Hub = class extends DurableObject {
   }
   async alarm() {
     await this.liveTick();
+    this.qualSweep();
     const now = Date.now();
     if (now + 300 < Number(await this.getSetting("post_next") || 0)) {
       await this.armAlarm();
@@ -4235,7 +4382,7 @@ var Hub = class extends DurableObject {
   }
   /** One alarm for two clocks: live lobby timers and the group card queue (one card every POST_GAP_MS). */
   async armAlarm() {
-    let t = nextDue(this.liveGet());
+    let t = Math.min(nextDue(this.liveGet()), this.qualDue());
     if (this.sql.exec("SELECT 1 FROM post_queue LIMIT 1").toArray().length) {
       const next = Number(await this.getSetting("post_next") || 0) || Number(await this.getSetting("post_last") || 0) + POST_GAP_MS;
       t = Math.min(t, Math.max(Date.now() + 200, next));
@@ -4279,7 +4426,7 @@ var Hub = class extends DurableObject {
     if (this.sql.exec("SELECT 1 FROM matches WHERE id = ?", m.id).toArray().length) return false;
     const now = Date.now();
     this.sql.exec(
-      "INSERT INTO matches (id, chat, topic, msg, caption, roster, map, file_id, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO matches (id, chat, topic, msg, caption, roster, map, lg, file_id, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       m.id,
       m.chat,
       m.topic,
@@ -4287,6 +4434,7 @@ var Hub = class extends DurableObject {
       m.caption,
       JSON.stringify(m.roster),
       m.map,
+      m.lg,
       m.fileId,
       "new",
       now,
@@ -4307,11 +4455,12 @@ var Hub = class extends DurableObject {
     this.sql.exec(`UPDATE matches SET ${parts.join(", ")}, updated_at = ? WHERE id = ?`, ...vals, Date.now(), id);
     return this.matchGet(id);
   }
-  async ratingOf(ids) {
+  /** ELO before a match in its league. The Qual League has no calibration: its match count comes as 100 + n. */
+  async ratingOf(ids, lg = "") {
     const out = {};
     for (const id of ids) {
       const r = this.row(id);
-      if (r) out[id] = { elo: Number(r.elo), played: Number(r.played), nick: String(r.nick), nc: ncOf(r) };
+      if (r) out[id] = { elo: Number(lg ? r.q_elo : r.elo), played: lg ? 100 + Number(r.q_played) : Number(r.played), nick: String(r.nick), nc: ncOf(r) };
     }
     return out;
   }
@@ -4330,6 +4479,7 @@ var Hub = class extends DurableObject {
     if (item === "reset" && !Number(r.kills) && !Number(r.deaths) && !Number(r.assists) && spOf(r) === 0) return "nothing_to_reset";
     if ((item === "nc30" || item === "nc90") && !ncById(arg)) return "bad_color";
     if (item.startsWith("pr") && arg && !ncById(arg)) return "bad_color";
+    if (item === "ql30" && qualOn(r)) return "has_qual";
     return null;
   }
   async orderNew(tg, item, rawArg, stars) {
@@ -4397,6 +4547,11 @@ var Hub = class extends DurableObject {
       this.sql.exec("UPDATE players SET kills = 0, deaths = 0, assists = 0, base_played = played, base_wins = wins, updated_at = ? WHERE tg_id = ?", now, tg);
       text = "\u2705 \u0421\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0430 \u0441\u0431\u0440\u043E\u0448\u0435\u043D\u0430: K/D, AVG, \u043F\u043E\u0431\u0435\u0434\u044B \u0438 \u0432\u0438\u043D\u0440\u0435\u0439\u0442 \u0441\u0447\u0438\u0442\u0430\u044E\u0442\u0441\u044F \u0437\u0430\u043D\u043E\u0432\u043E. \u041C\u0430\u0442\u0447\u0438, \u0438\u0441\u0442\u043E\u0440\u0438\u044F \u0438 ELO \u043D\u0430 \u043C\u0435\u0441\u0442\u0435.";
       log = `played ${r.played}, wins ${r.wins}, K/D ${kdOf(Number(r.kills), Number(r.deaths))}`;
+    } else if (item === "ql30") {
+      const until = this.qualAdd(tg, ITEMS[item].days);
+      text = `\u2705 <b>QUAL \u041B\u0438\u0433\u0430</b> \u043E\u0442\u043A\u0440\u044B\u0442\u0430 \u0434\u043E <b>${msk(until)}</b>. \u0421\u0442\u0430\u043D\u0434\u0430\u0440\u0442: ${QUAL.games} \u0438\u0433\u0440 \u0441\u043E \u0441\u0440\u0435\u0434\u043D\u0438\u043C \u0440\u0435\u0439\u0442\u0438\u043D\u0433\u043E\u043C \u043E\u0442 ${QUAL.rate.toFixed(2)}. \u0412\u044B\u043F\u043E\u043B\u043D\u0438\u0448\u044C, \u0438 \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439 \u043C\u0435\u0441\u044F\u0446 \u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u044B\u0439.`;
+      log = `\u2192 ${msk(until)}`;
+      this.liveBroadcast();
     } else if (item.startsWith("pr")) {
       const days = ITEMS[item].days, until = Math.max(now, Number(r.st_pr ?? 0)) + days * 864e5;
       const nc = arg || (premOn(r) ? String(r.pr_nc ?? "") : "");
@@ -4470,13 +4625,13 @@ var Hub = class extends DurableObject {
   async matchApply(id, changes) {
     const cur = await this.matchGet(id);
     if (!cur || cur.status !== "confirm") return false;
-    const now = Date.now();
+    const now = Date.now(), q = cur.lg === "q", rounds = cur.score && cur.score.length === 2 ? cur.score[0] + cur.score[1] : 24;
     this.ctx.storage.transactionSync(() => {
       for (const c of changes) {
         if (!this.row(c.tg)) continue;
         this.econEnsure(c.tg);
         this.sql.exec(
-          "UPDATE players SET elo = ?, played = played + 1, wins = wins + ?, kills = kills + ?, assists = assists + ?, deaths = deaths + ? WHERE tg_id = ?",
+          q ? "UPDATE players SET q_elo = ?, q_played = q_played + 1, q_wins = q_wins + ?, q_kills = q_kills + ?, q_assists = q_assists + ?, q_deaths = q_deaths + ? WHERE tg_id = ?" : "UPDATE players SET elo = ?, played = played + 1, wins = wins + ?, kills = kills + ?, assists = assists + ?, deaths = deaths + ? WHERE tg_id = ?",
           c.after,
           c.win ? 1 : 0,
           c.k,
@@ -4484,14 +4639,14 @@ var Hub = class extends DurableObject {
           c.d,
           c.tg
         );
-        this.sql.exec("UPDATE players SET spins = spins + 1 WHERE tg_id = ? AND played % ? = 0", c.tg, this.econCfg().spinEvery);
+        this.sql.exec("UPDATE players SET spins = spins + 1 WHERE tg_id = ? AND (played + q_played) % ? = 0", c.tg, this.econCfg().spinEvery);
         const cf = this.econCfg(), pr = premOn(this.row(c.tg)), coins = (cf.matchCoins + cf.killCoins * c.k) * (pr ? PREM.mult : 1);
         if (coins) {
           this.sql.exec("UPDATE players SET bal = bal + ? WHERE tg_id = ?", coins, c.tg);
           this.elog(c.tg, "match", coins, `\u041C\u0430\u0442\u0447 #${id}: ${cf.matchCoins} + ${c.k} \xD7 ${cf.killCoins}${pr ? " \xB7 Premium \xD7" + PREM.mult : ""}`);
         }
         this.sql.exec(
-          "INSERT OR REPLACE INTO elo_log (match_id, tg_id, win, k, a, d, before, after, created_at, coins) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          "INSERT OR REPLACE INTO elo_log (match_id, tg_id, win, k, a, d, before, after, created_at, coins, lg, rt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
           id,
           c.tg,
           c.win ? 1 : 0,
@@ -4501,7 +4656,9 @@ var Hub = class extends DurableObject {
           c.before,
           c.after,
           now,
-          coins
+          coins,
+          cur.lg,
+          ratingOf(c.k, c.a, c.d, rounds)
         );
       }
       this.sql.exec("UPDATE matches SET status = 'done', updated_at = ? WHERE id = ?", now, id);
@@ -4510,6 +4667,7 @@ var Hub = class extends DurableObject {
       this.achSync(c.tg);
       this.achKick(c.tg);
       this.refPay(c.tg);
+      if (q) this.qualCheck(c.tg);
     }
     return true;
   }
@@ -4532,7 +4690,7 @@ var Hub = class extends DurableObject {
       for (const l of logs) {
         const delta = Number(l.after) - Number(l.before);
         this.sql.exec(
-          "UPDATE players SET elo = MAX(100, elo - ?), played = MAX(0, played - 1), wins = MAX(0, wins - ?), kills = MAX(0, kills - ?), assists = MAX(0, assists - ?), deaths = MAX(0, deaths - ?) WHERE tg_id = ?",
+          String(l.lg ?? "") === "q" ? "UPDATE players SET q_elo = MAX(100, q_elo - ?), q_played = MAX(0, q_played - 1), q_wins = MAX(0, q_wins - ?), q_kills = MAX(0, q_kills - ?), q_assists = MAX(0, q_assists - ?), q_deaths = MAX(0, q_deaths - ?) WHERE tg_id = ?" : "UPDATE players SET elo = MAX(100, elo - ?), played = MAX(0, played - 1), wins = MAX(0, wins - ?), kills = MAX(0, kills - ?), assists = MAX(0, assists - ?), deaths = MAX(0, deaths - ?) WHERE tg_id = ?",
           delta,
           Number(l.win),
           Number(l.k),
@@ -5293,11 +5451,13 @@ var Hub = class extends DurableObject {
     if (st === "f") this.sql.exec("UPDATE players SET st_fpl = ? WHERE tg_id = ?", days ? now : 0, id);
     else if (st === "v") this.sql.exec("UPDATE players SET st_v = ? WHERE tg_id = ?", days ? now : 0, id);
     else if (st === "y" || st === "t") this.sql.exec(`UPDATE players SET ${st === "y" ? "st_yt" : "st_tt"} = ? WHERE tg_id = ?`, days ? url : null, id);
-    else {
-      const col = st === "q" ? "st_ql" : "st_pr";
-      until = days ? Math.max(now, Number(r[col] ?? 0)) + days * 864e5 : 0;
-      this.sql.exec(`UPDATE players SET ${col} = ? WHERE tg_id = ?`, until, id);
-      if (st === "p" && !(Number(r.st_pr ?? 0) > now && days)) this.sql.exec("UPDATE players SET pr_nc = NULL WHERE tg_id = ?", id);
+    else if (st === "q") {
+      if (days) until = this.qualAdd(id, days);
+      else this.sql.exec("UPDATE players SET st_ql = 0, ql_from = 0, ql_end = 0, ql_warn = 0 WHERE tg_id = ?", id);
+    } else {
+      until = days ? Math.max(now, Number(r.st_pr ?? 0)) + days * 864e5 : 0;
+      this.sql.exec("UPDATE players SET st_pr = ? WHERE tg_id = ?", until, id);
+      if (!(Number(r.st_pr ?? 0) > now && days)) this.sql.exec("UPDATE players SET pr_nc = NULL WHERE tg_id = ?", id);
     }
     this.logAction(by, byNick, days ? "status" : "unstatus", id, STATUS_NAME[st] + (until ? " \xB7 \u0434\u043E " + msk(until) : "") + (url ? " \xB7 " + url : ""));
     this.liveBroadcast();
@@ -5369,7 +5529,7 @@ var Hub = class extends DurableObject {
   /** The invited player finished their matches: coins for the one who invited them, once. */
   refPay(tg) {
     const r = this.row(tg);
-    if (!r || r.ref_by == null || Number(r.ref_paid) || Number(r.played) < REF_MATCHES) return;
+    if (!r || r.ref_by == null || Number(r.ref_paid) || Number(r.played) + Number(r.q_played) < REF_MATCHES) return;
     const by = Number(r.ref_by);
     if (!this.row(by)) return;
     this.econEnsure(by);
@@ -5718,15 +5878,18 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
     this.liveBroadcast();
   }
   /** Everything the app shows about one player of a lobby or a party. */
-  livePeople(keys) {
+  livePeople(keys, qual = /* @__PURE__ */ new Set()) {
     const L = this.liveGet(), out = {};
     const ids = [...new Set(keys.filter((k) => !isBot(k)).map((k) => Number(k.slice(1))).filter((x) => Number.isSafeInteger(x)))];
-    const avg = {};
-    if (ids.length) for (const r of this.sql.exec(`SELECT tg_id, kills, played FROM players WHERE tg_id IN (${ids.map(() => "?").join(",")})`, ...ids).toArray())
+    const avg = {}, Q = {};
+    if (ids.length) for (const r of this.sql.exec(`SELECT tg_id, kills, played, q_elo, q_played, q_wins, q_kills, q_deaths FROM players WHERE tg_id IN (${ids.map(() => "?").join(",")})`, ...ids).toArray()) {
+      const n = Number(r.q_played);
       avg[Number(r.tg_id)] = Number(r.played) ? (Number(r.kills) / Number(r.played)).toFixed(1) : "\u2014";
+      Q[Number(r.tg_id)] = { elo: Number(r.q_elo), played: 100 + n, kd: n ? kdOf(Number(r.q_kills), Number(r.q_deaths)) : "\u2014", avg: n ? (Number(r.q_kills) / n).toFixed(1) : "\u2014", wr: n ? Math.round(Number(r.q_wins) / n * 100) : 0 };
+    }
     for (const p of this.players(ids)) {
       const tg = Number(p.key.slice(1));
-      out[p.key] = { k: p.key, nick: p.nick, elo: p.elo, played: p.played, kd: p.kd, avg: avg[tg] ?? "\u2014", wr: p.sp ? Math.round(p.wins / p.sp * 100) : 0, ct: p.ct || "", cc: p.cc || "", nc: p.nc || "", vs: p.vs, yt: p.yt, tt: p.tt, av: p.av, fEq: p.fEq, bEq: p.bEq, on: this.liveOnline(tg), bot: false };
+      out[p.key] = { k: p.key, nick: p.nick, elo: p.elo, played: p.played, kd: p.kd, avg: avg[tg] ?? "\u2014", wr: p.sp ? Math.round(p.wins / p.sp * 100) : 0, ct: p.ct || "", cc: p.cc || "", nc: p.nc || "", vs: p.vs, yt: p.yt, tt: p.tt, av: p.av, fEq: p.fEq, bEq: p.bEq, on: this.liveOnline(tg), bot: false, q: Q[tg], ...qual.has(p.key) ? Q[tg] : {} };
     }
     for (const k of keys) if (isBot(k) && L.bots[k]) {
       const b = L.bots[k];
@@ -5744,7 +5907,10 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
     const keys = /* @__PURE__ */ new Set([me]);
     party?.mem.forEach((k) => keys.add(k));
     party?.inv.forEach((i) => keys.add(i.k));
-    const shown = L.lobbies.filter((l) => l.st !== "room").sort((a, b) => (a.st === "wait" ? 0 : 1) - (b.st === "wait" ? 0 : 1) || b.pl.length - a.pl.length || a.id - b.id).slice(0, LV.shown);
+    const list = L.lobbies.filter((l) => l.st !== "room").sort((a, b) => (a.st === "wait" ? 0 : 1) - (b.st === "wait" ? 0 : 1) || b.pl.length - a.pl.length || a.id - b.id);
+    const ql = this.hasQual(tg), shown = [...list.filter((l) => !l.lg).slice(0, LV.shown), ...ql ? list.filter((l) => l.lg).slice(0, LV.shown) : []];
+    const inQ = /* @__PURE__ */ new Set();
+    for (const l of [...shown, ...lob ? [lob] : []]) if (l.lg) l.pl.forEach((k) => inQ.add(k));
     shown.forEach((l) => l.pl.forEach((k) => keys.add(k)));
     lob?.pl.forEach((k) => keys.add(k));
     const invites = L.parties.filter((p) => p.inv.some((i) => i.k === me && now - i.at < LV.invTtl)).map((p) => {
@@ -5756,11 +5922,12 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
       now,
       me,
       bots,
-      people: this.livePeople([...keys]),
+      ql,
+      people: this.livePeople([...keys], inQ),
       party: party ? { id: party.id, lead: party.lead, mem: party.mem, inv: party.inv.map((i) => i.k) } : null,
       invites,
-      lobbies: shown.map((l) => ({ id: l.id, st: l.st, pl: l.pl })),
-      lobby: lob ? { id: lob.id, st: lob.st, due: lob.due, at: lob.at, pl: lob.pl, acc: lob.acc, grp: lob.grp, caps: lob.caps, tA: lob.tA, tB: lob.tB, picks: lob.picks, bans: lob.bans, map: lob.map, host: lob.host, sid: lob.sid, match: lob.match, chat: lob.chat, cv: lob.cv, done: lob.done, due2: lob.st === "draft" ? dueTeam(lob) : "" } : null
+      lobbies: shown.map((l) => ({ id: l.id, st: l.st, pl: l.pl, ...l.lg ? { lg: l.lg } : {} })),
+      lobby: lob ? { id: lob.id, lg: lob.lg ?? "", st: lob.st, due: lob.due, at: lob.at, pl: lob.pl, acc: lob.acc, grp: lob.grp, caps: lob.caps, tA: lob.tA, tB: lob.tB, picks: lob.picks, bans: lob.bans, map: lob.map, host: lob.host, sid: lob.sid, match: lob.match, chat: lob.chat, cv: lob.cv, done: lob.done, due2: lob.st === "draft" ? dueTeam(lob) : "" } : null
     };
   }
   liveBroadcast() {
@@ -5839,6 +6006,7 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
       }
     }
     let r;
+    const can2 = /* @__PURE__ */ __name((k) => this.hasQual(Number(k.slice(1))), "can");
     switch (m.a) {
       case "p_inv": {
         const who2 = key(m.k), lim = this.invLimit(a.tg, Number(who2.slice(1)));
@@ -5858,7 +6026,7 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
         r = bots ? addBotToParty(L, me, now) : { ok: false, error: "bots_off" };
         break;
       case "p_acc":
-        r = acceptInvite(L, me, num(m.id), now);
+        r = acceptInvite(L, me, num(m.id), now, can2);
         break;
       case "p_dec": {
         const lead = L.parties.find((x) => x.id === num(m.id) && x.inv.some((i) => i.k === me))?.lead;
@@ -5873,7 +6041,7 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
         r = leave(L, me);
         break;
       case "l_join":
-        r = join(L, me, num(m.id), now);
+        r = join(L, me, num(m.id), now, can2);
         break;
       case "l_leave":
         r = leaveLobby(L, me);
@@ -5882,7 +6050,7 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
         r = bots ? fillBots(L, me, now) : { ok: false, error: "bots_off" };
         break;
       case "m_acc":
-        r = acceptMatch(L, me, now, (k) => this.liveElo(k));
+        r = acceptMatch(L, me, now, (k, lg) => this.liveElo(k, lg));
         break;
       case "m_pick":
         r = pick(L, me, key(m.k), now);
@@ -5918,7 +6086,7 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
       default:
         return;
     }
-    if (r.ok && (m.a === "m_acc" || m.a === "m_pick" || m.a === "m_ban")) await tick(L, (k) => this.liveElo(k), now, { room: /* @__PURE__ */ __name((l) => this.liveRoom(l, a.host), "room") });
+    if (r.ok && (m.a === "m_acc" || m.a === "m_pick" || m.a === "m_ban")) await tick(L, (k, lg) => this.liveElo(k, lg), now, { room: /* @__PURE__ */ __name((l) => this.liveRoom(l, a.host), "room") });
     if (r.ok) {
       cleanup(L, now);
       this.liveSave();
@@ -5941,16 +6109,16 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
   async webSocketError() {
     this.liveBroadcast();
   }
-  liveElo(k) {
+  liveElo(k, lg = "") {
     if (isBot(k)) return null;
-    const r = this.sql.exec("SELECT elo, st_pr FROM players WHERE tg_id = ?", Number(k.slice(1))).toArray()[0];
-    return r ? { elo: Number(r.elo), prem: premOn(r) } : null;
+    const r = this.sql.exec("SELECT elo, q_elo, st_pr FROM players WHERE tg_id = ?", Number(k.slice(1))).toArray()[0];
+    return r ? { elo: Number(lg ? r.q_elo : r.elo), prem: premOn(r) } : null;
   }
   async liveTick() {
     const L = this.liveGet();
     const host = this.ctx.getWebSockets()[0]?.deserializeAttachment()?.host || await appHost(this);
     const late = L.lobbies.filter((l) => l.st === "room" && l.due && l.due <= Date.now() && !l.done).map((l) => l.match);
-    if (await tick(L, (k) => this.liveElo(k), Date.now(), { room: /* @__PURE__ */ __name((l) => this.liveRoom(l, host), "room") })) {
+    if (await tick(L, (k, lg) => this.liveElo(k, lg), Date.now(), { room: /* @__PURE__ */ __name((l) => this.liveRoom(l, host), "room") })) {
       this.liveSave();
       this.liveBroadcast();
       await this.liveFound(host);
@@ -5985,7 +6153,7 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
       const g = this.sql.exec("SELECT gid FROM players WHERE tg_id = ?", hostTg).toArray()[0]?.gid;
       if (g) l.sid = String(g);
     }
-    const P = this.livePeople(l.pl);
+    const P = this.livePeople(l.pl, new Set(l.lg ? l.pl : []));
     for (const k of l.pl) {
       if (isBot(k)) continue;
       const g = l.grp[k], party = g != null && l.pl.filter((x) => x !== k && !isBot(x) && l.grp[x] === g).length > 0;
@@ -5995,10 +6163,10 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
       const p = P[k] || {};
       return { nick: p.nick, me: k === l.host, cap: l.caps[q] === k, elo: p.elo, kd: p.kd, avg: p.avg, wr: p.wr, tag: p.ct, tc: p.cc, nc: p.nc };
     }, "row");
-    const body = { id: l.match, map: MAPS2[l.map] || "", host: String(P[l.host]?.nick ?? ""), sid: l.sid, ct: l.tA.map((k) => row(k, 0)), t: l.tB.map((k) => row(k, 1)) };
+    const body = { id: l.match, lg: l.lg ?? "", map: MAPS2[l.map] || "", host: String(P[l.host]?.nick ?? ""), sid: l.sid, ct: l.tA.map((k) => row(k, 0)), t: l.tB.map((k) => row(k, 1)) };
     if (isBot(l.host)) return;
     host = host || await appHost(this);
-    const me = await this.cardStats(hostTg);
+    const me = await this.cardStats(hostTg, l.lg ?? "");
     const card = me && buildRanked(host, { id: hostTg }, me, body);
     const dms = [];
     if (card) for (const k of l.pl) {
@@ -6012,16 +6180,16 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
         const p = P[k] || {};
         return { nick: String(p.nick ?? "\u2014"), tg: isBot(k) ? null : Number(k.slice(1)), elo: Number(p.elo ?? 1e3), played: isBot(k) ? null : Number(p.played ?? 0), cap: l.caps[q] === k };
       }), "rows");
-      await postPicks(this.env, this, l.match, MAPS2[l.map] || "", rows(l.tA, 0), rows(l.tB, 1), String(P[l.host]?.nick ?? ""), l.sid).catch((e) => console.error("picks", String(e)));
+      await postPicks(this.env, this, l.match, MAPS2[l.map] || "", rows(l.tA, 0), rows(l.tB, 1), String(P[l.host]?.nick ?? ""), l.sid, l.lg ?? "").catch((e) => console.error("picks", String(e)));
     }
   }
   /** The teams of a live match, for the result the players send (real players linked by Telegram id). */
   async liveRoster(match) {
     const l = this.liveGet().lobbies.find((x) => x.match === match && x.st === "room");
     if (!l) return null;
-    const P = this.livePeople(l.pl);
+    const P = this.livePeople(l.pl, new Set(l.lg ? l.pl : []));
     const side = /* @__PURE__ */ __name((t, q) => t.map((k) => ({ tg: isBot(k) ? null : Number(k.slice(1)), nick: String(P[k]?.nick ?? "\u2014"), cap: l.caps[q] === k, elo: Number(P[k]?.elo ?? 1e3) })), "side");
-    return { ct: side(l.tA, 0), t: side(l.tB, 1), map: MAPS2[l.map] || "" };
+    return { ct: side(l.tA, 0), t: side(l.tB, 1), map: MAPS2[l.map] || "", lg: l.lg ?? "" };
   }
   async liveSent(match, tg) {
     if (matchSent(this.liveGet(), match, "u" + tg)) {
@@ -6138,12 +6306,16 @@ ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u0435\u043D. \u0416\u0438\
     const r = this.sql.exec("SELECT kills, played, base_played FROM players WHERE tg_id = ?", tg).one(), sp = Number(r.played) - Number(r.base_played ?? 0);
     return sp > 0 ? (Number(r.kills) / sp).toFixed(1) : "\u2014";
   }
-  topRow(p, n, me) {
+  topRow(p, n, me, lg = "") {
+    if (lg) {
+      const r = this.row(Number(p.key.slice(1))), m = Number(r.q_played);
+      return { ...p, base: p, n, me, elo: Number(r.q_elo), played: 100 + m, sp: m, wins: Number(r.q_wins), kd: kdOf(Number(r.q_kills), Number(r.q_deaths)), avg: m ? (Number(r.q_kills) / m).toFixed(1) : "\u2014", wr: m ? Math.round(Number(r.q_wins) / m * 100) : 0 };
+    }
     return { ...p, n, me, avg: this.avgOf(Number(p.key.slice(1))), wr: p.sp ? Math.round(p.wins / p.sp * 100) : 0 };
   }
   /** Top 100 calibrated players by ELO; my neighbours when I am further down. Same ELO = same place, like in the profile. */
-  async top(tg) {
-    const rows = this.sql.exec("SELECT tg_id, elo FROM players WHERE played >= ? ORDER BY elo DESC, wins DESC, tg_id", CALIB_MATCHES).toArray().map((r) => ({ tg: Number(r.tg_id), elo: Number(r.elo) }));
+  async top(tg, lg = "") {
+    const rows = (lg ? this.sql.exec("SELECT tg_id, q_elo AS elo FROM players WHERE (st_fpl > 0 OR st_ql > ?) AND q_played > 0 ORDER BY q_elo DESC, q_wins DESC, tg_id", Date.now()) : this.sql.exec("SELECT tg_id, elo FROM players WHERE played >= ? ORDER BY elo DESC, wins DESC, tg_id", CALIB_MATCHES)).toArray().map((r) => ({ tg: Number(r.tg_id), elo: Number(r.elo) }));
     const place = [];
     rows.forEach((r, i) => {
       place[i] = i && rows[i - 1].elo === r.elo ? place[i - 1] : i + 1;
@@ -6153,7 +6325,7 @@ ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u0435\u043D. \u0416\u0438\
       for (let i = 0; i < part.length; i += 50) for (const p of this.players(part.slice(i, i + 50).map((x) => x.tg))) P.set(p.key, p);
       return part.map((x, i) => {
         const p = P.get("u" + x.tg);
-        return p ? this.topRow(p, place[a + i], x.tg === tg) : null;
+        return p ? this.topRow(p, place[a + i], x.tg === tg, lg) : null;
       }).filter((x) => !!x);
     }, "cut");
     const at = rows.findIndex((r) => r.tg === tg);
@@ -6165,11 +6337,14 @@ ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u0435\u043D. \u0416\u0438\
     const got = new Set(this.sql.exec("SELECT id FROM ach_claims WHERE tg_id = ? AND id LIKE 'pt!_%' ESCAPE '!'", tg).toArray().map((x) => String(x.id)));
     return PATCHES.filter(([id]) => got.has(id)).map(([, l]) => l).join("");
   }
-  /** Where the profile shows the patches: 1 on the banner, 2 a strip under the card (the owner is choosing, 24.12). */
   async playerPage(key) {
     const tg = /^u\d+$/.test(key) ? Number(key.slice(1)) : 0, p = tg ? this.players([tg])[0] : null;
     if (!p) return { ok: false, error: "no_player" };
-    return { ok: true, player: { ...p, pt: this.patchesOf(tg) }, avg: this.avgOf(tg), hist: this.hist(tg).map((m) => m.cal ? { ...m, before: 0, after: Math.sign(m.after - m.before) } : m) };
+    const r = this.row(tg), q = qualOn(r) ? { ...this.qualOf(r), std: null, until: 0 } : null, S = this.achStats(tg), pts = {};
+    if (S) {
+      for (const a of achList(S, /* @__PURE__ */ new Map())) if (a.pt) pts[a.pt] = [a.have, a.goal];
+    }
+    return { ok: true, q, pts, player: { ...p, pt: this.patchesOf(tg) }, avg: this.avgOf(tg), hist: this.hist(tg).map((m) => m.cal ? { ...m, before: 0, after: Math.sign(m.after - m.before) } : m) };
   }
   /** Extra screenshots of a match (the first one is matches.file_id): the registrar can pick which one the bot reads. */
   async shotAdd(match, tg, fileId) {
@@ -6226,12 +6401,12 @@ ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u0435\u043D. \u0416\u0438\
     const r = this.row(tg);
     if (!r) return null;
     const played = Number(r.played), elo2 = Number(r.elo);
-    const rows = this.sql.exec(`SELECT e.match_id AS id, e.win, e.k, e.a, e.d, e.after, e.created_at AS at, m.map, m.score, m.roster, m.stats, m.winner, m.created_at AS mat
+    const rows = this.sql.exec(`SELECT e.match_id AS id, e.win, e.k, e.a, e.d, e.after, e.lg, e.created_at AS at, m.map, m.score, m.roster, m.stats, m.winner, m.created_at AS mat
       FROM elo_log e LEFT JOIN matches m ON m.id = e.match_id WHERE e.tg_id = ? ORDER BY e.created_at, e.match_id`, tg).toArray();
     const meta = new Map(this.sql.exec("SELECT match_id, host, party FROM match_meta WHERE tg_id = ?", tg).toArray().map((x) => [Number(x.match_id), x]));
-    const off = Math.max(0, played - rows.length);
+    const off = Math.max(0, played - rows.filter((x) => !x.lg).length);
     const S = {
-      played: Math.max(played, rows.length),
+      played: Math.max(played + Number(r.q_played), rows.length),
       wins: 0,
       calibrated: played >= 10,
       calWins: 0,
@@ -6263,11 +6438,11 @@ ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u0435\u043D. \u0416\u0438\
     };
     const pun = Number(this.sql.exec("SELECT MAX(at) AS t FROM punishments WHERE tg_id = ? AND lifted_at IS NULL", tg).one().t ?? 0);
     const maps = /* @__PURE__ */ new Set(), perDay = /* @__PURE__ */ new Map();
-    let run = 0;
-    rows.forEach((x, i) => {
+    let run = 0, dn = off;
+    rows.forEach((x) => {
       const win = !!Number(x.win), k = Number(x.k), d = Number(x.d), t = Number(x.mat ?? x.at) || Number(x.at);
-      const n = off + i + 1;
-      if (n <= 10 && !off) {
+      const n = x.lg ? 0 : ++dn;
+      if (n && n <= 10 && !off) {
         if (win) S.calWins++;
         else S.calFail = true;
       }
@@ -6420,7 +6595,7 @@ ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u0435\u043D. \u0416\u0438\
     };
   }
 };
-var ACH_IMG_V = 1;
+var ACH_IMG_V = 2;
 var DEFAULT_PREFS = { ntfMatch: true, ntfResult: true, ntfFriends: true, ntfNews: true, sound: true, vibro: true };
 function toMatch(r) {
   return {
@@ -6439,7 +6614,8 @@ function toMatch(r) {
     stats: r.stats ? JSON.parse(String(r.stats)) : null,
     winner: r.winner ?? null,
     score: r.score ? JSON.parse(String(r.score)) : null,
-    cancelled: !!Number(r.cancelled ?? 0)
+    cancelled: !!Number(r.cancelled ?? 0),
+    lg: r.lg === "q" ? "q" : ""
   };
 }
 __name(toMatch, "toMatch");
@@ -7002,7 +7178,7 @@ async function onCallback(env, h, cb) {
     if (card) await botApi(token, "deleteMessage", { chat_id: card.chat, message_id: card.msg });
     const t = await h.matchGet(id);
     await refreshPhoto(token, t);
-    await botApi(token, "editForumTopic", { chat_id: m.chat, message_thread_id: m.topic, name: `\u041C\u0430\u0442\u0447 #${id} \xB7 Default` });
+    await botApi(token, "editForumTopic", { chat_id: m.chat, message_thread_id: m.topic, name: `\u041C\u0430\u0442\u0447 #${id} \xB7 ${leagueName(m.lg)}` });
     await say(token, t, `\u21A9\uFE0F <b>${esc3(nameOf(cb.from))}</b> \u043E\u0442\u043C\u0435\u043D\u0438\u043B \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E. ELO \u0438\u0433\u0440\u043E\u043A\u0430\u043C \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0451\u043D, \u043C\u043E\u0436\u043D\u043E \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0437\u0430\u043D\u043E\u0432\u043E.`);
     for (const b of back) {
       await botApi(token, "sendMessage", { chat_id: b.tg, parse_mode: "HTML", text: `\u21A9\uFE0F \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u043C\u0430\u0442\u0447\u0430 <b>#${id}</b> \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u0430 \u043C\u043E\u0434\u0435\u0440\u0430\u0442\u043E\u0440\u043E\u043C. ELO \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0451\u043D (${b.delta > 0 ? "\u2212" + b.delta : "+" + -b.delta}).` });
@@ -7169,7 +7345,7 @@ async function onGroupText(env, h, msg) {
 __name(onGroupText, "onGroupText");
 async function computeChanges(h, m) {
   const ids = m.roster.filter((p) => p.tg).map((p) => p.tg);
-  const rating = await h.ratingOf(ids);
+  const rating = await h.ratingOf(ids, m.lg);
   const stats = m.stats || {};
   return matchChanges(m.roster.map((p) => {
     const r = p.tg ? rating[p.tg] : void 0;
@@ -7213,8 +7389,8 @@ __name(doneText, "doneText");
 async function notifyPlayers(h, m, changes) {
   const dms = [];
   const ids = changes.map((c) => Number(c.key));
-  const rating = await h.ratingOf(ids);
-  const coins = await h.matchCoinsOf(m.id);
+  const rating = await h.ratingOf(ids, m.lg);
+  const coins = await h.matchCoinsOf(m.id), std = m.lg === "q" ? await h.qualStds(ids) : {};
   for (const c of changes) {
     const r = rating[c.key];
     const s = (m.stats || {})[c.key] || [0, 0, 0];
@@ -7237,8 +7413,9 @@ async function notifyPlayers(h, m, changes) {
       text: `${c.win ? "\u{1F3C6} <b>\u041F\u043E\u0431\u0435\u0434\u0430</b>" : "\u{1F480} <b>\u041F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0435</b>"} \xB7 \u043C\u0430\u0442\u0447 #${m.id}${m.map ? " \xB7 " + esc3(m.map) : ""}
 K/A/D: <b>${s.join("/")}</b>
 ` + (coins[Number(c.key)]?.n ? `\u{1FA99} +<b>${coins[Number(c.key)].n}</b> Clutch Coins${coins[Number(c.key)].prem ? " (Premium \xD72)" : ""}
-` : "") + (c.calib ? "" : `ELO: ${c.before} \u2192 <b>${c.after}</b> (${sign(c.delta)})
-`) + tail
+` : "") + (c.calib ? "" : `ELO${m.lg === "q" ? " QUAL" : ""}: ${c.before} \u2192 <b>${c.after}</b> (${sign(c.delta)})
+`) + tail + (std[c.key] ? `
+\u{1F396} \u0421\u0442\u0430\u043D\u0434\u0430\u0440\u0442 QUAL: <b>${std[c.key].games}/${std[c.key].need}</b> \u0438\u0433\u0440 \xB7 \u0440\u0435\u0439\u0442\u0438\u043D\u0433 <b>${std[c.key].rate.toFixed(2)}</b> (\u043D\u0443\u0436\u043D\u043E \u043E\u0442 ${std[c.key].min.toFixed(2)})` : "")
     });
   }
   return dms;
@@ -7281,7 +7458,7 @@ async function staffAction(env, h, cb, act, m, answer) {
     if (card) await botApi(token, "deleteMessage", { chat_id: card.chat, message_id: card.msg });
     if (cb.message) await botApi(token, "editMessageReplyMarkup", { chat_id: cb.message.chat.id, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [[{ text: `\u21A9\uFE0F \u041E\u0442\u043C\u0435\u043D\u0435\u043D\u043E \xB7 ${by}`.slice(0, 60), callback_data: "noop" }]] } });
     const t2 = await h.matchGet(m.id);
-    const players = await h.ratingOf(t2.roster.filter((p) => p.tg).map((p) => p.tg));
+    const players = await h.ratingOf(t2.roster.filter((p) => p.tg).map((p) => p.tg), t2.lg);
     await staffSend(
       env,
       h,
@@ -7307,7 +7484,7 @@ async function staffAction(env, h, cb, act, m, answer) {
     await answer("\u0411\u0435\u0441\u0435\u0434\u0430 \u0433\u0435\u0439\u043C-\u0440\u0435\u0433\u043E\u0432 \u043D\u0435 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D\u0430", true);
     return;
   }
-  const topic = await botApi(token, "createForumTopic", { chat_id: chat2, name: `\u{1F504} \u041C\u0430\u0442\u0447 #${m.id} \xB7 Default`, icon_color: 16478047 });
+  const topic = await botApi(token, "createForumTopic", { chat_id: chat2, name: `\u{1F504} \u041C\u0430\u0442\u0447 #${m.id} \xB7 ${leagueName(m.lg)}`, icon_color: 16478047 });
   if (!topic.ok) {
     await answer("\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \u0441\u043E\u0437\u0434\u0430\u0442\u044C \u0432\u0435\u0442\u043A\u0443: " + (topic.description || "?"), true);
     return;
@@ -7414,7 +7591,7 @@ async function handleApi(req, env, url, ctx) {
     const bot = await botName(env);
     return json2({ ok: true, link: bot ? `https://t.me/${bot}?start=ref_${user.id}` : "", ...await h.refInfo(user.id) });
   }
-  if (route === "top" && req.method === "GET") return json2({ ok: true, ...await h.top(user.id) });
+  if (route === "top" && req.method === "GET") return json2({ ok: true, ...await h.top(user.id, url.searchParams.get("lg") === "q" ? "q" : "") });
   if (route === "player" && req.method === "GET") return json2(await h.playerPage(url.searchParams.get("key") || ""));
   if (route === "subs" && req.method === "GET") return json2({ ok: true, subs: await subsOf(env, user.id) });
   if (route === "friends" && req.method === "GET") return json2(await h.friends(user));
@@ -7635,7 +7812,7 @@ async function sendMatchResult(env, url, user, b) {
     for (const p of list) roster.push(p.tg ? { key: String(p.tg), tg: p.tg, nick: p.nick, side: sd, cap: p.cap } : { key: "d" + ++demo, tg: null, nick: p.nick, side: sd, cap: p.cap, elo: p.elo });
   const line = /* @__PURE__ */ __name((p) => `${p.cap ? "\u{1F451} " : ""}${p.tg ? `<b>${esc(p.nick)}</b> \u2014 [<code>${p.tg}</code>]` : `${esc(p.nick)} \u2014 [\u0434\u0435\u043C\u043E-\u0438\u0433\u0440\u043E\u043A]`}`, "line");
   const map = live ? live.map : old.map;
-  const title = `\u041C\u0430\u0442\u0447 #${id} \xB7 Default`;
+  const lg = live ? live.lg : old.lg, title = `\u041C\u0430\u0442\u0447 #${id} \xB7 ${leagueName(lg)}`;
   const caption = `<b>${demo ? "[\u0422\u0415\u0421\u0422] " : ""}${esc(title)}</b>
 \u041A\u0430\u0440\u0442\u0430: <b>${esc(map || "\u2014")}</b>
 
@@ -7708,7 +7885,7 @@ ${roster.filter((p) => p.side === "t").map(line).join("\n")}
   }
   const photos = sent.result.photo || [];
   const big = photos.reduce((x, p) => !x || p.width > x.width ? p : x, null);
-  await h.matchCreate({ id, chat: chat2, topic: thread, msg: sent.result.message_id, caption, roster, map, fileId: big ? big.file_id : null });
+  await h.matchCreate({ id, chat: chat2, topic: thread, msg: sent.result.message_id, caption, roster, map, lg, fileId: big ? big.file_id : null });
   if (live) await h.liveSent(id, user.id);
   const skips = await h.liveSkips(id);
   if (skips.length) await botApi(token, "sendMessage", { chat_id: chat2, message_thread_id: thread, parse_mode: "HTML", text: "\u{1F6AA} \u0412\u044B\u0448\u043B\u0438 \u0438\u0437 \u043C\u0430\u0442\u0447\u0430 \u0431\u0435\u0437 \u0441\u043A\u0440\u0438\u043D\u0430: " + skips.map((p) => `<b>${esc(p.nick)}</b> [<code>${p.tg}</code>]`).join(", ") });

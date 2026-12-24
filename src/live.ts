@@ -18,7 +18,7 @@ export interface Bot { k: Key; nick: string; elo: number; played: number; kd: st
 export interface Party { id: number; lead: Key; mem: Key[]; inv: { k: Key; at: number }[] }
 export type Stage = 'wait' | 'acc' | 'cap' | 'draft' | 'teams' | 'ban' | 'load' | 'room';
 export interface Lobby {
-  id: number; st: Stage; due: number; at: number; pl: Key[];
+  id: number; lg?: 'q'; st: Stage; due: number; at: number; pl: Key[];
   acc: Key[]; botAt: Record<Key, number>;
   grp: Record<Key, number>; caps: Key[]; tA: Key[]; tB: Key[]; picks: [Key, 'A' | 'B'][];
   bans: [number, number][]; map: number;
@@ -85,7 +85,7 @@ export function addBotToParty(L: Live, me: Key, now: number): Res {
   return OK;
 }
 
-export function acceptInvite(L: Live, me: Key, id: number, now: number): Res {
+export function acceptInvite(L: Live, me: Key, id: number, now: number, can: Can = anyone): Res {
   const p = L.parties.find((x) => x.id === id);
   if (!p || !p.inv.some((i) => i.k === me && now - i.at < LV.invTtl)) return no('no_invite');
   if (busy(L, me)) return no('in_match');
@@ -93,6 +93,7 @@ export function acceptInvite(L: Live, me: Key, id: number, now: number): Res {
   const lob = lobbyOf(L, p.lead);
   if (lob && lob.st !== 'wait') return no('in_match');
   if (lob && !lob.pl.includes(me) && lob.pl.length >= LV.size) return no('lobby_full');
+  if (lob && !mayPlay(lob, [me], can)) return no('no_qual');
   leave(L, me);
   p.inv = p.inv.filter((i) => i.k !== me);
   p.mem.push(me);
@@ -133,29 +134,36 @@ export function leave(L: Live, me: Key): Res {
 }
 
 /* ---------- lobbies ---------- */
-function newLobby(L: Live, now: number): Lobby {
-  const l: Lobby = { id: ++L.lSeq, st: 'wait', due: 0, at: now, pl: [], acc: [], botAt: {}, grp: {}, caps: [], tA: [], tB: [], picks: [], bans: [], map: -1, host: '', sid: '', match: 0, chat: [], cv: [], left: [], done: '' };
+function newLobby(L: Live, now: number, lg = ''): Lobby {
+  const l: Lobby = { id: ++L.lSeq, ...(lg === 'q' ? { lg: 'q' as const } : {}), st: 'wait', due: 0, at: now, pl: [], acc: [], botAt: {}, grp: {}, caps: [], tA: [], tB: [], picks: [], bans: [], map: -1, host: '', sid: '', match: 0, chat: [], cv: [], left: [], done: '' };
   L.lobbies.push(l);
   return l;
 }
-/** Always one empty waiting lobby to join, like rooms on a server list. */
+export const lgOf = (l: Lobby): '' | 'q' => l.lg ?? '';
+/** Who may play in the Qual League (real players; bots go anywhere). */
+export type Can = (k: Key) => boolean;
+const anyone: Can = () => true;
+const mayPlay = (l: Lobby, ks: Key[], can: Can) => !l.lg || ks.every((k) => isBot(k) || can(k));
+/** Always one empty waiting lobby in each league to join, like rooms on a server list. */
 export function keepOpen(L: Live, now: number): void {
-  if (!L.lobbies.some((l) => l.st === 'wait' && l.pl.length === 0)) newLobby(L, now);
+  for (const lg of ['', 'q']) if (!L.lobbies.some((l) => lgOf(l) === lg && l.st === 'wait' && l.pl.length === 0)) newLobby(L, now, lg);
 }
 function regroup(L: Live, l: Lobby): void {
   l.grp = {};
   for (const k of l.pl) { const p = partyOf(L, k); if (p && p.mem.length > 1) l.grp[k] = p.id; }
 }
 
-export function join(L: Live, me: Key, id: number, now: number): Res {
+export function join(L: Live, me: Key, id: number, now: number, can: Can = anyone): Res {
   const p = partyOf(L, me);
   if (p && p.lead !== me) return no('not_lead');
   const cur = lobbyOf(L, me);
   if (cur && cur.st !== 'wait') return no('in_match');
-  const l = id ? L.lobbies.find((x) => x.id === id) : L.lobbies.find((x) => x.st === 'wait' && x.pl.length === 0);
+  const l = id ? L.lobbies.find((x) => x.id === id) : L.lobbies.find((x) => !x.lg && x.st === 'wait' && x.pl.length === 0);
   if (!l || l.st !== 'wait') return no('started');
   const unit = unitOf(L, me);
   if (cur === l) return OK;
+  if (!mayPlay(l, [me], can)) return no('no_qual');
+  if (!mayPlay(l, unit, can)) return no('mate_qual');
   if (l.pl.length + unit.length > LV.size) return no('lobby_full');
   if (cur) cur.pl = cur.pl.filter((k) => !unit.includes(k));
   l.pl.push(...unit);
@@ -219,13 +227,13 @@ function splitOk(l: Lobby, c0: Key, c1: Key): boolean {
   const rest = l.pl.filter((k) => !g0.includes(k) && !g1.includes(k));
   return fits(units(l, rest), 5 - g0.length, 5 - g1.length);
 }
-function elo(L: Live, info: Info, k: Key): number { return isBot(k) ? L.bots[k]?.elo ?? 1000 : info(k)?.elo ?? 1000; }
-export type Info = (k: Key) => { elo: number; prem?: boolean } | null;
+function elo(L: Live, info: Info, k: Key, lg = ''): number { return isBot(k) ? L.bots[k]?.elo ?? 1000 : info(k, lg)?.elo ?? 1000; }
+export type Info = (k: Key, lg?: string) => { elo: number; prem?: boolean } | null;
 
 /** Captains: the two highest ELO of the lobby that can lead different teams (not from one party); who picks first is random. */
 function toCap(L: Live, l: Lobby, now: number, info: Info): void {
   const pr = (k: Key) => (info(k)?.prem ? 1 : 0);
-  const top = shuf(l.pl).sort((a, b) => pr(b) - pr(a) || elo(L, info, b) - elo(L, info, a)); // Premium first, then ELO
+  const top = shuf(l.pl).sort((a, b) => pr(b) - pr(a) || elo(L, info, b, l.lg) - elo(L, info, a, l.lg)); // Premium first, then ELO
   let caps: Key[] | null = null;
   for (let i = 0; i < top.length && !caps; i++) { const c1 = top.slice(i + 1).find((k) => splitOk(l, top[i], k)); if (c1) caps = [top[i], c1]; }
   if (!caps) { l.grp = {}; caps = top.slice(0, 2); }
@@ -264,7 +272,7 @@ function autoPick(L: Live, info: Info, l: Lobby, now: number): void {
   let cand = U.filter((u) => canPick(l, u, team));
   if (!cand.length) { const o = team === 'A' ? 'B' : 'A'; cand = U.filter((u) => canPick(l, u, o)); if (cand.length) team = o; }
   if (!cand.length) { team = l.tA.length <= l.tB.length ? 'A' : 'B'; cand = U.filter((u) => u.length <= 5 - (team === 'A' ? l.tA : l.tB).length); if (!cand.length) cand = [U[0]]; }
-  const avg = (u: Key[]) => u.reduce((x, k) => x + elo(L, info, k), 0) / u.length;
+  const avg = (u: Key[]) => u.reduce((x, k) => x + elo(L, info, k, l.lg), 0) / u.length;
   cand.sort((a, b) => avg(b) - avg(a));
   applyPick(l, cand[Math.random() < 0.7 ? 0 : rnd(0, Math.min(2, cand.length - 1))], team, now);
 }
@@ -435,8 +443,10 @@ export function cleanup(L: Live, now: number): boolean {
   for (const l of L.lobbies) l.pl.forEach((k) => used.add(k));
   for (const k of Object.keys(L.bots)) if (!used.has(k)) delete L.bots[k];
   // waiting lobbies that emptied go, except one to join
-  const empty = L.lobbies.filter((l) => l.st === 'wait' && !l.pl.length);
-  if (empty.length > 1) { const keep = empty[empty.length - 1]; L.lobbies = L.lobbies.filter((l) => !(l.st === 'wait' && !l.pl.length) || l === keep); }
+  for (const lg of ['', 'q']) {
+    const empty = L.lobbies.filter((l) => lgOf(l) === lg && l.st === 'wait' && !l.pl.length);
+    if (empty.length > 1) { const keep = empty[empty.length - 1]; L.lobbies = L.lobbies.filter((l) => !empty.includes(l) || l === keep); }
+  }
   keepOpen(L, now);
   return before !== JSON.stringify([L.parties.length, L.lobbies.length, Object.keys(L.bots).length]);
 }
