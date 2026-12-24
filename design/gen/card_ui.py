@@ -84,3 +84,16 @@ def CARD_PATCH(s):
     a = '<div style="display: flex; align-items: flex-end; gap: 14px; padding: 0 16px 16px; margin-top: -52px; position: relative">'; assert s.count(a) == 1, s.count(a)
     return s.replace(a, '<div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 126px; height: 4px; background: #141416"></div>' + a)
 import re as _bre0
+# Match rows on my and another player's profile (owner's reference, 25.12): every match is its own plate, the map shows faintly on the left.
+JS_ADD = JS_ADD + "\nmMap_(n) { return this.MEMPIMG[n] || ''; }\n"
+_mr_n = 0
+def _mr_sub(t):
+    global _mr_n
+    t, n = _bre0.subn(r"v\[(k|pre|p) \+ 'Map'\] = ([^;]+);", r"v[\1 + 'Map'] = \2; v[\1 + 'Mi'] = this.mMap_(v[\1 + 'Map']);", t); _mr_n += n; return t
+RENDER_FN = _mr_sub(RENDER_FN); JS_ADD = _mr_sub(JS_ADD); assert _mr_n == 4, _mr_n
+def MATCH_ROWS(s):
+    s, n = _bre0.subn(r'<div style="display: \{\{((?:mm|pm)\d)D\}\}; align-items: center; gap: 12px; padding: 12px 14px; (?:border-top: [^"]*)?">', lambda m: '<div style="display: {{%sD}}; position: relative; isolation: isolate; overflow: hidden; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 20px; background: linear-gradient(180deg, #1D1D20, #151517); border: 1px solid rgba(255,255,255,0.11); box-sizing: border-box"><img src="{{%sMi}}" alt="" aria-hidden="true" style="position: absolute; z-index: -1; left: 0; top: 0; width: 72%%; height: 100%%; object-fit: cover; opacity: 0.26; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, #000 15%%, transparent); mask-image: linear-gradient(90deg, #000 15%%, transparent)">' % (m[1], m[1]), s); assert n == 10, n
+    s, n = _bre0.subn(r'color: rgba\(255,255,255,0\.45\)(">\{\{(?:mm|pm)\dKd\}\})', r'color: rgba(255,255,255,0.6)\1', s); assert n == 10, n
+    for h in ('meMD', 'pfMD'):  # the common panel becomes a plain column
+        s, n = _bre0.subn(r'<div style="(?=[^"]*display: \{\{%s\}\})[^"]*">' % h, '<div style="display: {{%s}}; flex-direction: column; gap: 8px">' % h, s); assert n == 1, (h, n)
+    return s
