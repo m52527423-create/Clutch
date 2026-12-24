@@ -1417,59 +1417,6 @@ var MSK = 3 * 36e5;
 var mskDayNo = /* @__PURE__ */ __name((t) => Math.floor((t + MSK) / 864e5), "mskDayNo");
 var mskHour = /* @__PURE__ */ __name((t) => new Date(t + MSK).getUTCHours(), "mskHour");
 
-// src/cardstyle.ts
-function cardStyle(base) {
-  return `@font-face{font-family:'Unb';src:url(${base}card/fonts/unbounded-cyrillic-600-normal.woff2) format('woff2');font-weight:600;font-style:normal;unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
-@font-face{font-family:'Unb';src:url(${base}card/fonts/unbounded-latin-600-normal.woff2) format('woff2');font-weight:600;font-style:normal;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
-@font-face{font-family:'Unb';src:url(${base}card/fonts/unbounded-cyrillic-700-normal.woff2) format('woff2');font-weight:700;font-style:normal;unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
-@font-face{font-family:'Unb';src:url(${base}card/fonts/unbounded-latin-700-normal.woff2) format('woff2');font-weight:700;font-style:normal;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
-@font-face{font-family:'Unb';src:url(${base}card/fonts/unbounded-cyrillic-800-normal.woff2) format('woff2');font-weight:800;font-style:normal;unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
-@font-face{font-family:'Unb';src:url(${base}card/fonts/unbounded-latin-800-normal.woff2) format('woff2');font-weight:800;font-style:normal;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}@font-face{font-family:'Onest';src:url(${base}card/fonts/onest-cyrillic-400-normal.woff2) format('woff2');font-weight:400;font-style:normal;unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
-@font-face{font-family:'Onest';src:url(${base}card/fonts/onest-latin-400-normal.woff2) format('woff2');font-weight:400;font-style:normal;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
-@font-face{font-family:'Onest';src:url(${base}card/fonts/onest-cyrillic-500-normal.woff2) format('woff2');font-weight:500;font-style:normal;unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
-@font-face{font-family:'Onest';src:url(${base}card/fonts/onest-latin-500-normal.woff2) format('woff2');font-weight:500;font-style:normal;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
-@font-face{font-family:'Onest';src:url(${base}card/fonts/onest-cyrillic-600-normal.woff2) format('woff2');font-weight:600;font-style:normal;unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
-@font-face{font-family:'Onest';src:url(${base}card/fonts/onest-latin-600-normal.woff2) format('woff2');font-weight:600;font-style:normal;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
-@font-face{font-family:'Onest';src:url(${base}card/fonts/onest-cyrillic-700-normal.woff2) format('woff2');font-weight:700;font-style:normal;unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
-@font-face{font-family:'Onest';src:url(${base}card/fonts/onest-latin-700-normal.woff2) format('woff2');font-weight:700;font-style:normal;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
-@font-face{font-family:'Onest';src:url(${base}card/fonts/onest-cyrillic-800-normal.woff2) format('woff2');font-weight:800;font-style:normal;unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
-@font-face{font-family:'Onest';src:url(${base}card/fonts/onest-latin-800-normal.woff2) format('woff2');font-weight:800;font-style:normal;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
-body{font-family:'Onest',sans-serif}
-.title,.nick,.ta em,.pe em,.mname,.er,.sc .tn,.score .mid b,.bp .big,.mvs b,.brand b{font-family:'Unb','Onest',sans-serif;font-style:normal}
-.lab,.chip,.brand i,.foot b,.cap,.ts,.kick,.ps small,.pe small,.ta small,.ch small,.score .mid small,.tr.hd,.mvs small,.bp small{font-family:'Onest','Onest',sans-serif;font-style:normal}
-.ps b,.nums,.pe em,.ta em,.score .mid b,.mvs b{font-family:'Onest','Unb',sans-serif;font-style:normal}
-.title span{font-style:normal}
-
-.nick,.pe em,.ta em,.er,.mvs b{font-family:'Onest',sans-serif}
-
-html,body{background:#0D0D0F}
-.bg{background:#0E0E11}
-.bg:after{background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");opacity:.07;mix-blend-mode:screen}
-.bg:before{content:'';position:absolute;left:24px;right:24px;top:0;height:3px;background:#FF5500}
-.panel,.pc,.row{background:#16161A;border:1px solid #232328;box-shadow:none}
-.ps{background:#121215;border-top:1px solid #232328}
-.title{font-weight:800;font-size:40px;letter-spacing:-.02em;text-transform:uppercase}
-.title span{color:#FF5500}
-.kick{color:rgba(255,255,255,.5);letter-spacing:.24em;font-weight:600}
-.nick{font-weight:700;letter-spacing:-.01em}
-.pn{font-size:18px}
-.ta em{font-weight:800;font-size:28px}
-.pe em{font-weight:700;font-size:19px}
-.mname{font-weight:800;font-size:30px;text-transform:uppercase}
-.sc .tn{font-weight:800;font-size:21px;text-transform:uppercase}
-.score .mid b{font-weight:800;font-size:46px}
-.score .mid b i{font-style:normal}
-.bp .big{font-weight:800;font-size:26px;text-transform:uppercase}
-.mvs b{font-weight:700;font-size:22px}
-.brand b{font-weight:800;font-size:22px;letter-spacing:.02em}
-.er{font-weight:700}
-.sc.l{background:#17223A}.sc.r{background:#2A1C12}
-.score .mid{background:linear-gradient(90deg,#17223A,#2A1C12)}
-.score{border-color:#232328}
-`;
-}
-__name(cardStyle, "cardStyle");
-
 // src/cards.ts
 var esc2 = /* @__PURE__ */ __name((s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]), "esc");
 var MAPS = { sandstone: "Sandstone", rust: "Rust", province: "Province", zone7: "Zone 7", dune: "Dune", breeze: "Breeze", sakura: "Sakura" };
@@ -1542,7 +1489,7 @@ function nickOnly(nick, nc) {
   return g ? `<span style="background-image:${g};-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;padding-right:.08em">${esc2(nick)}</span>` : esc2(nick);
 }
 __name(nickOnly, "nickOnly");
-var RANKED_SIZE = { width: 1e3, height: 760, scale: 2 };
+var RANKED_SIZE = { width: 1110, height: 844, scale: 1.8 };
 function rankedCard(base, d) {
   const avg = /* @__PURE__ */ __name((l) => l.length ? Math.round(l.reduce((n, p) => n + p.elo, 0) / l.length) : 0, "avg");
   const aCt = avg(d.ct), aT = avg(d.t);
@@ -1578,15 +1525,15 @@ function rankedCard(base, d) {
 .ta{text-align:right}.ta small{display:block;font-size:9.5px;color:rgba(255,255,255,.55);letter-spacing:.1em}
 .ta em{font-weight:900;font-style:italic;font-size:30px;line-height:1.05}
 .pc{position:relative;flex:1;min-height:0;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);overflow:hidden;display:flex;flex-direction:column}
-.pban{position:absolute;right:0;top:0;width:62%;height:58%;background-size:cover;background-position:center;opacity:.72;-webkit-mask-image:linear-gradient(90deg,transparent,#000 60%);mask-image:linear-gradient(90deg,transparent,#000 60%)}
-.pt{position:relative;display:flex;align-items:center;gap:8px;padding:2px 10px 0 6px;flex:1.25;min-height:0}
+.pban{position:absolute;right:0;top:0;width:72%;height:56%;background-size:cover;background-position:center;opacity:.72;-webkit-mask-image:linear-gradient(90deg,transparent,#000 42%,#000 58%,rgba(0,0,0,.18) 82%);mask-image:linear-gradient(90deg,transparent,#000 42%,#000 58%,rgba(0,0,0,.18) 82%)}
+.pt{position:relative;display:flex;align-items:center;gap:8px;padding:2px 12px 0 12px;flex:1.25;min-height:0}
 .pnw{flex:1;min-width:0}
 .pn{font-size:20px;line-height:1.1}
 .cap{display:inline-block;font-family:'ExoL','ExoC',sans-serif;font-weight:700;font-size:9px;border:1px solid;border-radius:5px;padding:1px 5px;letter-spacing:.08em;margin-top:2px}
 .pe{text-align:right;line-height:1}.pe small{display:block;font-size:9px;color:rgba(255,255,255,.5);letter-spacing:.1em;margin-bottom:3px}
 .pe em{font-weight:900;font-style:italic;font-size:21px;color:${ORANGE}}.pe em.cal{font-size:12.5px}
 .ps{position:relative;display:grid;grid-template-columns:1fr 1fr 1fr;flex:1;min-height:0;background:rgba(0,0,0,.3);border-top:1px solid rgba(255,255,255,.06)}
-.ps div{padding:4px 10px 0;border-left:1px solid rgba(255,255,255,.07);line-height:1.15}.ps div:first-child{border-left:0}
+.ps div{display:flex;flex-direction:column;justify-content:center;gap:1px;padding:0 10px;border-left:1px solid rgba(255,255,255,.07);line-height:1.15}.ps div:first-child{border-left:0}
 .ps small{display:block;font-size:9px;color:rgba(255,255,255,.45);letter-spacing:.1em}.ps b{font-weight:700;font-size:16px}
 .mid{display:flex;flex-direction:column;gap:10px;min-height:0}
 .chips{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -1630,10 +1577,10 @@ function rankedCard(base, d) {
   ${team("t", d.t, d.tWr, aT)}
 </div>
 <div class="foot"><span>\u0421\u0442\u0430\u0440\u0442\u043E\u0432\u044B\u0435 \u0441\u0442\u043E\u0440\u043E\u043D\u044B \xB7 \u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0430\u0439\u0442\u0435\u0441\u044C \u043A \u043B\u043E\u0431\u0431\u0438 \u0445\u043E\u0441\u0442\u0430</span>${FOOT_BRAND}</div>`;
-  return page(base, RANKED_SIZE, css + cardStyle(base), body);
+  return page(base, RANKED_SIZE, css, body);
 }
 __name(rankedCard, "rankedCard");
-var RESULT_SIZE = { width: 1e3, height: 760, scale: 2 };
+var RESULT_SIZE = { width: 1110, height: 844, scale: 1.8 };
 function ratingOf(k, a, d, rounds) {
   const r = Math.max(1, rounds);
   const v = k / r / 0.68 * 0.6 + a / r / 0.2 * 0.1 + Math.max(0, r - d) / r / 0.32 * 0.3;
@@ -1655,7 +1602,7 @@ function resultCard(base, d) {
     const tint = h2 === "ct" ? "rgba(111,162,255,.10)" : "rgba(255,154,74,.09)";
     return `<div class="tb"><div class="tr hd"><div class="pl">\u0418\u0433\u0440\u043E\u043A</div><div>K</div><div>A</div><div>D</div><div>K/D</div><div>RTG</div></div>
       ${list.map((p) => `<div class="tr row${p.mvp ? " mv" : ""}">${p.banner != null && p.banner >= 0 ? `<div class="rban" style="background-image:url(${base}img/banner${p.banner}.webp);background-position:${Math.round(p.bpos ?? 70)}% center"></div>` : ""}<div class="pl">${lvlImg(base, p.elo, hidden(p), 52, d.league)}<div class="pn"><div class="nick">${nickHtml(p.nick, p.nc, p.tag, p.tc)}${p.mvp ? ' <i class="st">\u2605</i>' : ""}</div><div class="ps">${sub(p)}</div></div></div>
-        <div class="nums" style="background:${tint}"><div style="color:#9DBBFF">${p.k}</div><div>${p.a}</div><div style="color:#FF7F8E">${p.d}</div><div>${(p.k / Math.max(1, p.d)).toFixed(2)}</div><div class="rt">${p.rating.toFixed(2)}</div></div></div>`).join("")}</div>`;
+        <div class="nums" style="background:${tint}"><div style="color:#9DBBFF${p.k > 99 ? ";font-size:15px" : ""}">${p.k}</div><div>${p.a}</div><div style="color:#FF7F8E">${p.d}</div><div${p.k / Math.max(1, p.d) >= 10 ? ' style="font-size:15px"' : ""}>${(p.k / Math.max(1, p.d)).toFixed(2)}</div><div class="rt"${p.rating >= 10 ? ' style="font-size:15px"' : ""}>${p.rating.toFixed(2)}</div></div></div>`).join("")}</div>`;
   }, "table");
   const css = `
 .head{display:flex;justify-content:space-between;align-items:flex-start;padding:22px 24px 0;gap:14px}
@@ -1668,14 +1615,13 @@ function resultCard(base, d) {
 .ch small{display:block;font-size:10px;color:rgba(255,255,255,.5)}.ch b{font-weight:700;font-size:15px;white-space:nowrap}
 .ch svg{width:20px;height:20px}
 .mthumb{width:26px;height:26px;border-radius:6px;object-fit:cover}
-.score{margin:16px 20px 0;height:84px;border-radius:14px;display:grid;grid-template-columns:1fr 190px 1fr;overflow:hidden;border:1px solid rgba(255,255,255,.09)}
+.score{margin:16px 20px 0;height:84px;border-radius:14px;display:grid;grid-template-columns:1fr 190px 1fr;overflow:hidden;border:1px solid rgba(255,255,255,.09);background:linear-gradient(90deg,rgba(111,162,255,.24),rgba(111,162,255,.05) 46%,rgba(255,154,74,.05) 54%,rgba(255,154,74,.24))}
 .sc{display:flex;align-items:center;gap:12px;padding:0 18px}
-.sc.l{background:linear-gradient(90deg,rgba(111,162,255,.22),rgba(111,162,255,.04))}
-.sc.r{justify-content:flex-end;text-align:right;background:linear-gradient(270deg,rgba(255,154,74,.22),rgba(255,154,74,.04))}
+.sc.r{justify-content:flex-end;text-align:right}
 .chip{font-family:'Chakra',sans-serif;font-weight:700;font-size:13px;border:1px solid rgba(255,255,255,.25);border-radius:7px;padding:4px 8px;letter-spacing:.06em;background:rgba(0,0,0,.25)}
 .tn{font-weight:900;font-style:italic;font-size:23px;letter-spacing:.01em;white-space:nowrap}
 .ts{font-family:'ExoL','ExoC',sans-serif;font-weight:700;font-size:12px;letter-spacing:.12em;margin-top:4px;white-space:nowrap}
-.mid{display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,.38)}
+.mid{display:flex;flex-direction:column;align-items:center;justify-content:center}
 .mid small{font-size:10px;color:rgba(255,255,255,.55);letter-spacing:.24em}
 .mid b{font-weight:900;font-style:italic;font-size:50px;line-height:1;margin-top:3px}
 .mid b i{font-style:italic;color:rgba(255,255,255,.4);margin:0 2px}
@@ -1688,7 +1634,7 @@ function resultCard(base, d) {
 .rban{position:absolute;left:0;top:0;bottom:0;width:calc(100% - 225px);background-size:cover;opacity:.6;-webkit-mask-image:linear-gradient(90deg,transparent 15%,#000 75%);mask-image:linear-gradient(90deg,transparent 15%,#000 75%)}
 .row .pl,.row .nums{position:relative}
 .row.mv{border-color:rgba(255,122,51,.6);box-shadow:inset 0 0 0 1px rgba(255,122,51,.18)}
-.pl{display:flex;align-items:center;gap:8px;padding-left:6px;min-width:0}
+.pl{display:flex;align-items:center;gap:9px;padding-left:12px;min-width:0}
 .pn{min-width:0}.pn .nick{font-size:19px;line-height:1.1}.st{color:#FFC53D;font-style:normal;font-size:15px}
 .ps{font-size:12px;margin-top:2px;font-weight:700}.dm{color:rgba(255,255,255,.5);font-weight:600}
 .nums{display:grid;grid-template-columns:repeat(5,45px);height:100%;align-items:center;text-align:center;font-weight:700;font-size:18px}
@@ -1722,11 +1668,11 @@ function resultCard(base, d) {
 <div class="tabs">${table("ct")}${table("t")}</div>
 <div class="bot">
   <div class="bp panel">${slug ? `<div class="mi" style="background-image:url(${base}maps/${slug}.webp)"></div>` : ""}<div><small class="lab">\u041A\u0430\u0440\u0442\u0430</small><div class="big">${esc2(d.map || "\u2014")}</div></div><div class="rt2">${esc2(d.league)}<br>5 \xD7 5 \xB7 BO1</div></div>
-  <div class="bp panel">${mvp ? `${lvlImg(base, mvp.elo, hidden(mvp), 74, d.league)}<div style="min-width:0"><small class="lab" style="color:#FFC53D">\u2605 MVP \u043C\u0430\u0442\u0447\u0430${mvp.tag ? `<br>${nickHtml("", void 0, mvp.tag, mvp.tc).trim()}` : ""}</small><div class="big nick" style="max-width:150px">${nickOnly(mvp.nick, mvp.nc)}</div></div>
+  <div class="bp panel">${mvp ? `${lvlImg(base, mvp.elo, hidden(mvp), 74, d.league)}<div style="min-width:0"><small class="lab" style="color:#FFC53D">\u2605 MVP \u043C\u0430\u0442\u0447\u0430${mvp.tag ? `<br>${nickHtml("", void 0, mvp.tag, mvp.tc).trim()}` : ""}</small><div class="big nick" style="max-width:215px;font-size:${mvp.nick.length > 14 ? 19 : mvp.nick.length > 10 ? 23 : 28}px">${nickOnly(mvp.nick, mvp.nc)}</div></div>
     <div class="mvs"><div><small class="lab">RTG</small><b>${mvp.rating.toFixed(2)}</b></div><div><small class="lab">K/D</small><b>${(mvp.k / Math.max(1, mvp.d)).toFixed(2)}</b></div><div><small class="lab">K/A/D</small><b>${mvp.k}/${mvp.a}/${mvp.d}</b></div></div>` : ""}</div>
 </div>
 <div class="foot"><span>\u0421\u0442\u043E\u0440\u043E\u043D\u044B \u0432\u0442\u043E\u0440\u043E\u0439 \u043F\u043E\u043B\u043E\u0432\u0438\u043D\u044B \xB7 K / A / D \xB7 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0435 ELO</span>${FOOT_BRAND}</div>`;
-  return page(base, RESULT_SIZE, css + cardStyle(base), body);
+  return page(base, RESULT_SIZE, css, body);
 }
 __name(resultCard, "resultCard");
 var WIN_SIZE = { width: 900, height: 750, scale: 4 / 3 };

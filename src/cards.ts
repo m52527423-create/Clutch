@@ -2,7 +2,6 @@
 // Each card is a small HTML page; Browser Run takes a screenshot of it (see hubposts.ts).
 // Layout follows the owner's references; colours and fonts are Clutch's own.
 // Every value that comes from players is escaped before it goes into the page.
-import { cardStyle } from './cardstyle';
 
 import { ncGradient } from './nickcolor';
 
@@ -112,7 +111,9 @@ export interface RankedData {
   host: { nick: string; avatar: string | null; nc?: string; tag?: string; tc?: string };
 }
 
-export const RANKED_SIZE: CardSize = { width: 1000, height: 760, scale: 2 };
+// The owner's choice (25.12): the first look (Exo italic, orange glow) with today's level badges. Everything is drawn ~10% smaller
+// than on the first cards: the page is larger and the scale lower, so the picture itself stays about 2000 px wide.
+export const RANKED_SIZE: CardSize = { width: 1110, height: 844, scale: 1.8 };
 
 export function rankedCard(base: string, d: RankedData): string {
   const avg = (l: CardPlayer[]) => (l.length ? Math.round(l.reduce((n, p) => n + p.elo, 0) / l.length) : 0);
@@ -149,15 +150,15 @@ export function rankedCard(base: string, d: RankedData): string {
 .ta{text-align:right}.ta small{display:block;font-size:9.5px;color:rgba(255,255,255,.55);letter-spacing:.1em}
 .ta em{font-weight:900;font-style:italic;font-size:30px;line-height:1.05}
 .pc{position:relative;flex:1;min-height:0;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);overflow:hidden;display:flex;flex-direction:column}
-.pban{position:absolute;right:0;top:0;width:62%;height:58%;background-size:cover;background-position:center;opacity:.72;-webkit-mask-image:linear-gradient(90deg,transparent,#000 60%);mask-image:linear-gradient(90deg,transparent,#000 60%)}
-.pt{position:relative;display:flex;align-items:center;gap:8px;padding:2px 10px 0 6px;flex:1.25;min-height:0}
+.pban{position:absolute;right:0;top:0;width:72%;height:56%;background-size:cover;background-position:center;opacity:.72;-webkit-mask-image:linear-gradient(90deg,transparent,#000 42%,#000 58%,rgba(0,0,0,.18) 82%);mask-image:linear-gradient(90deg,transparent,#000 42%,#000 58%,rgba(0,0,0,.18) 82%)}
+.pt{position:relative;display:flex;align-items:center;gap:8px;padding:2px 12px 0 12px;flex:1.25;min-height:0}
 .pnw{flex:1;min-width:0}
 .pn{font-size:20px;line-height:1.1}
 .cap{display:inline-block;font-family:'ExoL','ExoC',sans-serif;font-weight:700;font-size:9px;border:1px solid;border-radius:5px;padding:1px 5px;letter-spacing:.08em;margin-top:2px}
 .pe{text-align:right;line-height:1}.pe small{display:block;font-size:9px;color:rgba(255,255,255,.5);letter-spacing:.1em;margin-bottom:3px}
 .pe em{font-weight:900;font-style:italic;font-size:21px;color:${ORANGE}}.pe em.cal{font-size:12.5px}
 .ps{position:relative;display:grid;grid-template-columns:1fr 1fr 1fr;flex:1;min-height:0;background:rgba(0,0,0,.3);border-top:1px solid rgba(255,255,255,.06)}
-.ps div{padding:4px 10px 0;border-left:1px solid rgba(255,255,255,.07);line-height:1.15}.ps div:first-child{border-left:0}
+.ps div{display:flex;flex-direction:column;justify-content:center;gap:1px;padding:0 10px;border-left:1px solid rgba(255,255,255,.07);line-height:1.15}.ps div:first-child{border-left:0}
 .ps small{display:block;font-size:9px;color:rgba(255,255,255,.45);letter-spacing:.1em}.ps b{font-weight:700;font-size:16px}
 .mid{display:flex;flex-direction:column;gap:10px;min-height:0}
 .chips{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -201,7 +202,7 @@ export function rankedCard(base: string, d: RankedData): string {
   ${team('t', d.t, d.tWr, aT)}
 </div>
 <div class="foot"><span>Стартовые стороны · Подключайтесь к лобби хоста</span>${FOOT_BRAND}</div>`;
-  return page(base, RANKED_SIZE, css + cardStyle(base), body);
+  return page(base, RANKED_SIZE, css, body);
 }
 
 /* ---------------- История игр: the registered result ---------------- */
@@ -231,7 +232,7 @@ export interface ResultData {
   players: ResultPlayer[];
 }
 
-export const RESULT_SIZE: CardSize = { width: 1000, height: 760, scale: 2 };
+export const RESULT_SIZE: CardSize = { width: 1110, height: 844, scale: 1.8 };
 
 /** Simple rating: kills, assists and survival per round; an average player is about 1.00. */
 export function ratingOf(k: number, a: number, d: number, rounds: number): number {
@@ -261,7 +262,7 @@ export function resultCard(base: string, d: ResultData): string {
     const tint = h2 === 'ct' ? 'rgba(111,162,255,.10)' : 'rgba(255,154,74,.09)';
     return `<div class="tb"><div class="tr hd"><div class="pl">Игрок</div><div>K</div><div>A</div><div>D</div><div>K/D</div><div>RTG</div></div>
       ${list.map((p) => `<div class="tr row${p.mvp ? ' mv' : ''}">${p.banner != null && p.banner >= 0 ? `<div class="rban" style="background-image:url(${base}img/banner${p.banner}.webp);background-position:${Math.round(p.bpos ?? 70)}% center"></div>` : ''}<div class="pl">${lvlImg(base, p.elo, hidden(p), 52, d.league)}<div class="pn"><div class="nick">${nickHtml(p.nick, p.nc, p.tag, p.tc)}${p.mvp ? ' <i class="st">★</i>' : ''}</div><div class="ps">${sub(p)}</div></div></div>
-        <div class="nums" style="background:${tint}"><div style="color:#9DBBFF">${p.k}</div><div>${p.a}</div><div style="color:#FF7F8E">${p.d}</div><div>${(p.k / Math.max(1, p.d)).toFixed(2)}</div><div class="rt">${p.rating.toFixed(2)}</div></div></div>`).join('')}</div>`;
+        <div class="nums" style="background:${tint}"><div style="color:#9DBBFF${p.k > 99 ? ';font-size:15px' : ''}">${p.k}</div><div>${p.a}</div><div style="color:#FF7F8E">${p.d}</div><div${p.k / Math.max(1, p.d) >= 10 ? ' style="font-size:15px"' : ''}>${(p.k / Math.max(1, p.d)).toFixed(2)}</div><div class="rt"${p.rating >= 10 ? ' style="font-size:15px"' : ''}>${p.rating.toFixed(2)}</div></div></div>`).join('')}</div>`;
   };
   const css = `
 .head{display:flex;justify-content:space-between;align-items:flex-start;padding:22px 24px 0;gap:14px}
@@ -274,14 +275,13 @@ export function resultCard(base: string, d: ResultData): string {
 .ch small{display:block;font-size:10px;color:rgba(255,255,255,.5)}.ch b{font-weight:700;font-size:15px;white-space:nowrap}
 .ch svg{width:20px;height:20px}
 .mthumb{width:26px;height:26px;border-radius:6px;object-fit:cover}
-.score{margin:16px 20px 0;height:84px;border-radius:14px;display:grid;grid-template-columns:1fr 190px 1fr;overflow:hidden;border:1px solid rgba(255,255,255,.09)}
+.score{margin:16px 20px 0;height:84px;border-radius:14px;display:grid;grid-template-columns:1fr 190px 1fr;overflow:hidden;border:1px solid rgba(255,255,255,.09);background:linear-gradient(90deg,rgba(111,162,255,.24),rgba(111,162,255,.05) 46%,rgba(255,154,74,.05) 54%,rgba(255,154,74,.24))}
 .sc{display:flex;align-items:center;gap:12px;padding:0 18px}
-.sc.l{background:linear-gradient(90deg,rgba(111,162,255,.22),rgba(111,162,255,.04))}
-.sc.r{justify-content:flex-end;text-align:right;background:linear-gradient(270deg,rgba(255,154,74,.22),rgba(255,154,74,.04))}
+.sc.r{justify-content:flex-end;text-align:right}
 .chip{font-family:'Chakra',sans-serif;font-weight:700;font-size:13px;border:1px solid rgba(255,255,255,.25);border-radius:7px;padding:4px 8px;letter-spacing:.06em;background:rgba(0,0,0,.25)}
 .tn{font-weight:900;font-style:italic;font-size:23px;letter-spacing:.01em;white-space:nowrap}
 .ts{font-family:'ExoL','ExoC',sans-serif;font-weight:700;font-size:12px;letter-spacing:.12em;margin-top:4px;white-space:nowrap}
-.mid{display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,.38)}
+.mid{display:flex;flex-direction:column;align-items:center;justify-content:center}
 .mid small{font-size:10px;color:rgba(255,255,255,.55);letter-spacing:.24em}
 .mid b{font-weight:900;font-style:italic;font-size:50px;line-height:1;margin-top:3px}
 .mid b i{font-style:italic;color:rgba(255,255,255,.4);margin:0 2px}
@@ -294,7 +294,7 @@ export function resultCard(base: string, d: ResultData): string {
 .rban{position:absolute;left:0;top:0;bottom:0;width:calc(100% - 225px);background-size:cover;opacity:.6;-webkit-mask-image:linear-gradient(90deg,transparent 15%,#000 75%);mask-image:linear-gradient(90deg,transparent 15%,#000 75%)}
 .row .pl,.row .nums{position:relative}
 .row.mv{border-color:rgba(255,122,51,.6);box-shadow:inset 0 0 0 1px rgba(255,122,51,.18)}
-.pl{display:flex;align-items:center;gap:8px;padding-left:6px;min-width:0}
+.pl{display:flex;align-items:center;gap:9px;padding-left:12px;min-width:0}
 .pn{min-width:0}.pn .nick{font-size:19px;line-height:1.1}.st{color:#FFC53D;font-style:normal;font-size:15px}
 .ps{font-size:12px;margin-top:2px;font-weight:700}.dm{color:rgba(255,255,255,.5);font-weight:600}
 .nums{display:grid;grid-template-columns:repeat(5,45px);height:100%;align-items:center;text-align:center;font-weight:700;font-size:18px}
@@ -328,11 +328,11 @@ export function resultCard(base: string, d: ResultData): string {
 <div class="tabs">${table('ct')}${table('t')}</div>
 <div class="bot">
   <div class="bp panel">${slug ? `<div class="mi" style="background-image:url(${base}maps/${slug}.webp)"></div>` : ''}<div><small class="lab">Карта</small><div class="big">${esc(d.map || '—')}</div></div><div class="rt2">${esc(d.league)}<br>5 × 5 · BO1</div></div>
-  <div class="bp panel">${mvp ? `${lvlImg(base, mvp.elo, hidden(mvp), 74, d.league)}<div style="min-width:0"><small class="lab" style="color:#FFC53D">★ MVP матча${mvp.tag ? `<br>${nickHtml('', undefined, mvp.tag, mvp.tc).trim()}` : ''}</small><div class="big nick" style="max-width:150px">${nickOnly(mvp.nick, mvp.nc)}</div></div>
+  <div class="bp panel">${mvp ? `${lvlImg(base, mvp.elo, hidden(mvp), 74, d.league)}<div style="min-width:0"><small class="lab" style="color:#FFC53D">★ MVP матча${mvp.tag ? `<br>${nickHtml('', undefined, mvp.tag, mvp.tc).trim()}` : ''}</small><div class="big nick" style="max-width:215px;font-size:${mvp.nick.length > 14 ? 19 : mvp.nick.length > 10 ? 23 : 28}px">${nickOnly(mvp.nick, mvp.nc)}</div></div>
     <div class="mvs"><div><small class="lab">RTG</small><b>${mvp.rating.toFixed(2)}</b></div><div><small class="lab">K/D</small><b>${(mvp.k / Math.max(1, mvp.d)).toFixed(2)}</b></div><div><small class="lab">K/A/D</small><b>${mvp.k}/${mvp.a}/${mvp.d}</b></div></div>` : ''}</div>
 </div>
 <div class="foot"><span>Стороны второй половины · K / A / D · изменение ELO</span>${FOOT_BRAND}</div>`;
-  return page(base, RESULT_SIZE, css + cardStyle(base), body);
+  return page(base, RESULT_SIZE, css, body);
 }
 
 /* ---------------- Выигрыши: a case drop ---------------- */
