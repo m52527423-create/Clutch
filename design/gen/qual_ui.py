@@ -22,11 +22,12 @@ def q_std(disp, box):
             f'<span style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; line-height: 1.35; color: {H("qsSC")}"><span style="width: 7px; height: 7px; border-radius: 50%; background: {H("qsSC")}; flex-shrink: 0"></span>{H("qsS")}</span></div>')
 _QBOX = 'background: radial-gradient(120% 130% at 0% 0%, rgb(250 193 44 / 0.13), rgb(250 193 44 / 0.02) 60%), rgb(20 20 22); border: 1px solid rgb(250 193 44 / 0.32)'
 
-def _q_tab(i, p, icon, t):
-    return (f'<button type="button" onClick="{H(p + "Sw" + str(i))}" aria-pressed="{H(p + "SwA" + str(i))}" style="flex: 1 1 0; min-width: 0; height: 40px; border-radius: 12px; border: 1px solid {H(p + "SwB" + str(i))}; background: {H(p + "SwG" + str(i))}; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 0; font-family: inherit"><span style="display: flex; opacity: {H(p + "SwO" + str(i))}">{icon}</span><span style="{MF}; font-size: 13px; font-weight: 700; letter-spacing: 1.5px; color: {H(p + "SwC" + str(i))}">{t}</span></button>')
-def q_switch(p, extra=''):
-    return (f'<div style="display: {H(p + "SwD")}; gap: 4px; width: 100%; box-sizing: border-box; flex-shrink: 0; padding: 4px; border-radius: 16px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08){extra}">'
-            + _q_tab(0, p, league('default', 21, False), 'DEFAULT') + _q_tab(1, p, league('qual', 21, False), 'QUAL') + '</div>')
+# the league button in the page's header (owner, 24.12: variant «В шапке»): shows the league you look at, a tap flips it; without QUAL it is locked and opens the purchase sheet
+_QLOCK = '<span style="position: absolute; right: -5px; bottom: -4px; width: 14px; height: 14px; border-radius: 5px; background: #141416; display: {{%sLgK}}; align-items: center; justify-content: center"><svg width="10" height="10" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5" fill="rgb(255 214 107)"></rect><path d="M7.5 10.5V8a4.5 4.5 0 0 1 9 0v2.5" fill="none" stroke="rgb(255 214 107)" stroke-width="2.6"></path></svg></span>'
+def q_btn(p, extra=''):
+    return (f'<button type="button" onClick="{H(p + "LgGo")}" aria-label="{H(p + "LgA")}" style="display: {H(p + "LgD")}; width: 101px; height: 44px; box-sizing: border-box; flex-shrink: 0; border-radius: 12px; border: 1px solid {H(p + "LgB")}; background: {H(p + "LgG")}; align-items: center; gap: 7px; padding: 0 0 0 9px; text-align: left; font-family: inherit; transition: border-color .25s ease, background .25s ease{extra}">'
+            f'<span style="position: relative; width: 21px; height: 21px; flex-shrink: 0"><span style="display: {H(p + "LgI0")}; line-height: 0">{league("default", 21, False)}</span><span style="display: {H(p + "LgI1")}; line-height: 0">{league("qual", 21, False)}</span>{_QLOCK % p}</span>'
+            f'<span style="display: flex; flex-direction: column; gap: 3px; min-width: 0"><span style="{MF}; font-size: 8.5px; line-height: 1; font-weight: 700; letter-spacing: 1.3px; color: rgba(255,255,255,0.5); white-space: nowrap">{H(p + "LgS")}</span><span style="{MF}; font-size: 12.5px; line-height: 1; font-weight: 700; letter-spacing: 0.4px; color: #FFFFFF; white-space: nowrap">{H(p + "LgT")}</span></span></button>')
 
 # ---------- the sheet ----------
 _QRULE = ''.join(f'<div style="display: flex; align-items: center; gap: 10px"><span style="width: 22px; height: 22px; border-radius: 7px; background: {bg}; color: {c}; font-size: 13px; line-height: 22px; text-align: center; flex-shrink: 0">{ic}</span><span style="font-size: 13px; line-height: 1.35; color: rgba(255,255,255,0.8)">{t}</span></div>'
@@ -124,10 +125,10 @@ pfQ_(v, q) { const L = this.lvOf_(q.elo), SH = this.FUSH[String(L)], H = (q.hist
   v.pfMD = H.length ? 'flex' : 'none'; v.pfNoMD = H.length ? 'none' : 'flex'; v.pfNoMT = 'В QUAL матчей пока нет'; v.pfNoMS = '';
   for (let j = 0; j < 5; j++) { const m = H[j], k = 'pm' + j; v[k + 'D'] = m ? 'flex' : 'none'; if (!m) continue; const d = m.after - m.before; v[k + 'R'] = m.win ? 'W' : 'L'; v[k + 'RC'] = m.win ? '#2BD46A' : '#FF3B45'; v[k + 'RB'] = m.win ? 'rgba(43,212,106,0.12)' : 'rgba(255,59,69,0.12)'; v[k + 'Map'] = m.map || '—'; v[k + 'Kd'] = 'K/A/D ' + m.k + '/' + m.a + '/' + m.d; v[k + 'T'] = this.frAgo_(m.at); v[k + 'Sc'] = '#' + m.id; v[k + 'E'] = (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d); v[k + 'EC'] = d >= 0 ? '#2BD46A' : '#FF3B45'; } }
 qualVals(s) { const v = {}, q = this.qOf_(s), f = this.fmt.bind(this), now = Date.now(), P = s.shPr || {}, price = P.ql30 || 300, G = '#2BD46A', Y = 'rgb(250 193 44)', R = 'rgb(255 107 114)', days = t => Math.max(0, Math.ceil((t - now) / 864e5));
-  // the switch on my profile and on another player's page
-  const sw = (p, show, on, set) => { v[p + 'SwD'] = show ? 'flex' : 'none'; [0, 1].forEach(i => { const a = !!on === !!i; v[p + 'Sw' + i] = () => set(!!i); v[p + 'SwA' + i] = a ? 'true' : 'false'; v[p + 'SwB' + i] = a ? (i ? 'rgb(250 193 44 / 0.55)' : 'rgb(174 183 200 / 0.55)') : 'transparent'; v[p + 'SwG' + i] = a ? (i ? 'rgb(250 193 44 / 0.12)' : 'rgb(174 183 200 / 0.10)') : 'transparent'; v[p + 'SwC' + i] = a ? '#FFFFFF' : 'rgba(255,255,255,0.5)'; v[p + 'SwO' + i] = a ? 1 : 0.55; }); };
+  // the league button on my profile and on another player's page (null = not shown)
+  const sw = (p, has, on, go) => { v[p + 'LgD'] = has === null ? 'none' : 'flex'; const k = !has, g = k || on; v[p + 'LgGo'] = go; v[p + 'LgS'] = k ? 'ОТКРЫТЬ' : 'ЛИГА'; v[p + 'LgT'] = g ? 'QUAL' : 'DEFAULT'; v[p + 'LgA'] = k ? 'Открыть QUAL Лигу' : 'Лига ' + v[p + 'LgT'] + ', переключить'; v[p + 'LgI0'] = g ? 'none' : 'block'; v[p + 'LgI1'] = g ? 'block' : 'none'; v[p + 'LgK'] = k ? 'flex' : 'none'; v[p + 'LgB'] = k ? 'rgba(255,255,255,0.12)' : on ? 'rgb(250 193 44 / 0.6)' : 'rgb(174 183 200 / 0.45)'; v[p + 'LgG'] = k ? 'rgba(20,20,22,0.8)' : on ? 'rgb(48 36 10 / 0.9)' : 'rgb(28 30 36 / 0.9)'; };
   const r = String(s.pf || ''), Gp = r && s.ppg && s.ppg.key === r ? s.ppg : null;
-  sw('my', !!q && s.phase === 5, s.qp, on => this.qpSet_(on)); sw('pf', !!(Gp && Gp.q), s.pfq === r, on => { this.click(); this.setState({ pfq: on ? r : '' }); });
+  sw('my', s.phase === 5 ? !!q : null, !!s.qp, q ? () => this.qpSet_(!this.state.qp) : this.qlOpen); sw('pf', Gp && Gp.q ? true : null, s.pfq === r, () => { this.click(); this.setState({ pfq: this.state.pfq === r ? '' : r }); });
   // the standard
   const S = q && q.std, fpl = q && q.fpl; v.qsD = S ? 'flex' : 'none'; v.qsT = fpl ? 'навсегда' : S ? 'до ' + this.qDm2_(S.end) + ' · ' + days(S.end) + ' дн.' : '';
   const g = S ? S.games : 0, need = S ? S.need : 20, rt = S ? S.rate : 0, mn = S ? S.min : 0.9, rOk = Math.round(rt * 100) >= Math.round(mn * 100);
@@ -154,9 +155,10 @@ def QUAL_PATCH(s):
     def one(a, b):
         nonlocal h
         assert h.count(a) == 1, (a[:110], h.count(a)); h = h.replace(a, b, 1)
-    # my profile: the switch and the standard stand first under the card
-    i = h.index('<div style="display: {{myPtD}};'); h = h[:i] + q_switch('my', f'; opacity: {H("h1Op")}') + '\n' + q_std('myStdD', _QBOX) + '\n' + h[i:]
-    i = h.index('<div style="display: {{pfPtD}};'); h = h[:i] + q_switch('pf') + '\n' + h[i:]
+    # my profile: the standard stands first under the card, the league button in the header before the bell
+    i = h.index('<div style="display: {{myPtD}};'); h = h[:i] + q_std('myStdD', _QBOX) + '\n' + h[i:]
+    a = '<button type="button" onClick="{{ntOpen}}" aria-label="Уведомления" style="position: relative; width: 44px;'; i = h.index(a, h.index('opacity: {{hIcOp}}')); h = h[:i] + q_btn('my') + h[i:]
+    one('>Профиль игрока</span></div>', '>Профиль игрока</span>' + q_btn('pf', '; margin-left: auto') + '</div>')
     # play
     a = '<div style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 16px;'; i = h.rindex(a, 0, h.index('{{plLgT}}')); h = h[:i] + PL_LGS + h[i:].replace('<div style="display: flex;', '<div style="display: {{plLg1D}};', 1)
     one('>ЛОББИ · DEFAULT<', '>ЛОББИ · {{lgU}}<'); one('>DEFAULT · 10 ИГРОКОВ<', '>{{lgU}} · 10 ИГРОКОВ<'); one('>Default · RU · {{bnDate}} · BO1<', '>{{lgN}} · RU · {{bnDate}} · BO1<'); one('>DEFAULT · ДРАФТ ЗАВЕРШЁН<', '>{{lgU}} · ДРАФТ ЗАВЕРШЁН<')

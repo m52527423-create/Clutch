@@ -1,14 +1,14 @@
 # The profile card like the try-on card in the shop (owner, 24.12): banner in full, big framed avatar, «[TAG] nick» across the whole width.
-# One constant height (CD_H) for every player. FPL / QUAL chips lie on the banner, the level badge stands under the nick's row on the right.
+# One constant height for every player: the level badge on the right (owner: it stays there) begins under the nick's row, so the crown never lies on it. FPL / QUAL chips lie on the banner, the level badge stands under the nick's row on the right.
 # The nick shrinks 22 → 14 px before it runs like a ticker. Same card on my profile and on another player's page.
 # Exec'd after qual_ui.py; CARD_PATCH runs after QUAL_PATCH, before BG_PATCH.
-CD_BAN, CD_BODY, CD_AV = 98, 66, 80   # banner, the part under it, avatar
+CD_BAN, CD_BODY, CD_AV = 98, 80, 80   # banner, the part under it, avatar
 
 JS_ADD = JS_ADD + r"""
 nkW_(t) { const F = "700 20px 'Chakra Petch'"; let ok = false; try { ok = !document.fonts || document.fonts.check(F, t); } catch (e) {} const M = this.nkM || (this.nkM = {}), k = (ok ? '1' : '0') + t; if (M[k] !== undefined) return M[k];
   let w = t.length * 12; try { const c = this.nkC || (this.nkC = document.createElement('canvas').getContext('2d')); c.font = F + ', sans-serif'; w = c.measureText(t).width; } catch (e) {} return (M[k] = w); }
 cdFit_(v, p, bs, fr, t, cal) { const W = (typeof window !== 'undefined' && window.__W) || 390, C = fr ? 146 : 110, n = ['s', 'v', 'y', 't'].filter(c => bs.indexOf(c) >= 0).length, b = n * 22 + (bs.indexOf('p') >= 0 ? 32 : 0), av = W - 42 - C - 14, w = this.nkW_(t || ' ') / 20 + 0.2, inl = b > 0 && (av - b - 2) / w >= 17, fs = Math.max(14, Math.min(22, (av - (inl ? b + 2 : 0)) / w));
-  v[p + 'Fs'] = (Math.floor(fs * 2) / 2) + 'px'; v[p + 'BiD'] = inl ? 'flex' : 'none'; v[p + 'BuD'] = b && !inl ? 'flex' : 'none'; v[p + 'CdC'] = C + 'px'; v[p + 'CdX'] = fr ? '36px' : '16px'; v[p + 'CdY'] = fr ? '-40px' : '-30px'; v[p + 'CdT'] = b && !inl ? '-28px' : '-24px'; }
+  v[p + 'Fs'] = (Math.floor(fs * 2) / 2) + 'px'; v[p + 'BiD'] = inl ? 'flex' : 'none'; v[p + 'BuD'] = b && !inl ? 'flex' : 'none'; v[p + 'CdC'] = C + 'px'; v[p + 'CdX'] = fr ? '36px' : '16px'; v[p + 'CdY'] = fr ? '-32px' : '-20px'; v[p + 'CdT'] = b && !inl ? '-28px' : '-25px'; }
 """
 RENDER_FN = RENDER_FN + r"""
 cardVals(s) { const v = {}, my = s.phase === 5 ? s.mySt || '' : '', MC = s.phase === 5 ? s.myClan : null, r = String(s.pf || ''), R = r ? this.frP_(r) : null, f0 = s.fEq >= 0, f1 = !!R && R.fr >= 0;
@@ -48,7 +48,7 @@ def CARD_PATCH(s):
     # my card
     s, r = card(s, 'my', '<div style="height: 98px; position: relative; overflow: hidden; background: radial-gradient(circle at 85% 15%, rgba(255,85,0,0.55)',
         '<div style="position: relative; display: flex; align-items: flex-end; gap: {{avGap}}; padding: 0 12px 12px {{avPL}}; margin-top: -48px; transition: padding 0.3s ease, gap 0.3s ease">',
-        '<div style="position: relative; height: %dpx">' % CD_BODY, [('width: 74px; height: 74px; mix-blend-mode', 'width: 68px; height: 68px; mix-blend-mode'), ('font-size: 50px; font-weight: 700; line-height: 1;', 'font-size: 45px; font-weight: 700; line-height: 1;')],
+        '<div style="position: relative; height: %dpx"><div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: -2px; height: 4px; background: #141416"></div>' % CD_BODY, [('width: 74px; height: 74px; mix-blend-mode', 'width: 68px; height: 68px; mix-blend-mode'), ('font-size: 50px; font-weight: 700; line-height: 1;', 'font-size: 45px; font-weight: 700; line-height: 1;')],
         '<div style="flex-grow: 1; min-width: 0; align-self: flex-start; display: flex; flex-direction: column; gap: 2px; padding-top: 53px">',
         "font-family: 'Chakra Petch', sans-serif; font-size: 22px; line-height: 1.15; font-weight: 700; color: #FFFFFF;", '<div style="opacity: {{metaOp}}; transform: scale({{badgeSc}});')
     def one(a, b, i=0):
@@ -66,7 +66,7 @@ def CARD_PATCH(s):
     # another player's page
     s, r = card(s, 'pf', '<div style="height: 110px; position: relative; overflow: hidden; background: radial-gradient(circle at 85% 15%, rgba(255,85,0,0.55)',
         '<div style="position: relative; display: flex; align-items: flex-end; gap: {{pfGap}}; padding: 0 12px {{pfCPb}} {{pfPL}}; margin-top: {{pfCMt}}">',
-        '<div style="position: relative; height: %dpx">' % CD_BODY, [('width: 69px; height: 69px;', 'width: 63px; height: 63px;'), ('font-size: 46px; font-weight: 700; line-height: 1;', 'font-size: 42px; font-weight: 700; line-height: 1;')],
+        '<div style="position: relative; height: %dpx"><div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: -2px; height: 4px; background: #141416"></div>' % CD_BODY, [('width: 69px; height: 69px;', 'width: 63px; height: 63px;'), ('font-size: 46px; font-weight: 700; line-height: 1;', 'font-size: 42px; font-weight: 700; line-height: 1;')],
         '<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding-bottom: 2px">',
         "font-family: 'Chakra Petch', sans-serif; font-size: 21px; font-weight: 700; color: #FFFFFF;", '<div role="img" aria-label="{{pfLvA}}" style="')
     one('<div role="img" aria-label="{{pfLvA}}" style="display: flex; flex-direction: column; align-items: center; gap: 2px; flex-shrink: 0; width: 72px"><div style="position: relative; width: 64px; height: 64px; flex-shrink: 0">', '<div role="img" aria-label="{{pfLvA}}" style="' + _abs + 'display: flex; flex-direction: column; align-items: center; gap: 1px; width: 70px"><div style="position: relative; width: 45px; height: 45px; flex-shrink: 0">', r)
@@ -77,5 +77,10 @@ def CARD_PATCH(s):
     one('letter-spacing: 0.2px; color: #A8A8AE; margin-top: 2px">{{pfLvL}}', 'letter-spacing: 0; font-size: 9.5px; color: #A8A8AE; margin-top: 4px">{{pfLvL}}', r)
     # the try-on card: the banner no longer sticks out under its fade
     a = '<div style="position: relative; height: 92px; background: linear-gradient(135deg, #2A1206, #0F0F11 70%)">'; assert s.count(a) == 2, s.count(a)
-    return s.replace(a, a.replace('height: 92px;', 'height: 92px; overflow: hidden;'))
+    s = s.replace(a, a.replace('height: 92px;', 'height: 92px; overflow: hidden;'))
+    # no hairline of the picture at the banner's lower edge (seen on phones with a fractional scale): a strip of the card's colour covers the seam
+    a = '<div style="position: relative; z-index: 1; display: flex; align-items: flex-end; gap: 34px;'; assert s.count(a) == 2, s.count(a)
+    s = s.replace(a, '<div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 90px; height: 4px; background: #121214"></div>' + a)
+    a = '<div style="display: flex; align-items: flex-end; gap: 14px; padding: 0 16px 16px; margin-top: -52px; position: relative">'; assert s.count(a) == 1, s.count(a)
+    return s.replace(a, '<div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 126px; height: 4px; background: #141416"></div>' + a)
 import re as _bre0
