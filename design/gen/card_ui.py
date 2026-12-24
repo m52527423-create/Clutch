@@ -1,5 +1,5 @@
 # The profile card like the try-on card in the shop (owner, 24.12): banner in full, big framed avatar, «[TAG] nick» across the whole width.
-# One constant height for every player: the level badge on the right (owner: it stays there) begins under the nick's row, so the crown never lies on it. FPL / QUAL chips lie on the banner, the level badge stands under the nick's row on the right.
+# One constant height for every player (another player's card grows 10 px when it has every line): the level badge on the right (owner: it stays there) begins under the nick's row, so the crown never lies on it. FPL / QUAL chips stand under the ID (owner, 24.12), the level badge stands under the nick's row on the right.
 # The nick shrinks 22 → 14 px before it runs like a ticker. Same card on my profile and on another player's page.
 # Exec'd after qual_ui.py; CARD_PATCH runs after QUAL_PATCH, before BG_PATCH.
 CD_BAN, CD_BODY, CD_AV = 98, 80, 80   # banner, the part under it, avatar
@@ -8,7 +8,7 @@ JS_ADD = JS_ADD + r"""
 nkW_(t) { const F = "700 20px 'Chakra Petch'"; let ok = false; try { ok = !document.fonts || document.fonts.check(F, t); } catch (e) {} const M = this.nkM || (this.nkM = {}), k = (ok ? '1' : '0') + t; if (M[k] !== undefined) return M[k];
   let w = t.length * 12; try { const c = this.nkC || (this.nkC = document.createElement('canvas').getContext('2d')); c.font = F + ', sans-serif'; w = c.measureText(t).width; } catch (e) {} return (M[k] = w); }
 cdFit_(v, p, bs, fr, t, cal) { const W = (typeof window !== 'undefined' && window.__W) || 390, C = fr ? 146 : 110, n = ['s', 'v', 'y', 't'].filter(c => bs.indexOf(c) >= 0).length, b = n * 22 + (bs.indexOf('p') >= 0 ? 32 : 0), av = W - 42 - C - 14, w = this.nkW_(t || ' ') / 20 + 0.2, inl = b > 0 && (av - b - 2) / w >= 17, fs = Math.max(14, Math.min(22, (av - (inl ? b + 2 : 0)) / w));
-  v[p + 'Fs'] = (Math.floor(fs * 2) / 2) + 'px'; v[p + 'BiD'] = inl ? 'flex' : 'none'; v[p + 'BuD'] = b && !inl ? 'flex' : 'none'; v[p + 'CdC'] = C + 'px'; v[p + 'CdX'] = fr ? '36px' : '16px'; v[p + 'CdY'] = fr ? '-32px' : '-20px'; v[p + 'CdT'] = b && !inl ? '-28px' : '-25px'; }
+  v[p + 'Fs'] = (Math.floor(fs * 2) / 2) + 'px'; v[p + 'BiD'] = inl ? 'flex' : 'none'; v[p + 'BuD'] = b && !inl ? 'flex' : 'none'; v[p + 'CdC'] = C + 'px'; v[p + 'CdX'] = fr ? '36px' : '16px'; v[p + 'CdY'] = fr ? '-32px' : '-20px'; v[p + 'CdH'] = b && !inl && /[fq]/.test(bs) ? '90px' : '80px'; v[p + 'CdT'] = b && !inl ? '-28px' : '-25px'; }
 """
 RENDER_FN = RENDER_FN + r"""
 cardVals(s) { const v = {}, my = s.phase === 5 ? s.mySt || '' : '', MC = s.phase === 5 ? s.myClan : null, r = String(s.pf || ''), R = r ? this.frP_(r) : null, f0 = s.fEq >= 0, f1 = !!R && R.fr >= 0;
@@ -30,12 +30,12 @@ def CARD_PATCH(s):
         def sub(x, a, b, n=1):
             assert x.count(a) == n, (p, a[:90], x.count(a)); return x.replace(a, b)
         r = s.index(row0); b0 = s.rindex(ban, 0, r); chips = s[s.index('<div style="display: {{%sRD}}; align-items: center; gap: 3px; margin-top:' % p, r):]; chips = chips[:chips.index('</div>') + 6]
-        # banner: the picture in full, a short fade at the bottom, the chips on it
+        # banner: the picture in full, a short fade at the bottom
         B = s[b0:r]; B2 = _bre0.sub(r'^<div style="height: \d+px;', '<div style="height: %dpx;' % CD_BAN, B)
         B2, n = _bre0.subn(r'width: 100%; height: 1[23]\d?px; object-fit: cover;', 'width: 100%; height: 100%; object-fit: cover;', B2); assert n == 1, n
         B2, n = _bre0.subn(r' -webkit-mask-image: linear-gradient\([^;]*; mask-image: linear-gradient\([^;]*;', '', B2); assert n == 1, n
-        B2, n = _bre0.subn(r'<div style="position: absolute; left: 0; right: 0; bottom: (?:0|-1px); height: \d+px; background: linear-gradient\(180deg, rgba\(20,20,22,0\), #141416(?: 88%)?\)"></div>', '<div style="position: absolute; left: 0; right: 0; bottom: -1px; height: 58px; background: linear-gradient(180deg, rgba(20,20,22,0), rgba(20,20,22,0.72) 55%, #141416 96%)"></div>' + chips.replace('margin-top: %s' % _bre0.search(r'margin-top: (\w+)"', chips)[1], 'position: absolute; left: 14px; top: 12px; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.6))', 1), B2); assert n == 1, n
-        s = s[:b0] + B2 + s[r:]; r = s.index(row0); i = s.index(chips, r); s = s[:i] + s[i + len(chips):]
+        B2, n = _bre0.subn(r'<div style="position: absolute; left: 0; right: 0; bottom: (?:0|-1px); height: \d+px; background: linear-gradient\(180deg, rgba\(20,20,22,0\), #141416(?: 88%)?\)"></div>', '<div style="position: absolute; left: 0; right: 0; bottom: -1px; height: 58px; background: linear-gradient(180deg, rgba(20,20,22,0), rgba(20,20,22,0.72) 55%, #141416 96%)"></div>', B2); assert n == 1, n
+        s = s[:b0] + B2 + s[r:]; r = s.index(row0); i = s.index(chips, r); s = s[:i] + chips.replace('margin-top: %s' % _bre0.search(r'margin-top: (\w+)"', chips)[1], 'margin-top: 4px', 1) + s[i + len(chips):]
         e = s.index(lvl0, r); X = s[r:e]
         X = sub(X, row0, row1)
         X = sub(X, '<div style="position: relative; width: 88px; height: 88px; flex-shrink: 0">', '<div style="position: absolute; left: {{%sCdX}}; top: {{%sCdY}}; width: %dpx; height: %dpx; transition: left 0.3s ease, top 0.3s ease">' % (p, p, CD_AV, CD_AV))
@@ -66,7 +66,7 @@ def CARD_PATCH(s):
     # another player's page
     s, r = card(s, 'pf', '<div style="height: 110px; position: relative; overflow: hidden; background: radial-gradient(circle at 85% 15%, rgba(255,85,0,0.55)',
         '<div style="position: relative; display: flex; align-items: flex-end; gap: {{pfGap}}; padding: 0 12px {{pfCPb}} {{pfPL}}; margin-top: {{pfCMt}}">',
-        '<div style="position: relative; height: %dpx"><div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: -2px; height: 4px; background: #141416"></div>' % CD_BODY, [('width: 69px; height: 69px;', 'width: 63px; height: 63px;'), ('font-size: 46px; font-weight: 700; line-height: 1;', 'font-size: 42px; font-weight: 700; line-height: 1;')],
+        '<div style="position: relative; height: {{pfCdH}}"><div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: -2px; height: 4px; background: #141416"></div>', [('width: 69px; height: 69px;', 'width: 63px; height: 63px;'), ('font-size: 46px; font-weight: 700; line-height: 1;', 'font-size: 42px; font-weight: 700; line-height: 1;')],
         '<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding-bottom: 2px">',
         "font-family: 'Chakra Petch', sans-serif; font-size: 21px; font-weight: 700; color: #FFFFFF;", '<div role="img" aria-label="{{pfLvA}}" style="')
     one('<div role="img" aria-label="{{pfLvA}}" style="display: flex; flex-direction: column; align-items: center; gap: 2px; flex-shrink: 0; width: 72px"><div style="position: relative; width: 64px; height: 64px; flex-shrink: 0">', '<div role="img" aria-label="{{pfLvA}}" style="' + _abs + 'display: flex; flex-direction: column; align-items: center; gap: 1px; width: 70px"><div style="position: relative; width: 45px; height: 45px; flex-shrink: 0">', r)
