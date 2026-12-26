@@ -7,7 +7,11 @@ export const LV = {
   accMs: 15_000, capMs: 9_000, pickMs: 20_000, teamsMs: 3_600, banMs: 25_000, loadMs: 4_600,
   botAcc: [700, 6_000] as const, botPick: [1_500, 3_500] as const, botBan: [2_500, 6_000] as const,
   invTtl: 120_000, roomTtl: 3 * 3600_000, chat: 40, cancelVotes: 7,
+  chatGap: 700, chatMax: 6, chatWin: 10_000, // one player: a message every 0.7 s, 6 in 10 s
+  etaWin: 20 * 60_000, etaMin: 3, // «≈ N min to the match» needs 3 players who joined within 20 minutes
 };
+/** Why the players want to cancel the game (the app sends the index). */
+export const CANCEL_WHY = ['Игрок не зашёл в лобби', 'Хост не создал лобби', 'Проблемы с игрой или сервером', 'Другое'];
 /** Map pool of WalkerX 0.28.0, in the order the app shows them. */
 export const MAPS = ['Sandstone', 'Rust', 'Province', 'Zone 7', 'Dune', 'Breeze', 'Sakura'];
 const BOT_NAMES = ['Halcyon', 'Feelz', 'Nova', 'Ferox', 'Rexa', 'NeoN', 'Hex', 'Oldfrager', 'Raze', 'Kira', 'Volt', 'Myth', 'Toxa', 'Saint', 'Rush',
@@ -25,8 +29,12 @@ export interface Lobby {
   host: Key; sid: string; match: number;
   chat: [Key, string, number, string?][]; cv: Key[]; left: Key[]; done: string; // chat: who, text, when, picture id
   rs?: number; // when the room started (the lobby itself may have waited for hours before)
+  cr?: Record<Key, number>; // cancel votes: the reason each player picked (index of CANCEL_WHY)
+  ms?: MapStat[]; // ban screen: how the two teams play each map (set by the Hub)
 }
-export interface Live { v: 1; pSeq: number; lSeq: number; bSeq: number; parties: Party[]; lobbies: Lobby[]; bots: Record<Key, Bot> }
+/** One map on the ban screen: average kills and winrate of team A and team B there (null = nobody has played it). */
+export interface MapStat { a: [number, number] | null; b: [number, number] | null }
+export interface Live { v: 1; pSeq: number; lSeq: number; bSeq: number; parties: Party[]; lobbies: Lobby[]; bots: Record<Key, Bot>; jn?: [number, string][] } // jn: when real players joined a lobby, by league
 
 export function newLive(): Live { return { v: 1, pSeq: 0, lSeq: 0, bSeq: 0, parties: [], lobbies: [], bots: {} }; }
 export const isBot = (k: Key) => k[0] === 'b';
@@ -57,7 +65,9 @@ function leadParty(L: Live, k: Key): Party {
   if (!p) { p = { id: ++L.pSeq, lead: k, mem: [k], inv: [] }; L.parties.push(p); }
   return p;
 }
-function busy(L: Live, k: Key): boolean { const l = lobbyOf(L, k); return !!l && l.st !== 'wait'; }
+function busy(L: Live, k: Key): boolean { const l = lobbyOf(L, k); return !!l && l.st !== 'wait' && !l.done; }
+/** A room that is over (cancelled, registered) holds nobody: whoever has not closed it yet is let out when they move on. */
+function freeDone(L: Live, ks: Key[]): void { for (const l of L.lobbies) if (l.st === 'room' && l.done) for (const k of ks) if (l.pl.includes(k) && !l.left.includes(k)) l.left.push(k); }
 
 export function invite(L: Live, me: Key, who: Key, now: number, nick: string): Res {
   if (me === who) return no('self');
@@ -87,8 +97,9 @@ export function addBotToParty(L: Live, me: Key, now: number): Res {
 
 export function acceptInvite(L: Live, me: Key, id: number, now: number, can: Can = anyone): Res {
   const p = L.parties.find((x) => x.id === id);
-  if (!p || !p.inv.some((i) => i.k === me && now - i.at < LV.invTtl)) return no('no_invite');
+  if (!p || !p.lead || !p.mem.includes(p.lead) || !p.inv.some((i) => i.k === me && now - i.at < LV.invTtl)) return no('no_invite');
   if (busy(L, me)) return no('in_match');
+  freeDone(L, [me]);
   if (p.mem.length >= LV.party) return no('party_full');
   const lob = lobbyOf(L, p.lead);
   if (lob && lob.st !== 'wait') return no('in_match');
@@ -97,7 +108,7 @@ export function acceptInvite(L: Live, me: Key, id: number, now: number, can: Can
   leave(L, me);
   p.inv = p.inv.filter((i) => i.k !== me);
   p.mem.push(me);
-  if (lob && !lob.pl.includes(me)) lob.pl.push(me);
+  if (lob && !lob.pl.includes(me)) { lob.pl.push(me); joined(L, lob, 1, now); }
   if (lob) { regroup(L, lob); if (lob.pl.length >= LV.size) startAccept(lob, now); } // the 10th player came by an invitation
   return { ok: true, notify: [{ k: p.lead, text: 'joined' }] };
 }
@@ -127,7 +138,7 @@ export function leave(L: Live, me: Key): Res {
   if (p) {
     p.mem = p.mem.filter((k) => k !== me);
     if (p.lead === me) p.lead = p.mem.find((k) => !isBot(k)) || '';
-    if (!p.lead) { if (l) l.pl = l.pl.filter((k) => !p.mem.includes(k)); p.mem = []; }
+    if (!p.lead) { if (l) l.pl = l.pl.filter((k) => !p.mem.includes(k)); p.mem = []; p.inv = []; } // nobody left to lead it: the invitations go too
   }
   if (l) { l.pl = l.pl.filter((k) => k !== me); regroup(L, l); }
   return OK;
@@ -156,6 +167,7 @@ function regroup(L: Live, l: Lobby): void {
 export function join(L: Live, me: Key, id: number, now: number, can: Can = anyone): Res {
   const p = partyOf(L, me);
   if (p && p.lead !== me) return no('not_lead');
+  freeDone(L, unitOf(L, me));
   const cur = lobbyOf(L, me);
   if (cur && cur.st !== 'wait') return no('in_match');
   const l = id ? L.lobbies.find((x) => x.id === id) : L.lobbies.find((x) => !x.lg && x.st === 'wait' && x.pl.length === 0);
@@ -167,10 +179,24 @@ export function join(L: Live, me: Key, id: number, now: number, can: Can = anyon
   if (l.pl.length + unit.length > LV.size) return no('lobby_full');
   if (cur) cur.pl = cur.pl.filter((k) => !unit.includes(k));
   l.pl.push(...unit);
+  if (!cur) joined(L, l, unit.filter((k) => !isBot(k)).length, now);
   regroup(L, l);
   keepOpen(L, now);
   if (l.pl.length >= LV.size) startAccept(l, now);
   return { ok: true, joined: l.id };
+}
+
+function joined(L: Live, l: Lobby, n: number, now: number): void {
+  const a = (L.jn || []).filter((x) => now - x[0] < LV.etaWin);
+  for (let i = 0; i < n; i++) a.push([now, lgOf(l)]);
+  L.jn = a.slice(-60);
+}
+/** Minutes until a waiting lobby fills at the pace players joined lately; 0 = too few of them to say. */
+export function eta(L: Live, l: Lobby, now: number): number {
+  const a = (L.jn || []).filter((x) => x[1] === lgOf(l) && now - x[0] < LV.etaWin), need = LV.size - l.pl.length;
+  if (l.st !== 'wait' || a.length < LV.etaMin || need <= 0) return 0;
+  const span = Math.max(60_000, now - a[0][0]);
+  return Math.min(60, Math.max(1, Math.ceil((need * span) / a.length / 60_000)));
 }
 
 export function leaveLobby(L: Live, me: Key): Res {
@@ -320,20 +346,30 @@ export function chat(L: Live, me: Key, text: string, now: number, img = ''): Res
   if (!l || l.st !== 'room') return no('no_room');
   const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 200);
   if (!t && !img) return no('empty');
+  const mine = l.chat.filter((c) => c[0] === me && now - c[2] < LV.chatWin);
+  if (mine.length >= LV.chatMax || (mine.length && now - mine[mine.length - 1][2] < LV.chatGap)) return no('chat_fast');
   l.chat.push(img ? [me, t, now, img] : [me, t, now]);
   if (l.chat.length > LV.chat) l.chat.splice(0, l.chat.length - LV.chat);
   return OK;
 }
 
 /** A vote to cancel the game; bots vote together with the first real player. 7 of 10 cancel it. */
-export function cancelVote(L: Live, me: Key, on: boolean): Res {
+export function cancelVote(L: Live, me: Key, on: boolean, why = 3): Res {
   const l = lobbyOf(L, me);
   if (!l || l.st !== 'room' || l.done) return no('no_room');
   l.cv = l.cv.filter((k) => k !== me);
-  if (on) { l.cv.push(me); for (const k of l.pl) if (isBot(k) && !l.cv.includes(k)) l.cv.push(k); }
+  const cr = (l.cr = l.cr || {}); delete cr[me];
+  if (on) { l.cv.push(me); cr[me] = CANCEL_WHY[why] ? why : 3; for (const k of l.pl) if (isBot(k) && !l.cv.includes(k)) l.cv.push(k); }
   else if (!l.cv.some((k) => !isBot(k))) l.cv = [];
   if (l.cv.length >= LV.cancelVotes) l.done = 'cancel';
   return OK;
+}
+
+/** «Игрок не зашёл в лобби ×5 · Другое ×2»: the reasons of the cancel votes, the most named first. */
+export function cancelReasons(l: Lobby): string {
+  const n: number[] = CANCEL_WHY.map(() => 0);
+  for (const k of l.cv) if (l.cr && l.cr[k] !== undefined) n[l.cr[k]]++;
+  return n.map((c, i) => [c, i]).filter((x) => x[0]).sort((a, b) => b[0] - a[0]).map(([c, i]) => CANCEL_WHY[i] + (c > 1 ? ` ×${c}` : '')).join(' · ');
 }
 
 /** Closes the room for me once the game is over for everyone (cancelled, time out). While it runs a player
@@ -421,12 +457,14 @@ export function nextDue(L: Live): number {
     if (l.due) t = Math.min(t, l.due);
     if (l.st === 'acc') for (const k of Object.keys(l.botAt)) if (!l.acc.includes(k)) t = Math.min(t, l.botAt[k]);
   }
+  for (const p of L.parties) for (const i of p.inv) t = Math.min(t, i.at + LV.invTtl + 200); // the card of an old invitation goes by itself
   return t;
 }
 
 /** Drops finished rooms, empty parties and bots nobody uses. */
 export function cleanup(L: Live, now: number): boolean {
-  const before = JSON.stringify([L.parties.length, L.lobbies.length, Object.keys(L.bots).length]);
+  const sum = () => JSON.stringify([L.parties.length, L.lobbies.length, Object.keys(L.bots).length, L.parties.reduce((n, p) => n + p.inv.length, 0)]);
+  const before = sum();
   L.lobbies = L.lobbies.filter((l) => {
     if (l.st === 'room') return l.pl.some((k) => !isBot(k) && !l.left.includes(k)) && now - (l.rs ?? l.at) < LV.roomTtl + 3600_000;
     if (l.st === 'wait') { l.pl = l.pl.filter((k) => !isBot(k) || l.pl.some((q) => !isBot(q))); return true; }
@@ -448,5 +486,5 @@ export function cleanup(L: Live, now: number): boolean {
     if (empty.length > 1) { const keep = empty[empty.length - 1]; L.lobbies = L.lobbies.filter((l) => !empty.includes(l) || l === keep); }
   }
   keepOpen(L, now);
-  return before !== JSON.stringify([L.parties.length, L.lobbies.length, Object.keys(L.bots).length]);
+  return before !== sum();
 }

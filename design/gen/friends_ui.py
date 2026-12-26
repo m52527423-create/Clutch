@@ -175,7 +175,7 @@ plVals4(s) {
   // actions
   let a1 = 'ДОБАВИТЬ В ДРУЗЬЯ', b1 = '#FF5500', f1 = '#0B0B0C', bd1 = '0', h1 = () => this.plFrAdd(P.r), a2 = 'УДАЛИТЬ', a2D = isF, h2 = () => this.plFrDel(P.r);
   if (!isF && s.rin.includes(P.r)) { a1 = 'ПРИНЯТЬ ЗАЯВКУ'; b1 = '#2BD46A'; h1 = () => this.plFrAcc(P.r); a2 = 'ОТКЛОНИТЬ'; a2D = true; h2 = () => this.plFrDec(P.r); }
-  else if (!isF && s.rout.includes(P.r)) { a1 = 'ЗАЯВКА ОТПРАВЛЕНА'; b1 = 'rgba(255,255,255,0.05)'; f1 = 'rgba(255,255,255,0.5)'; bd1 = '1px solid rgba(255,255,255,0.10)'; h1 = () => { this.click(); this.showToast('Ждём ответа от ' + P.nick); }; a2 = 'ОТМЕНИТЬ'; a2D = true; h2 = () => this.plFrCancel(P.r); }
+  else if (!isF && s.rout.includes(P.r)) { a1 = 'ЖДЁМ ОТВЕТА'; b1 = 'rgba(255,255,255,0.05)'; f1 = 'rgba(255,255,255,0.5)'; bd1 = '1px solid rgba(255,255,255,0.10)'; h1 = () => { this.click(); this.showToast('Ждём ответа от ' + P.nick); }; a2 = 'ОТМЕНИТЬ'; a2D = true; h2 = () => this.plFrCancel(P.r); }
   if (isF) { const off = (txt) => { a1 = txt; b1 = 'rgba(255,255,255,0.05)'; f1 = 'rgba(255,255,255,0.5)'; bd1 = '1px solid rgba(255,255,255,0.10)'; h1 = () => { this.click(); this.showToast(t[0]); }; };
     if (P.k === 'u') { if (P.st !== 'online') off('НЕ В СЕТИ'); else { a1 = 'ПОЗВАТЬ В ПАТИ'; h1 = () => { this.click(); this.showToast('Пати с друзьями заработает вместе с живыми лобби'); }; } }
     else if (P.k !== 'f') off(t[2] ? 'ИГРАЕТ В ЛОББИ' : 'НЕ В СЕТИ');
@@ -210,3 +210,4 @@ exec(open('/home/claude/gen/patch_ui.py').read())
 exec(open('/home/claude/gen/qual_ui.py').read())
 exec(open('/home/claude/gen/card_ui.py').read())
 exec(open('/home/claude/gen/bg_ui.py').read())
+exec(open('/home/claude/gen/audit_ui.py').read())

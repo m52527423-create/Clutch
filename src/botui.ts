@@ -1,5 +1,5 @@
 // Shared bot helpers: animated (premium) emoji, HTML escaping, private messages with an app button.
-import { botApi, botApiForm } from './telegram';
+import { botApi, botApiForm, pause, waitAsked } from './telegram';
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -48,7 +48,9 @@ export async function dm(token: string, host: string, chatId: number, html: stri
     ? { inline_keyboard: [[{ text: button.text, web_app: { url: appUrl(host) }, ...(withIcon && button.icon ? { icon_custom_emoji_id: E[button.icon][0] } : {}) }]] }
     : undefined;
   const body = { chat_id: chatId, text: html, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, reply_markup: kb(true) };
-  const r = await botApi(token, 'sendMessage', body);
+  let r = await botApi(token, 'sendMessage', body);
+  const wait = waitAsked(r); // Telegram's limit: one more try after the time it names
+  if (wait && wait <= 15) { await pause(wait * 1000 + 300); r = await botApi(token, 'sendMessage', body); }
   if (r.ok) return true;
   if (/blocked|deactivated|chat not found/i.test(r.description || '')) return false;
   const r2 = await botApi(token, 'sendMessage', { ...body, text: plain(html), reply_markup: kb(false) });
@@ -68,6 +70,8 @@ export async function dmPhoto(token: string, host: string, chatId: number, photo
     return botApiForm<Sent>(token, 'sendPhoto', fields, { field: 'photo', name: 'card.jpg', type: 'image/jpeg', data: photo });
   };
   let r = await send(html, true);
+  const wait = waitAsked(r);
+  if (wait && wait <= 15) { await pause(wait * 1000 + 300); r = await send(html, true); }
   if (!r.ok && !/blocked|deactivated|chat not found/i.test(r.description || '')) r = await send(plain(html), false);
   if (!r.ok) return { ok: false };
   const big = (r.result?.photo || []).reduce<{ file_id: string; width: number } | null>((x, ph) => (!x || ph.width > x.width ? ph : x), null);
@@ -76,12 +80,13 @@ export async function dmPhoto(token: string, host: string, chatId: number, photo
 
 export const PUNISH_NAME: Record<string, string> = {
   warn: 'Предупреждение',
-  mm: 'Бан поиска матчей',
+  mm: 'Мут',
   ban: 'Блокировка аккаунта',
+  qwarn: 'Варн QUAL',
 };
 
 export function termText(until: number | null, type: string): string {
-  if (type === 'warn') return 'бессрочно (остаётся в истории)';
+  if (type === 'warn' || type === 'qwarn') return 'бессрочно (остаётся в истории)';
   if (!until) return 'навсегда';
   const left = until - Date.now();
   const h = Math.round(left / 3600_000);

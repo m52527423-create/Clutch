@@ -52,7 +52,11 @@ export const VOUCHER_ITEMS: ItemId[] = ['nick', 'unwarn', 'reset'];
 
 export const SHOP_ERR: Record<string, string> = {
   nick_taken: 'Этот ник уже занят',
-  bad_nick: 'Ник: от 2 до 20 символов',
+  bad_nick: 'Ник: от 2 до 20 символов, минимум две буквы или цифры',
+  nick_tag: 'Скобки в нике нельзя: тег клана ставится сам',
+  nick_reserved: 'Такой ник занят: он похож на администрацию',
+  nick_rude: 'Ник с матом или оскорблением не подойдёт',
+  nick_wait: 'Дождись регистрации матча QUAL: до неё ник менять нельзя (правило 6.2)',
   same_nick: 'Это и так твой ник',
   no_warns: 'У тебя нет активных предупреждений',
   nothing_to_reset: 'Статистика и так пустая',
@@ -124,6 +128,17 @@ export async function onPreCheckout(env: Env, h: HubStub, q: PreCheckout): Promi
     : { pre_checkout_query_id: q.id, ok: false, error_message: SHOP_ERR[r.error] || 'Заказ устарел, открой магазин и попробуй снова' });
 }
 
+/** Gives the Stars of a paid order back. True also when Telegram says they went back before. */
+export async function refundStars(env: Env, tg: number, charge: string): Promise<{ ok: boolean; error?: string }> {
+  const r = await botApi(env.BOT_TOKEN!, 'refundStarPayment', { user_id: tg, telegram_payment_charge_id: charge });
+  return r.ok || /ALREADY_REFUNDED/i.test(r.description || '') ? { ok: true } : { ok: false, error: r.description };
+}
+
+/** Payments that a server failure left in the middle (cron): applied now, or refunded. */
+export async function sweepOrders(env: Env, h: HubStub, host: string): Promise<void> {
+  for (const o of await h.ordersStuck()) await onPaid(env, h, host, { id: o.tg }, { currency: 'XTR', total_amount: o.stars, invoice_payload: 'o' + o.id, telegram_payment_charge_id: o.charge });
+}
+
 /** Stars received: apply the order, or give the Stars back. */
 export async function onPaid(env: Env, h: HubStub, host: string, from: TgUser, p: Paid): Promise<void> {
   const token = env.BOT_TOKEN!;
@@ -137,7 +152,7 @@ export async function onPaid(env: Env, h: HubStub, host: string, from: TgUser, p
     return;
   }
   console.warn('paid order not applied, refunding', id, r.error);
-  const back = await botApi(token, 'refundStarPayment', { user_id: from.id, telegram_payment_charge_id: p.telegram_payment_charge_id });
+  const back = await refundStars(env, from.id, p.telegram_payment_charge_id);
   await h.orderMark(id, back.ok ? 'refunded' : 'refund_failed', r.error);
   await dm(token, host, from.id, back.ok
     ? `⚠️ Не удалось применить покупку (${SHOP_ERR[r.error] || r.error}). Звёзды вернулись на твой счёт.`

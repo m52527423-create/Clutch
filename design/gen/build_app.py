@@ -294,6 +294,8 @@ s = PZ['LIVE_PATCH'](s)
 s = PZ['ACH_PATCH'](s)
 # --- 22.12 fixes (fix_ui.py): real rating, complaints, chat pictures, shop search, player pages ---
 s = PZ['FIX_PATCH'](s)
+# --- fixes of 27.12 (audit_ui.py): history and match pages, whole lists, the chat, taps ---
+s = PZ['AUD_PATCH1'](s)
 
 # --- profile card: «[TAG] nick», ID and device under the banner, not on it (banner 110 → 98, same card height) ---
 _r0 = s.index('padding: 0 12px 16px {{avPL}}; margin-top: -48px;')
@@ -355,6 +357,7 @@ s = PZ['QUAL_PATCH'](s)
 s = PZ['CARD_PATCH'](s)
 s = PZ['MATCH_ROWS'](s)
 s = PZ['ACCEPT_BTN'](s)
+s = PZ['AUD_PATCH2'](s)
 # --- one background on every page: flat, with the sparks (bg_ui.py) ---
 s = PZ['BG_PATCH'](s)
 s_new=s.replace(_cdm,"componentDidMount() { try { document.addEventListener('touchstart', () => {}, { passive: true }); } catch (e) {} this.startEmbers(); try { localStorage.removeItem('clutch_reg'); } catch (e) {} }",1)

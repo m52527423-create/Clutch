@@ -259,7 +259,10 @@
   }
 
   var ERR_TEXT = {
-    nick_taken: 'Этот ник уже занят другим игроком',
+    nick_taken: 'Этот ник уже занят, выбери другой',
+    nick_tag: 'Тег в нике не нужен: он появится сам, когда вступишь в клан',
+    nick_reserved: 'Такой ник занят для администрации',
+    nick_rude: 'Такой ник не подойдёт, выбери другой',
     gid_taken: 'Этот WalkerX ID уже привязан к другому аккаунту',
     bad_nick: 'Ник: от 2 до 20 символов',
     bad_gid: 'ID: от 4 до 16 букв или цифр',
@@ -371,6 +374,8 @@
     o.ban = p.ban || null;
     o.mm = p.mm || null;
     o.warns = p.warns || 0;
+    o.qw = p.qw || 0; // QUAL warnings
+    o.pend = m.pend || []; // my matches that wait for the registrars or for another screenshot
     // Paid gradient nick (always set, so the canvas demo values never leak into a real account).
     var pr = m.profile || {};
     o.myNc = pr.nc || ''; o.myNcSel = pr.ncSel || pr.nc || ''; o.myNcUntil = pr.ncUntil || 0;
@@ -396,7 +401,20 @@
   var MATCH_KEYS = ['mLive', 'M', 'tA', 'tB', 'caps', 'mMap', 'mId', 'mHost', 'mSid', 'cnV', 'cnMy', 'mCan', 'chat'];
 
   // State keys whose change slides a whole screen (tabs, Play, shop pages, friends, profile).
-  var SLIDE_KEYS = ['tab', 'pl', 'plv', 'cs', 'fs', 'bs', 'fr', 'pf', 'co', 'free', 'pa', 'nk', 'sv', 'bag', 'pb', 'mv', 'ap', 'pe', 'thm', 'cln', 'clc', 'clf', 'ach', 'pts'];
+  var SLIDE_KEYS = ['tab', 'pl', 'plv', 'cs', 'fs', 'bs', 'fr', 'pf', 'co', 'free', 'pa', 'nk', 'sv', 'bag', 'pb', 'mv', 'ap', 'pe', 'thm', 'cln', 'clc', 'clf', 'ach', 'pts', 'mh', 'mp'];
+  // Telegram's own «Назад»: shown while there is a page to close or a main screen to go back from.
+  var backOn = false, BB = tg && tg.BackButton;
+  function backSync() {
+    if (!BB) return;
+    var c = window.__clutch && window.__clutch.comp;
+    if (!c || !c.back_) return;
+    var on = false;
+    try { on = c.back_(true); } catch (e) {}
+    if (on === backOn) return;
+    backOn = on;
+    tgCall(function () { if (on) BB.show(); else BB.hide(); });
+  }
+  if (BB) tgCall(function () { BB.onClick(function () { var c = window.__clutch && window.__clutch.comp; if (c && c.back_) c.back_(); }); });
   var fxTimer = 0, fxOn = false;
   // Pause the sparks, gradient nicks and SVG animations for the length of a slide, so the phone only moves the screen.
   function pauseFx(ms) {
@@ -512,7 +530,7 @@
         super(props);
         // Real accounts: friends and the economy come from the server, not from the demo values.
         this.RU = {};
-        if (online) this.state = Object.assign({}, this.state, { frL: [], rin: [], rout: [], rq: [], bagL: [], meR: BOOT.profile || null }, meState(BOOT.me));
+        if (online) this.state = Object.assign({}, this.state, { frL: [], rin: [], rout: [], rq: [], bagL: [], pend: [], blk: [], meR: BOOT.profile || null }, meState(BOOT.me));
         if (online && BOOT.progress) this.state = Object.assign({}, this.state, fitProgress(BOOT.progress, this.state));
         // Prices, chances and rewards set in the admin panel.
         if (online && BOOT.me && BOOT.me.cfg && this.cfgSet_) this.state = Object.assign({}, this.state, this.cfgSet_(BOOT.me.cfg));
@@ -541,12 +559,14 @@
       }
       saveReg_(o) {
         if (!online) return super.saveReg_(o);
-        if (o && o.av) api('avatar', { av: o.av }).then(function (r) { if (!r.ok) showError('avatar: ' + r.error); });
+        if (o && o.av) return api('avatar', { av: o.av });
       }
       setState(u, cb) {
         var prev = this.state;
         super.setState(u, cb);
         if (prev && SLIDE_KEYS.some(function (k) { return prev[k] !== this.state[k]; }, this)) pauseFx(700);
+        if (this.state.claimed && !(prev && prev.claimed)) this.clDay_ = mskDay();
+        backSync();
         // Live matches: the server sends «матч найден» / «матч готов» and posts the Ranked card itself.
         if (online && !window.__clutchLive && prev && !prev.acc && this.state.acc) api('notify/match', { phase: 'found' });
         if (online && !window.__clutchLive && prev && prev.plv !== 'match' && this.state.plv === 'match' && this.state.mLive && !this.restoring_) {
@@ -620,7 +640,7 @@
           self.frLoading_ = false;
           if (!r.ok) return;
           var before = self.state.rin.length;
-          var ch = { frL: self.takePlayers_(r.friends), rin: self.takePlayers_(r.incoming), rout: self.takePlayers_(r.outgoing) };
+          var ch = { frL: self.takePlayers_(r.friends), rin: self.takePlayers_(r.incoming), rout: self.takePlayers_(r.outgoing), blk: self.takePlayers_(r.blocked), inN: r.inAll || 0 };
           self.setState(ch);
           if (ch.rin.length > before && self.mountedOnce_) { haptic('ok'); self.beep(660, 990, 0.15, 0.05, 'triangle'); }
           self.mountedOnce_ = true;
@@ -642,7 +662,8 @@
           if (!r.ok || !r.profile) return;
           BOOT.profile = r.profile;
           var st = meState(r);
-          if (self.state.claimed) delete st.claimed;
+          // An answer asked for before «Забрать» must not bring the button back; after midnight the new day comes from the server.
+          if (self.state.claimed && self.clDay_ === mskDay()) delete st.claimed;
           // A case, the wheel or a reveal is running: its own numbers finish first.
           var t = self.state;
           if (t.opening || t.spinning || t.rv) ['bal', 'spins', 'spNx', 'freeOpen', 'ckeys', 'vch', 'fOwn', 'bOwn', 'sOwn', 'bagL'].forEach(function (k) { delete st[k]; });
@@ -692,7 +713,7 @@
         return api('friends/' + path, { key: r }).then(function (res) {
           if (!res.ok) {
             haptic('error');
-            self.showToast({ friends_full: 'Список друзей полон', no_player: 'Игрок не найден', no_request: 'Заявка уже неактуальна' }[res.error] || 'Не получилось, попробуй ещё раз');
+            self.showToast({ friends_full: 'Список друзей полон', no_player: 'Игрок не найден', no_request: 'Заявка уже неактуальна', you_blocked: 'Ты заблокировал этого игрока, сначала разблокируй', closed_reqs: 'Игрок не принимает заявки', req_many: 'Много заявок за раз, попробуй позже', network: 'Нет связи с сервером' }[res.error] || 'Не получилось, попробуй ещё раз');
             self.loadFriends_();
             return;
           }
@@ -815,37 +836,69 @@
   }
 
   /* ---------- boot ---------- */
-  var bootEl = document.getElementById('boot');
-  function bootMsg(t) { document.getElementById('bootMsg').textContent = t || ''; }
-
-  var screenP = fetch(window.CLUTCH_SCREEN || 'screen.html').then(function (r) {
-    if (!r.ok) throw new Error('screen ' + r.status);
-    return r.text();
-  });
-  var meP = online ? api('me') : Promise.resolve({ ok: true, offline: true });
-
-  Promise.all([screenP, meP]).then(function (res) {
-    var me = res[1] || {};
-    if (online && !me.ok) {
-      if (me.error === 'auth') { bootMsg('Сессия устарела. Закрой приложение и открой его снова через бота.'); return; }
-      if (me.error === 'no_token') { bootMsg('Сервер ещё не настроен: добавь секрет BOT_TOKEN в Cloudflare.'); return; }
-      bootMsg('Сервер не отвечает (' + (me.error || '?') + '). Попробуй ещё раз через минуту.');
-      return;
+  // No connection or a server that does not answer: the message, «ПОВТОРИТЬ» and tries of its own (3, 6, 12, 20… s).
+  var bootEl = document.getElementById('boot'), bootBtn = null, bootT = 0, bootN = 0, bootBusy = false;
+  function bootMsg(t, retry) {
+    document.getElementById('bootMsg').textContent = t || '';
+    if (retry && !bootBtn) {
+      bootBtn = document.createElement('button');
+      bootBtn.type = 'button'; bootBtn.id = 'bootGo'; bootBtn.textContent = 'ПОВТОРИТЬ';
+      bootBtn.onclick = function () { haptic('light'); bootN = 0; boot(); };
+      bootEl.appendChild(bootBtn);
     }
-    BOOT.profile = me.profile || null;
-    BOOT.progress = me.progress || null;
-    BOOT.subs = me.subs || null;
-    BOOT.me = me;
-    RAW = res[0];
-    curTheme = online ? themeOf(me) : 0;
-    tcApply(curTheme);
-    paintStage(curTheme);
-    var screen = window.DCRuntime.load(RAW);
-    window.__clutch = window.DCRuntime.mount(appEl, screen, { extend: extend, onError: showError });
-    bootEl.classList.add('gone');
-    setTimeout(function () { bootEl.remove(); }, 400);
-  }).catch(function (e) {
-    bootMsg('Не удалось загрузить приложение. Проверь интернет и открой снова.');
-    showError(e);
-  });
+    if (bootBtn) bootBtn.hidden = !retry;
+  }
+  function bootFail(t) {
+    bootBusy = false;
+    bootMsg(t, true);
+    clearTimeout(bootT);
+    if (bootN < 8) bootT = setTimeout(boot, [3000, 6000, 12000, 20000][Math.min(3, bootN++)]);
+  }
+  window.addEventListener('online', function () { if (bootEl.isConnected && bootBtn && !bootBtn.hidden) boot(); });
+  // On a bad connection a request can hang for minutes: 20 s is enough to say so.
+  function within(p, ms) { return new Promise(function (res, rej) { var t = setTimeout(function () { rej(new Error('timeout')); }, ms); p.then(function (v) { clearTimeout(t); res(v); }, function (e) { clearTimeout(t); rej(e); }); }); }
+  function loadScreen() {
+    if (RAW) return Promise.resolve(RAW);
+    return fetch(window.CLUTCH_SCREEN || 'screen.html').then(function (r) {
+      if (!r.ok) throw new Error('screen ' + r.status);
+      return r.text();
+    }).then(function (t) { RAW = t; return t; });
+  }
+
+  function boot() {
+    if (bootBusy) return;
+    bootBusy = true;
+    clearTimeout(bootT);
+    bootMsg(bootBtn ? 'Подключаемся…' : '');
+    var meP = online ? api('me') : Promise.resolve({ ok: true, offline: true });
+    within(Promise.all([loadScreen(), meP]), 20000).then(function (res) {
+      var me = res[1] || {};
+      if (online && !me.ok) {
+        if (me.error === 'auth') { bootMsg('Сессия устарела. Закрой приложение и открой его снова через бота.'); return; }
+        if (me.error === 'no_token') { bootMsg('Сервер ещё не настроен: добавь секрет BOT_TOKEN в Cloudflare.'); return; }
+        bootFail(me.error === 'network' ? 'Нет связи с сервером. Проверь интернет.' : 'Сервер не отвечает (' + (me.error || '?') + ').');
+        return;
+      }
+      if (window.__clutch) return;
+      BOOT.profile = me.profile || null;
+      BOOT.progress = me.progress || null;
+      BOOT.subs = me.subs || null;
+      BOOT.me = me;
+      bootMsg('');
+      try {
+        curTheme = online ? themeOf(me) : 0;
+        tcApply(curTheme);
+        paintStage(curTheme);
+        var screen = window.DCRuntime.load(RAW);
+        window.__clutch = window.DCRuntime.mount(appEl, screen, { extend: extend, onError: showError });
+      } catch (e) {
+        bootMsg('Приложение не открылось. Закрой его и открой снова.');
+        showError(e);
+        return;
+      }
+      bootEl.classList.add('gone');
+      setTimeout(function () { bootEl.remove(); }, 400);
+    }, function () { bootFail('Не удалось загрузить приложение. Проверь интернет.'); });
+  }
+  boot();
 })();

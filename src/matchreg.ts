@@ -8,12 +8,13 @@
 // Only the registrar who pressed «Беру» or the group owner (creator) can press the buttons after «Беру».
 import { leagueName } from './qual';
 import type { Env } from './worker';
-import type { Hub, MatchRow, RosterPlayer } from './hub';
+import type { Hub, MatchRow, RosterPlayer, UndoRow } from './hub';
 import { botApi, type TgUser } from './telegram';
 import { CALIB_MATCHES, levelOf, matchChanges, nextLevelAt, START_ELO, type EloChange } from './elo';
 import { roleFor } from './admin';
 import { buildResult, appHost, type DmTarget } from './hubposts';
-import { type Actor, actor, cancelText, shotCaption, staffPhoto, staffSend, staffTopic, who } from './staff';
+import { dm } from './botui';
+import { type Actor, actor, cancelText, logOwnMatch, personLink, shotCaption, staffPhoto, staffSend, staffTopic, who } from './staff';
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -45,15 +46,33 @@ function nameOf(u: TgUser): string {
 function captionOf(m: MatchRow): string {
   let tail = '';
   if (m.status === 'done') tail = `\n\n✅ Зарегистрировал: <b>${esc(m.takerName)}</b>`;
+  else if (m.closed) tail = '\n\n🚫 Закрыт без ELO';
+  else if (m.wait) tail = `${m.takerName ? `\n\n🙋 Регистрирует: <b>${esc(m.takerName)}</b>` : ''}\n❌ Скрин не подошёл, ждём новый`;
   else if (m.status !== 'new') tail = `\n\n🙋 Регистрирует: <b>${esc(m.takerName)}</b>`;
   return m.caption + tail; // nicks are ≤ 24 chars, so this stays under Telegram's 1024
 }
 
 function buttonsOf(m: MatchRow) {
+  if (m.closed) return { inline_keyboard: [] };
   if (m.status === 'new') return { inline_keyboard: [[{ text: '🙋 Беру', callback_data: 'take:' + m.id }]] };
   if (m.status === 'done') return { inline_keyboard: [[{ text: '↩️ Отменить регистрацию', callback_data: 'undo:' + m.id }]] };
-  return { inline_keyboard: [[{ text: '📝 Зарегистрировать', callback_data: 'reg:' + m.id }], [{ text: '↩️ Отказаться', callback_data: 'rel:' + m.id }]] };
+  return { inline_keyboard: [
+    [{ text: '📝 Зарегистрировать', callback_data: 'reg:' + m.id }],
+    ...(m.wait ? [] : [[{ text: '❌ Скрин не подошёл', callback_data: `rej:${m.id}:0` }]]),
+    [{ text: '🚫 Закрыть без ELO', callback_data: 'cls:' + m.id }, { text: '↩️ Отказаться', callback_data: 'rel:' + m.id }],
+  ] };
 }
+
+/** Buttons under another player's screenshot. */
+export const shotButtons = (id: number, n: number) => ({ inline_keyboard: [[{ text: '🤖 Читать этот скрин', callback_data: `shot:${id}:${n}` }], [{ text: '❌ Скрин не подошёл', callback_data: `rej:${id}:${n}` }]] });
+
+/** Why a screenshot is turned down: for the buttons, for the player. */
+const REJ: Record<string, [string, string]> = {
+  blur: ['Размыто', 'цифры не видно, скрин размыт'],
+  other: ['Не тот матч', 'это скрин другого матча'],
+  crop: ['Не все игроки', 'на скрине видно не всех игроков'],
+  end: ['Матч не закончен', 'на скрине матч ещё не закончен'],
+};
 
 async function refreshPhoto(token: string, m: MatchRow): Promise<void> {
   await botApi(token, 'editMessageCaption', { chat_id: m.chat, message_id: m.msg, caption: captionOf(m), parse_mode: 'HTML', reply_markup: buttonsOf(m) });
@@ -69,6 +88,13 @@ async function say(token: string, m: MatchRow, text: string, extra: Record<strin
   });
 }
 
+/** Who may work on a taken match: its registrar (while the role is there), the project's admins and owner, the group's creator. */
+async function mayWork(env: Env, h: HubStub, m: MatchRow, userId: number): Promise<boolean> {
+  const role = await roleFor(env, h, userId);
+  if (role === 'owner' || role === 'admin' || (role === 'game_reg' && m.taker === userId)) return true;
+  return isOwner(env.BOT_TOKEN!, m.chat, userId);
+}
+
 async function isOwner(token: string, chat: string | number, userId: number): Promise<boolean> {
   const r = await botApi<{ status: string }>(token, 'getChatMember', { chat_id: chat, user_id: userId });
   return !!r.ok && r.result!.status === 'creator';
@@ -79,13 +105,14 @@ async function isOwner(token: string, chat: string | number, userId: number): Pr
 export async function onCallback(env: Env, h: HubStub, cb: CbQuery): Promise<void> {
   const token = env.BOT_TOKEN!;
   const answer = (text: string, alert = false) => botApi(token, 'answerCallbackQuery', { callback_query_id: cb.id, text, show_alert: alert });
-  const [act, idStr, arg] = String(cb.data || '').split(':');
+  const [act, idStr, arg, arg2] = String(cb.data || '').split(':');
   if (act === 'noop') { await answer(''); return; }
   const id = Number(idStr);
   const m = Number.isSafeInteger(id) ? await h.matchGet(id) : null;
   if (!m) { await answer('Это старый тестовый матч — отправь результат заново из мини-аппа.', true); return; }
 
   // Voted off by the players: no ELO, unless an admin decides the vote was dishonest.
+  if (m.closed && !['su', 'rr'].includes(act)) { await answer('Матч закрыт без ELO. Вернуть его можно кнопкой «Перерегистрировать» в стафф-группе.', true); return; }
   if (m.cancelled && ['take', 'reg', 'shot', 'ocr', 'win', 'ok'].includes(act)) {
     const role = await roleFor(env, h, cb.from.id);
     if (!role || !['admin', 'owner'].includes(role)) { await answer('Игроки отменили этот матч голосованием (7 из 10). Зарегистрировать его может только админ или владелец.', true); return; }
@@ -105,15 +132,49 @@ export async function onCallback(env: Env, h: HubStub, cb: CbQuery): Promise<voi
   // Buttons in the staff group: undo a registration, send an undone match back to the registrars.
   if (act === 'su' || act === 'rr') { await staffAction(env, h, cb, act, m, answer); return; }
 
-  // Everything else: only the registrar who took the match, or the group owner.
-  const allowed = (m.taker === cb.from.id) || (await isOwner(token, m.chat, cb.from.id));
+  // Everything else: only the registrar who took the match, the project's admins and the owner.
+  const allowed = await mayWork(env, h, m, cb.from.id);
   if (!allowed) { await answer(m.taker ? `Эту игру регистрирует ${m.takerName}` : 'Сначала нажми «Беру»', true); return; }
 
   if (act === 'rel') {
     const t = await h.matchUpdate(id, ['taken', 'reg', 'side', 'confirm'], { status: 'new', taker: null, takerName: null, tmplMsg: null, stats: null, score: null, winner: null });
     if (!t) { await answer('Уже нельзя', true); return; }
-    await answer('Ты отказался от игры');
+    await answer(m.taker === cb.from.id ? 'Ты отказался от игры' : 'Матч снова свободен');
     await refreshPhoto(token, t);
+    if (m.taker !== cb.from.id) await say(token, t, `🔓 <b>${esc(nameOf(cb.from))}</b> освободил матч, его можно взять кнопкой «Беру».`);
+    return;
+  }
+
+  // A bad screenshot: the reason, then its sender is asked for another one.
+  if (act === 'rej' || act === 'rjb' || act === 'rjx') {
+    const n = Number(arg) || 0, mid = cb.message?.message_id;
+    if (m.status === 'done') { await answer('Матч уже зарегистрирован', true); return; }
+    const markup = (kb: unknown) => botApi(token, 'editMessageReplyMarkup', { chat_id: m.chat, message_id: mid, reply_markup: kb });
+    if (act === 'rjb') { await answer(''); await markup(n ? shotButtons(id, n) : buttonsOf(m)); return; }
+    if (act === 'rej') {
+      await answer('Почему не подошёл?');
+      const b = Object.entries(REJ).map(([k, v]) => ({ text: v[0], callback_data: `rjx:${id}:${n}:${k}` }));
+      await markup({ inline_keyboard: [b.slice(0, 2), b.slice(2), [{ text: '↩️ Назад', callback_data: `rjb:${id}:${n}` }]] });
+      return;
+    }
+    const why = REJ[arg2];
+    if (!why) { await answer('?'); return; }
+    const r = await h.shotReject(id, n, why[1]);
+    if (!r) { await answer('Не нашёл, кто прислал этот скрин', true); return; }
+    await answer('Игрок получит сообщение и пришлёт новый скрин');
+    if (n) await markup({ inline_keyboard: [[{ text: `❌ Не подошёл: ${why[0].toLowerCase()}`, callback_data: 'noop' }]] });
+    if (!n || r.m.wait) await refreshPhoto(token, r.m);
+    await say(token, r.m, `❌ Скрин от <b>${esc(r.nick)}</b> [<code>${r.tg}</code>] не подошёл: ${esc(why[1])}.\nБот попросил прислать новый, он придёт в эту ветку.`);
+    await h.notify(r.tg, 'match', `Матч #${id}: пришли новый скрин`, `Скрин не подошёл: ${why[1]}. Открой матч в истории и отправь другой.`);
+    await dm(token, await appHost(h), r.tg, `📸 <b>Пришли новый скрин матча #${id}</b>\nПрошлый не подошёл: <b>${esc(why[1])}</b>.\n\nБез скрина матч не засчитают. Открой приложение, там уже есть кнопка для нового скрина.`, { text: 'Отправить новый скрин', icon: 'game' });
+    return;
+  }
+
+  if (act === 'cls' || act === 'clsb' || act === 'clsy') {
+    if (m.status === 'done') { await answer('Матч уже зарегистрирован', true); return; }
+    if (act === 'clsy') { await answer((await closeMatch(env, h, id, { nick: nameOf(cb.from), tg: cb.from.id, user: cb.from.username })) ? 'Матч закрыт без ELO' : 'Уже нельзя', true); return; }
+    await answer(act === 'cls' ? 'Точно? ELO никто не получит.' : '');
+    await botApi(token, 'editMessageReplyMarkup', { chat_id: m.chat, message_id: m.msg, reply_markup: act === 'clsb' ? buttonsOf(m) : { inline_keyboard: [[{ text: '🚫 Да, закрыть без ELO', callback_data: 'clsy:' + id }], [{ text: '↩️ Назад', callback_data: 'clsb:' + id }]] } });
     return;
   }
 
@@ -187,7 +248,9 @@ export async function onCallback(env: Env, h: HubStub, cb: CbQuery): Promise<voi
     await answer('Матч зарегистрирован ✅');
     const done = (await h.matchGet(id))!;
     // With the staff group bound: the result goes to «Скрины матчей» and the registrars' topic is deleted.
-    const posted = (await staffTopic(h, 'shots')) ? await postShot(env, h, done, changes) : false;
+    const own = done.roster.some((p) => p.tg === cb.from.id); // allowed, but everybody sees it
+    const posted = (await staffTopic(h, 'shots')) ? await postShot(env, h, done, changes, own) : false;
+    if (own) await logOwnMatch(env, h, id, { nick: nameOf(cb.from), tg: cb.from.id, user: cb.from.username }, changes.find((c) => Number(c.key) === cb.from.id)?.delta ?? 0);
     if (posted) {
       const del = await botApi(token, 'deleteForumTopic', { chat_id: m.chat, message_thread_id: m.topic });
       if (!del.ok) {
@@ -222,12 +285,65 @@ export async function onCallback(env: Env, h: HubStub, cb: CbQuery): Promise<voi
     await refreshPhoto(token, t);
     await botApi(token, 'editForumTopic', { chat_id: m.chat, message_thread_id: m.topic, name: `Матч #${id} · ${leagueName(m.lg)}` });
     await say(token, t, `↩️ <b>${esc(nameOf(cb.from))}</b> отменил регистрацию. ELO игрокам возвращён, можно регистрировать заново.`);
-    for (const b of back) {
-      await botApi(token, 'sendMessage', { chat_id: b.tg, parse_mode: 'HTML', text: `↩️ Регистрация матча <b>#${id}</b> отменена модератором. ELO возвращён (${b.delta > 0 ? '−' + b.delta : '+' + -b.delta}).` });
-    }
+    await tellUndo(h, token, id, back);
     return;
   }
   await answer('?');
+}
+
+/** «Регистрация отменена» to every player: in the app's bell and from the bot. The ELO of a calibration stays hidden. */
+async function tellUndo(h: HubStub, token: string, id: number, back: UndoRow[]): Promise<void> {
+  for (const b of back) {
+    const lines = [b.cal ? `Матч калибровки не засчитан, сейчас ${b.played}/${CALIB_MATCHES}.` : `ELO возвращён (${b.delta > 0 ? '−' + b.delta : '+' + -b.delta}).`];
+    if (b.coins) lines.push(`Монеты за матч (${b.coins}) списаны.`);
+    if (b.took.length) lines.push(`Больше не выполнено: ${b.took.map((t) => `«${t}»`).join(', ')}. Награда списана, её можно получить снова.`);
+    await h.notify(b.tg, 'match', `Матч #${id}: регистрация отменена`, lines.join('\n'));
+    await botApi(token, 'sendMessage', { chat_id: b.tg, parse_mode: 'HTML', text: `↩️ Регистрация матча <b>#${id}</b> отменена модератором. ${esc(lines.join('\n'))}` });
+  }
+}
+
+/** A match closed without ELO (no good screenshot): the topic is closed, the players and the staff hear about it. */
+export async function closeMatch(env: Env, h: HubStub, id: number, by: Actor): Promise<boolean> {
+  const token = env.BOT_TOKEN!, was = await h.matchGet(id), t = await h.matchVoid(id);
+  if (!t) return false;
+  await refreshPhoto(token, t);
+  await say(token, t, `🚫 <b>Матч закрыт без ELO</b> · ${actor(by)}`);
+  await botApi(token, 'editForumTopic', { chat_id: t.chat, message_thread_id: t.topic, name: `🚫 Матч #${id} закрыт` });
+  await botApi(token, 'closeForumTopic', { chat_id: t.chat, message_thread_id: t.topic });
+  const people = t.roster.filter((p) => p.tg).map((p) => p.tg!);
+  await staffSend(env, h, 'cancelled', cancelText(t, was?.score ?? null, 'Закрыт без ELO: нет подходящего скрина', by, await h.ratingOf(people, t.lg)), { inline_keyboard: [[{ text: '🔄 Перерегистрировать', callback_data: 'rr:' + id }]] });
+  for (const tg of people) {
+    await h.notify(tg, 'match', `Матч #${id} закрыт без ELO`, 'Нет подходящего скрина результата. ELO и статистика не изменились.');
+    if ((await h.prefsOf(tg)).ntfResult) await botApi(token, 'sendMessage', { chat_id: tg, parse_mode: 'HTML', text: `🚫 Матч <b>#${id}</b> закрыт без ELO: нет подходящего скрина результата.` });
+  }
+  return true;
+}
+
+/** An admin frees a match from the panel: its registrar is gone. */
+export async function freeMatch(env: Env, h: HubStub, id: number, by: Actor): Promise<boolean> {
+  const t = await h.matchUpdate(id, ['taken', 'reg', 'side', 'confirm'], { status: 'new', taker: null, takerName: null, tmplMsg: null, stats: null, score: null, winner: null });
+  if (!t) return false;
+  await refreshPhoto(env.BOT_TOKEN!, t);
+  await say(env.BOT_TOKEN!, t, `🔓 ${actor(by)} освободил матч, его можно взять кнопкой «Беру».`);
+  return true;
+}
+
+const minutes = (n: number) => (n < 90 ? `${n} мин` : n < 36 * 60 ? `${Math.round(n / 60)} ч` : `${Math.round(n / 1440)} д`);
+/** The registrars' clock (Hub alarm): calls for matches nobody takes, reminds the one who took it, gives the match back after 30 minutes. */
+export async function regSweep(env: Env, h: HubStub): Promise<void> {
+  const jobs = await h.regJobs(), token = env.BOT_TOKEN;
+  if (!token) return;
+  for (const { what, m, min } of jobs) {
+    if (what === 'nobody') {
+      const call = (await h.regPeople()).map((p) => personLink(p.nick, p.tg)).join(', ');
+      await say(token, m, `⏰ Матч ждёт гейм-рега уже <b>${minutes(min)}</b>.${call ? '\n' + call : ''}`);
+    } else if (what === 'warn') await say(token, m, `⏰ ${personLink(m.takerName, m.taker)}, матч ждёт регистрации уже <b>${minutes(min)}</b>. Через 10 минут его сможет взять другой.`);
+    else {
+      const t = await h.matchGet(m.id);
+      if (t) await refreshPhoto(token, t);
+      await say(token, m, `🔓 Матч снова свободен: ${personLink(m.takerName, m.taker)} не зарегистрировал его за 30 минут. Взять может любой гейм-рег, кнопка «Беру» под скрином.`);
+    }
+  }
 }
 
 /* ---------------- template with stats read from the screenshot ---------------- */
@@ -368,13 +484,31 @@ export function parseStats(text: string, roster: RosterPlayer[]): { stats: Recor
   return { stats, missing, score };
 }
 
+/** Numbers that can't be true stop the registration; doubtful ones are shown to the registrar. MR12: 13 wins, 25 rounds at most. */
+export function checkStats(roster: RosterPlayer[], stats: Record<string, number[]>, score: number[] | null): { bad: string[]; doubt: string[] } {
+  const bad: string[] = [], doubt: string[] = [];
+  if (!score) return { bad: ['Нет счёта. Первая строка должна быть такой: <code>Счёт: 13 7</code>, сначала раунды победителей.'], doubt };
+  if (score[0] !== 13 || score[1] > 12) return { bad: [`Счёт ${score.join(':')} не подходит. По правилам игра идёт до 13 побед, это от 13:0 до 13:12.`], doubt };
+  const rounds = score[0] + score[1], sum = { ct: [0, 0], t: [0, 0] };
+  for (const p of roster) {
+    const [k, a, d] = stats[p.key] || [0, 0, 0];
+    if (d > rounds) bad.push(`<b>${esc(p.nick)}</b>: ${d} смертей, а раундов было ${rounds}.`);
+    if (k > rounds * 5) bad.push(`<b>${esc(p.nick)}</b>: ${k} убийств за ${rounds} раундов не бывает.`);
+    else if (k > 60) doubt.push(`${esc(p.nick)}: ${k} убийств`);
+    if (a > rounds * 5) bad.push(`<b>${esc(p.nick)}</b>: ${a} помощей за ${rounds} раундов не бывает.`);
+    sum[p.side][0] += k; sum[p.side][1] += d;
+  }
+  for (const [s, o] of [['ct', 't'], ['t', 'ct']] as const) if (sum[s][0] > sum[o][1]) doubt.push(`у ${s.toUpperCase()} убийств ${sum[s][0]}, а смертей у ${o.toUpperCase()} только ${sum[o][1]}`);
+  return { bad, doubt };
+}
+
 /** A message in a match topic. Returns true if it was handled. */
 export async function onGroupText(env: Env, h: HubStub, msg: GroupMsg): Promise<boolean> {
   if (!msg.message_thread_id || !msg.from || !(msg.text || '').includes('[')) return false;
   const m = await h.matchByTopic(String(msg.chat.id), msg.message_thread_id);
   if (!m || !['reg', 'side', 'confirm'].includes(m.status)) return false;
   const token = env.BOT_TOKEN!;
-  if (m.taker !== msg.from.id && !(await isOwner(token, m.chat, msg.from.id))) return false;
+  if (!(await mayWork(env, h, m, msg.from.id))) return false;
   const reply = (text: string, extra: Record<string, unknown> = {}) => botApi(token, 'sendMessage', {
     chat_id: m.chat, message_thread_id: m.topic, text, parse_mode: 'HTML',
     reply_parameters: { message_id: msg.message_id, allow_sending_without_reply: true }, ...extra,
@@ -384,10 +518,13 @@ export async function onGroupText(env: Env, h: HubStub, msg: GroupMsg): Promise<
     await reply(`⚠️ Не вижу цифр у: <b>${missing.map(esc).join(', ')}</b>.\nУ каждого игрока в конце строки должно быть три числа: <b>K A D</b>, например <code>[123456] 12 3 8</code>.`);
     return true;
   }
+  const { bad, doubt } = checkStats(m.roster, stats, score);
+  if (bad.length) { await reply(`⚠️ <b>Проверь цифры:</b>\n${bad.slice(0, 6).map((x) => '• ' + x).join('\n')}\n\nИсправь и отправь ещё раз.`); return true; }
   const t = await h.matchUpdate(m.id, ['reg', 'side', 'confirm'], { status: 'side', stats, score, winner: null });
   if (!t) return true;
   await reply(
-    '✅ Статистика принята.\n\n❓ <b>За какую сторону НАЧИНАЛА игру команда-победитель?</b>\n' +
+    `✅ Статистика принята, счёт ${score!.join(':')}.${doubt.length ? `\n⚠️ Сверь со скрином: ${doubt.join('; ')}.` : ''}\n\n` +
+    '❓ <b>За какую сторону НАЧИНАЛА игру команда-победитель?</b>\n' +
     'Смотри по списку игроков в начале ветки, а не по скрину: на скрине победители могут быть уже за другую сторону.',
     { reply_markup: { inline_keyboard: [[{ text: '🔵 CT', callback_data: `win:${m.id}:ct` }, { text: '🔴 T', callback_data: `win:${m.id}:t` }]] } },
   );
@@ -466,19 +603,19 @@ async function notifyPlayers(h: HubStub, m: MatchRow, changes: EloChange[]): Pro
 /* ---------------- staff group: registered and cancelled matches ---------------- */
 
 async function senderOf(h: HubStub, m: MatchRow): Promise<string> {
-  const ids = await h.matchReporters(m.id);
+  const all = await h.matchReporters(m.id), ids = m.sender ? [m.sender, ...all] : all;
   const b = ids.length ? (await h.brief([ids[0]]))[ids[0]] : null;
   return b ? who(b.nick, ids[0], b.user) : '—';
 }
 
 /** «Скрины матчей»: the screenshot with the result and an undo button. */
-async function postShot(env: Env, h: HubStub, m: MatchRow, changes: EloChange[]): Promise<boolean> {
+async function postShot(env: Env, h: HubStub, m: MatchRow, changes: EloChange[], own = false): Promise<boolean> {
   const elo: Record<string, { after: number; delta: number; calib: boolean }> = {};
   for (const c of changes) elo[c.key] = { after: c.after, delta: c.delta, calib: c.calib };
-  const caption = shotCaption(m, await senderOf(h, m), elo);
+  const caption = shotCaption(m, await senderOf(h, m), elo) + (own ? '\n\n⚠️ <b>Гейм-рег сам играл в этом матче</b>' : '');
   const markup = { inline_keyboard: [[{ text: '↩️ Отменить регистрацию', callback_data: 'su:' + m.id }]] };
-  const r = m.fileId ? await staffPhoto(env, h, 'shots', m.fileId, caption, markup) : await staffSend(env, h, 'shots', caption, markup);
-  if (r) await h.setSetting('shot_msg:' + m.id, `${r.chat}:${r.msg}`);
+  const r = m.fileId ? await staffPhoto(env, h, 'shots', m.fileId, caption, markup, 'shot:' + m.id) : await staffSend(env, h, 'shots', caption, markup, 'shot:' + m.id);
+  if (r && r.msg) await h.setSetting('shot_msg:' + m.id, `${r.chat}:${r.msg}`);
   return !!r;
 }
 
@@ -500,9 +637,7 @@ async function staffAction(env: Env, h: HubStub, cb: CbQuery, act: string, m: Ma
     const players = await h.ratingOf(t.roster.filter((p) => p.tg).map((p) => p.tg!), t.lg);
     await staffSend(env, h, 'cancelled', cancelText(t, score, 'Регистрация отменена — ELO возвращён', me, players),
       { inline_keyboard: [[{ text: '🔄 Перерегистрировать', callback_data: 'rr:' + m.id }]] });
-    for (const b of back) {
-      await botApi(token, 'sendMessage', { chat_id: b.tg, parse_mode: 'HTML', text: `↩️ Регистрация матча <b>#${m.id}</b> отменена модератором. ELO возвращён (${b.delta > 0 ? '−' + b.delta : '+' + -b.delta}).` });
-    }
+    await tellUndo(h, token, m.id, back);
     return;
   }
   // rr: a new topic in the registrars' group, the match starts over from «Беру».

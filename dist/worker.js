@@ -61,6 +61,8 @@ async function webhookSecret(botToken) {
   return (await sha256Hex("clutch-webhook:" + botToken)).slice(0, 48);
 }
 __name(webhookSecret, "webhookSecret");
+var waitAsked = /* @__PURE__ */ __name((r) => r.ok ? 0 : r.error_code === 429 || /too many requests/i.test(r.description || "") ? Math.max(1, Number(r.parameters?.retry_after) || Number(/retry after (\d+)/i.exec(r.description || "")?.[1]) || 3) : 0, "waitAsked");
+var pause = /* @__PURE__ */ __name((ms) => new Promise((r) => setTimeout(r, ms)), "pause");
 async function botApi(token, method, body) {
   let r;
   try {
@@ -132,7 +134,12 @@ __name(msk, "msk");
 async function dm(token, host, chatId, html, button) {
   const kb = /* @__PURE__ */ __name((withIcon) => button ? { inline_keyboard: [[{ text: button.text, web_app: { url: appUrl(host) }, ...withIcon && button.icon ? { icon_custom_emoji_id: E[button.icon][0] } : {} }]] } : void 0, "kb");
   const body = { chat_id: chatId, text: html, parse_mode: "HTML", link_preview_options: { is_disabled: true }, reply_markup: kb(true) };
-  const r = await botApi(token, "sendMessage", body);
+  let r = await botApi(token, "sendMessage", body);
+  const wait = waitAsked(r);
+  if (wait && wait <= 15) {
+    await pause(wait * 1e3 + 300);
+    r = await botApi(token, "sendMessage", body);
+  }
   if (r.ok) return true;
   if (/blocked|deactivated|chat not found/i.test(r.description || "")) return false;
   const r2 = await botApi(token, "sendMessage", { ...body, text: plain(html), reply_markup: kb(false) });
@@ -149,6 +156,11 @@ async function dmPhoto(token, host, chatId, photo, html, button) {
     return botApiForm(token, "sendPhoto", fields, { field: "photo", name: "card.jpg", type: "image/jpeg", data: photo });
   }, "send");
   let r = await send(html, true);
+  const wait = waitAsked(r);
+  if (wait && wait <= 15) {
+    await pause(wait * 1e3 + 300);
+    r = await send(html, true);
+  }
   if (!r.ok && !/blocked|deactivated|chat not found/i.test(r.description || "")) r = await send(plain(html), false);
   if (!r.ok) return { ok: false };
   const big = (r.result?.photo || []).reduce((x, ph) => !x || ph.width > x.width ? ph : x, null);
@@ -157,11 +169,12 @@ async function dmPhoto(token, host, chatId, photo, html, button) {
 __name(dmPhoto, "dmPhoto");
 var PUNISH_NAME = {
   warn: "\u041F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u0435",
-  mm: "\u0411\u0430\u043D \u043F\u043E\u0438\u0441\u043A\u0430 \u043C\u0430\u0442\u0447\u0435\u0439",
-  ban: "\u0411\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u043A\u0430 \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430"
+  mm: "\u041C\u0443\u0442",
+  ban: "\u0411\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u043A\u0430 \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430",
+  qwarn: "\u0412\u0430\u0440\u043D QUAL"
 };
 function termText(until, type) {
-  if (type === "warn") return "\u0431\u0435\u0441\u0441\u0440\u043E\u0447\u043D\u043E (\u043E\u0441\u0442\u0430\u0451\u0442\u0441\u044F \u0432 \u0438\u0441\u0442\u043E\u0440\u0438\u0438)";
+  if (type === "warn" || type === "qwarn") return "\u0431\u0435\u0441\u0441\u0440\u043E\u0447\u043D\u043E (\u043E\u0441\u0442\u0430\u0451\u0442\u0441\u044F \u0432 \u0438\u0441\u0442\u043E\u0440\u0438\u0438)";
   if (!until) return "\u043D\u0430\u0432\u0441\u0435\u0433\u0434\u0430";
   const left2 = until - Date.now();
   const h = Math.round(left2 / 36e5);
@@ -1902,11 +1915,6 @@ var numStr = /* @__PURE__ */ __name((v, re) => {
   const s = String(v ?? "").trim();
   return re.test(s) ? s : "\u2014";
 }, "numStr");
-var hashOf = /* @__PURE__ */ __name((s) => {
-  let x = 7;
-  for (const c of s) x = x * 31 + c.charCodeAt(0) >>> 0;
-  return x;
-}, "hashOf");
 var tagNick = /* @__PURE__ */ __name((nick, tag) => (tag ? `[${tag}] ` : "") + nick, "tagNick");
 function buildRanked(host, user, me, b) {
   const id = Math.floor(Number(b.id));
@@ -1920,7 +1928,7 @@ function buildRanked(host, user, me, b) {
         nick: me.nick,
         elo: me.elo,
         calib: me.played < 10,
-        played: me.played,
+        played: b.lg === "q" ? me.sp : me.played,
         nc: me.nc || void 0,
         tag: me.tag || void 0,
         tc: me.tc || void 0,
@@ -1933,14 +1941,16 @@ function buildRanked(host, user, me, b) {
     }
     const nick = cleanNick(p?.nick);
     wrSum[s] += clampInt(p?.wr, 0, 100, 50);
+    const played = clampInt(p?.played, 0, 1e6, 0), bn = clampInt(p?.bEq, -1, BANNERS_TOTAL - 1, -1);
     return {
       nick,
       elo: clampInt(p?.elo, 100, 5e3, 1e3),
-      calib: false,
-      played: 20 + hashOf(nick) % 140,
+      calib: played < 10,
+      played: b.lg === "q" && played >= 100 ? played - 100 : played,
       kd: numStr(p?.kd, /^\d{1,2}\.\d{1,2}$/),
       avg: numStr(p?.avg, /^\d{1,3}(\.\d)?$/),
-      banner: null,
+      banner: bn >= 0 ? `https://${host}/img/banner${bn}.webp` : null,
+      bpos: BANNER_FOCUS[bn] ?? bannerFocus(bn) ?? 70,
       cap: !!p?.cap,
       // live lobbies send the other real players' clan tag and gradient nick too
       tag: /^[A-Za-z0-9]{2,5}$/.test(String(p?.tag ?? "")) ? String(p.tag) : void 0,
@@ -2147,7 +2157,8 @@ var STAFF_TOPICS = [
   { kind: "cancelled", name: "\u041E\u0442\u043C\u0435\u043D\u0451\u043D\u043D\u044B\u0435 \u043C\u0430\u0442\u0447\u0438", icons: ["\u{1F6AB}", "\u26D4", "\u274C"] }
 ];
 var LINE = "\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501";
-var plain3 = /* @__PURE__ */ __name((html) => html.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, "$1"), "plain");
+var plainHtml = /* @__PURE__ */ __name((html) => html.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, "$1"), "plainHtml");
+var plain3 = plainHtml;
 var KEYCAP = ["", "1\uFE0F\u20E3", "2\uFE0F\u20E3", "3\uFE0F\u20E3", "4\uFE0F\u20E3", "5\uFE0F\u20E3", "6\uFE0F\u20E3", "7\uFE0F\u20E3", "8\uFE0F\u20E3", "9\uFE0F\u20E3", "\u{1F51F}"];
 function lvlBadge(elo2, played) {
   if (played !== null && played < CALIB_MATCHES) return "\u{1F512}";
@@ -2184,30 +2195,44 @@ async function staffTopic(h, kind) {
   return chat2 && topic ? { chat: chat2, topic: Number(topic) } : null;
 }
 __name(staffTopic, "staffTopic");
-async function staffSend(env, h, kind, html, markup) {
+async function lineUp(env, h, chat2, method, body, after = "") {
+  if (await h.tgWaiting(chat2)) {
+    await h.tgPush(chat2, method, body, after);
+    return { ok: true, queued: true };
+  }
+  const r = await botApi(env.BOT_TOKEN, method, body);
+  const wait = waitAsked(r) || (!r.ok && /^network|HTTP 5/.test(r.description || "") ? 5 : 0);
+  if (wait) {
+    await h.tgPush(chat2, method, body, after, wait);
+    return { ok: true, queued: true };
+  }
+  return r;
+}
+__name(lineUp, "lineUp");
+async function staffSend(env, h, kind, html, markup, after = "") {
   const t = await staffTopic(h, kind);
   if (!t || !env.BOT_TOKEN) return null;
   const body = { chat_id: t.chat, message_thread_id: t.topic, text: html, parse_mode: "HTML", link_preview_options: { is_disabled: true }, reply_markup: markup };
-  let r = await botApi(env.BOT_TOKEN, "sendMessage", body);
-  if (!r.ok) r = await botApi(env.BOT_TOKEN, "sendMessage", { ...body, text: plain3(html) });
+  let r = await lineUp(env, h, t.chat, "sendMessage", body, after);
+  if (!r.ok) r = await lineUp(env, h, t.chat, "sendMessage", { ...body, text: plain3(html) }, after);
   if (!r.ok) {
     console.warn("staff send failed", kind, r.description);
     return null;
   }
-  return { chat: t.chat, msg: r.result.message_id };
+  return { chat: t.chat, msg: r.result?.message_id ?? 0 };
 }
 __name(staffSend, "staffSend");
-async function staffPhoto(env, h, kind, fileId, html, markup) {
+async function staffPhoto(env, h, kind, fileId, html, markup, after = "") {
   const t = await staffTopic(h, kind);
   if (!t || !env.BOT_TOKEN) return null;
   const body = { chat_id: t.chat, message_thread_id: t.topic, photo: fileId, caption: html, parse_mode: "HTML", reply_markup: markup };
-  let r = await botApi(env.BOT_TOKEN, "sendPhoto", body);
-  if (!r.ok) r = await botApi(env.BOT_TOKEN, "sendPhoto", { ...body, caption: plain3(html) });
+  let r = await lineUp(env, h, t.chat, "sendPhoto", body, after);
+  if (!r.ok) r = await lineUp(env, h, t.chat, "sendPhoto", { ...body, caption: plain3(html) }, after);
   if (!r.ok) {
     console.warn("staff photo failed", kind, r.description);
-    return staffSend(env, h, kind, html, markup);
+    return staffSend(env, h, kind, html, markup, after);
   }
-  return { chat: t.chat, msg: r.result.message_id };
+  return { chat: t.chat, msg: r.result?.message_id ?? 0 };
 }
 __name(staffPhoto, "staffPhoto");
 async function staffCommand(env, h, m, projectRole) {
@@ -2296,7 +2321,7 @@ async function briefOf(h, tg) {
   return (await h.brief([tg]))[tg] || { nick: String(tg), user: "", name: "", gid: "" };
 }
 __name(briefOf, "briefOf");
-var PUNISH_TITLE = { warn: "\u26A0\uFE0F <b>\u0412\u044B\u0434\u0430\u0447\u0430 \u0432\u0430\u0440\u043D\u0430</b>", mm: "\u{1F910} <b>\u0412\u044B\u0434\u0430\u0447\u0430 \u043C\u0443\u0442\u0430</b>", ban: "\u26D4 <b>\u0412\u044B\u0434\u0430\u0447\u0430 \u0431\u0430\u043D\u0430</b>" };
+var PUNISH_TITLE = { warn: "\u26A0\uFE0F <b>\u0412\u044B\u0434\u0430\u0447\u0430 \u0432\u0430\u0440\u043D\u0430</b>", mm: "\u{1F910} <b>\u0412\u044B\u0434\u0430\u0447\u0430 \u043C\u0443\u0442\u0430</b>", ban: "\u26D4 <b>\u0412\u044B\u0434\u0430\u0447\u0430 \u0431\u0430\u043D\u0430</b>", qwarn: "\u26A0\uFE0F <b>\u0412\u044B\u0434\u0430\u0447\u0430 \u0432\u0430\u0440\u043D\u0430 QUAL</b>" };
 function span(until, from) {
   if (!until) return "\u043D\u0430\u0432\u0441\u0435\u0433\u0434\u0430";
   const h = Math.round((until - from) / 36e5);
@@ -2305,9 +2330,9 @@ function span(until, from) {
 __name(span, "span");
 function punishHtml(p, b, by, warns) {
   const rows = [`\u{1F464} <b>\u0418\u0433\u0440\u043E\u043A:</b> ${who(b.nick, p.tg, b.user)}`];
-  if (p.type === "warn") rows.push(`\u26A0\uFE0F <b>\u0412\u0430\u0440\u043D\u044B:</b> ${warns ?? "?"}/3`);
+  if (p.type === "warn" || p.type === "qwarn") rows.push(`\u26A0\uFE0F <b>\u0412\u0430\u0440\u043D\u044B${p.type === "qwarn" ? " QUAL" : ""}:</b> ${warns ?? "?"}/3`);
   else rows.push(`\u23F3 <b>\u0414\u043B\u0438\u0442\u0435\u043B\u044C\u043D\u043E\u0441\u0442\u044C:</b> ${span(p.until, p.at)}`);
-  if (p.type === "mm") rows.push("\u{1F3AE} <b>\u0417\u0430\u043F\u0440\u0435\u0442:</b> \u043F\u043E\u0438\u0441\u043A \u043C\u0430\u0442\u0447\u0435\u0439");
+  if (p.type === "mm") rows.push("\u{1F3AE} <b>\u0417\u0430\u043F\u0440\u0435\u0442:</b> \u0438\u0433\u0440\u0430\u0442\u044C \u043C\u0430\u0442\u0447\u0438");
   rows.push(`\u{1F4DD} <b>\u041F\u0440\u0438\u0447\u0438\u043D\u0430:</b> ${esc(p.reason)}`, `\u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${actor(by)}`);
   return head(PUNISH_TITLE[p.type] || esc(p.type)) + `<blockquote>${rows.join("\n")}</blockquote>`;
 }
@@ -2316,16 +2341,78 @@ async function hubPunish(env, h, html) {
   const chat2 = await h.getSetting("hub_chat"), topic = await h.getSetting("hub_punish");
   if (!chat2 || !topic || !env.BOT_TOKEN) return;
   const body = { chat_id: chat2, message_thread_id: Number(topic), text: html, parse_mode: "HTML", link_preview_options: { is_disabled: true } };
-  const r = await botApi(env.BOT_TOKEN, "sendMessage", body);
-  if (!r.ok) await botApi(env.BOT_TOKEN, "sendMessage", { ...body, text: plain3(html) });
+  const r = await lineUp(env, h, chat2, "sendMessage", body);
+  if (!r.ok) await lineUp(env, h, chat2, "sendMessage", { ...body, text: plain3(html) });
 }
 __name(hubPunish, "hubPunish");
-async function logPunish(env, h, p, by, warns) {
-  const html = punishHtml(p, await briefOf(h, p.tg), by, warns);
+async function logPunish(env, h, p, by, warns, extra = "") {
+  const html = punishHtml(p, await briefOf(h, p.tg), by, warns) + (extra ? `
+<blockquote>${extra}</blockquote>` : "");
   await staffSend(env, h, "logs", html);
   await hubPunish(env, h, html);
 }
 __name(logPunish, "logPunish");
+async function logOwnMatch(env, h, match, by, delta) {
+  await staffSend(env, h, "logs", head("\u26A0\uFE0F <b>\u0413\u0435\u0439\u043C-\u0440\u0435\u0433 \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043B \u0441\u0432\u043E\u0439 \u043C\u0430\u0442\u0447</b>") + `<blockquote>\u{1F194} <b>\u041C\u0430\u0442\u0447:</b> #${match}
+\u{1F4CA} <b>\u0415\u0433\u043E ELO:</b> ${delta > 0 ? "+" : ""}${delta}
+\u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${actor(by)}
+\u041E\u043D \u0441\u0430\u043C \u0438\u0433\u0440\u0430\u043B \u0432 \u044D\u0442\u043E\u043C \u043C\u0430\u0442\u0447\u0435, \u043F\u0440\u043E\u0432\u0435\u0440\u044C \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442 \u0432 \xAB\u0421\u043A\u0440\u0438\u043D\u044B \u043C\u0430\u0442\u0447\u0435\u0439\xBB.</blockquote>`);
+}
+__name(logOwnMatch, "logOwnMatch");
+async function logOwnPay(env, h, what, id, by) {
+  await staffSend(env, h, "logs", head("\u26A0\uFE0F <b>\u0412\u044B\u043F\u043B\u0430\u0442\u0430 \u0441\u0430\u043C\u043E\u043C\u0443 \u0441\u0435\u0431\u0435</b>") + `<blockquote>\u{1F3AE} <b>\u0421\u043A\u0438\u043D:</b> ${esc(what)}
+\u{1F9FE} <b>\u0417\u0430\u044F\u0432\u043A\u0430:</b> #${id}
+\u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${actor(by)}
+\u0417\u0430\u044F\u0432\u043A\u0443 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u043B \u0442\u043E\u0442 \u0436\u0435 \u0447\u0435\u043B\u043E\u0432\u0435\u043A, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0435\u0451 \u043F\u043E\u0434\u0430\u043B.</blockquote>`);
+}
+__name(logOwnPay, "logOwnPay");
+async function logEdit(env, h, target, field, before, after, reason, by) {
+  const b = await briefOf(h, target);
+  await staffSend(env, h, "logs", head("\u270F\uFE0F <b>\u0418\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0435 \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430</b>") + `<blockquote>\u{1F464} <b>\u0418\u0433\u0440\u043E\u043A:</b> ${who(b.nick, target, b.user)}
+\u{1F527} <b>${esc(field)}:</b> ${esc(before)} \u2192 <b>${esc(after)}</b>
+\u{1F4DD} <b>\u041F\u0440\u0438\u0447\u0438\u043D\u0430:</b> ${esc(reason)}
+\u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${actor(by)}</blockquote>`);
+}
+__name(logEdit, "logEdit");
+async function logDelete(env, h, target, nick, reason, by) {
+  await staffSend(env, h, "logs", head("\u{1F5D1} <b>\u0423\u0434\u0430\u043B\u0435\u043D\u0438\u0435 \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430</b>") + `<blockquote>\u{1F464} <b>\u0418\u0433\u0440\u043E\u043A:</b> ${who(nick, target)}
+\u{1F4DD} <b>\u041F\u0440\u0438\u0447\u0438\u043D\u0430:</b> ${esc(reason)}
+\u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${actor(by)}</blockquote>`);
+}
+__name(logDelete, "logDelete");
+async function logRefund(env, h, target, title, stars, order, took, reason, by) {
+  const b = await briefOf(h, target);
+  await staffSend(env, h, "logs", head("\u21A9\uFE0F <b>\u0412\u043E\u0437\u0432\u0440\u0430\u0442 \u0437\u0432\u0451\u0437\u0434</b>") + `<blockquote>\u{1F464} <b>\u0418\u0433\u0440\u043E\u043A:</b> ${who(b.nick, target, b.user)}
+\u{1F6D2} <b>\u0417\u0430\u043A\u0430\u0437 #${order}:</b> ${esc(title)}
+\u{1F4B0} <b>\u0412\u0435\u0440\u043D\u0443\u043B\u0438:</b> ${stars} \u2B50${took ? `
+\u2796 <b>\u0417\u0430\u0431\u0440\u0430\u043D\u043E:</b> ${esc(took)}` : ""}
+\u{1F4DD} <b>\u041F\u0440\u0438\u0447\u0438\u043D\u0430:</b> ${esc(reason)}
+\u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${actor(by)}</blockquote>`);
+}
+__name(logRefund, "logRefund");
+async function logClan(env, h, clan, text, reason, by) {
+  await staffSend(env, h, "logs", head("\u{1F3F0} <b>\u0420\u0435\u0448\u0435\u043D\u0438\u0435 \u043F\u043E \u043A\u043B\u0430\u043D\u0443</b>") + `<blockquote>\u{1F3F0} <b>\u041A\u043B\u0430\u043D:</b> ${esc(clan)}
+\u{1F527} ${esc(text)}
+\u{1F4DD} <b>\u041F\u0440\u0438\u0447\u0438\u043D\u0430:</b> ${esc(reason)}
+\u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${actor(by)}</blockquote>`);
+}
+__name(logClan, "logClan");
+async function logGidClaim(env, h, user, gid, owner) {
+  const b = await briefOf(h, owner), name = [user.first_name, user.last_name].filter(Boolean).join(" ") || String(user.id);
+  return !!await staffSend(env, h, "logs", head("\u{1F194} <b>\u0421\u043F\u043E\u0440 \u0437\u0430 WalkerX ID</b>") + `<blockquote>\u{1F3AE} <b>WalkerX ID:</b> <code>${esc(gid)}</code>
+\u{1F64B} <b>\u0413\u043E\u0432\u043E\u0440\u0438\u0442, \u0447\u0442\u043E \u0435\u0433\u043E:</b> ${who(name, user.id, user.username)}
+\u{1F464} <b>\u0421\u0435\u0439\u0447\u0430\u0441 \u0443:</b> ${who(b.nick, owner, b.user)}
+
+\u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0441\u043A\u0440\u0438\u043D \u043F\u0440\u043E\u0444\u0438\u043B\u044F \u0432 \u0438\u0433\u0440\u0435. \u0415\u0441\u043B\u0438 \u043F\u0440\u0430\u0432 \u043D\u043E\u0432\u044B\u0439 \u0438\u0433\u0440\u043E\u043A, \u0441\u043C\u0435\u043D\u0438 ID \u0441\u0442\u0430\u0440\u043E\u043C\u0443 \u0432 \u0430\u0434\u043C\u0438\u043D\u043A\u0435: \u0438\u0433\u0440\u043E\u043A \u2192 \xAB\u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C\xBB \u2192 WalkerX ID.</blockquote>`);
+}
+__name(logGidClaim, "logGidClaim");
+async function logBroadcastDone(env, h, by, sent, failed, text) {
+  await staffSend(env, h, "logs", head("\u{1F4E3} <b>\u0420\u0430\u0441\u0441\u044B\u043B\u043A\u0430 \u0437\u0430\u043A\u043E\u043D\u0447\u0435\u043D\u0430</b>") + `<blockquote>\u2705 <b>\u0414\u043E\u0448\u043B\u043E:</b> ${sent}
+\u{1F6AB} <b>\u041D\u0435 \u0434\u043E\u0448\u043B\u043E:</b> ${failed}${failed ? " (\u0437\u0430\u043A\u0440\u044B\u043B\u0438 \u0431\u043E\u0442\u0430)" : ""}
+\u{1F4AC} ${esc(text.slice(0, 200))}
+\u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${esc(by)}</blockquote>`);
+}
+__name(logBroadcastDone, "logBroadcastDone");
 async function logUnpunish(env, h, p, by) {
   const b = await briefOf(h, p.tg);
   await staffSend(env, h, "logs", head("\u2705 <b>\u0421\u043D\u044F\u0442\u0438\u0435 \u043D\u0430\u043A\u0430\u0437\u0430\u043D\u0438\u044F</b>") + `<blockquote>\u{1F464} <b>\u0418\u0433\u0440\u043E\u043A:</b> ${who(b.nick, p.tg, b.user)}
@@ -2403,7 +2490,7 @@ async function logCfg(env, h, changes, by, reset) {
 }
 __name(logCfg, "logCfg");
 async function logBroadcast(env, h, by, count, text) {
-  await staffSend(env, h, "logs", head("\u{1F4E3} <b>\u0420\u0430\u0441\u0441\u044B\u043B\u043A\u0430</b>") + `<blockquote>\u{1F465} <b>\u041F\u043E\u043B\u0443\u0447\u0430\u0442\u0435\u043B\u0435\u0439:</b> ${count}
+  await staffSend(env, h, "logs", head("\u{1F4E3} <b>\u0420\u0430\u0441\u0441\u044B\u043B\u043A\u0430 \u043D\u0430\u0447\u0430\u043B\u0430\u0441\u044C</b>") + `<blockquote>\u{1F465} <b>\u041F\u043E\u043B\u0443\u0447\u0430\u0442\u0435\u043B\u0435\u0439:</b> ${count}
 \u{1F4AC} ${esc(text.slice(0, 300))}
 \u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${actor(by)}</blockquote>`);
 }
@@ -2769,7 +2856,11 @@ var prices = /* @__PURE__ */ __name((cfg) => Object.fromEntries(Object.entries(i
 var VOUCHER_ITEMS = ["nick", "unwarn", "reset"];
 var SHOP_ERR = {
   nick_taken: "\u042D\u0442\u043E\u0442 \u043D\u0438\u043A \u0443\u0436\u0435 \u0437\u0430\u043D\u044F\u0442",
-  bad_nick: "\u041D\u0438\u043A: \u043E\u0442 2 \u0434\u043E 20 \u0441\u0438\u043C\u0432\u043E\u043B\u043E\u0432",
+  bad_nick: "\u041D\u0438\u043A: \u043E\u0442 2 \u0434\u043E 20 \u0441\u0438\u043C\u0432\u043E\u043B\u043E\u0432, \u043C\u0438\u043D\u0438\u043C\u0443\u043C \u0434\u0432\u0435 \u0431\u0443\u043A\u0432\u044B \u0438\u043B\u0438 \u0446\u0438\u0444\u0440\u044B",
+  nick_tag: "\u0421\u043A\u043E\u0431\u043A\u0438 \u0432 \u043D\u0438\u043A\u0435 \u043D\u0435\u043B\u044C\u0437\u044F: \u0442\u0435\u0433 \u043A\u043B\u0430\u043D\u0430 \u0441\u0442\u0430\u0432\u0438\u0442\u0441\u044F \u0441\u0430\u043C",
+  nick_reserved: "\u0422\u0430\u043A\u043E\u0439 \u043D\u0438\u043A \u0437\u0430\u043D\u044F\u0442: \u043E\u043D \u043F\u043E\u0445\u043E\u0436 \u043D\u0430 \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E",
+  nick_rude: "\u041D\u0438\u043A \u0441 \u043C\u0430\u0442\u043E\u043C \u0438\u043B\u0438 \u043E\u0441\u043A\u043E\u0440\u0431\u043B\u0435\u043D\u0438\u0435\u043C \u043D\u0435 \u043F\u043E\u0434\u043E\u0439\u0434\u0451\u0442",
+  nick_wait: "\u0414\u043E\u0436\u0434\u0438\u0441\u044C \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u0438 \u043C\u0430\u0442\u0447\u0430 QUAL: \u0434\u043E \u043D\u0435\u0451 \u043D\u0438\u043A \u043C\u0435\u043D\u044F\u0442\u044C \u043D\u0435\u043B\u044C\u0437\u044F (\u043F\u0440\u0430\u0432\u0438\u043B\u043E 6.2)",
   same_nick: "\u042D\u0442\u043E \u0438 \u0442\u0430\u043A \u0442\u0432\u043E\u0439 \u043D\u0438\u043A",
   no_warns: "\u0423 \u0442\u0435\u0431\u044F \u043D\u0435\u0442 \u0430\u043A\u0442\u0438\u0432\u043D\u044B\u0445 \u043F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u0439",
   nothing_to_reset: "\u0421\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0430 \u0438 \u0442\u0430\u043A \u043F\u0443\u0441\u0442\u0430\u044F",
@@ -2837,6 +2928,15 @@ async function onPreCheckout(env, h, q) {
   await botApi(env.BOT_TOKEN, "answerPreCheckoutQuery", r.ok ? { pre_checkout_query_id: q.id, ok: true } : { pre_checkout_query_id: q.id, ok: false, error_message: SHOP_ERR[r.error] || "\u0417\u0430\u043A\u0430\u0437 \u0443\u0441\u0442\u0430\u0440\u0435\u043B, \u043E\u0442\u043A\u0440\u043E\u0439 \u043C\u0430\u0433\u0430\u0437\u0438\u043D \u0438 \u043F\u043E\u043F\u0440\u043E\u0431\u0443\u0439 \u0441\u043D\u043E\u0432\u0430" });
 }
 __name(onPreCheckout, "onPreCheckout");
+async function refundStars(env, tg, charge) {
+  const r = await botApi(env.BOT_TOKEN, "refundStarPayment", { user_id: tg, telegram_payment_charge_id: charge });
+  return r.ok || /ALREADY_REFUNDED/i.test(r.description || "") ? { ok: true } : { ok: false, error: r.description };
+}
+__name(refundStars, "refundStars");
+async function sweepOrders(env, h, host) {
+  for (const o of await h.ordersStuck()) await onPaid(env, h, host, { id: o.tg }, { currency: "XTR", total_amount: o.stars, invoice_payload: "o" + o.id, telegram_payment_charge_id: o.charge });
+}
+__name(sweepOrders, "sweepOrders");
 async function onPaid(env, h, host, from, p) {
   const token = env.BOT_TOKEN;
   const id = orderId(p.invoice_payload);
@@ -2849,7 +2949,7 @@ async function onPaid(env, h, host, from, p) {
     return;
   }
   console.warn("paid order not applied, refunding", id, r.error);
-  const back = await botApi(token, "refundStarPayment", { user_id: from.id, telegram_payment_charge_id: p.telegram_payment_charge_id });
+  const back = await refundStars(env, from.id, p.telegram_payment_charge_id);
   await h.orderMark(id, back.ok ? "refunded" : "refund_failed", r.error);
   await dm(token, host, from.id, back.ok ? `\u26A0\uFE0F \u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u0438\u043C\u0435\u043D\u0438\u0442\u044C \u043F\u043E\u043A\u0443\u043F\u043A\u0443 (${SHOP_ERR[r.error] || r.error}). \u0417\u0432\u0451\u0437\u0434\u044B \u0432\u0435\u0440\u043D\u0443\u043B\u0438\u0441\u044C \u043D\u0430 \u0442\u0432\u043E\u0439 \u0441\u0447\u0451\u0442.` : `\u26A0\uFE0F \u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u0438\u043C\u0435\u043D\u0438\u0442\u044C \u043F\u043E\u043A\u0443\u043F\u043A\u0443 (${SHOP_ERR[r.error] || r.error}). \u041D\u0430\u043F\u0438\u0448\u0438 \u0432 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u0443 \u2014 \u0432\u0435\u0440\u043D\u0451\u043C \u0437\u0432\u0451\u0437\u0434\u044B \u0432\u0440\u0443\u0447\u043D\u0443\u044E. \u0417\u0430\u043A\u0430\u0437 #${id}.`);
 }
@@ -2872,8 +2972,16 @@ var LV = {
   invTtl: 12e4,
   roomTtl: 3 * 36e5,
   chat: 40,
-  cancelVotes: 7
+  cancelVotes: 7,
+  chatGap: 700,
+  chatMax: 6,
+  chatWin: 1e4,
+  // one player: a message every 0.7 s, 6 in 10 s
+  etaWin: 20 * 6e4,
+  etaMin: 3
+  // «≈ N min to the match» needs 3 players who joined within 20 minutes
 };
+var CANCEL_WHY = ["\u0418\u0433\u0440\u043E\u043A \u043D\u0435 \u0437\u0430\u0448\u0451\u043B \u0432 \u043B\u043E\u0431\u0431\u0438", "\u0425\u043E\u0441\u0442 \u043D\u0435 \u0441\u043E\u0437\u0434\u0430\u043B \u043B\u043E\u0431\u0431\u0438", "\u041F\u0440\u043E\u0431\u043B\u0435\u043C\u044B \u0441 \u0438\u0433\u0440\u043E\u0439 \u0438\u043B\u0438 \u0441\u0435\u0440\u0432\u0435\u0440\u043E\u043C", "\u0414\u0440\u0443\u0433\u043E\u0435"];
 var MAPS2 = ["Sandstone", "Rust", "Province", "Zone 7", "Dune", "Breeze", "Sakura"];
 var BOT_NAMES = [
   "Halcyon",
@@ -2950,9 +3058,15 @@ function leadParty(L, k) {
 __name(leadParty, "leadParty");
 function busy(L, k) {
   const l = lobbyOf(L, k);
-  return !!l && l.st !== "wait";
+  return !!l && l.st !== "wait" && !l.done;
 }
 __name(busy, "busy");
+function freeDone(L, ks) {
+  for (const l of L.lobbies) if (l.st === "room" && l.done) {
+    for (const k of ks) if (l.pl.includes(k) && !l.left.includes(k)) l.left.push(k);
+  }
+}
+__name(freeDone, "freeDone");
 function invite(L, me, who2, now, nick) {
   if (me === who2) return no("self");
   if (busy(L, me)) return no("in_match");
@@ -2985,8 +3099,9 @@ function addBotToParty(L, me, now) {
 __name(addBotToParty, "addBotToParty");
 function acceptInvite(L, me, id, now, can2 = anyone) {
   const p = L.parties.find((x) => x.id === id);
-  if (!p || !p.inv.some((i) => i.k === me && now - i.at < LV.invTtl)) return no("no_invite");
+  if (!p || !p.lead || !p.mem.includes(p.lead) || !p.inv.some((i) => i.k === me && now - i.at < LV.invTtl)) return no("no_invite");
   if (busy(L, me)) return no("in_match");
+  freeDone(L, [me]);
   if (p.mem.length >= LV.party) return no("party_full");
   const lob = lobbyOf(L, p.lead);
   if (lob && lob.st !== "wait") return no("in_match");
@@ -2995,7 +3110,10 @@ function acceptInvite(L, me, id, now, can2 = anyone) {
   leave(L, me);
   p.inv = p.inv.filter((i) => i.k !== me);
   p.mem.push(me);
-  if (lob && !lob.pl.includes(me)) lob.pl.push(me);
+  if (lob && !lob.pl.includes(me)) {
+    lob.pl.push(me);
+    joined(L, lob, 1, now);
+  }
   if (lob) {
     regroup(L, lob);
     if (lob.pl.length >= LV.size) startAccept(lob, now);
@@ -3036,6 +3154,7 @@ function leave(L, me) {
     if (!p.lead) {
       if (l) l.pl = l.pl.filter((k) => !p.mem.includes(k));
       p.mem = [];
+      p.inv = [];
     }
   }
   if (l) {
@@ -3069,6 +3188,7 @@ __name(regroup, "regroup");
 function join(L, me, id, now, can2 = anyone) {
   const p = partyOf(L, me);
   if (p && p.lead !== me) return no("not_lead");
+  freeDone(L, unitOf(L, me));
   const cur = lobbyOf(L, me);
   if (cur && cur.st !== "wait") return no("in_match");
   const l = id ? L.lobbies.find((x) => x.id === id) : L.lobbies.find((x) => !x.lg && x.st === "wait" && x.pl.length === 0);
@@ -3080,12 +3200,26 @@ function join(L, me, id, now, can2 = anyone) {
   if (l.pl.length + unit.length > LV.size) return no("lobby_full");
   if (cur) cur.pl = cur.pl.filter((k) => !unit.includes(k));
   l.pl.push(...unit);
+  if (!cur) joined(L, l, unit.filter((k) => !isBot(k)).length, now);
   regroup(L, l);
   keepOpen(L, now);
   if (l.pl.length >= LV.size) startAccept(l, now);
   return { ok: true, joined: l.id };
 }
 __name(join, "join");
+function joined(L, l, n, now) {
+  const a = (L.jn || []).filter((x) => now - x[0] < LV.etaWin);
+  for (let i = 0; i < n; i++) a.push([now, lgOf(l)]);
+  L.jn = a.slice(-60);
+}
+__name(joined, "joined");
+function eta(L, l, now) {
+  const a = (L.jn || []).filter((x) => x[1] === lgOf(l) && now - x[0] < LV.etaWin), need = LV.size - l.pl.length;
+  if (l.st !== "wait" || a.length < LV.etaMin || need <= 0) return 0;
+  const span2 = Math.max(6e4, now - a[0][0]);
+  return Math.min(60, Math.max(1, Math.ceil(need * span2 / a.length / 6e4)));
+}
+__name(eta, "eta");
 function leaveLobby(L, me) {
   const l = lobbyOf(L, me);
   if (!l) return OK;
@@ -3307,23 +3441,34 @@ function chat(L, me, text, now, img = "") {
   if (!l || l.st !== "room") return no("no_room");
   const t = String(text || "").replace(/\s+/g, " ").trim().slice(0, 200);
   if (!t && !img) return no("empty");
+  const mine = l.chat.filter((c) => c[0] === me && now - c[2] < LV.chatWin);
+  if (mine.length >= LV.chatMax || mine.length && now - mine[mine.length - 1][2] < LV.chatGap) return no("chat_fast");
   l.chat.push(img ? [me, t, now, img] : [me, t, now]);
   if (l.chat.length > LV.chat) l.chat.splice(0, l.chat.length - LV.chat);
   return OK;
 }
 __name(chat, "chat");
-function cancelVote(L, me, on) {
+function cancelVote(L, me, on, why = 3) {
   const l = lobbyOf(L, me);
   if (!l || l.st !== "room" || l.done) return no("no_room");
   l.cv = l.cv.filter((k) => k !== me);
+  const cr = l.cr = l.cr || {};
+  delete cr[me];
   if (on) {
     l.cv.push(me);
+    cr[me] = CANCEL_WHY[why] ? why : 3;
     for (const k of l.pl) if (isBot(k) && !l.cv.includes(k)) l.cv.push(k);
   } else if (!l.cv.some((k) => !isBot(k))) l.cv = [];
   if (l.cv.length >= LV.cancelVotes) l.done = "cancel";
   return OK;
 }
 __name(cancelVote, "cancelVote");
+function cancelReasons(l) {
+  const n = CANCEL_WHY.map(() => 0);
+  for (const k of l.cv) if (l.cr && l.cr[k] !== void 0) n[l.cr[k]]++;
+  return n.map((c, i) => [c, i]).filter((x) => x[0]).sort((a, b) => b[0] - a[0]).map(([c, i]) => CANCEL_WHY[i] + (c > 1 ? ` \xD7${c}` : "")).join(" \xB7 ");
+}
+__name(cancelReasons, "cancelReasons");
 function leaveRoom(L, me) {
   const l = lobbyOf(L, me) || L.lobbies.find((x) => x.pl.includes(me));
   if (!l || l.st !== "room") return no("no_room");
@@ -3417,11 +3562,13 @@ function nextDue(L) {
       for (const k of Object.keys(l.botAt)) if (!l.acc.includes(k)) t = Math.min(t, l.botAt[k]);
     }
   }
+  for (const p of L.parties) for (const i of p.inv) t = Math.min(t, i.at + LV.invTtl + 200);
   return t;
 }
 __name(nextDue, "nextDue");
 function cleanup(L, now) {
-  const before = JSON.stringify([L.parties.length, L.lobbies.length, Object.keys(L.bots).length]);
+  const sum = /* @__PURE__ */ __name(() => JSON.stringify([L.parties.length, L.lobbies.length, Object.keys(L.bots).length, L.parties.reduce((n, p) => n + p.inv.length, 0)]), "sum");
+  const before = sum();
   L.lobbies = L.lobbies.filter((l) => {
     if (l.st === "room") return l.pl.some((k) => !isBot(k) && !l.left.includes(k)) && now - (l.rs ?? l.at) < LV.roomTtl + 36e5;
     if (l.st === "wait") {
@@ -3447,7 +3594,7 @@ function cleanup(L, now) {
     }
   }
   keepOpen(L, now);
-  return before !== JSON.stringify([L.parties.length, L.lobbies.length, Object.keys(L.bots).length]);
+  return before !== sum();
 }
 __name(cleanup, "cleanup");
 
@@ -3494,6 +3641,1255 @@ function cleanColor(v) {
 __name(cleanColor, "cleanColor");
 var clanKey = /* @__PURE__ */ __name((s) => s.normalize("NFKC").toLowerCase(), "clanKey");
 
+// src/names.ts
+var LOOK = {
+  \u0430: "a",
+  \u0432: "b",
+  \u0435: "e",
+  \u0451: "e",
+  \u044D: "3",
+  \u0437: "3",
+  \u043A: "k",
+  \u043C: "m",
+  \u043D: "h",
+  \u043E: "o",
+  \u0440: "p",
+  \u0441: "c",
+  \u0442: "t",
+  \u0443: "y",
+  \u045E: "y",
+  \u0445: "x",
+  \u0431: "6",
+  \u0447: "4",
+  \u0456: "i",
+  \u0457: "i",
+  \u0458: "j",
+  \u0455: "s",
+  "\u0501": "d",
+  "\u04CF": "l",
+  \u0493: "f",
+  "\u050D": "g",
+  "\u051B": "q",
+  "\u051D": "w",
+  \u04AF: "y",
+  \u04BB: "h",
+  \u044C: "b",
+  \u03B1: "a",
+  \u03B2: "b",
+  \u03B5: "e",
+  \u03B7: "n",
+  \u03B9: "i",
+  \u03BA: "k",
+  \u03BD: "v",
+  \u03BF: "o",
+  \u03C1: "p",
+  \u03C4: "t",
+  \u03C5: "u",
+  \u03C7: "x",
+  \u03C9: "w",
+  \u0131: "i",
+  \u0142: "l",
+  \u00F8: "o",
+  \u0111: "d",
+  \u00DF: "b",
+  "0": "o",
+  "1": "l",
+  "|": "l",
+  "!": "l",
+  $: "s",
+  "@": "a"
+};
+function nickKey(n) {
+  return n.normalize("NFKC").toLowerCase();
+}
+__name(nickKey, "nickKey");
+function skeleton(n) {
+  const s = n.normalize("NFKC").replace(/(?<=\S)I/g, "l");
+  return [...s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").normalize("NFC")].map((c) => LOOK[c] ?? c).join("");
+}
+__name(skeleton, "skeleton");
+var deep = /* @__PURE__ */ __name((s) => skeleton(s).replace(/[^\p{L}\p{N}]/gu, "").replace(/i/g, "l"), "deep");
+var RESERVED = new Set([
+  "admin",
+  "administrator",
+  "\u0430\u0434\u043C\u0438\u043D",
+  "\u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0442\u043E\u0440",
+  "\u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F",
+  "moder",
+  "moderator",
+  "\u043C\u043E\u0434\u0435\u0440",
+  "\u043C\u043E\u0434\u0435\u0440\u0430\u0442\u043E\u0440",
+  "support",
+  "\u043F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u0430",
+  "\u0442\u0435\u0445\u043F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u0430",
+  "clutch",
+  "faceit",
+  "\u0444\u0435\u0439\u0441\u0438\u0442",
+  "owner",
+  "\u0432\u043B\u0430\u0434\u0435\u043B\u0435\u0446",
+  "official",
+  "official clutch",
+  "system",
+  "\u0441\u0438\u0441\u0442\u0435\u043C\u0430",
+  "staff",
+  "\u0441\u0442\u0430\u0444\u0444",
+  "game reg",
+  "\u0433\u0435\u0439\u043C \u0440\u0435\u0433",
+  "game support",
+  "anti cheat",
+  "\u0430\u043D\u0442\u0438\u0447\u0438\u0442",
+  "clutch bot",
+  "clutch support",
+  "clutch admin",
+  "walkerx",
+  "walkerx admin"
+].map(deep));
+var STARTS = ["admin", "\u0430\u0434\u043C\u0438\u043D", "clutch admin", "clutch support"].map(deep);
+var INSIDE = ["clutch faceit", "moderator", "\u043C\u043E\u0434\u0435\u0440\u0430\u0442\u043E\u0440"].map(deep);
+var CYR = { a: "\u0430", b: "\u0432", c: "\u0441", e: "\u0435", h: "\u043D", k: "\u043A", m: "\u043C", o: "\u043E", p: "\u0440", t: "\u0442", x: "\u0445", y: "\u0443", u: "\u0438", n: "\u043F", i: "\u0456", "0": "\u043E", "1": "\u0438", "3": "\u0437", "4": "\u0447", "6": "\u0431", "@": "\u0430", \u0451: "\u0435" };
+var RUDE_RU = /(^|[^а-яі])(за|вы|на|по|у|от|до|об|про|раз|разъ|съ|въ|подъ|не|о|ни|при|пере)?(ху[йияеюл]|пизд|пезд|[её]б(ан|ат|ал|ащ|уч|уш|ну|ло|ла|ыр|и[ст]|ёт|ет|у$|у[^а-яі])|бля(д|т|$|[^а-яі])|муда(к|ч|ц|ш)|муди[лс]|п[иеі]д[оаеі]р|педик|гандон|гондон|шлюх|шалав|залуп|дроч|манд[ауе]?($|[^а-яі])|минет|долбо[её]б|долба[её]б|уеб|выбляд)|порн[оу]|(гитлер|фашист|нацист|холокост|свастик)/u;
+var RUDE_EN = /(^|[^a-z])(na|po|o|za|ni)?(hu[yi]($|[^a-z]|n|l|e|a|s)|huesos|pizd|ebat|eban|ebal|eblan|blya|suk[ai]($|[^a-z])|mudak|pid[oa]r|gandon|gondon|shluh|zalup|dolboeb|dolbaeb)|fuck|fvck|nigg(er|a)|cunt|faggot|whore|bitch|porn|hitler|(^|[^a-z])(dick|penis|nazi|cock)($|[^a-z])|(^|\D)1488($|\D)/;
+function isRude(n) {
+  const low = nickKey(n).normalize("NFC");
+  const glued = low.replace(/[\s._\-*'"`~|/\\]+/g, "");
+  const ru = /* @__PURE__ */ __name((s) => RUDE_RU.test([...s].map((c) => CYR[c] ?? c).join("")), "ru");
+  const cyr = /[а-яё]/.test(low);
+  return cyr && (ru(low) || ru(glued) || RUDE_RU.test(low) || RUDE_RU.test(glued)) || RUDE_EN.test(low) || glued.length > 3 && /(pizd|pidor|gandon|fuck|nigger|hitler)/.test(glued);
+}
+__name(isRude, "isRude");
+function isReserved(n) {
+  const d = deep(n);
+  return RESERVED.has(d) || STARTS.some((w) => d.startsWith(w)) || INSIDE.some((w) => d.includes(w));
+}
+__name(isReserved, "isReserved");
+function cleanNick2(raw) {
+  if (typeof raw !== "string") return null;
+  let n = raw.normalize("NFKC").replace(/[\p{C}\u115F\u1160\u3164\uFFA0\u2800\u034F\u17B4\u17B5\u180B-\u180F\uFE00-\uFE0F]|[\u{E0100}-\u{E01EF}]/gu, "");
+  if ((n.match(/\p{M}/gu) || []).length > 2) n = n.replace(/\p{M}/gu, "");
+  n = n.replace(/\s+/g, " ").trim();
+  const len = [...n].length;
+  if (len < 2 || len > 20) return null;
+  if (/[<>]/.test(n)) return null;
+  if ((n.match(/[\p{L}\p{N}]/gu) || []).length < 2) return null;
+  return n;
+}
+__name(cleanNick2, "cleanNick");
+function nickProblem(n) {
+  if (/[[\]【】〔〕〖〗⟦⟧「」『』]/.test(n)) return "nick_tag";
+  if (isReserved(n)) return "nick_reserved";
+  if (isRude(n)) return "nick_rude";
+  return "";
+}
+__name(nickProblem, "nickProblem");
+
+// src/admin.ts
+var ROLE_NAME = {
+  owner: "\u0412\u043B\u0430\u0434\u0435\u043B\u0435\u0446",
+  admin: "Admin",
+  game_reg: "Game Reg",
+  anticheat: "Anti-Cheat",
+  support: "Game Support"
+};
+var ROLES = ["admin", "game_reg", "anticheat", "support"];
+var CAN = {
+  view: ["owner", "admin", "anticheat", "support", "game_reg"],
+  punish: ["owner", "admin", "anticheat"],
+  roles: ["owner", "admin"],
+  elo: ["owner", "admin"],
+  tickets: ["owner", "admin", "support"],
+  matches: ["owner", "admin", "game_reg"],
+  log: ["owner", "admin"],
+  broadcast: ["owner"],
+  stats: ["owner", "admin"],
+  promo: ["owner", "admin"],
+  economy: ["owner", "admin"],
+  settings: ["owner"],
+  edit: ["owner", "admin"],
+  // nick, WalkerX ID, avatar, clans
+  danger: ["owner"]
+  // Stars back, delete an account
+};
+function can(role, what) {
+  return !!role && (CAN[what] || []).includes(role);
+}
+__name(can, "can");
+async function roleFor(env, h, userId) {
+  if (env.DEV_OWNER && Number(env.DEV_OWNER) === userId) return "owner";
+  const owner = await h.getSetting("owner_id");
+  if (owner && Number(owner) === userId) return "owner";
+  if (!owner) {
+    const chat2 = await h.getSetting("games_chat");
+    if (chat2 && env.BOT_TOKEN) {
+      const r = await botApi(env.BOT_TOKEN, "getChatMember", { chat_id: chat2, user_id: userId });
+      if (r.ok && r.result.status === "creator") {
+        await h.setSetting("owner_id", String(userId));
+        return "owner";
+      }
+    }
+  }
+  return h.roleActive(userId);
+}
+__name(roleFor, "roleFor");
+function perms(role) {
+  return Object.keys(CAN).filter((k) => can(role, k));
+}
+__name(perms, "perms");
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+}
+__name(json, "json");
+function channelUrl(st, raw) {
+  try {
+    const u = new URL(/^https?:\/\//i.test(raw.trim()) ? raw.trim() : "https://" + raw.trim()), host = u.hostname.toLowerCase().replace(/^(www|m|vm|vt)\./, "");
+    const good = st === "y" ? host === "youtube.com" || host === "youtu.be" : host === "tiktok.com";
+    return good && u.pathname.length > 1 && u.href.length <= 200 ? "https://" + u.host + u.pathname + u.search : "";
+  } catch {
+    return "";
+  }
+}
+__name(channelUrl, "channelUrl");
+var DUR = { "2h": 2 * 36e5, "1h": 36e5, "1d": 864e5, "3d": 3 * 864e5, "7d": 7 * 864e5, "30d": 30 * 864e5, "forever": null };
+async function punishNotice(env, h, host, tg, type, until, reason) {
+  const name = PUNISH_NAME[type] || type;
+  const term = termText(until, type);
+  await h.notify(tg, "punish", name, `\u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${reason}
+\u0421\u0440\u043E\u043A: ${term}`);
+  const extra = type === "mm" ? "\u041F\u043E\u043A\u0430 \u043C\u0443\u0442 \u0434\u0435\u0439\u0441\u0442\u0432\u0443\u0435\u0442, \u0438\u0433\u0440\u0430\u0442\u044C \u043C\u0430\u0442\u0447\u0438 \u043D\u0435\u043B\u044C\u0437\u044F. \u041E\u0441\u0442\u0430\u043B\u044C\u043D\u043E\u0435 \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442." : type === "ban" ? "\u041F\u043E\u043A\u0430 \u0431\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u043A\u0430 \u0434\u0435\u0439\u0441\u0442\u0432\u0443\u0435\u0442, \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u0437\u0430\u043A\u0440\u044B\u0442\u043E." : type === "qwarn" ? "\u042D\u0442\u043E \u043F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u0435 \u043B\u0438\u0433\u0438 QUAL. \u041D\u0430 3/3 \u043B\u0438\u0433\u0430 \u0437\u0430\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F, \u0434\u0430\u0436\u0435 \u0435\u0441\u043B\u0438 \u043E\u043D\u0430 \u043E\u043F\u043B\u0430\u0447\u0435\u043D\u0430." : "\u041F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u044F \u043A\u043E\u043F\u044F\u0442\u0441\u044F: \u043D\u0430 3/3 \u0431\u0443\u0434\u0435\u0442 \u043C\u0443\u0442 \u043D\u0430 2 \u0447\u0430\u0441\u0430, \u0437\u0430 \u0442\u044F\u0436\u0451\u043B\u044B\u0435 \u043D\u0430\u0440\u0443\u0448\u0435\u043D\u0438\u044F \u0431\u0430\u043D.";
+  await dm(
+    env.BOT_TOKEN,
+    host,
+    tg,
+    `<blockquote>${em("warn")} <b>${esc(name.toUpperCase())}</b></blockquote>
+${em("no")} \u041F\u0440\u0438\u0447\u0438\u043D\u0430: <b>${esc(reason)}</b>
+${em("hourglass")} \u0421\u0440\u043E\u043A: <b>${esc(term)}</b>
+
+${extra}
+\u041D\u0435 \u0441\u043E\u0433\u043B\u0430\u0441\u0435\u043D \u2014 \u043D\u0430\u043F\u0438\u0448\u0438 \u0432 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u0443: \xAB\u0415\u0449\u0451\xBB \u2192 \xAB\u041F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u0430\xBB.`,
+    { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", icon: "game" }
+  );
+}
+__name(punishNotice, "punishNotice");
+async function handleAdmin(req, env, url, ctx, h, user, route, body) {
+  const role = await roleFor(env, h, user.id);
+  if (!can(role, "view")) return json({ ok: false, error: "forbidden" }, 403);
+  const me = await h.reporter(user);
+  const myNick = me ? me.nick : String(user.id);
+  const meAct = { nick: myNick, tg: user.id, user: user.username };
+  const deny = /* @__PURE__ */ __name(() => json({ ok: false, error: "forbidden" }, 403), "deny");
+  const id = /* @__PURE__ */ __name((v) => {
+    const n = Number(v);
+    return Number.isSafeInteger(n) && n > 0 ? n : 0;
+  }, "id");
+  switch (route) {
+    case "admin/overview":
+      return json({ ok: true, role, perms: perms(role), stats: await h.overview() });
+    case "admin/find":
+      return json({ ok: true, players: await h.adminFind(url.searchParams.get("q") || "") });
+    case "admin/player": {
+      const r = await h.adminPlayer(id(url.searchParams.get("id")));
+      if (!r.ok) return json(r);
+      const ownerId = Number(await h.getSetting("owner_id") || 0);
+      return json({ ...r, isOwner: r.player.id === ownerId });
+    }
+    case "admin/staff": {
+      const ownerId = Number(await h.getSetting("owner_id") || 0);
+      return json({ ok: true, ownerId, staff: await h.staff() });
+    }
+    case "admin/bans":
+      return json({ ok: true, bans: await h.activeBans() });
+    case "admin/role": {
+      if (!can(role, "roles") || !body) return deny();
+      const target = id(body.id), newRole = body.role === null || body.role === "" ? null : String(body.role);
+      if (!target || newRole && !ROLES.includes(newRole)) return json({ ok: false, error: "bad_role" });
+      if (target === Number(await h.getSetting("owner_id") || 0)) return json({ ok: false, error: "owner" });
+      const cur = await h.roleOf(target);
+      if ((newRole === "admin" || cur === "admin") && role !== "owner") return deny();
+      const r = await h.setRole(user.id, myNick, target, newRole);
+      if (r.ok && !r.same) {
+        const text = newRole ? `\u0422\u0435\u0431\u0435 \u0432\u044B\u0434\u0430\u043D\u0430 \u0440\u043E\u043B\u044C ${ROLE_NAME[newRole]}` : "\u0422\u0432\u043E\u044F \u0440\u043E\u043B\u044C \u0432 \u043A\u043E\u043C\u0430\u043D\u0434\u0435 \u043F\u0440\u043E\u0435\u043A\u0442\u0430 \u0441\u043D\u044F\u0442\u0430";
+        await h.notify(target, "role", text, newRole ? "\u0410\u0434\u043C\u0438\u043D-\u043F\u0430\u043D\u0435\u043B\u044C \u2014 \u0432 \u0440\u0430\u0437\u0434\u0435\u043B\u0435 \xAB\u0415\u0449\u0451\xBB." : "");
+        ctx.waitUntil(logRole(env, h, target, newRole ? ROLE_NAME[newRole] : null, meAct));
+        ctx.waitUntil(dm(env.BOT_TOKEN, url.host, target, newRole ? `<blockquote>${em("shield")} <b>\u041D\u041E\u0412\u0410\u042F \u0420\u041E\u041B\u042C</b></blockquote>
+\u0422\u0435\u0431\u0435 \u0432\u044B\u0434\u0430\u043D\u0430 \u0440\u043E\u043B\u044C <b>${esc(ROLE_NAME[newRole])}</b> \u0432 Clutch Faceit.
+
+${em("right")} \u0410\u0434\u043C\u0438\u043D-\u043F\u0430\u043D\u0435\u043B\u044C \u2014 \u0432 \u0440\u0430\u0437\u0434\u0435\u043B\u0435 \xAB\u0415\u0449\u0451\xBB.` : `<blockquote>${em("shield")} <b>\u0420\u041E\u041B\u042C \u0421\u041D\u042F\u0422\u0410</b></blockquote>
+\u0422\u0432\u043E\u044F \u0440\u043E\u043B\u044C \u0432 \u043A\u043E\u043C\u0430\u043D\u0434\u0435 Clutch Faceit \u0441\u043D\u044F\u0442\u0430.`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", icon: "game" }));
+      }
+      return json(r);
+    }
+    case "admin/punish": {
+      if (!can(role, "punish") || !body) return deny();
+      const target = id(body.id), type = String(body.type || ""), reason = String(body.reason || "").trim().slice(0, 200);
+      if (!target || !PUNISH_NAME[type]) return json({ ok: false, error: "bad_type" });
+      if (reason.length < 3) return json({ ok: false, error: "bad_reason" });
+      const warn = type === "warn" || type === "qwarn", dur = warn ? null : DUR[String(body.dur || "")];
+      if (!warn && dur === void 0) return json({ ok: false, error: "bad_dur" });
+      if (target === user.id) return json({ ok: false, error: "self" });
+      const ownerId = Number(await h.getSetting("owner_id") || 0);
+      const targetRole = await h.roleOf(target);
+      if (target === ownerId || targetRole === "admin" && role !== "owner") return deny();
+      const until = warn || dur === null ? null : Date.now() + dur;
+      const r = await h.punish(user.id, myNick, target, type, until, reason);
+      if (r.ok) ctx.waitUntil((async () => {
+        await punishNotice(env, h, url.host, target, type, until, reason);
+        await logPunish(env, h, r.p, meAct, r.warns, r.qual === "closed" ? "\u{1F512} 3/3: QUAL \u0437\u0430\u043A\u0440\u044B\u0442\u0430" : r.qual === "fpl" ? "\u26A0\uFE0F 3/3, \u043D\u043E QUAL \u043E\u0442\u043A\u0440\u044B\u0442\u0430 \u0441\u0442\u0430\u0442\u0443\u0441\u043E\u043C FPL. \u0421\u043D\u0438\u043C\u0438 FPL \u0432\u0440\u0443\u0447\u043D\u0443\u044E, \u0435\u0441\u043B\u0438 \u043D\u0443\u0436\u043D\u043E \u0437\u0430\u043A\u0440\u044B\u0442\u044C \u043B\u0438\u0433\u0443." : "");
+        if (r.qual === "closed") {
+          await h.notify(target, "punish", "QUAL \u0437\u0430\u043A\u0440\u044B\u0442\u0430", "3 \u0438\u0437 3 \u043F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u0439 \u043B\u0438\u0433\u0438. \u0412\u0435\u0440\u043D\u0443\u0442\u044C\u0441\u044F \u043C\u043E\u0436\u043D\u043E \u0447\u0435\u0440\u0435\u0437 \u043C\u0430\u0433\u0430\u0437\u0438\u043D.");
+          await dm(env.BOT_TOKEN, url.host, target, `<blockquote>\u{1F512} <b>QUAL \u0417\u0410\u041A\u0420\u042B\u0422\u0410</b></blockquote>
+\u041D\u0430\u0431\u0440\u0430\u043B\u043E\u0441\u044C 3 \u0438\u0437 3 \u043F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u0439 \u043B\u0438\u0433\u0438. \u0412\u0435\u0440\u043D\u0443\u0442\u044C\u0441\u044F \u043C\u043E\u0436\u043D\u043E \u0447\u0435\u0440\u0435\u0437 \u043C\u0430\u0433\u0430\u0437\u0438\u043D, ELO \u0438 \u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0430 \u043B\u0438\u0433\u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u044B.`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", icon: "game" });
+        }
+        if (r.auto) {
+          await punishNotice(env, h, url.host, target, "mm", r.auto.until, r.auto.reason);
+          await logPunish(env, h, r.auto, SYSTEM_NICK);
+        }
+      })());
+      return json(r);
+    }
+    case "admin/unpunish": {
+      if (!can(role, "punish") || !body) return deny();
+      const r = await h.unpunish(user.id, myNick, id(body.pid), role === "owner");
+      if (r.ok) {
+        const t = { warn: "\u041F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u0435 \u0441\u043D\u044F\u0442\u043E", qwarn: "\u041F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u0435 QUAL \u0441\u043D\u044F\u0442\u043E", mm: "\u041C\u0443\u0442 \u0441\u043D\u044F\u0442", ban: "\u0411\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u043A\u0430 \u0441\u043D\u044F\u0442\u0430" }[r.p.type] || "\u041D\u0430\u043A\u0430\u0437\u0430\u043D\u0438\u0435 \u0441\u043D\u044F\u0442\u043E";
+        ctx.waitUntil(logUnpunish(env, h, r.p, meAct));
+        await h.notify(r.p.tg, "punish", t, `\u0411\u044B\u043B\u043E \u0437\u0430: ${r.p.reason}`);
+        ctx.waitUntil(dm(env.BOT_TOKEN, url.host, r.p.tg, `<blockquote>${em("yes")} <b>${t.toUpperCase()}</b></blockquote>
+\u0411\u044B\u043B\u043E \u0437\u0430: ${esc(r.p.reason)}
+
+\u0423\u0434\u0430\u0447\u043D\u043E\u0439 \u0438\u0433\u0440\u044B!`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", icon: "game" }));
+      }
+      return json(r);
+    }
+    // FPL (for good), QUAL and Premium (for a term): the owner and admins
+    case "admin/status": {
+      if (!can(role, "roles") || !body) return deny();
+      const target = id(body.id), st = String(body.st ?? ""), days = Math.round(Number(body.days));
+      if (!target || !STATUS_NAME[st] || ![0, 7, 30, 90].includes(days)) return json({ ok: false, error: "bad_status" });
+      const badge = "vyt".includes(st), link = st === "y" || st === "t" ? channelUrl(st, String(body.url ?? "")) : "";
+      if (days && (st === "y" || st === "t") && !link) return json({ ok: false, error: "bad_url" });
+      const r = await h.setStatus(user.id, myNick, target, st, days, days ? link : "");
+      if (r.ok && !r.same) {
+        const name = STATUS_NAME[st], till = r.until ? "\u0434\u043E " + msk(r.until) : "\u043D\u0430\u0432\u0441\u0435\u0433\u0434\u0430";
+        const title = days ? `\u0422\u0435\u0431\u0435 \u0432\u044B\u0434\u0430\u043D \u0441\u0442\u0430\u0442\u0443\u0441 ${name}` : `\u0421\u0442\u0430\u0442\u0443\u0441 ${name} \u0441\u043D\u044F\u0442`, more = days ? badge ? st === "v" ? "\u0421\u0438\u043D\u044F\u044F \u0433\u0430\u043B\u043E\u0447\u043A\u0430: \u0442\u0432\u043E\u0439 \u0430\u043A\u043A\u0430\u0443\u043D\u0442 \u043F\u0440\u043E\u0432\u0435\u0440\u0435\u043D." : "\u0417\u043D\u0430\u0447\u043E\u043A \u0432\u0435\u0434\u0451\u0442 \u043D\u0430 \u0442\u0432\u043E\u0439 \u043A\u0430\u043D\u0430\u043B." : st === "f" ? "\u041D\u0430\u0432\u0441\u0435\u0433\u0434\u0430. \u0412\u043C\u0435\u0441\u0442\u0435 \u0441 \u043D\u0438\u043C \u043E\u0442\u043A\u0440\u044B\u0442\u0430 QUAL." : "\u0414\u0435\u0439\u0441\u0442\u0432\u0443\u0435\u0442 " + till + "." : "";
+        await h.notify(target, "role", title, more);
+        ctx.waitUntil(logStatus(env, h, target, name, !!days, till, meAct));
+        if (env.BOT_TOKEN) ctx.waitUntil(dm(env.BOT_TOKEN, url.host, target, days ? `<blockquote>${em("trophy")} <b>\u041D\u041E\u0412\u042B\u0419 \u0421\u0422\u0410\u0422\u0423\u0421: ${name.toUpperCase()}</b></blockquote>
+${esc(more)} ${badge ? "\u0417\u043D\u0430\u0447\u043E\u043A \u0443\u0436\u0435 \u0441\u0442\u043E\u0438\u0442 \u0440\u044F\u0434\u043E\u043C \u0441 \u0442\u0432\u043E\u0438\u043C \u043D\u0438\u043A\u043E\u043C." : st === "p" ? "\u041A\u043E\u0440\u043E\u043D\u0430 \u0443\u0436\u0435 \u0441\u0442\u043E\u0438\u0442 \u0440\u044F\u0434\u043E\u043C \u0441 \u0442\u0432\u043E\u0438\u043C \u043D\u0438\u043A\u043E\u043C." : "\u041F\u043B\u0430\u0448\u043A\u0430 \u0443\u0436\u0435 \u0441\u0442\u043E\u0438\u0442 \u0432 \u0442\u0432\u043E\u0451\u043C \u043F\u0440\u043E\u0444\u0438\u043B\u0435."}` : `${em("shield")} <b>${esc(title)}</b>`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u043F\u0440\u043E\u0444\u0438\u043B\u044C", icon: "game" }));
+      }
+      return json(r);
+    }
+    case "admin/elo": {
+      if (!can(role, "elo") || !body) return deny();
+      const target = id(body.id), elo2 = Math.round(Number(body.elo)), reason = String(body.reason || "").trim().slice(0, 200);
+      if (!target || !Number.isFinite(elo2) || elo2 < 100 || elo2 > 5e3) return json({ ok: false, error: "bad_elo" });
+      if (reason.length < 3) return json({ ok: false, error: "bad_reason" });
+      const q = body.lg === "q", r = await h.setElo(user.id, myNick, target, elo2, reason, q ? "q" : "");
+      if (r.ok) {
+        await h.notify(target, "elo", `ELO${q ? " QUAL" : ""} \u0438\u0437\u043C\u0435\u043D\u0451\u043D: ${r.before} \u2192 ${elo2}`, `\u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${reason}`);
+        ctx.waitUntil(logElo(env, h, target, r.before, elo2, reason + (q ? " (\u043B\u0438\u0433\u0430 QUAL)" : ""), meAct));
+      }
+      return json(r);
+    }
+    case "admin/tickets":
+      if (!can(role, "tickets")) return deny();
+      return json({ ok: true, tickets: await h.staffTickets(url.searchParams.get("status") || "open") });
+    case "admin/ticket": {
+      if (!can(role, "tickets") || !body) return deny();
+      const text = String(body.text || "").trim().slice(0, 1e3), close = !!body.close;
+      if (!text && !close) return json({ ok: false, error: "empty" });
+      const r = await h.ticketReply(user.id, myNick, id(body.id), text, close);
+      if (r.ok) {
+        const t = `\u041E\u0431\u0440\u0430\u0449\u0435\u043D\u0438\u0435 #${id(body.id)}`;
+        await h.notify(r.owner, "ticket", text ? `\u041E\u0442\u0432\u0435\u0442 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u0438 \xB7 ${t}` : `${t} \u0437\u0430\u043A\u0440\u044B\u0442\u043E`, text || "\u0415\u0441\u043B\u0438 \u0432\u043E\u043F\u0440\u043E\u0441 \u043E\u0441\u0442\u0430\u043B\u0441\u044F \u2014 \u0441\u043E\u0437\u0434\u0430\u0439 \u043D\u043E\u0432\u043E\u0435 \u043E\u0431\u0440\u0430\u0449\u0435\u043D\u0438\u0435.");
+        if (text) ctx.waitUntil(dm(
+          env.BOT_TOKEN,
+          url.host,
+          r.owner,
+          `<blockquote>${em("support")} <b>\u041E\u0422\u0412\u0415\u0422 \u041F\u041E\u0414\u0414\u0415\u0420\u0416\u041A\u0418</b></blockquote>
+${esc(t)}
+
+${esc(text)}`,
+          { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u043E\u0431\u0440\u0430\u0449\u0435\u043D\u0438\u044F", icon: "support" }
+        ));
+      }
+      return json(r);
+    }
+    case "admin/matches":
+      if (!can(role, "matches")) return deny();
+      return json({ ok: true, matches: await h.recentMatches() });
+    case "admin/match": {
+      if (!can(role, "edit") || !body) return deny();
+      const act = String(body.act), mid = id(body.id);
+      const ok = act === "free" ? await freeMatch(env, h, mid, meAct) : act === "close" ? await closeMatch(env, h, mid, meAct) : false;
+      if (ok) await h.logAction(user.id, myNick, "match", null, `#${mid}: ${act === "free" ? "\u043E\u0441\u0432\u043E\u0431\u043E\u0436\u0434\u0451\u043D" : "\u0437\u0430\u043A\u0440\u044B\u0442 \u0431\u0435\u0437 ELO"}`);
+      return json(ok ? { ok: true } : { ok: false, error: "match_state" });
+    }
+    /* ---------- an account: nick, WalkerX ID, avatar, purchases, delete ---------- */
+    case "admin/edit": {
+      if (!can(role, "edit") || !body) return deny();
+      const target = id(body.id), f = String(body.f), reason = String(body.reason || "").trim().slice(0, 200);
+      if (reason.length < 3) return json({ ok: false, error: "bad_reason" });
+      if (role !== "owner" && target !== user.id && (target === Number(await h.getSetting("owner_id") || 0) || await h.roleOf(target) === "admin")) return deny();
+      const r = await h.adminEdit(user.id, myNick, target, f, body.v, reason);
+      if (r.ok) {
+        const t = f === "avatar" ? "\u0410\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u0443\u0431\u0440\u0430\u043B\u0430 \u0442\u0432\u043E\u044E \u0430\u0432\u0430\u0442\u0430\u0440\u043A\u0443" : `\u0410\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u0441\u043C\u0435\u043D\u0438\u043B\u0430 \u0442\u0432\u043E\u0439 ${f === "nick" ? "\u043D\u0438\u043A" : "WalkerX ID"}: ${r.before} \u2192 ${r.after}`;
+        await h.notify(target, "role", t, `\u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${reason}`);
+        ctx.waitUntil(logEdit(env, h, target, EDIT_NAME[f], r.before, r.after, reason, meAct));
+        ctx.waitUntil(dm(env.BOT_TOKEN, url.host, target, `${em("shield")} <b>${esc(t)}</b>
+\u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${esc(reason)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", icon: "game" }));
+      }
+      return json(r);
+    }
+    case "admin/orders":
+      if (!can(role, "economy")) return deny();
+      return json({ ok: true, orders: await h.orderList(id(url.searchParams.get("id"))) });
+    case "admin/refund": {
+      if (!can(role, "danger") || !body) return deny();
+      const reason = String(body.reason || "").trim().slice(0, 200), o = await h.orderGet(id(body.order));
+      if (reason.length < 3) return json({ ok: false, error: "bad_reason" });
+      if (!o || !o.charge) return json({ ok: false, error: "no_order" });
+      if (o.status === "refunded") return json({ ok: false, error: "refunded" });
+      const back = await refundStars(env, o.tg, o.charge);
+      if (!back.ok) return json({ ok: false, error: "tg_refund", text: "Telegram \u043D\u0435 \u0432\u0435\u0440\u043D\u0443\u043B \u0437\u0432\u0451\u0437\u0434\u044B: " + (back.error || "?") });
+      const took = await h.orderReturned(user.id, myNick, o.id);
+      await h.notify(o.tg, "shop", `\u0412\u0435\u0440\u043D\u0443\u043B\u0438 ${o.stars} \u2B50`, `${o.title}
+\u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${reason}${took ? "\n\u0417\u0430\u0431\u0440\u0430\u043B\u0438: " + took : ""}`);
+      ctx.waitUntil(logRefund(env, h, o.tg, o.title, o.stars, o.id, took, reason, meAct));
+      ctx.waitUntil(dm(env.BOT_TOKEN, url.host, o.tg, `\u21A9\uFE0F <b>\u0412\u0435\u0440\u043D\u0443\u043B\u0438 ${o.stars} \u2B50</b> \u0437\u0430 \xAB${esc(o.title)}\xBB
+\u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${esc(reason)}${took ? `
+\u0417\u0430\u0431\u0440\u0430\u043B\u0438: ${esc(took)}` : ""}`));
+      return json({ ok: true, took });
+    }
+    case "admin/delete": {
+      if (!can(role, "danger") || !body) return deny();
+      const target = id(body.id), reason = String(body.reason || "").trim().slice(0, 200);
+      if (reason.length < 3) return json({ ok: false, error: "bad_reason" });
+      const r = await h.adminDelete(user.id, myNick, target, reason);
+      if (r.ok) {
+        ctx.waitUntil(logDelete(env, h, target, r.nick, reason, meAct));
+        ctx.waitUntil(dm(env.BOT_TOKEN, url.host, target, `\u{1F5D1} <b>\u0422\u0432\u043E\u0439 \u0430\u043A\u043A\u0430\u0443\u043D\u0442 Clutch Faceit \u0443\u0434\u0430\u043B\u0451\u043D</b>
+\u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${esc(reason)}`));
+      }
+      return json(r);
+    }
+    case "admin/clan": {
+      if (!can(role, "edit") || !body) return deny();
+      const reason = String(body.reason || "").trim().slice(0, 200);
+      if (reason.length < 3) return json({ ok: false, error: "bad_reason" });
+      const r = await h.clanAdmin(user.id, myNick, id(body.id), String(body.act), body.v, reason);
+      if (r.ok) ctx.waitUntil(logClan(env, h, r.clan, r.text, reason, meAct));
+      return json(r);
+    }
+    case "admin/log":
+      if (!can(role, "log")) return deny();
+      return json({ ok: true, log: await h.logs() });
+    /* ---------- statistics ---------- */
+    case "admin/stats":
+      if (!can(role, "stats")) return deny();
+      return json({ ok: true, ...await h.adminStats(Number(url.searchParams.get("days") || 7)) });
+    /* ---------- promo codes ---------- */
+    case "admin/promos":
+      if (!can(role, "promo")) return deny();
+      return json({ ok: true, promos: await h.promoList() });
+    case "admin/promo/uses":
+      if (!can(role, "promo")) return deny();
+      return json({ ok: true, uses: await h.promoUses(id(url.searchParams.get("id"))) });
+    case "admin/promo/create": {
+      if (!can(role, "promo") || !body) return deny();
+      const r = await h.promoCreate(user.id, myNick, body);
+      if (r.ok) {
+        const p = r.promo;
+        ctx.waitUntil(logPromo(env, h, "create", p.code, meAct, p.rewards.map((x) => rewardText(x, ncText)), p.max ? String(p.max) : "\u0431\u0435\u0437 \u043B\u0438\u043C\u0438\u0442\u0430", p.until ? "\u0434\u043E " + msk(p.until) : "\u0431\u0435\u0441\u0441\u0440\u043E\u0447\u043D\u043E"));
+      }
+      return json(r);
+    }
+    case "admin/promo/set": {
+      if (!can(role, "promo") || !body) return deny();
+      const action = String(body.action);
+      if (!["on", "off", "delete"].includes(action)) return json({ ok: false, error: "bad_action" });
+      const r = await h.promoSet(user.id, myNick, id(body.id), action);
+      if (r.ok) ctx.waitUntil(logPromo(env, h, action, r.code, meAct));
+      return json(r);
+    }
+    /* ---------- player economy ---------- */
+    case "admin/econ":
+      if (!can(role, "economy")) return deny();
+      return json(await h.adminEcon(id(url.searchParams.get("id"))));
+    case "admin/econ/give": {
+      if (!can(role, "economy") || !body) return deny();
+      const target = id(body.id), reason = String(body.reason || "").trim().slice(0, 200);
+      if (reason.length < 3) return json({ ok: false, error: "bad_reason" });
+      const r = await h.adminGive(user.id, myNick, target, body.reward, reason);
+      if (r.ok) {
+        ctx.waitUntil(logEcon(env, h, target, true, r.text, reason, meAct));
+        ctx.waitUntil(dm(env.BOT_TOKEN, url.host, target, `<blockquote>${em("rocket")} <b>\u041F\u041E\u0414\u0410\u0420\u041E\u041A \u041E\u0422 \u0410\u0414\u041C\u0418\u041D\u0418\u0421\u0422\u0420\u0410\u0426\u0418\u0418</b></blockquote>
+${esc(r.text)}
+
+${em("right")} \u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${esc(reason)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", icon: "game" }));
+      }
+      return json(r);
+    }
+    case "admin/econ/take": {
+      if (!can(role, "economy") || !body) return deny();
+      const target = id(body.id), reason = String(body.reason || "").trim().slice(0, 200);
+      if (reason.length < 3) return json({ ok: false, error: "bad_reason" });
+      const r = await h.adminTake(user.id, myNick, target, { t: body.t, n: body.n, ci: body.ci, id: body.item }, reason);
+      if (r.ok) ctx.waitUntil(logEcon(env, h, target, false, r.text, reason, meAct));
+      return json(r);
+    }
+    /* ---------- test mode: bots in parties and lobbies ---------- */
+    case "admin/livebots":
+      if (!body) return json({ ok: true, on: await h.liveBotsOn() });
+      if (!can(role, "settings") && !can(role, "economy")) return deny();
+      await h.liveBotsSet(!!body.on);
+      return json({ ok: true, on: await h.liveBotsOn() });
+    /* ---------- project settings ---------- */
+    case "admin/cfg":
+      if (!can(role, "settings")) return deny();
+      if (!body) return json({ ok: true, ...await h.getEconCfg() });
+      {
+        const reset = body.reset === true;
+        const r = await h.setEconCfg(reset ? null : body.cfg, user.id, myNick);
+        if (r.ok) ctx.waitUntil(logCfg(env, h, r.changes, meAct, reset));
+        return json(r.ok ? { ok: true, cfg: r.cfg, changes: r.changes } : r);
+      }
+    case "admin/broadcast": {
+      if (!can(role, "broadcast")) return deny();
+      if (!body) return json({ ok: true, last: await h.bcastLast() });
+      const text = String(body.text || "").trim().slice(0, 2e3);
+      if (text.length < 5) return json({ ok: false, error: "empty" });
+      const { count } = await h.bcastNew(text, url.host, myNick);
+      await h.logAction(user.id, myNick, "broadcast", null, `${count} \u043F\u043E\u043B\u0443\u0447\u0430\u0442\u0435\u043B\u0435\u0439 \xB7 ${text.slice(0, 120)}`);
+      ctx.waitUntil(logBroadcast(env, h, meAct, count, text));
+      return json({ ok: true, count });
+    }
+  }
+  return json({ ok: false, error: "not_found" }, 404);
+}
+__name(handleAdmin, "handleAdmin");
+var ncText = /* @__PURE__ */ __name((id) => ncById(id)?.name ?? id, "ncText");
+
+// src/matchreg.ts
+var esc3 = /* @__PURE__ */ __name((s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]), "esc");
+var OCR_MODEL = "@cf/qwen/qwen3.8-27b";
+function nameOf(u) {
+  return u.username ? "@" + u.username : [u.first_name, u.last_name].filter(Boolean).join(" ") || String(u.id);
+}
+__name(nameOf, "nameOf");
+function captionOf2(m) {
+  let tail = "";
+  if (m.status === "done") tail = `
+
+\u2705 \u0417\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043B: <b>${esc3(m.takerName)}</b>`;
+  else if (m.closed) tail = "\n\n\u{1F6AB} \u0417\u0430\u043A\u0440\u044B\u0442 \u0431\u0435\u0437 ELO";
+  else if (m.wait) tail = `${m.takerName ? `
+
+\u{1F64B} \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u0443\u0435\u0442: <b>${esc3(m.takerName)}</b>` : ""}
+\u274C \u0421\u043A\u0440\u0438\u043D \u043D\u0435 \u043F\u043E\u0434\u043E\u0448\u0451\u043B, \u0436\u0434\u0451\u043C \u043D\u043E\u0432\u044B\u0439`;
+  else if (m.status !== "new") tail = `
+
+\u{1F64B} \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u0443\u0435\u0442: <b>${esc3(m.takerName)}</b>`;
+  return m.caption + tail;
+}
+__name(captionOf2, "captionOf");
+function buttonsOf(m) {
+  if (m.closed) return { inline_keyboard: [] };
+  if (m.status === "new") return { inline_keyboard: [[{ text: "\u{1F64B} \u0411\u0435\u0440\u0443", callback_data: "take:" + m.id }]] };
+  if (m.status === "done") return { inline_keyboard: [[{ text: "\u21A9\uFE0F \u041E\u0442\u043C\u0435\u043D\u0438\u0442\u044C \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E", callback_data: "undo:" + m.id }]] };
+  return { inline_keyboard: [
+    [{ text: "\u{1F4DD} \u0417\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C", callback_data: "reg:" + m.id }],
+    ...m.wait ? [] : [[{ text: "\u274C \u0421\u043A\u0440\u0438\u043D \u043D\u0435 \u043F\u043E\u0434\u043E\u0448\u0451\u043B", callback_data: `rej:${m.id}:0` }]],
+    [{ text: "\u{1F6AB} \u0417\u0430\u043A\u0440\u044B\u0442\u044C \u0431\u0435\u0437 ELO", callback_data: "cls:" + m.id }, { text: "\u21A9\uFE0F \u041E\u0442\u043A\u0430\u0437\u0430\u0442\u044C\u0441\u044F", callback_data: "rel:" + m.id }]
+  ] };
+}
+__name(buttonsOf, "buttonsOf");
+var shotButtons = /* @__PURE__ */ __name((id, n) => ({ inline_keyboard: [[{ text: "\u{1F916} \u0427\u0438\u0442\u0430\u0442\u044C \u044D\u0442\u043E\u0442 \u0441\u043A\u0440\u0438\u043D", callback_data: `shot:${id}:${n}` }], [{ text: "\u274C \u0421\u043A\u0440\u0438\u043D \u043D\u0435 \u043F\u043E\u0434\u043E\u0448\u0451\u043B", callback_data: `rej:${id}:${n}` }]] }), "shotButtons");
+var REJ = {
+  blur: ["\u0420\u0430\u0437\u043C\u044B\u0442\u043E", "\u0446\u0438\u0444\u0440\u044B \u043D\u0435 \u0432\u0438\u0434\u043D\u043E, \u0441\u043A\u0440\u0438\u043D \u0440\u0430\u0437\u043C\u044B\u0442"],
+  other: ["\u041D\u0435 \u0442\u043E\u0442 \u043C\u0430\u0442\u0447", "\u044D\u0442\u043E \u0441\u043A\u0440\u0438\u043D \u0434\u0440\u0443\u0433\u043E\u0433\u043E \u043C\u0430\u0442\u0447\u0430"],
+  crop: ["\u041D\u0435 \u0432\u0441\u0435 \u0438\u0433\u0440\u043E\u043A\u0438", "\u043D\u0430 \u0441\u043A\u0440\u0438\u043D\u0435 \u0432\u0438\u0434\u043D\u043E \u043D\u0435 \u0432\u0441\u0435\u0445 \u0438\u0433\u0440\u043E\u043A\u043E\u0432"],
+  end: ["\u041C\u0430\u0442\u0447 \u043D\u0435 \u0437\u0430\u043A\u043E\u043D\u0447\u0435\u043D", "\u043D\u0430 \u0441\u043A\u0440\u0438\u043D\u0435 \u043C\u0430\u0442\u0447 \u0435\u0449\u0451 \u043D\u0435 \u0437\u0430\u043A\u043E\u043D\u0447\u0435\u043D"]
+};
+async function refreshPhoto(token, m) {
+  await botApi(token, "editMessageCaption", { chat_id: m.chat, message_id: m.msg, caption: captionOf2(m), parse_mode: "HTML", reply_markup: buttonsOf(m) });
+}
+__name(refreshPhoto, "refreshPhoto");
+function firstButtons(id) {
+  return { inline_keyboard: [[{ text: "\u{1F64B} \u0411\u0435\u0440\u0443", callback_data: "take:" + id }]] };
+}
+__name(firstButtons, "firstButtons");
+async function say(token, m, text, extra = {}) {
+  return botApi(token, "sendMessage", {
+    chat_id: m.chat,
+    message_thread_id: m.topic,
+    text,
+    parse_mode: "HTML",
+    link_preview_options: { is_disabled: true },
+    ...extra
+  });
+}
+__name(say, "say");
+async function mayWork(env, h, m, userId) {
+  const role = await roleFor(env, h, userId);
+  if (role === "owner" || role === "admin" || role === "game_reg" && m.taker === userId) return true;
+  return isOwner(env.BOT_TOKEN, m.chat, userId);
+}
+__name(mayWork, "mayWork");
+async function isOwner(token, chat2, userId) {
+  const r = await botApi(token, "getChatMember", { chat_id: chat2, user_id: userId });
+  return !!r.ok && r.result.status === "creator";
+}
+__name(isOwner, "isOwner");
+async function onCallback(env, h, cb) {
+  const token = env.BOT_TOKEN;
+  const answer = /* @__PURE__ */ __name((text, alert = false) => botApi(token, "answerCallbackQuery", { callback_query_id: cb.id, text, show_alert: alert }), "answer");
+  const [act, idStr, arg, arg2] = String(cb.data || "").split(":");
+  if (act === "noop") {
+    await answer("");
+    return;
+  }
+  const id = Number(idStr);
+  const m = Number.isSafeInteger(id) ? await h.matchGet(id) : null;
+  if (!m) {
+    await answer("\u042D\u0442\u043E \u0441\u0442\u0430\u0440\u044B\u0439 \u0442\u0435\u0441\u0442\u043E\u0432\u044B\u0439 \u043C\u0430\u0442\u0447 \u2014 \u043E\u0442\u043F\u0440\u0430\u0432\u044C \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442 \u0437\u0430\u043D\u043E\u0432\u043E \u0438\u0437 \u043C\u0438\u043D\u0438-\u0430\u043F\u043F\u0430.", true);
+    return;
+  }
+  if (m.closed && !["su", "rr"].includes(act)) {
+    await answer("\u041C\u0430\u0442\u0447 \u0437\u0430\u043A\u0440\u044B\u0442 \u0431\u0435\u0437 ELO. \u0412\u0435\u0440\u043D\u0443\u0442\u044C \u0435\u0433\u043E \u043C\u043E\u0436\u043D\u043E \u043A\u043D\u043E\u043F\u043A\u043E\u0439 \xAB\u041F\u0435\u0440\u0435\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C\xBB \u0432 \u0441\u0442\u0430\u0444\u0444-\u0433\u0440\u0443\u043F\u043F\u0435.", true);
+    return;
+  }
+  if (m.cancelled && ["take", "reg", "shot", "ocr", "win", "ok"].includes(act)) {
+    const role = await roleFor(env, h, cb.from.id);
+    if (!role || !["admin", "owner"].includes(role)) {
+      await answer("\u0418\u0433\u0440\u043E\u043A\u0438 \u043E\u0442\u043C\u0435\u043D\u0438\u043B\u0438 \u044D\u0442\u043E\u0442 \u043C\u0430\u0442\u0447 \u0433\u043E\u043B\u043E\u0441\u043E\u0432\u0430\u043D\u0438\u0435\u043C (7 \u0438\u0437 10). \u0417\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0435\u0433\u043E \u043C\u043E\u0436\u0435\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0430\u0434\u043C\u0438\u043D \u0438\u043B\u0438 \u0432\u043B\u0430\u0434\u0435\u043B\u0435\u0446.", true);
+      return;
+    }
+  }
+  if (act === "take") {
+    const role = await roleFor(env, h, cb.from.id);
+    if (!role || !["game_reg", "admin", "owner"].includes(role)) {
+      await answer("\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u043C\u0430\u0442\u0447\u0438 \u043C\u043E\u0436\u0435\u0442 \u0442\u043E\u043B\u044C\u043A\u043E Game Reg. \u0420\u043E\u043B\u044C \u0432\u044B\u0434\u0430\u0451\u0442 \u0430\u0434\u043C\u0438\u043D \u0432 \u0430\u0434\u043C\u0438\u043D-\u043F\u0430\u043D\u0435\u043B\u0438.", true);
+      return;
+    }
+    const t = await h.matchUpdate(id, ["new"], { status: "taken", taker: cb.from.id, takerName: nameOf(cb.from) });
+    if (!t) {
+      await answer(`\u0418\u0433\u0440\u0443 \u0443\u0436\u0435 \u0432\u0437\u044F\u043B ${m.takerName}`, true);
+      return;
+    }
+    await answer("\u0418\u0433\u0440\u0430 \u0442\u0432\u043E\u044F. \u0416\u043C\u0438 \xAB\u0417\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C\xBB.");
+    await refreshPhoto(token, t);
+    return;
+  }
+  if (act === "su" || act === "rr") {
+    await staffAction(env, h, cb, act, m, answer);
+    return;
+  }
+  const allowed = await mayWork(env, h, m, cb.from.id);
+  if (!allowed) {
+    await answer(m.taker ? `\u042D\u0442\u0443 \u0438\u0433\u0440\u0443 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u0443\u0435\u0442 ${m.takerName}` : "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u043D\u0430\u0436\u043C\u0438 \xAB\u0411\u0435\u0440\u0443\xBB", true);
+    return;
+  }
+  if (act === "rel") {
+    const t = await h.matchUpdate(id, ["taken", "reg", "side", "confirm"], { status: "new", taker: null, takerName: null, tmplMsg: null, stats: null, score: null, winner: null });
+    if (!t) {
+      await answer("\u0423\u0436\u0435 \u043D\u0435\u043B\u044C\u0437\u044F", true);
+      return;
+    }
+    await answer(m.taker === cb.from.id ? "\u0422\u044B \u043E\u0442\u043A\u0430\u0437\u0430\u043B\u0441\u044F \u043E\u0442 \u0438\u0433\u0440\u044B" : "\u041C\u0430\u0442\u0447 \u0441\u043D\u043E\u0432\u0430 \u0441\u0432\u043E\u0431\u043E\u0434\u0435\u043D");
+    await refreshPhoto(token, t);
+    if (m.taker !== cb.from.id) await say(token, t, `\u{1F513} <b>${esc3(nameOf(cb.from))}</b> \u043E\u0441\u0432\u043E\u0431\u043E\u0434\u0438\u043B \u043C\u0430\u0442\u0447, \u0435\u0433\u043E \u043C\u043E\u0436\u043D\u043E \u0432\u0437\u044F\u0442\u044C \u043A\u043D\u043E\u043F\u043A\u043E\u0439 \xAB\u0411\u0435\u0440\u0443\xBB.`);
+    return;
+  }
+  if (act === "rej" || act === "rjb" || act === "rjx") {
+    const n = Number(arg) || 0, mid = cb.message?.message_id;
+    if (m.status === "done") {
+      await answer("\u041C\u0430\u0442\u0447 \u0443\u0436\u0435 \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043D", true);
+      return;
+    }
+    const markup = /* @__PURE__ */ __name((kb) => botApi(token, "editMessageReplyMarkup", { chat_id: m.chat, message_id: mid, reply_markup: kb }), "markup");
+    if (act === "rjb") {
+      await answer("");
+      await markup(n ? shotButtons(id, n) : buttonsOf(m));
+      return;
+    }
+    if (act === "rej") {
+      await answer("\u041F\u043E\u0447\u0435\u043C\u0443 \u043D\u0435 \u043F\u043E\u0434\u043E\u0448\u0451\u043B?");
+      const b = Object.entries(REJ).map(([k, v]) => ({ text: v[0], callback_data: `rjx:${id}:${n}:${k}` }));
+      await markup({ inline_keyboard: [b.slice(0, 2), b.slice(2), [{ text: "\u21A9\uFE0F \u041D\u0430\u0437\u0430\u0434", callback_data: `rjb:${id}:${n}` }]] });
+      return;
+    }
+    const why = REJ[arg2];
+    if (!why) {
+      await answer("?");
+      return;
+    }
+    const r = await h.shotReject(id, n, why[1]);
+    if (!r) {
+      await answer("\u041D\u0435 \u043D\u0430\u0448\u0451\u043B, \u043A\u0442\u043E \u043F\u0440\u0438\u0441\u043B\u0430\u043B \u044D\u0442\u043E\u0442 \u0441\u043A\u0440\u0438\u043D", true);
+      return;
+    }
+    await answer("\u0418\u0433\u0440\u043E\u043A \u043F\u043E\u043B\u0443\u0447\u0438\u0442 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0438 \u043F\u0440\u0438\u0448\u043B\u0451\u0442 \u043D\u043E\u0432\u044B\u0439 \u0441\u043A\u0440\u0438\u043D");
+    if (n) await markup({ inline_keyboard: [[{ text: `\u274C \u041D\u0435 \u043F\u043E\u0434\u043E\u0448\u0451\u043B: ${why[0].toLowerCase()}`, callback_data: "noop" }]] });
+    if (!n || r.m.wait) await refreshPhoto(token, r.m);
+    await say(token, r.m, `\u274C \u0421\u043A\u0440\u0438\u043D \u043E\u0442 <b>${esc3(r.nick)}</b> [<code>${r.tg}</code>] \u043D\u0435 \u043F\u043E\u0434\u043E\u0448\u0451\u043B: ${esc3(why[1])}.
+\u0411\u043E\u0442 \u043F\u043E\u043F\u0440\u043E\u0441\u0438\u043B \u043F\u0440\u0438\u0441\u043B\u0430\u0442\u044C \u043D\u043E\u0432\u044B\u0439, \u043E\u043D \u043F\u0440\u0438\u0434\u0451\u0442 \u0432 \u044D\u0442\u0443 \u0432\u0435\u0442\u043A\u0443.`);
+    await h.notify(r.tg, "match", `\u041C\u0430\u0442\u0447 #${id}: \u043F\u0440\u0438\u0448\u043B\u0438 \u043D\u043E\u0432\u044B\u0439 \u0441\u043A\u0440\u0438\u043D`, `\u0421\u043A\u0440\u0438\u043D \u043D\u0435 \u043F\u043E\u0434\u043E\u0448\u0451\u043B: ${why[1]}. \u041E\u0442\u043A\u0440\u043E\u0439 \u043C\u0430\u0442\u0447 \u0432 \u0438\u0441\u0442\u043E\u0440\u0438\u0438 \u0438 \u043E\u0442\u043F\u0440\u0430\u0432\u044C \u0434\u0440\u0443\u0433\u043E\u0439.`);
+    await dm(token, await appHost(h), r.tg, `\u{1F4F8} <b>\u041F\u0440\u0438\u0448\u043B\u0438 \u043D\u043E\u0432\u044B\u0439 \u0441\u043A\u0440\u0438\u043D \u043C\u0430\u0442\u0447\u0430 #${id}</b>
+\u041F\u0440\u043E\u0448\u043B\u044B\u0439 \u043D\u0435 \u043F\u043E\u0434\u043E\u0448\u0451\u043B: <b>${esc3(why[1])}</b>.
+
+\u0411\u0435\u0437 \u0441\u043A\u0440\u0438\u043D\u0430 \u043C\u0430\u0442\u0447 \u043D\u0435 \u0437\u0430\u0441\u0447\u0438\u0442\u0430\u044E\u0442. \u041E\u0442\u043A\u0440\u043E\u0439 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435, \u0442\u0430\u043C \u0443\u0436\u0435 \u0435\u0441\u0442\u044C \u043A\u043D\u043E\u043F\u043A\u0430 \u0434\u043B\u044F \u043D\u043E\u0432\u043E\u0433\u043E \u0441\u043A\u0440\u0438\u043D\u0430.`, { text: "\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u043D\u043E\u0432\u044B\u0439 \u0441\u043A\u0440\u0438\u043D", icon: "game" });
+    return;
+  }
+  if (act === "cls" || act === "clsb" || act === "clsy") {
+    if (m.status === "done") {
+      await answer("\u041C\u0430\u0442\u0447 \u0443\u0436\u0435 \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043D", true);
+      return;
+    }
+    if (act === "clsy") {
+      await answer(await closeMatch(env, h, id, { nick: nameOf(cb.from), tg: cb.from.id, user: cb.from.username }) ? "\u041C\u0430\u0442\u0447 \u0437\u0430\u043A\u0440\u044B\u0442 \u0431\u0435\u0437 ELO" : "\u0423\u0436\u0435 \u043D\u0435\u043B\u044C\u0437\u044F", true);
+      return;
+    }
+    await answer(act === "cls" ? "\u0422\u043E\u0447\u043D\u043E? ELO \u043D\u0438\u043A\u0442\u043E \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u0442." : "");
+    await botApi(token, "editMessageReplyMarkup", { chat_id: m.chat, message_id: m.msg, reply_markup: act === "clsb" ? buttonsOf(m) : { inline_keyboard: [[{ text: "\u{1F6AB} \u0414\u0430, \u0437\u0430\u043A\u0440\u044B\u0442\u044C \u0431\u0435\u0437 ELO", callback_data: "clsy:" + id }], [{ text: "\u21A9\uFE0F \u041D\u0430\u0437\u0430\u0434", callback_data: "clsb:" + id }]] } });
+    return;
+  }
+  if (act === "reg") {
+    let t = await h.matchUpdate(id, ["taken"], { status: "reg" });
+    if (!t && m.status === "reg" && !m.tmplMsg && await h.once(`ocrrun:${id}:${Math.floor(Date.now() / 6e4)}`)) t = m;
+    if (!t) {
+      await answer(m.status === "done" ? "\u041C\u0430\u0442\u0447 \u0443\u0436\u0435 \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043D" : "\u0428\u0430\u0431\u043B\u043E\u043D \u0443\u0436\u0435 \u0432 \u0432\u0435\u0442\u043A\u0435 \u043D\u0438\u0436\u0435 \u2B07\uFE0F", true);
+      return;
+    }
+    await answer("\u0427\u0438\u0442\u0430\u044E \u0441\u043A\u0440\u0438\u043D\u0448\u043E\u0442\u2026");
+    await sendTemplate(env, h, t);
+    return;
+  }
+  if (act === "shot") {
+    const f = await h.shotGet(id, Number(arg));
+    if (!f || !["taken", "reg"].includes(m.status)) {
+      await answer(m.status === "new" ? "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u043D\u0430\u0436\u043C\u0438 \xAB\u0411\u0435\u0440\u0443\xBB" : "\u0423\u0436\u0435 \u043D\u0435\u043B\u044C\u0437\u044F", true);
+      return;
+    }
+    await h.matchUpdate(id, [m.status], { fileId: f });
+    if (m.status === "reg" && m.tmplMsg) {
+      if (!await h.once(`ocrrun:${id}:${Math.floor(Date.now() / 6e4)}`)) {
+        await answer("\u0423\u0436\u0435 \u0447\u0438\u0442\u0430\u044E, \u043F\u043E\u0434\u043E\u0436\u0434\u0438 \u043D\u0435\u043C\u043D\u043E\u0433\u043E", true);
+        return;
+      }
+      await answer("\u0427\u0438\u0442\u0430\u044E \u044D\u0442\u043E\u0442 \u0441\u043A\u0440\u0438\u043D\u2026");
+      await sendTemplate(env, h, { ...m, fileId: f }, m.tmplMsg);
+      return;
+    }
+    await answer("\u0411\u043E\u0442 \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0435\u0442 \u044D\u0442\u043E\u0442 \u0441\u043A\u0440\u0438\u043D, \u043A\u043E\u0433\u0434\u0430 \u043D\u0430\u0436\u043C\u0451\u0448\u044C \xAB\u0417\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C\xBB", true);
+    return;
+  }
+  if (act === "ocr") {
+    if (m.status !== "reg" || !m.tmplMsg) {
+      await answer("\u0423\u0436\u0435 \u043D\u0435\u043B\u044C\u0437\u044F", true);
+      return;
+    }
+    if (!await h.once(`ocrrun:${id}:${Math.floor(Date.now() / 6e4)}`)) {
+      await answer("\u0423\u0436\u0435 \u0447\u0438\u0442\u0430\u044E, \u043F\u043E\u0434\u043E\u0436\u0434\u0438 \u043D\u0435\u043C\u043D\u043E\u0433\u043E", true);
+      return;
+    }
+    await answer("\u0427\u0438\u0442\u0430\u044E \u0441\u043A\u0440\u0438\u043D\u0448\u043E\u0442 \u0435\u0449\u0451 \u0440\u0430\u0437\u2026");
+    await sendTemplate(env, h, m, m.tmplMsg);
+    return;
+  }
+  if (act === "win") {
+    const side = arg === "ct" || arg === "t" ? arg : null;
+    if (!side) {
+      await answer("?");
+      return;
+    }
+    const t = await h.matchUpdate(id, ["side", "confirm"], { status: "confirm", winner: side });
+    if (!t) {
+      await answer("\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u043E\u0442\u043F\u0440\u0430\u0432\u044C \u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0443", true);
+      return;
+    }
+    await answer(side === "ct" ? "\u041F\u043E\u0431\u0435\u0434\u0438\u0442\u0435\u043B\u0438 \u043D\u0430\u0447\u0438\u043D\u0430\u043B\u0438 \u0437\u0430 CT" : "\u041F\u043E\u0431\u0435\u0434\u0438\u0442\u0435\u043B\u0438 \u043D\u0430\u0447\u0438\u043D\u0430\u043B\u0438 \u0437\u0430 T");
+    const changes = await computeChanges(h, t);
+    await botApi(token, "editMessageText", {
+      chat_id: m.chat,
+      message_id: cb.message?.message_id,
+      parse_mode: "HTML",
+      text: previewText(t, changes),
+      reply_markup: { inline_keyboard: [
+        [{ text: "\u2705 \u041F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u044C", callback_data: "ok:" + id }],
+        [{ text: "\u{1F504} \u0421\u043C\u0435\u043D\u0438\u0442\u044C \u0441\u0442\u043E\u0440\u043E\u043D\u0443", callback_data: `win:${id}:${side === "ct" ? "t" : "ct"}` }, { text: "\u270F\uFE0F \u0418\u0441\u043F\u0440\u0430\u0432\u0438\u0442\u044C K A D", callback_data: "fix:" + id }]
+      ] }
+    });
+    return;
+  }
+  if (act === "fix") {
+    const t = await h.matchUpdate(id, ["side", "confirm"], { status: "reg", winner: null });
+    if (!t) {
+      await answer("\u0423\u0436\u0435 \u043D\u0435\u043B\u044C\u0437\u044F", true);
+      return;
+    }
+    await answer("\u041E\u0442\u043F\u0440\u0430\u0432\u044C \u0438\u0441\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043D\u044B\u0439 \u0442\u0435\u043A\u0441\u0442");
+    await botApi(token, "editMessageText", { chat_id: m.chat, message_id: cb.message?.message_id, text: "\u270F\uFE0F \u0418\u0441\u043F\u0440\u0430\u0432\u044C \u0446\u0438\u0444\u0440\u044B \u0432 \u0448\u0430\u0431\u043B\u043E\u043D\u0435 \u0432\u044B\u0448\u0435 \u0438 \u043E\u0442\u043F\u0440\u0430\u0432\u044C \u0435\u0433\u043E \u0441\u043D\u043E\u0432\u0430." });
+    return;
+  }
+  if (act === "ok") {
+    if (m.status !== "confirm") {
+      await answer(m.status === "done" ? "\u0423\u0436\u0435 \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043D" : "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0432\u044B\u0431\u0435\u0440\u0438 \u0441\u0442\u043E\u0440\u043E\u043D\u0443", true);
+      return;
+    }
+    const changes = await computeChanges(h, m);
+    const stats = m.stats || {};
+    const rows = changes.map((c) => {
+      const s = stats[c.key] || [0, 0, 0];
+      return { tg: Number(c.key), win: c.win, k: s[0], a: s[1], d: s[2], before: c.before, after: c.after };
+    });
+    if (!await h.matchApply(id, rows)) {
+      await answer("\u0423\u0436\u0435 \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043D", true);
+      return;
+    }
+    await answer("\u041C\u0430\u0442\u0447 \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043D \u2705");
+    const done = await h.matchGet(id);
+    const own = done.roster.some((p) => p.tg === cb.from.id);
+    const posted = await staffTopic(h, "shots") ? await postShot(env, h, done, changes, own) : false;
+    if (own) await logOwnMatch(env, h, id, { nick: nameOf(cb.from), tg: cb.from.id, user: cb.from.username }, changes.find((c) => Number(c.key) === cb.from.id)?.delta ?? 0);
+    if (posted) {
+      const del = await botApi(token, "deleteForumTopic", { chat_id: m.chat, message_thread_id: m.topic });
+      if (!del.ok) {
+        console.warn("deleteForumTopic", del.description);
+        await botApi(token, "editMessageText", { chat_id: m.chat, message_id: cb.message?.message_id, parse_mode: "HTML", text: doneText(done, changes) + "\n\n\u{1F4F8} \u041C\u0430\u0442\u0447 \u0432 \u0441\u0442\u0430\u0444\u0444-\u0433\u0440\u0443\u043F\u043F\u0435 (\xAB\u0421\u043A\u0440\u0438\u043D\u044B \u043C\u0430\u0442\u0447\u0435\u0439\xBB). \u0412\u0435\u0442\u043A\u0443 \u043D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0443\u0434\u0430\u043B\u0438\u0442\u044C: \u0434\u0430\u0439 \u0431\u043E\u0442\u0443 \u043F\u0440\u0430\u0432\u043E \xAB\u0423\u0434\u0430\u043B\u044F\u0442\u044C \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F\xBB." });
+        await botApi(token, "editMessageCaption", { chat_id: m.chat, message_id: m.msg, caption: captionOf2(done), parse_mode: "HTML" });
+        await botApi(token, "closeForumTopic", { chat_id: m.chat, message_thread_id: m.topic });
+        await botApi(token, "editForumTopic", { chat_id: m.chat, message_thread_id: m.topic, name: `\u2705 \u041C\u0430\u0442\u0447 #${id}` });
+      }
+    } else {
+      await botApi(token, "editMessageText", { chat_id: m.chat, message_id: cb.message?.message_id, parse_mode: "HTML", text: doneText(done, changes) });
+      await refreshPhoto(token, done);
+      await botApi(token, "editForumTopic", { chat_id: m.chat, message_thread_id: m.topic, name: `\u2705 \u041C\u0430\u0442\u0447 #${id}` });
+    }
+    const dms = await notifyPlayers(h, done, changes);
+    const nc = await h.nickColors(done.roster.filter((p) => p.tg).map((p) => p.tg));
+    const bn = await h.bannersOf(done.roster.filter((p) => p.tg).map((p) => p.tg));
+    const tg = await h.clanTagMap(done.roster.filter((p) => p.tg).map((p) => p.tg));
+    const queued = await h.postAdd("history", { card: buildResult(done, changes, nc, bn, tg), dms, host: await appHost(h) }, "history:" + id);
+    if (!queued) for (const d of dms) await botApi(token, "sendMessage", { chat_id: d.tg, parse_mode: "HTML", text: d.text });
+    return;
+  }
+  if (act === "undo") {
+    const back = await h.matchUndo(id);
+    if (!back) {
+      await answer("\u041D\u0435\u0447\u0435\u0433\u043E \u043E\u0442\u043C\u0435\u043D\u044F\u0442\u044C", true);
+      return;
+    }
+    await answer("\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u0430, ELO \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0451\u043D");
+    const card = await h.postForget("history:" + id);
+    if (card) await botApi(token, "deleteMessage", { chat_id: card.chat, message_id: card.msg });
+    const t = await h.matchGet(id);
+    await refreshPhoto(token, t);
+    await botApi(token, "editForumTopic", { chat_id: m.chat, message_thread_id: m.topic, name: `\u041C\u0430\u0442\u0447 #${id} \xB7 ${leagueName(m.lg)}` });
+    await say(token, t, `\u21A9\uFE0F <b>${esc3(nameOf(cb.from))}</b> \u043E\u0442\u043C\u0435\u043D\u0438\u043B \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E. ELO \u0438\u0433\u0440\u043E\u043A\u0430\u043C \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0451\u043D, \u043C\u043E\u0436\u043D\u043E \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0437\u0430\u043D\u043E\u0432\u043E.`);
+    await tellUndo(h, token, id, back);
+    return;
+  }
+  await answer("?");
+}
+__name(onCallback, "onCallback");
+async function tellUndo(h, token, id, back) {
+  for (const b of back) {
+    const lines = [b.cal ? `\u041C\u0430\u0442\u0447 \u043A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0438 \u043D\u0435 \u0437\u0430\u0441\u0447\u0438\u0442\u0430\u043D, \u0441\u0435\u0439\u0447\u0430\u0441 ${b.played}/${CALIB_MATCHES}.` : `ELO \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0451\u043D (${b.delta > 0 ? "\u2212" + b.delta : "+" + -b.delta}).`];
+    if (b.coins) lines.push(`\u041C\u043E\u043D\u0435\u0442\u044B \u0437\u0430 \u043C\u0430\u0442\u0447 (${b.coins}) \u0441\u043F\u0438\u0441\u0430\u043D\u044B.`);
+    if (b.took.length) lines.push(`\u0411\u043E\u043B\u044C\u0448\u0435 \u043D\u0435 \u0432\u044B\u043F\u043E\u043B\u043D\u0435\u043D\u043E: ${b.took.map((t) => `\xAB${t}\xBB`).join(", ")}. \u041D\u0430\u0433\u0440\u0430\u0434\u0430 \u0441\u043F\u0438\u0441\u0430\u043D\u0430, \u0435\u0451 \u043C\u043E\u0436\u043D\u043E \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u0441\u043D\u043E\u0432\u0430.`);
+    await h.notify(b.tg, "match", `\u041C\u0430\u0442\u0447 #${id}: \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u0430`, lines.join("\n"));
+    await botApi(token, "sendMessage", { chat_id: b.tg, parse_mode: "HTML", text: `\u21A9\uFE0F \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u043C\u0430\u0442\u0447\u0430 <b>#${id}</b> \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u0430 \u043C\u043E\u0434\u0435\u0440\u0430\u0442\u043E\u0440\u043E\u043C. ${esc3(lines.join("\n"))}` });
+  }
+}
+__name(tellUndo, "tellUndo");
+async function closeMatch(env, h, id, by) {
+  const token = env.BOT_TOKEN, was = await h.matchGet(id), t = await h.matchVoid(id);
+  if (!t) return false;
+  await refreshPhoto(token, t);
+  await say(token, t, `\u{1F6AB} <b>\u041C\u0430\u0442\u0447 \u0437\u0430\u043A\u0440\u044B\u0442 \u0431\u0435\u0437 ELO</b> \xB7 ${actor(by)}`);
+  await botApi(token, "editForumTopic", { chat_id: t.chat, message_thread_id: t.topic, name: `\u{1F6AB} \u041C\u0430\u0442\u0447 #${id} \u0437\u0430\u043A\u0440\u044B\u0442` });
+  await botApi(token, "closeForumTopic", { chat_id: t.chat, message_thread_id: t.topic });
+  const people = t.roster.filter((p) => p.tg).map((p) => p.tg);
+  await staffSend(env, h, "cancelled", cancelText(t, was?.score ?? null, "\u0417\u0430\u043A\u0440\u044B\u0442 \u0431\u0435\u0437 ELO: \u043D\u0435\u0442 \u043F\u043E\u0434\u0445\u043E\u0434\u044F\u0449\u0435\u0433\u043E \u0441\u043A\u0440\u0438\u043D\u0430", by, await h.ratingOf(people, t.lg)), { inline_keyboard: [[{ text: "\u{1F504} \u041F\u0435\u0440\u0435\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C", callback_data: "rr:" + id }]] });
+  for (const tg of people) {
+    await h.notify(tg, "match", `\u041C\u0430\u0442\u0447 #${id} \u0437\u0430\u043A\u0440\u044B\u0442 \u0431\u0435\u0437 ELO`, "\u041D\u0435\u0442 \u043F\u043E\u0434\u0445\u043E\u0434\u044F\u0449\u0435\u0433\u043E \u0441\u043A\u0440\u0438\u043D\u0430 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u0430. ELO \u0438 \u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0430 \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0438\u0441\u044C.");
+    if ((await h.prefsOf(tg)).ntfResult) await botApi(token, "sendMessage", { chat_id: tg, parse_mode: "HTML", text: `\u{1F6AB} \u041C\u0430\u0442\u0447 <b>#${id}</b> \u0437\u0430\u043A\u0440\u044B\u0442 \u0431\u0435\u0437 ELO: \u043D\u0435\u0442 \u043F\u043E\u0434\u0445\u043E\u0434\u044F\u0449\u0435\u0433\u043E \u0441\u043A\u0440\u0438\u043D\u0430 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u0430.` });
+  }
+  return true;
+}
+__name(closeMatch, "closeMatch");
+async function freeMatch(env, h, id, by) {
+  const t = await h.matchUpdate(id, ["taken", "reg", "side", "confirm"], { status: "new", taker: null, takerName: null, tmplMsg: null, stats: null, score: null, winner: null });
+  if (!t) return false;
+  await refreshPhoto(env.BOT_TOKEN, t);
+  await say(env.BOT_TOKEN, t, `\u{1F513} ${actor(by)} \u043E\u0441\u0432\u043E\u0431\u043E\u0434\u0438\u043B \u043C\u0430\u0442\u0447, \u0435\u0433\u043E \u043C\u043E\u0436\u043D\u043E \u0432\u0437\u044F\u0442\u044C \u043A\u043D\u043E\u043F\u043A\u043E\u0439 \xAB\u0411\u0435\u0440\u0443\xBB.`);
+  return true;
+}
+__name(freeMatch, "freeMatch");
+var minutes = /* @__PURE__ */ __name((n) => n < 90 ? `${n} \u043C\u0438\u043D` : n < 36 * 60 ? `${Math.round(n / 60)} \u0447` : `${Math.round(n / 1440)} \u0434`, "minutes");
+async function regSweep(env, h) {
+  const jobs = await h.regJobs(), token = env.BOT_TOKEN;
+  if (!token) return;
+  for (const { what, m, min } of jobs) {
+    if (what === "nobody") {
+      const call = (await h.regPeople()).map((p) => personLink(p.nick, p.tg)).join(", ");
+      await say(token, m, `\u23F0 \u041C\u0430\u0442\u0447 \u0436\u0434\u0451\u0442 \u0433\u0435\u0439\u043C-\u0440\u0435\u0433\u0430 \u0443\u0436\u0435 <b>${minutes(min)}</b>.${call ? "\n" + call : ""}`);
+    } else if (what === "warn") await say(token, m, `\u23F0 ${personLink(m.takerName, m.taker)}, \u043C\u0430\u0442\u0447 \u0436\u0434\u0451\u0442 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u0438 \u0443\u0436\u0435 <b>${minutes(min)}</b>. \u0427\u0435\u0440\u0435\u0437 10 \u043C\u0438\u043D\u0443\u0442 \u0435\u0433\u043E \u0441\u043C\u043E\u0436\u0435\u0442 \u0432\u0437\u044F\u0442\u044C \u0434\u0440\u0443\u0433\u043E\u0439.`);
+    else {
+      const t = await h.matchGet(m.id);
+      if (t) await refreshPhoto(token, t);
+      await say(token, m, `\u{1F513} \u041C\u0430\u0442\u0447 \u0441\u043D\u043E\u0432\u0430 \u0441\u0432\u043E\u0431\u043E\u0434\u0435\u043D: ${personLink(m.takerName, m.taker)} \u043D\u0435 \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043B \u0435\u0433\u043E \u0437\u0430 30 \u043C\u0438\u043D\u0443\u0442. \u0412\u0437\u044F\u0442\u044C \u043C\u043E\u0436\u0435\u0442 \u043B\u044E\u0431\u043E\u0439 \u0433\u0435\u0439\u043C-\u0440\u0435\u0433, \u043A\u043D\u043E\u043F\u043A\u0430 \xAB\u0411\u0435\u0440\u0443\xBB \u043F\u043E\u0434 \u0441\u043A\u0440\u0438\u043D\u043E\u043C.`);
+    }
+  }
+}
+__name(regSweep, "regSweep");
+var SIDE_HEAD = { ct: "\u{1F535} CT", t: "\u{1F534} T" };
+var OCR_WAIT = 4e4;
+async function sendTemplate(env, h, m, editId = null) {
+  const token = env.BOT_TOKEN;
+  const wait = editId ? await botApi(token, "editMessageText", { chat_id: m.chat, message_id: editId, text: "\u23F3 \u0427\u0438\u0442\u0430\u044E \u0441\u043A\u0440\u0438\u043D\u0448\u043E\u0442 \u0435\u0449\u0451 \u0440\u0430\u0437\u2026", parse_mode: "HTML" }).then((r) => ({ ...r, ok: true, result: { message_id: editId } })) : await say(token, m, "\u23F3 \u0427\u0438\u0442\u0430\u044E \u0441\u043A\u0440\u0438\u043D\u0448\u043E\u0442, \u044D\u0442\u043E \u0437\u0430\u0439\u043C\u0451\u0442 \u0434\u043E \u043C\u0438\u043D\u0443\u0442\u044B\u2026");
+  let read = {};
+  let score = null;
+  let note = "";
+  try {
+    let timer;
+    const { rows, score: sc } = await Promise.race([
+      ocrScoreboard(env, m.fileId),
+      new Promise((_, rej) => {
+        timer = setTimeout(() => rej(new Error("timeout")), OCR_WAIT);
+      })
+    ]).finally(() => clearTimeout(timer ?? null));
+    read = matchRows(m.roster, rows);
+    score = sc;
+    const n = Object.keys(read).length;
+    note = n === m.roster.length ? `\u{1F916} \u041F\u0440\u043E\u0447\u0438\u0442\u0430\u043B \u0441\u043E \u0441\u043A\u0440\u0438\u043D\u0430 \u0432\u0441\u0435\u0445 ${n} \u0438\u0433\u0440\u043E\u043A\u043E\u0432 \u2014 <b>\u0441\u0432\u0435\u0440\u044C \u0446\u0438\u0444\u0440\u044B \u0441\u043E \u0441\u043A\u0440\u0438\u043D\u043E\u043C</b>.` : `\u{1F916} \u041F\u0440\u043E\u0447\u0438\u0442\u0430\u043B \u0441\u043E \u0441\u043A\u0440\u0438\u043D\u0430 ${n} \u0438\u0437 ${m.roster.length} \u0438\u0433\u0440\u043E\u043A\u043E\u0432. \u0413\u0434\u0435 <code>? ? ?</code> \u2014 \u0432\u043F\u0438\u0448\u0438 \u0441\u0430\u043C \u0438 \u0441\u0432\u0435\u0440\u044C \u043E\u0441\u0442\u0430\u043B\u044C\u043D\u043E\u0435.`;
+  } catch (e) {
+    console.warn("ocr failed", m.id, String(e));
+    note = /timeout/.test(String(e)) ? "\u{1F916} \u0421\u043A\u0440\u0438\u043D \u0447\u0438\u0442\u0430\u043B\u0441\u044F \u0441\u043B\u0438\u0448\u043A\u043E\u043C \u0434\u043E\u043B\u0433\u043E \u2014 \u0432\u043F\u0438\u0448\u0438 \u0446\u0438\u0444\u0440\u044B \u0441\u0430\u043C \u0438\u043B\u0438 \u043D\u0430\u0436\u043C\u0438 \xAB\u041F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0441\u043A\u0440\u0438\u043D \u0435\u0449\u0451 \u0440\u0430\u0437\xBB." : "\u{1F916} \u0421\u043A\u0440\u0438\u043D \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \u2014 \u0432\u043F\u0438\u0448\u0438 \u0446\u0438\u0444\u0440\u044B \u0441\u0430\u043C \u0438\u043B\u0438 \u043D\u0430\u0436\u043C\u0438 \xAB\u041F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0441\u043A\u0440\u0438\u043D \u0435\u0449\u0451 \u0440\u0430\u0437\xBB.";
+  }
+  const lines = /* @__PURE__ */ __name((side) => m.roster.filter((p) => p.side === side).map((p) => `${p.nick} \u2014 [${p.key}] ${read[p.key] ? read[p.key].join(" ") : "? ? ?"}`).join("\n"), "lines");
+  const tmpl = `\u0421\u0447\u0451\u0442: ${score ? score.join(" ") : "? ?"}
+${SIDE_HEAD.ct}
+${lines("ct")}
+${SIDE_HEAD.t}
+${lines("t")}`;
+  const text = `\u{1F4DD} <b>\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u043C\u0430\u0442\u0447\u0430 #${m.id}</b>${m.map ? " \xB7 " + esc3(m.map) : ""}
+${note}
+
+<pre>${esc3(tmpl)}</pre>
+
+\u0421\u043A\u043E\u043F\u0438\u0440\u0443\u0439 \u0448\u0430\u0431\u043B\u043E\u043D (\u043D\u0430\u0436\u043C\u0438 \u043D\u0430 \u043D\u0435\u0433\u043E), \u043F\u043E\u043F\u0440\u0430\u0432\u044C \u0446\u0438\u0444\u0440\u044B \u0432 \u0444\u043E\u0440\u043C\u0430\u0442\u0435 <b>K A D</b> \u2014 \u0443\u0431\u0438\u0439\u0441\u0442\u0432\u0430, \u043F\u043E\u043C\u043E\u0449\u0438, \u0441\u043C\u0435\u0440\u0442\u0438 \u2014 \u0438 \u043E\u0442\u043F\u0440\u0430\u0432\u044C \u0441\u044E\u0434\u0430 \u043E\u0442\u0432\u0435\u0442\u043E\u043C.
+<b>\u0421\u0447\u0451\u0442</b> \u2014 \u0441\u043D\u0430\u0447\u0430\u043B\u0430 \u0440\u0430\u0443\u043D\u0434\u044B \u043F\u043E\u0431\u0435\u0434\u0438\u0442\u0435\u043B\u0435\u0439, \u043F\u043E\u0442\u043E\u043C \u043F\u0440\u043E\u0438\u0433\u0440\u0430\u0432\u0448\u0438\u0445 (\u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 <code>\u0421\u0447\u0451\u0442: 13 11</code>).`;
+  const all = Object.keys(read).length === m.roster.length && !!score;
+  const kb = all ? void 0 : { inline_keyboard: [[{ text: "\u{1F501} \u041F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0441\u043A\u0440\u0438\u043D \u0435\u0449\u0451 \u0440\u0430\u0437", callback_data: "ocr:" + m.id }]] };
+  const sent = wait.ok ? await botApi(token, "editMessageText", { chat_id: m.chat, message_id: wait.result.message_id, text, parse_mode: "HTML", ...kb ? { reply_markup: kb } : {} }) : await say(token, m, text, kb ? { reply_markup: kb } : {});
+  const msgId = wait.ok ? wait.result.message_id : sent.result?.message_id ?? null;
+  await h.matchUpdate(m.id, ["reg"], { tmplMsg: msgId });
+}
+__name(sendTemplate, "sendTemplate");
+async function ocrScoreboard(env, fileId) {
+  if (!env.AI) throw new Error("no AI binding");
+  if (!fileId) throw new Error("no screenshot");
+  const token = env.BOT_TOKEN;
+  const f = await botApi(token, "getFile", { file_id: fileId });
+  if (!f.ok) throw new Error("getFile " + f.description);
+  const img = await fetch(`https://api.telegram.org/file/bot${token}/${f.result.file_path}`);
+  if (!img.ok) throw new Error("download " + img.status);
+  const bytes = new Uint8Array(await img.arrayBuffer());
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  const prompt = 'This is the end-of-match scoreboard of the mobile shooter Standoff 2 (two teams, up to 5 players each). For every player row, read the nickname exactly as written and the numbers of kills (K), assists (A) and deaths (D). Ignore score/points, ping and money columns. Also read the final match score: the two numbers of rounds won by the teams, shown big at the top. Answer with JSON only: {"score":[13,11],"players":[{"name":"...","k":0,"a":0,"d":0}]}.';
+  const out = await env.AI.run(OCR_MODEL, {
+    messages: [{ role: "user", content: [
+      { type: "text", text: prompt },
+      { type: "image_url", image_url: { url: "data:image/jpeg;base64," + btoa(bin) } }
+    ] }],
+    reasoning_effort: "low",
+    max_completion_tokens: 2e3,
+    response_format: { type: "json_object" }
+  });
+  let raw = out?.response ?? out?.choices?.[0]?.message?.content ?? out;
+  if (typeof raw === "string") {
+    const j = raw.match(/\{[\s\S]*\}/);
+    raw = j ? JSON.parse(j[0]) : null;
+  }
+  const players = raw?.players;
+  if (!Array.isArray(players)) throw new Error("no players in answer");
+  const num = /* @__PURE__ */ __name((v) => {
+    const n = Math.round(Number(v));
+    return Number.isFinite(n) && n >= 0 && n < 200 ? n : -1;
+  }, "num");
+  const rows = players.map((p) => p).map((p) => ({ name: String(p.name ?? ""), k: num(p.k), a: num(p.a), d: num(p.d) })).filter((p) => p.name && p.k >= 0 && p.a >= 0 && p.d >= 0);
+  const sc = raw?.score;
+  const score = Array.isArray(sc) && sc.length === 2 ? sc.map((v) => num(v)) : null;
+  return { rows, score: score && score.every((n) => n >= 0 && n <= 40) ? [Math.max(score[0], score[1]), Math.min(score[0], score[1])] : null };
+}
+__name(ocrScoreboard, "ocrScoreboard");
+var norm = /* @__PURE__ */ __name((s) => s.toLowerCase().replace(/\[[^\]]*\]/g, "").replace(/[^\p{L}\p{N}]/gu, ""), "norm");
+function similarity(a, b) {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  if (a.includes(b) || b.includes(a)) return 0.9;
+  const dp = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++)
+      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return 1 - dp[a.length][b.length] / Math.max(a.length, b.length);
+}
+__name(similarity, "similarity");
+function matchRows(roster, rows) {
+  const pairs = [];
+  roster.forEach((p) => rows.forEach((r, i) => pairs.push({ key: p.key, row: i, s: similarity(norm(p.nick), norm(r.name)) })));
+  pairs.sort((x, y) => y.s - x.s);
+  const out = {}, used = /* @__PURE__ */ new Set();
+  for (const q of pairs) {
+    if (q.s < 0.6 || out[q.key] || used.has(q.row)) continue;
+    out[q.key] = [rows[q.row].k, rows[q.row].a, rows[q.row].d];
+    used.add(q.row);
+  }
+  return out;
+}
+__name(matchRows, "matchRows");
+function parseStats(text, roster) {
+  const stats = {};
+  let score = null;
+  for (const line of text.split("\n")) {
+    const sc = /^\s*сч[её]т\D*?(\d{1,2})\D+(\d{1,2})\s*$/i.exec(line);
+    if (sc) {
+      const a = Number(sc[1]), b = Number(sc[2]);
+      score = [Math.max(a, b), Math.min(a, b)];
+      continue;
+    }
+    const r = /\[([^\]\s]+)\]\s*(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})\s*$/.exec(line.trim());
+    if (r) stats[r[1]] = [Number(r[2]), Number(r[3]), Number(r[4])];
+  }
+  const missing = roster.filter((p) => !stats[p.key]).map((p) => p.nick);
+  for (const k of Object.keys(stats)) if (!roster.some((p) => p.key === k)) delete stats[k];
+  return { stats, missing, score };
+}
+__name(parseStats, "parseStats");
+function checkStats(roster, stats, score) {
+  const bad = [], doubt = [];
+  if (!score) return { bad: ["\u041D\u0435\u0442 \u0441\u0447\u0451\u0442\u0430. \u041F\u0435\u0440\u0432\u0430\u044F \u0441\u0442\u0440\u043E\u043A\u0430 \u0434\u043E\u043B\u0436\u043D\u0430 \u0431\u044B\u0442\u044C \u0442\u0430\u043A\u043E\u0439: <code>\u0421\u0447\u0451\u0442: 13 7</code>, \u0441\u043D\u0430\u0447\u0430\u043B\u0430 \u0440\u0430\u0443\u043D\u0434\u044B \u043F\u043E\u0431\u0435\u0434\u0438\u0442\u0435\u043B\u0435\u0439."], doubt };
+  if (score[0] !== 13 || score[1] > 12) return { bad: [`\u0421\u0447\u0451\u0442 ${score.join(":")} \u043D\u0435 \u043F\u043E\u0434\u0445\u043E\u0434\u0438\u0442. \u041F\u043E \u043F\u0440\u0430\u0432\u0438\u043B\u0430\u043C \u0438\u0433\u0440\u0430 \u0438\u0434\u0451\u0442 \u0434\u043E 13 \u043F\u043E\u0431\u0435\u0434, \u044D\u0442\u043E \u043E\u0442 13:0 \u0434\u043E 13:12.`], doubt };
+  const rounds = score[0] + score[1], sum = { ct: [0, 0], t: [0, 0] };
+  for (const p of roster) {
+    const [k, a, d] = stats[p.key] || [0, 0, 0];
+    if (d > rounds) bad.push(`<b>${esc3(p.nick)}</b>: ${d} \u0441\u043C\u0435\u0440\u0442\u0435\u0439, \u0430 \u0440\u0430\u0443\u043D\u0434\u043E\u0432 \u0431\u044B\u043B\u043E ${rounds}.`);
+    if (k > rounds * 5) bad.push(`<b>${esc3(p.nick)}</b>: ${k} \u0443\u0431\u0438\u0439\u0441\u0442\u0432 \u0437\u0430 ${rounds} \u0440\u0430\u0443\u043D\u0434\u043E\u0432 \u043D\u0435 \u0431\u044B\u0432\u0430\u0435\u0442.`);
+    else if (k > 60) doubt.push(`${esc3(p.nick)}: ${k} \u0443\u0431\u0438\u0439\u0441\u0442\u0432`);
+    if (a > rounds * 5) bad.push(`<b>${esc3(p.nick)}</b>: ${a} \u043F\u043E\u043C\u043E\u0449\u0435\u0439 \u0437\u0430 ${rounds} \u0440\u0430\u0443\u043D\u0434\u043E\u0432 \u043D\u0435 \u0431\u044B\u0432\u0430\u0435\u0442.`);
+    sum[p.side][0] += k;
+    sum[p.side][1] += d;
+  }
+  for (const [s, o] of [["ct", "t"], ["t", "ct"]]) if (sum[s][0] > sum[o][1]) doubt.push(`\u0443 ${s.toUpperCase()} \u0443\u0431\u0438\u0439\u0441\u0442\u0432 ${sum[s][0]}, \u0430 \u0441\u043C\u0435\u0440\u0442\u0435\u0439 \u0443 ${o.toUpperCase()} \u0442\u043E\u043B\u044C\u043A\u043E ${sum[o][1]}`);
+  return { bad, doubt };
+}
+__name(checkStats, "checkStats");
+async function onGroupText(env, h, msg) {
+  if (!msg.message_thread_id || !msg.from || !(msg.text || "").includes("[")) return false;
+  const m = await h.matchByTopic(String(msg.chat.id), msg.message_thread_id);
+  if (!m || !["reg", "side", "confirm"].includes(m.status)) return false;
+  const token = env.BOT_TOKEN;
+  if (!await mayWork(env, h, m, msg.from.id)) return false;
+  const reply = /* @__PURE__ */ __name((text, extra = {}) => botApi(token, "sendMessage", {
+    chat_id: m.chat,
+    message_thread_id: m.topic,
+    text,
+    parse_mode: "HTML",
+    reply_parameters: { message_id: msg.message_id, allow_sending_without_reply: true },
+    ...extra
+  }), "reply");
+  const { stats, missing, score } = parseStats(msg.text, m.roster);
+  if (missing.length) {
+    await reply(`\u26A0\uFE0F \u041D\u0435 \u0432\u0438\u0436\u0443 \u0446\u0438\u0444\u0440 \u0443: <b>${missing.map(esc3).join(", ")}</b>.
+\u0423 \u043A\u0430\u0436\u0434\u043E\u0433\u043E \u0438\u0433\u0440\u043E\u043A\u0430 \u0432 \u043A\u043E\u043D\u0446\u0435 \u0441\u0442\u0440\u043E\u043A\u0438 \u0434\u043E\u043B\u0436\u043D\u043E \u0431\u044B\u0442\u044C \u0442\u0440\u0438 \u0447\u0438\u0441\u043B\u0430: <b>K A D</b>, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 <code>[123456] 12 3 8</code>.`);
+    return true;
+  }
+  const { bad, doubt } = checkStats(m.roster, stats, score);
+  if (bad.length) {
+    await reply(`\u26A0\uFE0F <b>\u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0446\u0438\u0444\u0440\u044B:</b>
+${bad.slice(0, 6).map((x) => "\u2022 " + x).join("\n")}
+
+\u0418\u0441\u043F\u0440\u0430\u0432\u044C \u0438 \u043E\u0442\u043F\u0440\u0430\u0432\u044C \u0435\u0449\u0451 \u0440\u0430\u0437.`);
+    return true;
+  }
+  const t = await h.matchUpdate(m.id, ["reg", "side", "confirm"], { status: "side", stats, score, winner: null });
+  if (!t) return true;
+  await reply(
+    `\u2705 \u0421\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0430 \u043F\u0440\u0438\u043D\u044F\u0442\u0430, \u0441\u0447\u0451\u0442 ${score.join(":")}.${doubt.length ? `
+\u26A0\uFE0F \u0421\u0432\u0435\u0440\u044C \u0441\u043E \u0441\u043A\u0440\u0438\u043D\u043E\u043C: ${doubt.join("; ")}.` : ""}
+
+\u2753 <b>\u0417\u0430 \u043A\u0430\u043A\u0443\u044E \u0441\u0442\u043E\u0440\u043E\u043D\u0443 \u041D\u0410\u0427\u0418\u041D\u0410\u041B\u0410 \u0438\u0433\u0440\u0443 \u043A\u043E\u043C\u0430\u043D\u0434\u0430-\u043F\u043E\u0431\u0435\u0434\u0438\u0442\u0435\u043B\u044C?</b>
+\u0421\u043C\u043E\u0442\u0440\u0438 \u043F\u043E \u0441\u043F\u0438\u0441\u043A\u0443 \u0438\u0433\u0440\u043E\u043A\u043E\u0432 \u0432 \u043D\u0430\u0447\u0430\u043B\u0435 \u0432\u0435\u0442\u043A\u0438, \u0430 \u043D\u0435 \u043F\u043E \u0441\u043A\u0440\u0438\u043D\u0443: \u043D\u0430 \u0441\u043A\u0440\u0438\u043D\u0435 \u043F\u043E\u0431\u0435\u0434\u0438\u0442\u0435\u043B\u0438 \u043C\u043E\u0433\u0443\u0442 \u0431\u044B\u0442\u044C \u0443\u0436\u0435 \u0437\u0430 \u0434\u0440\u0443\u0433\u0443\u044E \u0441\u0442\u043E\u0440\u043E\u043D\u0443.`,
+    { reply_markup: { inline_keyboard: [[{ text: "\u{1F535} CT", callback_data: `win:${m.id}:ct` }, { text: "\u{1F534} T", callback_data: `win:${m.id}:t` }]] } }
+  );
+  return true;
+}
+__name(onGroupText, "onGroupText");
+async function computeChanges(h, m) {
+  const ids = m.roster.filter((p) => p.tg).map((p) => p.tg);
+  const rating = await h.ratingOf(ids, m.lg);
+  const stats = m.stats || {};
+  return matchChanges(m.roster.map((p) => {
+    const r = p.tg ? rating[p.tg] : void 0;
+    const s = stats[p.key] || [0, 0, 0];
+    return { key: p.key, side: p.side, elo: r ? r.elo : START_ELO, played: r ? r.played : 0, k: s[0], a: s[1], d: s[2], real: !!r };
+  }), m.winner || "ct");
+}
+__name(computeChanges, "computeChanges");
+var sign = /* @__PURE__ */ __name((n) => n > 0 ? "+" + n : n < 0 ? "\u2212" + -n : "0", "sign");
+function changeLines(m, changes) {
+  const byKey = new Map(changes.map((c) => [c.key, c]));
+  const stats = m.stats || {};
+  const block = /* @__PURE__ */ __name((side) => m.roster.filter((p) => p.side === side).map((p) => {
+    const c = byKey.get(p.key), s = stats[p.key] || [0, 0, 0];
+    const tail = c ? `${c.before} \u2192 <b>${c.after}</b> (${sign(c.delta)})${c.calib ? " \xB7 \u043A\u0430\u043B\u0438\u0431\u0440." : ""}` : "\u0431\u0435\u0437 ELO (\u0434\u0435\u043C\u043E)";
+    return `${esc3(p.nick)} \xB7 ${s.join("/")} \xB7 ${tail}`;
+  }).join("\n"), "block");
+  const won = m.winner;
+  return `${SIDE_HEAD.ct} ${won === "ct" ? "\u{1F3C6} \u041F\u041E\u0411\u0415\u0414\u0410" : "\u043F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0435"}
+${block("ct")}
+
+${SIDE_HEAD.t} ${won === "t" ? "\u{1F3C6} \u041F\u041E\u0411\u0415\u0414\u0410" : "\u043F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0435"}
+${block("t")}`;
+}
+__name(changeLines, "changeLines");
+function previewText(m, changes) {
+  return `\u{1F9EE} <b>\u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0438\u0442\u043E\u0433 \u043C\u0430\u0442\u0447\u0430 #${m.id}</b> (K/A/D \xB7 ELO)
+\u0421\u0447\u0451\u0442: <b>${m.score ? m.score.join(":") : "\u043D\u0435 \u0443\u043A\u0430\u0437\u0430\u043D"}</b>
+
+${changeLines(m, changes)}
+
+\u0412\u0441\u0451 \u0432\u0435\u0440\u043D\u043E \u2014 \u0436\u043C\u0438 \xAB\u041F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u044C\xBB.`;
+}
+__name(previewText, "previewText");
+function doneText(m, changes) {
+  return `\u2705 <b>\u041C\u0430\u0442\u0447 #${m.id} \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043D</b> \xB7 ${esc3(m.takerName)}
+
+${changeLines(m, changes)}`;
+}
+__name(doneText, "doneText");
+async function notifyPlayers(h, m, changes) {
+  const dms = [];
+  const ids = changes.map((c) => Number(c.key));
+  const rating = await h.ratingOf(ids, m.lg);
+  const coins = await h.matchCoinsOf(m.id), std = m.lg === "q" ? await h.qualStds(ids) : {};
+  for (const c of changes) {
+    const r = rating[c.key];
+    const s = (m.stats || {})[c.key] || [0, 0, 0];
+    let tail;
+    if (r && r.played < CALIB_MATCHES) tail = `\u{1F3AF} \u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430 <b>${r.played}/${CALIB_MATCHES}</b>`;
+    else if (r && r.played === CALIB_MATCHES) tail = `\u{1F389} \u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0430! \u0422\u0432\u043E\u0439 \u0443\u0440\u043E\u0432\u0435\u043D\u044C: <b>${levelOf(c.after)}</b> \xB7 ${c.after} ELO`;
+    else {
+      const next = nextLevelAt(c.after);
+      tail = `\u2B50 \u0423\u0440\u043E\u0432\u0435\u043D\u044C <b>${levelOf(c.after)}</b>` + (next ? ` \xB7 \u0434\u043E \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u0433\u043E ${next - c.after} ELO` : "");
+    }
+    await h.notify(
+      Number(c.key),
+      "match",
+      `${c.win ? "\u041F\u043E\u0431\u0435\u0434\u0430" : "\u041F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0435"} \xB7 \u043C\u0430\u0442\u0447 #${m.id}${m.map ? " \xB7 " + m.map : ""}`,
+      `K/A/D ${s.join("/")}` + (c.calib ? "" : ` \xB7 ELO ${c.delta > 0 ? "+" : ""}${c.delta}`)
+    );
+    if (!(await h.prefsOf(Number(c.key))).ntfResult) continue;
+    dms.push({
+      tg: Number(c.key),
+      text: `${c.win ? "\u{1F3C6} <b>\u041F\u043E\u0431\u0435\u0434\u0430</b>" : "\u{1F480} <b>\u041F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0435</b>"} \xB7 \u043C\u0430\u0442\u0447 #${m.id}${m.map ? " \xB7 " + esc3(m.map) : ""}
+K/A/D: <b>${s.join("/")}</b>
+` + (coins[Number(c.key)]?.n ? `\u{1FA99} +<b>${coins[Number(c.key)].n}</b> Clutch Coins${coins[Number(c.key)].prem ? " (Premium \xD72)" : ""}
+` : "") + (c.calib ? "" : `ELO${m.lg === "q" ? " QUAL" : ""}: ${c.before} \u2192 <b>${c.after}</b> (${sign(c.delta)})
+`) + tail + (std[c.key] ? `
+\u{1F396} \u0421\u0442\u0430\u043D\u0434\u0430\u0440\u0442 QUAL: <b>${std[c.key].games}/${std[c.key].need}</b> \u0438\u0433\u0440 \xB7 \u0440\u0435\u0439\u0442\u0438\u043D\u0433 <b>${std[c.key].rate.toFixed(2)}</b> (\u043D\u0443\u0436\u043D\u043E \u043E\u0442 ${std[c.key].min.toFixed(2)})` : "")
+    });
+  }
+  return dms;
+}
+__name(notifyPlayers, "notifyPlayers");
+async function senderOf(h, m) {
+  const all = await h.matchReporters(m.id), ids = m.sender ? [m.sender, ...all] : all;
+  const b = ids.length ? (await h.brief([ids[0]]))[ids[0]] : null;
+  return b ? who(b.nick, ids[0], b.user) : "\u2014";
+}
+__name(senderOf, "senderOf");
+async function postShot(env, h, m, changes, own = false) {
+  const elo2 = {};
+  for (const c of changes) elo2[c.key] = { after: c.after, delta: c.delta, calib: c.calib };
+  const caption = shotCaption(m, await senderOf(h, m), elo2) + (own ? "\n\n\u26A0\uFE0F <b>\u0413\u0435\u0439\u043C-\u0440\u0435\u0433 \u0441\u0430\u043C \u0438\u0433\u0440\u0430\u043B \u0432 \u044D\u0442\u043E\u043C \u043C\u0430\u0442\u0447\u0435</b>" : "");
+  const markup = { inline_keyboard: [[{ text: "\u21A9\uFE0F \u041E\u0442\u043C\u0435\u043D\u0438\u0442\u044C \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E", callback_data: "su:" + m.id }]] };
+  const r = m.fileId ? await staffPhoto(env, h, "shots", m.fileId, caption, markup, "shot:" + m.id) : await staffSend(env, h, "shots", caption, markup, "shot:" + m.id);
+  if (r && r.msg) await h.setSetting("shot_msg:" + m.id, `${r.chat}:${r.msg}`);
+  return !!r;
+}
+__name(postShot, "postShot");
+async function staffAction(env, h, cb, act, m, answer) {
+  const token = env.BOT_TOKEN;
+  const role = await roleFor(env, h, cb.from.id);
+  const by = nameOf(cb.from);
+  const me = { nick: by, tg: cb.from.id, user: cb.from.username };
+  if (act === "su") {
+    if (!role || !["admin", "owner"].includes(role) && !(role === "game_reg" && m.taker === cb.from.id)) {
+      await answer("\u041E\u0442\u043C\u0435\u043D\u0438\u0442\u044C \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E \u043C\u043E\u0436\u0435\u0442 \u0430\u0434\u043C\u0438\u043D \u0438\u043B\u0438 \u0433\u0435\u0439\u043C-\u0440\u0435\u0433, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0435\u0451 \u0441\u0434\u0435\u043B\u0430\u043B.", true);
+      return;
+    }
+    const score = m.score;
+    const back = await h.matchUndo(m.id);
+    if (!back) {
+      await answer("\u041D\u0435\u0447\u0435\u0433\u043E \u043E\u0442\u043C\u0435\u043D\u044F\u0442\u044C", true);
+      return;
+    }
+    await answer("\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u0430, ELO \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0451\u043D");
+    const card = await h.postForget("history:" + m.id);
+    if (card) await botApi(token, "deleteMessage", { chat_id: card.chat, message_id: card.msg });
+    if (cb.message) await botApi(token, "editMessageReplyMarkup", { chat_id: cb.message.chat.id, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [[{ text: `\u21A9\uFE0F \u041E\u0442\u043C\u0435\u043D\u0435\u043D\u043E \xB7 ${by}`.slice(0, 60), callback_data: "noop" }]] } });
+    const t2 = await h.matchGet(m.id);
+    const players = await h.ratingOf(t2.roster.filter((p) => p.tg).map((p) => p.tg), t2.lg);
+    await staffSend(
+      env,
+      h,
+      "cancelled",
+      cancelText(t2, score, "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u0430 \u2014 ELO \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0451\u043D", me, players),
+      { inline_keyboard: [[{ text: "\u{1F504} \u041F\u0435\u0440\u0435\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C", callback_data: "rr:" + m.id }]] }
+    );
+    await tellUndo(h, token, m.id, back);
+    return;
+  }
+  if (!role || !["game_reg", "admin", "owner"].includes(role)) {
+    await answer("\u041F\u0435\u0440\u0435\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u043C\u043E\u0436\u0435\u0442 Game Reg \u0438\u043B\u0438 \u0430\u0434\u043C\u0438\u043D.", true);
+    return;
+  }
+  if (m.status === "done") {
+    await answer("\u041C\u0430\u0442\u0447 \u0443\u0436\u0435 \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043D", true);
+    return;
+  }
+  const chat2 = await h.getSetting("games_chat");
+  if (!chat2) {
+    await answer("\u0411\u0435\u0441\u0435\u0434\u0430 \u0433\u0435\u0439\u043C-\u0440\u0435\u0433\u043E\u0432 \u043D\u0435 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D\u0430", true);
+    return;
+  }
+  const topic = await botApi(token, "createForumTopic", { chat_id: chat2, name: `\u{1F504} \u041C\u0430\u0442\u0447 #${m.id} \xB7 ${leagueName(m.lg)}`, icon_color: 16478047 });
+  if (!topic.ok) {
+    await answer("\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \u0441\u043E\u0437\u0434\u0430\u0442\u044C \u0432\u0435\u0442\u043A\u0443: " + (topic.description || "?"), true);
+    return;
+  }
+  const thread = topic.result.message_thread_id;
+  const caption = m.caption + `
+
+\u{1F504} <b>\u041F\u0435\u0440\u0435\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F</b> \xB7 ${actor(me)}`;
+  const sent = m.fileId ? await botApi(token, "sendPhoto", { chat_id: chat2, message_thread_id: thread, photo: m.fileId, caption, parse_mode: "HTML", reply_markup: firstButtons(m.id) }) : await botApi(token, "sendMessage", { chat_id: chat2, message_thread_id: thread, text: caption, parse_mode: "HTML", reply_markup: firstButtons(m.id) });
+  if (!sent.ok) {
+    await answer("\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0432 \u0432\u0435\u0442\u043A\u0443", true);
+    return;
+  }
+  const t = await h.matchReopen(m.id, chat2, thread, sent.result.message_id);
+  if (!t) {
+    await answer("\u0423\u0436\u0435 \u043D\u0435\u043B\u044C\u0437\u044F", true);
+    return;
+  }
+  await answer("\u041C\u0430\u0442\u0447 \u0441\u043D\u043E\u0432\u0430 \u0443 \u0433\u0435\u0439\u043C-\u0440\u0435\u0433\u043E\u0432");
+  if (cb.message) await botApi(token, "editMessageReplyMarkup", { chat_id: cb.message.chat.id, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [[{ text: `\u{1F504} \u041E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D \u043D\u0430 \u043F\u0435\u0440\u0435\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E \xB7 ${by}`.slice(0, 60), callback_data: "noop" }]] } });
+}
+__name(staffAction, "staffAction");
+
 // src/hub.ts
 var STATUS_NAME = { f: "FPL", q: "QUAL", p: "Premium", v: "Verification", y: "YouTube", t: "TikTok" };
 var mskDay = /* @__PURE__ */ __name((ts) => new Date(ts + 3 * 36e5).toISOString().slice(0, 10), "mskDay");
@@ -3534,16 +4930,17 @@ var MAX_AVATAR = 22e4;
 var MAX_PROGRESS = 4e3;
 var ONLINE_MS = 3 * 6e4;
 var MAX_FRIENDS = 100;
+var MAX_INCOMING = 200;
+var REQ_HOUR = 30;
+var REQ_DM_MS = 864e5;
+var WINS_QUEUE = 20;
+var TICKETS_OPEN = 3;
 var WARN_LIMIT = 3;
 var AUTO_MUTE_MS = 2 * 36e5;
 var SYSTEM_NICK = "System (Bot)";
 var REF_COINS = 2e3;
 var REF_MATCHES = 10;
 var REPORT_REASONS = { cheat: "\u0427\u0438\u0442\u044B (\u043F. 2.3)", ruin: "\u0420\u0443\u0438\u043D \u0438\u0433\u0440\u044B (\u043F. 3.3)", noshow: "\u041D\u0435 \u0437\u0430\u0448\u0451\u043B \u0432 \u043B\u043E\u0431\u0431\u0438 (\u043F. 3.1)", toxic: "\u041E\u0441\u043A\u043E\u0440\u0431\u043B\u0435\u043D\u0438\u044F (\u043F. 5.1)", other: "\u0414\u0440\u0443\u0433\u043E\u0435" };
-function nickKey(n) {
-  return n.normalize("NFKC").toLowerCase();
-}
-__name(nickKey, "nickKey");
 var spOf = /* @__PURE__ */ __name((r) => Math.max(0, Number(r.played ?? 0) - Number(r.base_played ?? 0)), "spOf");
 var winsOf = /* @__PURE__ */ __name((r) => Math.max(0, Number(r.wins ?? 0) - Number(r.base_wins ?? 0)), "winsOf");
 var ncPaid = /* @__PURE__ */ __name((r) => Number(r.nc_until ?? 0) > Date.now(), "ncPaid");
@@ -3555,19 +4952,10 @@ var vsBase = /* @__PURE__ */ __name((r) => {
   return (f ? "f" : "") + (f || Number(r.st_ql ?? 0) > Date.now() ? "q" : "") + (premOn(r) ? "p" : "") + (Number(r.st_v ?? 0) ? "v" : "") + (r.st_yt ? "y" : "") + (r.st_tt ? "t" : "");
 }, "vsBase");
 var escHtml = /* @__PURE__ */ __name((t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"), "escHtml");
-function cleanNick2(raw) {
-  if (typeof raw !== "string") return null;
-  const n = raw.normalize("NFKC").replace(/\s+/g, " ").trim();
-  const len = [...n].length;
-  if (len < 2 || len > 20) return null;
-  if (/[\u0000-\u001f\u007f<>]/.test(n)) return null;
-  return n;
-}
-__name(cleanNick2, "cleanNick");
 function cleanGid(raw) {
   if (typeof raw !== "string") return null;
   const g = raw.normalize("NFKC").trim();
-  return /^[\p{L}\p{N}]{4,16}$/u.test(g) ? g : null;
+  return /^[\p{L}\p{N}]{4,16}$/u.test(g) && new Set(g.toLowerCase()).size > 1 ? g : null;
 }
 __name(cleanGid, "cleanGid");
 function cleanProgress(raw) {
@@ -3780,6 +5168,23 @@ var Hub = class extends DurableObject {
     if (!lcols.has("rt")) this.sql.exec("ALTER TABLE elo_log ADD COLUMN rt REAL");
     this.sql.exec("UPDATE players SET ql_from = ?, ql_end = st_ql WHERE st_ql > ? AND ql_end = 0", Date.now(), Date.now());
     this.sql.exec("CREATE TABLE IF NOT EXISTS ach_seen (tg_id INTEGER NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (tg_id, id))");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS mlog (id INTEGER PRIMARY KEY, lg TEXT NOT NULL DEFAULT '', map TEXT, roster TEXT NOT NULL, st TEXT NOT NULL, note TEXT, at INTEGER NOT NULL)");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS match_meta_tg ON match_meta (tg_id, match_id)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS match_rej (match_id INTEGER NOT NULL, tg_id INTEGER NOT NULL, why TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (match_id, tg_id))");
+    const m2 = new Set(this.sql.exec("PRAGMA table_info(matches)").toArray().map((c) => String(c.name)));
+    for (const [c, def] of [["sender", "INTEGER"], ["rem", "INTEGER NOT NULL DEFAULT 0"], ["fwait", "INTEGER NOT NULL DEFAULT 0"]]) if (!m2.has(c)) this.sql.exec(`ALTER TABLE matches ADD COLUMN ${c} ${def}`);
+    this.sql.exec("CREATE TABLE IF NOT EXISTS tgq (id INTEGER PRIMARY KEY AUTOINCREMENT, chat TEXT NOT NULL, method TEXT NOT NULL, body TEXT NOT NULL, after TEXT NOT NULL DEFAULT '', tries INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, due INTEGER NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS bcasts (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, host TEXT NOT NULL, by_nick TEXT, total INTEGER NOT NULL, sent INTEGER NOT NULL DEFAULT 0, failed INTEGER NOT NULL DEFAULT 0, cur INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, done_at INTEGER)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS blocks (a INTEGER NOT NULL, b INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (a, b))");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS req_log (from_id INTEGER NOT NULL, to_id INTEGER NOT NULL, at INTEGER NOT NULL, dm INTEGER NOT NULL DEFAULT 0)");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS req_log_from ON req_log (from_id, at)");
+    if (!this.sql.exec("PRAGMA table_info(tickets)").toArray().some((c) => c.name === "auto")) {
+      this.sql.exec("ALTER TABLE tickets ADD COLUMN auto INTEGER NOT NULL DEFAULT 0");
+      this.sql.exec("UPDATE tickets SET auto = 1 WHERE topic = 'player' AND id IN (SELECT ticket_id FROM ticket_msgs WHERE text LIKE '\u0416\u0430\u043B\u043E\u0431\u0430 \u043D\u0430 %WalkerX ID%')");
+    }
+    if (!this.sql.exec("PRAGMA table_info(players)").toArray().some((c) => c.name === "nick_sk")) this.sql.exec("ALTER TABLE players ADD COLUMN nick_sk TEXT");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS players_sk ON players (nick_sk)");
+    for (const r of this.sql.exec("SELECT tg_id, nick FROM players WHERE nick_sk IS NULL").toArray()) this.sql.exec("UPDATE players SET nick_sk = ? WHERE tg_id = ?", skeleton(String(r.nick)), Number(r.tg_id));
   }
   row(tgId) {
     const rows = this.sql.exec("SELECT * FROM players WHERE tg_id = ?", tgId).toArray();
@@ -3809,10 +5214,29 @@ var Hub = class extends DurableObject {
       ...this.rankOf(Number(r.elo ?? 1e3), Number(r.played ?? 0))
     };
   }
+  /** Players whose account is blocked now (kept until a punishment changes): they leave the rating for that time. */
+  banMap = null;
+  isBanned(tg) {
+    if (!this.banMap) {
+      this.banMap = /* @__PURE__ */ new Map();
+      for (const r of this.sql.exec("SELECT tg_id, until FROM punishments WHERE type = 'ban' AND lifted_at IS NULL").toArray()) {
+        const id = Number(r.tg_id), cur = this.banMap.get(id), u2 = r.until == null ? null : Number(r.until);
+        if (cur === void 0 || cur !== null && (u2 === null || u2 > cur)) this.banMap.set(id, u2);
+      }
+    }
+    const u = this.banMap.get(tg);
+    return u !== void 0 && (u === null || u > Date.now());
+  }
+  outSql() {
+    this.isBanned(0);
+    const ids = [...this.banMap.keys()].filter((x) => this.isBanned(x));
+    return ids.length ? ` AND tg_id NOT IN (${ids.join(",")})` : "";
+  }
   rankOf(elo2, played) {
-    const ranked = Number(this.sql.exec("SELECT COUNT(*) AS n FROM players WHERE played >= 10").one().n);
+    const out = this.outSql();
+    const ranked = Number(this.sql.exec(`SELECT COUNT(*) AS n FROM players WHERE played >= 10${out}`).one().n);
     if (played < 10) return { rank: null, ranked, toNext: null };
-    const above = this.sql.exec("SELECT COUNT(*) AS n, MIN(elo) AS next FROM players WHERE played >= 10 AND elo > ?", elo2).one();
+    const above = this.sql.exec(`SELECT COUNT(*) AS n, MIN(elo) AS next FROM players WHERE played >= 10 AND elo > ?${out}`, elo2).one();
     return { rank: Number(above.n) + 1, ranked, toNext: above.next == null ? null : Number(above.next) - elo2 };
   }
   /** Profile after calibration: ELO after every match from the end of calibration (oldest first, last 300) and per-map numbers. */
@@ -3857,7 +5281,7 @@ var Hub = class extends DurableObject {
   }
   qualOf(r) {
     const tg = Number(r.tg_id), now = Date.now(), elo2 = Number(r.q_elo), played = Number(r.q_played), fpl = !!Number(r.st_fpl ?? 0);
-    const IN = "(st_fpl > 0 OR st_ql > ?) AND q_played > 0";
+    const IN = "(st_fpl > 0 OR st_ql > ?) AND q_played > 0" + this.outSql();
     const ranked = Number(this.sql.exec(`SELECT COUNT(*) AS n FROM players WHERE ${IN}`, now).one().n);
     const above = this.sql.exec(`SELECT COUNT(*) AS n, MIN(q_elo) AS next FROM players WHERE ${IN} AND q_elo > ?`, now, elo2).one();
     const avg = this.sql.exec("SELECT AVG(rt) AS rt FROM elo_log WHERE tg_id = ? AND lg = 'q'", tg).one().rt;
@@ -3980,33 +5404,34 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     }
     const A = this.achState(user.id, false);
     if (A && !Number(r.ach_seeded)) this.achFresh(user.id, A);
-    return { ok: true, ach: A ? { done: A.done, total: A.total, ready: A.ready } : void 0, profile: this.profileOf(r), progress, pt: this.patchesOf(user.id), unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ""), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id), cfg: this.cfgFor(r), clan: this.myClan(user.id), clanCfg: CLAN, liveBots: await this.liveBotsOn() };
+    const pend = this.sql.exec(`SELECT m.id, m.map, m.lg, j.why FROM match_meta x JOIN matches m ON m.id = x.match_id LEFT JOIN match_rej j ON j.match_id = m.id AND j.tg_id = x.tg_id
+      WHERE x.tg_id = ? AND m.status != 'done' AND m.cancelled = 0 AND m.created_at > ? ORDER BY j.why IS NULL, m.id DESC LIMIT 4`, user.id, Date.now() - 3 * DAY).toArray().map((x) => ({ id: Number(x.id), map: String(x.map ?? ""), lg: String(x.lg ?? ""), why: x.why == null ? "" : String(x.why) }));
+    return { ok: true, pend, ach: A ? { done: A.done, total: A.total, ready: A.ready } : void 0, profile: this.profileOf(r), progress, pt: this.patchesOf(user.id), unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ""), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id), cfg: this.cfgFor(r), clan: this.myClan(user.id), clanCfg: CLAN, liveBots: await this.liveBotsOn() };
   }
   async register(user, body) {
     const mine = this.row(user.id);
     if (mine) return { ok: true, profile: this.profileOf(mine), fresh: false };
     const nick = cleanNick2(body.nick);
     if (!nick) return { ok: false, error: "bad_nick" };
+    const bad = nickProblem(nick);
+    if (bad) return { ok: false, error: bad };
     const gid = cleanGid(body.gid);
     if (!gid) return { ok: false, error: "bad_gid" };
     const device = body.device === "pc" ? "pc" : body.device === "mobile" ? "mobile" : null;
     if (!device) return { ok: false, error: "bad_device" };
     const nk = nickKey(nick), gk = gid.toLowerCase();
-    if (this.sql.exec("SELECT 1 FROM players WHERE nick_key = ? AND tg_id != ?", nk, user.id).toArray().length)
-      return { ok: false, error: "nick_taken" };
+    if (this.nickUsed(nick, user.id)) return { ok: false, error: "nick_taken" };
     if (this.sql.exec("SELECT 1 FROM players WHERE gid_key = ? AND tg_id != ?", gk, user.id).toArray().length)
       return { ok: false, error: "gid_taken" };
     const now = Date.now();
     const fresh = !this.row(user.id);
     this.sql.exec(
-      `INSERT INTO players (tg_id, nick, nick_key, gid, gid_key, device, tg_username, tg_name, created_at, updated_at, seen_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(tg_id) DO UPDATE SET nick = excluded.nick, nick_key = excluded.nick_key, gid = excluded.gid,
-         gid_key = excluded.gid_key, device = excluded.device, tg_username = excluded.tg_username,
-         tg_name = excluded.tg_name, updated_at = excluded.updated_at, seen_at = excluded.seen_at`,
+      `INSERT INTO players (tg_id, nick, nick_key, nick_sk, gid, gid_key, device, tg_username, tg_name, created_at, updated_at, seen_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       user.id,
       nick,
       nk,
+      skeleton(nick),
       gid,
       gk,
       device,
@@ -4020,6 +5445,19 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     if (ref && ref.ref != null && Number(ref.ref) !== user.id && this.row(Number(ref.ref)))
       this.sql.exec("UPDATE players SET ref_by = COALESCE(ref_by, ?) WHERE tg_id = ?", Number(ref.ref), user.id);
     return { ok: true, profile: this.profileOf(this.row(user.id)), fresh };
+  }
+  /** The nick, or one that looks the same, belongs to somebody else. */
+  nickUsed(nick, tg) {
+    return this.sql.exec("SELECT 1 FROM players WHERE (nick_key = ? OR nick_sk = ?) AND tg_id != ?", nickKey(nick), skeleton(nick), tg).toArray().length > 0;
+  }
+  /** «Это мой ID»: somebody else has this WalkerX ID. Returns who has it, once a day per person. */
+  async gidClaim(user, raw) {
+    const gid = cleanGid(raw);
+    if (!gid) return { ok: false, error: "bad_gid" };
+    const o = this.sql.exec("SELECT tg_id FROM players WHERE gid_key = ? AND tg_id != ?", gid.toLowerCase(), user.id).toArray()[0];
+    if (!o) return { ok: false, error: "gid_free" };
+    if (!await this.once(`gidclaim:${user.id}:${mskDay(Date.now())}`)) return { ok: false, error: "already" };
+    return { ok: true, gid, owner: Number(o.tg_id) };
   }
   async setAvatar(user, av) {
     if (typeof av !== "string" || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(av) || av.length > MAX_AVATAR)
@@ -4085,25 +5523,28 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
       bEq: typeof prog.bEq === "number" ? prog.bEq : -1,
       online: Date.now() - seen < ONLINE_MS,
       seen,
-      elo: Number(r.elo ?? 1e3),
+      elo: Number(r.played ?? 0) < CALIB_MATCHES ? START_ELO : Number(r.elo ?? 1e3),
+      // hidden during calibration
       played: Number(r.played ?? 0),
       wins: winsOf(r),
       sp: spOf(r),
       kd: kdOf(Number(r.kills ?? 0), Number(r.deaths ?? 0)),
       nc: ncOf(r),
       vs: this.vs(r),
+      ...this.isBanned(Number(r.tg_id)) ? { bn: true } : {},
       ...r.st_yt ? { yt: String(r.st_yt) } : {},
       ...r.st_tt ? { tt: String(r.st_tt) } : {}
     };
   }
   players(ids) {
     if (!ids.length) return [];
-    const rows = this.sql.exec(`SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths, nc, nc_until, base_played, base_wins, st_fpl, st_ql, st_pr, st_v, st_yt, st_tt, pr_nc FROM players WHERE tg_id IN (${ids.map(() => "?").join(",")})`, ...ids).toArray();
-    const tags = this.clanTags(ids);
-    return rows.map((r) => {
-      const p = this.pub(r), t = tags.get(Number(r.tg_id));
-      return t ? { ...p, ct: t.t, cc: t.c } : p;
-    });
+    const tags = this.clanTags(ids), out = /* @__PURE__ */ new Map();
+    for (const part of chunks(ids))
+      for (const r of this.sql.exec(`SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths, nc, nc_until, base_played, base_wins, st_fpl, st_ql, st_pr, st_v, st_yt, st_tt, pr_nc FROM players WHERE tg_id IN (${part.map(() => "?").join(",")})`, ...part).toArray()) {
+        const p = this.pub(r), t = tags.get(Number(r.tg_id));
+        out.set(Number(r.tg_id), t ? { ...p, ct: t.t, cc: t.c } : p);
+      }
+    return ids.map((x) => out.get(x)).filter((x) => !!x);
   }
   async ping(user) {
     this.sql.exec("UPDATE players SET seen_at = ? WHERE tg_id = ?", Date.now(), user.id);
@@ -4115,8 +5556,10 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     return {
       ok: true,
       friends: this.players(col("SELECT b AS id FROM friends WHERE a = ?")),
-      incoming: this.players(col("SELECT from_id AS id FROM friend_reqs WHERE to_id = ? ORDER BY created_at DESC")),
-      outgoing: this.players(col("SELECT to_id AS id FROM friend_reqs WHERE from_id = ?"))
+      incoming: this.players(col(`SELECT from_id AS id FROM friend_reqs WHERE to_id = ? ORDER BY created_at DESC LIMIT ${MAX_INCOMING}`)),
+      outgoing: this.players(col("SELECT to_id AS id FROM friend_reqs WHERE from_id = ? ORDER BY created_at DESC LIMIT 200")),
+      blocked: this.players(col("SELECT b AS id FROM blocks WHERE a = ? ORDER BY at DESC LIMIT 200")),
+      inAll: Number(this.sql.exec("SELECT COUNT(*) AS n FROM friend_reqs WHERE to_id = ?", user.id).one().n)
     };
   }
   async search(user, raw) {
@@ -4147,14 +5590,47 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     if (!me) return { ok: false, error: "not_registered" };
     if (!to || to === user.id || !this.row(to)) return { ok: false, error: "no_player" };
     if (this.sql.exec("SELECT 1 FROM friends WHERE a = ? AND b = ?", user.id, to).toArray().length) return { ok: true, state: "friends" };
+    if (this.blockedBy(user.id, to)) return { ok: false, error: "you_blocked" };
+    if (this.blockedBy(to, user.id)) return { ok: false, error: "closed_reqs" };
     if (this.sql.exec("SELECT 1 FROM friend_reqs WHERE from_id = ? AND to_id = ?", to, user.id).toArray().length) {
       this.makeFriends(user.id, to);
       return { ok: true, state: "friends" };
     }
     if (Number(this.sql.exec("SELECT COUNT(*) AS n FROM friends WHERE a = ?", user.id).one().n) >= MAX_FRIENDS) return { ok: false, error: "friends_full" };
     const fresh = !this.sql.exec("SELECT 1 FROM friend_reqs WHERE from_id = ? AND to_id = ?", user.id, to).toArray().length;
-    this.sql.exec("INSERT OR IGNORE INTO friend_reqs (from_id, to_id, created_at) VALUES (?, ?, ?)", user.id, to, Date.now());
-    return { ok: true, state: "sent", notify: fresh ? { tgId: to, nick: String(me.nick) } : void 0 };
+    if (!fresh) return { ok: true, state: "sent" };
+    const now = Date.now();
+    this.sql.exec("DELETE FROM req_log WHERE at < ?", now - REQ_DM_MS);
+    if (Number(this.sql.exec("SELECT COUNT(*) AS n FROM req_log WHERE from_id = ? AND at > ?", user.id, now - 36e5).one().n) >= REQ_HOUR) return { ok: false, error: "req_many" };
+    const told = this.sql.exec("SELECT 1 FROM req_log WHERE from_id = ? AND to_id = ?", user.id, to).toArray().length > 0;
+    this.sql.exec("INSERT INTO req_log (from_id, to_id, at) VALUES (?, ?, ?)", user.id, to, now);
+    this.sql.exec("INSERT OR IGNORE INTO friend_reqs (from_id, to_id, created_at) VALUES (?, ?, ?)", user.id, to, now);
+    return { ok: true, state: "sent", notify: told ? void 0 : { tgId: to, nick: String(me.nick) } };
+  }
+  /* ---------- players blocked by a player: no friend requests and no party invitations from them ---------- */
+  blockedBy(a, b) {
+    return this.sql.exec("SELECT 1 FROM blocks WHERE a = ? AND b = ?", a, b).toArray().length > 0;
+  }
+  async blockSet(user, key, on) {
+    const to = this.targetOf(key);
+    if (!this.row(user.id)) return { ok: false, error: "not_registered" };
+    if (!to || to === user.id || !this.row(to)) return { ok: false, error: "no_player" };
+    if (!on) {
+      this.sql.exec("DELETE FROM blocks WHERE a = ? AND b = ?", user.id, to);
+      return { ok: true };
+    }
+    if (Number(this.sql.exec("SELECT COUNT(*) AS n FROM blocks WHERE a = ?", user.id).one().n) >= 200) return { ok: false, error: "blocks_full" };
+    this.sql.exec("INSERT OR IGNORE INTO blocks (a, b, at) VALUES (?, ?, ?)", user.id, to, Date.now());
+    this.sql.exec("DELETE FROM friends WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)", user.id, to, to, user.id);
+    this.sql.exec("DELETE FROM friend_reqs WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)", user.id, to, to, user.id);
+    const L = this.liveGet(), p = L.parties.find((x) => x.lead === "u" + to && x.inv.some((i) => i.k === "u" + user.id));
+    if (p) {
+      declineInvite(L, "u" + user.id, p.id);
+      cleanup(L, Date.now());
+      this.liveSave();
+      this.liveBroadcast();
+    }
+    return { ok: true };
   }
   makeFriends(a, b) {
     const now = Date.now();
@@ -4291,7 +5767,7 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
       if (this.sql.exec("SELECT 1 FROM hub_posts WHERE key = ?", key).toArray().length) return false;
       this.sql.exec("INSERT INTO hub_posts (key, at) VALUES (?, ?)", key, Date.now());
     }
-    if (Number(this.sql.exec("SELECT COUNT(*) AS n FROM post_queue").one().n) >= 200) return false;
+    if (kind === "wins") this.sql.exec("DELETE FROM post_queue WHERE kind = 'wins' AND id NOT IN (SELECT id FROM post_queue WHERE kind = 'wins' ORDER BY id DESC LIMIT ?)", WINS_QUEUE - 1);
     this.sql.exec("INSERT INTO post_queue (kind, data, key, at) VALUES (?, ?, ?, ?)", kind, JSON.stringify(data), key, Date.now());
     await this.armAlarm();
     return true;
@@ -4317,18 +5793,26 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
   async alarm() {
     await this.liveTick();
     this.qualSweep();
-    const now = Date.now();
-    if (now + 300 < Number(await this.getSetting("post_next") || 0)) {
-      await this.armAlarm();
-      return;
-    }
-    await this.postStep();
+    if (this.regDue() <= Date.now() + 100) this.beside("reg", () => regSweep(this.env, this));
+    if (this.tgDue() <= Date.now() + 100) this.beside("tg", () => this.tgStep());
+    if (this.bcastDue() <= Date.now() + 100) this.beside("bcast", () => this.bcastStep());
+    if (Date.now() + 300 >= Number(await this.getSetting("post_next") || 0)) this.beside("post", () => this.postStep());
     await this.armAlarm();
   }
-  /** One alarm for two clocks: live lobby timers and the group card queue (one card every POST_GAP_MS). */
+  busyWith = /* @__PURE__ */ new Set();
+  beside(what, job) {
+    if (this.busyWith.has(what)) return;
+    this.busyWith.add(what);
+    this.ctx.waitUntil(job().catch((e) => console.error("hub job", what, String(e))).then(() => {
+      this.busyWith.delete(what);
+      return this.armAlarm();
+    }));
+  }
+  /** One alarm for every clock: lobby timers, QUAL terms, matches left by a registrar, held-back messages, broadcasts, group cards (one every POST_GAP_MS). */
   async armAlarm() {
-    let t = Math.min(nextDue(this.liveGet()), this.qualDue());
-    if (this.sql.exec("SELECT 1 FROM post_queue LIMIT 1").toArray().length) {
+    const w = /* @__PURE__ */ __name((what, due) => this.busyWith.has(what) ? Infinity : due(), "w");
+    let t = Math.min(nextDue(this.liveGet()), this.qualDue(), w("reg", () => this.regDue()), w("tg", () => this.tgDue()), w("bcast", () => this.bcastDue()));
+    if (!this.busyWith.has("post") && this.sql.exec("SELECT 1 FROM post_queue LIMIT 1").toArray().length) {
       const next = Number(await this.getSetting("post_next") || 0) || Number(await this.getSetting("post_last") || 0) + POST_GAP_MS;
       t = Math.min(t, Math.max(Date.now() + 200, next));
     }
@@ -4337,7 +5821,7 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     if (cur == null || cur > t + 50 || cur < Date.now() - 1e3) await this.ctx.storage.setAlarm(Math.max(Date.now() + 50, t));
   }
   async postStep() {
-    const job = this.sql.exec("SELECT * FROM post_queue ORDER BY id LIMIT 1").toArray()[0];
+    const job = this.sql.exec("SELECT * FROM post_queue ORDER BY CASE kind WHEN 'ranked' THEN 0 WHEN 'history' THEN 1 ELSE 2 END, id LIMIT 1").toArray()[0];
     if (!job) return;
     const id = Number(job.id), key = job.key == null ? null : String(job.key);
     let done = false;
@@ -4371,7 +5855,7 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     if (this.sql.exec("SELECT 1 FROM matches WHERE id = ?", m.id).toArray().length) return false;
     const now = Date.now();
     this.sql.exec(
-      "INSERT INTO matches (id, chat, topic, msg, caption, roster, map, lg, file_id, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO matches (id, chat, topic, msg, caption, roster, map, lg, file_id, sender, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       m.id,
       m.chat,
       m.topic,
@@ -4381,11 +5865,87 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
       m.map,
       m.lg,
       m.fileId,
+      m.sender ?? null,
       "new",
       now,
       now
     );
+    this.ctx.waitUntil(this.armAlarm());
     return true;
+  }
+  /* ---------- screenshots turned down, matches left without a registrar ---------- */
+  /** A registrar turned a screenshot down (n = 0: the first one, else match_shots): its sender may send another. */
+  async shotReject(id, n, why) {
+    const m = this.sql.exec("SELECT sender, file_id, status FROM matches WHERE id = ?", id).toArray()[0];
+    if (!m || m.status === "done") return null;
+    const s = n ? this.sql.exec("SELECT tg_id, file_id FROM match_shots WHERE match_id = ? AND n = ?", id, n).toArray()[0] : null;
+    if (n && !s) return null;
+    const main = !n || s && s.file_id === m.file_id;
+    const tg = Number((n ? s.tg_id : m.sender) ?? this.sql.exec("SELECT tg_id FROM match_reports WHERE match_id = ? ORDER BY created_at LIMIT 1", id).toArray()[0]?.tg_id ?? 0);
+    if (!tg) return null;
+    const now = Date.now();
+    this.sql.exec("DELETE FROM match_reports WHERE match_id = ? AND tg_id = ?", id, tg);
+    this.sql.exec("INSERT INTO match_rej (match_id, tg_id, why, at) VALUES (?, ?, ?, ?) ON CONFLICT(match_id, tg_id) DO UPDATE SET why = excluded.why, at = excluded.at", id, tg, why, now);
+    if (main) this.sql.exec("UPDATE matches SET fwait = 1, status = CASE WHEN status = 'new' THEN 'new' ELSE 'taken' END, stats = NULL, winner = NULL, score = NULL, tmpl_msg = NULL, updated_at = ? WHERE id = ?", now, id);
+    const r = this.row(tg);
+    return { tg, nick: String(r?.nick ?? tg), m: await this.matchGet(id) };
+  }
+  /** Why my screenshot of this match was turned down ('' = it was not). */
+  async rejOf(id, tg) {
+    const r = this.sql.exec("SELECT why FROM match_rej WHERE match_id = ? AND tg_id = ?", id, tg).toArray()[0];
+    return r ? String(r.why) : "";
+  }
+  /** The new screenshot came: it becomes the one the bot reads when the first was turned down. */
+  async rejDone(id, tg, fileId) {
+    this.sql.exec("DELETE FROM match_rej WHERE match_id = ? AND tg_id = ?", id, tg);
+    const m = this.sql.exec("SELECT fwait, taker, taker_name FROM matches WHERE id = ?", id).toArray()[0];
+    const main = !!Number(m?.fwait ?? 0);
+    if (main) this.sql.exec("UPDATE matches SET file_id = ?, fwait = 0, updated_at = ?, rem = 0 WHERE id = ?", fileId, Date.now(), id);
+    return { main, taker: m?.taker == null ? null : Number(m.taker), takerName: String(m?.taker_name ?? "") };
+  }
+  /** Closed by the staff without ELO (nobody could send a good screenshot). */
+  async matchVoid(id) {
+    const m = await this.matchGet(id);
+    if (!m || m.status === "done" || m.closed) return null;
+    this.sql.exec("UPDATE matches SET cancelled = 2, fwait = 0, status = 'new', taker = NULL, taker_name = NULL, tmpl_msg = NULL, stats = NULL, winner = NULL, score = NULL, updated_at = ? WHERE id = ?", Date.now(), id);
+    this.sql.exec("DELETE FROM match_rej WHERE match_id = ?", id);
+    this.liveFinish(id, "void");
+    return this.matchGet(id);
+  }
+  /** The match is over for the staff (registered, closed): whoever still sits in its room is let out. */
+  liveFinish(match, why) {
+    const l = this.liveGet().lobbies.find((x) => x.st === "room" && x.match === match);
+    if (l && !l.done) {
+      l.done = why;
+      this.liveSave();
+      this.liveBroadcast();
+    }
+  }
+  /** What the registrars' clock has to do now: remind about a match nobody took, warn the registrar, give the match back. */
+  async regJobs() {
+    const now = Date.now(), out = [];
+    for (const r of this.sql.exec("SELECT * FROM matches WHERE status != 'done' AND cancelled = 0 AND fwait = 0 AND updated_at > ?", now - DAY).toArray()) {
+      const at = regStep(r);
+      if (!at || at.at > now) continue;
+      const m = toMatch(r);
+      if (at.what === "free") this.sql.exec("UPDATE matches SET status = 'new', taker = NULL, taker_name = NULL, tmpl_msg = NULL, stats = NULL, winner = NULL, score = NULL, rem = 0, updated_at = ? WHERE id = ?", now, m.id);
+      else this.sql.exec("UPDATE matches SET rem = rem + 1 WHERE id = ?", m.id);
+      out.push({ what: at.what, m, min: Math.round((now - (at.what === "nobody" ? Number(r.created_at) : Number(r.updated_at))) / 6e4) });
+    }
+    return out;
+  }
+  regDue() {
+    let t = Infinity;
+    for (const r of this.sql.exec("SELECT status, updated_at, rem FROM matches WHERE status != 'done' AND cancelled = 0 AND fwait = 0 AND updated_at > ?", Date.now() - DAY).toArray()) {
+      const s = regStep(r);
+      if (s) t = Math.min(t, s.at);
+    }
+    return t;
+  }
+  /** Game registrars (and admins when there are none), to call them to a match. */
+  async regPeople() {
+    const all = await this.staff(), g = all.filter((x) => x.role === "game_reg" && !this.isBanned(x.id));
+    return (g.length ? g : all.filter((x) => x.role === "admin")).slice(0, 8).map((x) => ({ tg: x.id, nick: x.nick }));
   }
   /** Changes a match only if it is still in one of the given states (so two registrars can't race). */
   async matchUpdate(id, from, set) {
@@ -4397,7 +5957,8 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
       parts.push(cols[k] + " = ?");
       vals.push(k === "stats" || k === "score" ? v === null ? null : JSON.stringify(v) : v);
     }
-    this.sql.exec(`UPDATE matches SET ${parts.join(", ")}, updated_at = ? WHERE id = ?`, ...vals, Date.now(), id);
+    this.sql.exec(`UPDATE matches SET ${parts.join(", ")}, rem = 0, updated_at = ? WHERE id = ?`, ...vals, Date.now(), id);
+    this.ctx.waitUntil(this.armAlarm());
     return this.matchGet(id);
   }
   /** ELO before a match in its league. The Qual League has no calibration: its match count comes as 100 + n. */
@@ -4416,9 +5977,11 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     if (item === "nick") {
       const nick = cleanNick2(arg);
       if (!nick) return "bad_nick";
-      const nk = nickKey(nick);
-      if (nk === String(r.nick_key) && nick === String(r.nick)) return "same_nick";
-      if (this.sql.exec("SELECT 1 FROM players WHERE nick_key = ? AND tg_id != ?", nk, tg).toArray().length) return "nick_taken";
+      if (nick === String(r.nick)) return "same_nick";
+      const bad = nickProblem(nick);
+      if (bad) return bad;
+      if (this.nickUsed(nick, tg)) return "nick_taken";
+      if (this.qualWaits(tg)) return "nick_wait";
     }
     if (item === "unwarn" && !this.sql.exec("SELECT 1 FROM punishments WHERE tg_id = ? AND type = 'warn' AND lifted_at IS NULL", tg).toArray().length) return "no_warns";
     if (item === "reset" && !Number(r.kills) && !Number(r.deaths) && !Number(r.assists) && spOf(r) === 0) return "nothing_to_reset";
@@ -4426,6 +5989,16 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     if (item.startsWith("pr") && arg && !ncById(arg)) return "bad_color";
     if (item === "ql30" && qualOn(r)) return "has_qual";
     return null;
+  }
+  /** A QUAL match of the last 48 hours that is not registered yet. */
+  qualWaits(tg) {
+    return this.sql.exec("SELECT roster FROM matches WHERE lg = 'q' AND status != 'done' AND cancelled = 0 AND created_at > ?", Date.now() - 2 * DAY).toArray().some((m) => {
+      try {
+        return JSON.parse(String(m.roster)).some((p) => p.tg === tg);
+      } catch {
+        return false;
+      }
+    });
   }
   async orderNew(tg, item, rawArg, stars) {
     if (!isItem(item)) return { ok: false, error: "bad_item" };
@@ -4452,12 +6025,14 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
   async orderPay(id, tg, amount, charge) {
     const o = this.order(id);
     if (!o) return { ok: false, error: "no_order" };
-    if (o.status === "done") return { ok: true, dup: true, text: "", title: "" };
-    this.sql.exec("UPDATE orders SET charge = ?, paid_at = ? WHERE id = ?", charge, Date.now(), id);
-    if (Number(o.tg_id) !== tg || Number(o.stars) !== amount) return { ok: false, error: "no_order" };
+    if (o.status === "done" || o.status === "refunded") return { ok: true, dup: true, text: "", title: "" };
+    this.sql.exec("UPDATE orders SET charge = ?, paid_at = COALESCE(paid_at, ?) WHERE id = ?", charge, Date.now(), id);
     const item = String(o.item), arg = String(o.arg ?? "");
-    const bad = this.orderProblem(tg, item, arg);
-    if (bad) return { ok: false, error: bad };
+    const bad = o.status === "refund" ? String(o.note || "no_order") : Number(o.tg_id) !== tg || Number(o.stars) !== amount ? "no_order" : this.orderProblem(tg, item, arg);
+    if (bad) {
+      this.sql.exec("UPDATE orders SET status = 'refund', note = ? WHERE id = ?", bad, id);
+      return { ok: false, error: bad };
+    }
     let out = { text: "", title: "" };
     this.ctx.storage.transactionSync(() => {
       out = this.applyService(tg, item, arg, `${o.stars}\u2B50`);
@@ -4465,13 +6040,56 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     });
     return { ok: true, ...out };
   }
+  /** Paid orders that were neither applied nor given back (the server failed in the middle): the cron finishes them. */
+  async ordersStuck() {
+    return this.sql.exec("SELECT id, tg_id, stars, charge FROM orders WHERE charge IS NOT NULL AND status NOT IN ('done', 'refunded') AND paid_at < ? ORDER BY id LIMIT 20", Date.now() - 10 * 6e4).toArray().map((o) => ({ id: Number(o.id), tg: Number(o.tg_id), stars: Number(o.stars), charge: String(o.charge) }));
+  }
+  /** What a player bought for Stars, newest first (admin panel). */
+  async orderList(tg) {
+    return this.sql.exec("SELECT * FROM orders WHERE tg_id = ? AND charge IS NOT NULL ORDER BY id DESC LIMIT 40", tg).toArray().map((o) => ({ id: Number(o.id), title: ITEMS[String(o.item)]?.title ?? String(o.item), arg: String(o.item) === "nick" ? String(o.arg ?? "") : "", stars: Number(o.stars), status: String(o.status), at: Number(o.paid_at ?? o.at) }));
+  }
+  async orderGet(id) {
+    const o = this.order(id);
+    return o ? { id, tg: Number(o.tg_id), stars: Number(o.stars), status: String(o.status), charge: String(o.charge ?? ""), title: ITEMS[String(o.item)]?.title ?? String(o.item) } : null;
+  }
+  /** The Stars went back: what the order gave is taken away again (a new nick, an unwarn and a stats reset stay). Returns what was taken. */
+  async orderReturned(by, byNick, id) {
+    const o = this.order(id);
+    if (!o || o.status === "refunded") return "";
+    const tg = Number(o.tg_id), item = String(o.item), r = this.row(tg), now = Date.now();
+    let took = "";
+    this.ctx.storage.transactionSync(() => {
+      if (r && o.status === "done") {
+        if (item.startsWith("pack")) {
+          const n = Math.min(Number(o.arg) || 0, Number(r.bal));
+          this.sql.exec("UPDATE players SET bal = bal - ? WHERE tg_id = ?", n, tg);
+          this.elog(tg, "admin", -n, `\u0412\u043E\u0437\u0432\u0440\u0430\u0442 \u0437\u0432\u0451\u0437\u0434, \u0437\u0430\u043A\u0430\u0437 #${id}`);
+          took = `${n} Clutch Coins`;
+        } else if (item.startsWith("pr")) {
+          this.sql.exec("UPDATE players SET st_pr = MAX(0, st_pr - ?) WHERE tg_id = ?", ITEMS[item].days * DAY, tg);
+          took = `${ITEMS[item].days} \u0434\u043D. Premium`;
+        } else if (item === "nc30" || item === "nc90") {
+          this.sql.exec("UPDATE players SET nc_until = MAX(0, nc_until - ?) WHERE tg_id = ?", ITEMS[item].days * DAY, tg);
+          took = `${ITEMS[item].days} \u0434\u043D. \u0446\u0432\u0435\u0442\u043D\u043E\u0433\u043E \u043D\u0438\u043A\u0430`;
+        } else if (item === "ql30") {
+          const until = Math.max(0, Number(r.st_ql ?? 0) - QUAL.days * DAY), on = until > now;
+          this.sql.exec("UPDATE players SET st_ql = ?, ql_from = ?, ql_end = ?, ql_warn = 0 WHERE tg_id = ?", on ? until : 0, on ? Number(r.ql_from) : 0, on ? until : 0, tg);
+          took = "QUAL \u041B\u0438\u0433\u0430";
+        }
+      }
+      this.sql.exec("UPDATE orders SET status = 'refunded', note = ? WHERE id = ?", `\u0412\u043E\u0437\u0432\u0440\u0430\u0442: ${byNick}`.slice(0, 200), id);
+      this.logAction(by, byNick, "refund", tg, `\u0417\u0430\u043A\u0430\u0437 #${id} \xB7 ${o.stars}\u2B50${took ? " \xB7 \u0437\u0430\u0431\u0440\u0430\u043D\u043E: " + took : ""}`);
+    });
+    this.liveBroadcast();
+    return took;
+  }
   /** Applies a paid or free («купон») service. Runs inside a transaction; the caller has checked orderProblem. */
   applyService(tg, item, arg, paid) {
     const now = Date.now(), r = this.row(tg);
     let text = "", log = "", title = ITEMS[item].title;
     if (item === "nick") {
       const nick = cleanNick2(arg);
-      this.sql.exec("UPDATE players SET nick = ?, nick_key = ?, updated_at = ? WHERE tg_id = ?", nick, nickKey(nick), now, tg);
+      this.sql.exec("UPDATE players SET nick = ?, nick_key = ?, nick_sk = ?, updated_at = ? WHERE tg_id = ?", nick, nickKey(nick), skeleton(nick), now, tg);
       text = `\u2705 \u041D\u0438\u043A \u0438\u0437\u043C\u0435\u043D\u0451\u043D: <b>${escHtml(String(r.nick))}</b> \u2192 <b>${escHtml(nick)}</b>`;
       log = `${r.nick} \u2192 ${nick}`;
     } else if (item === "unwarn") {
@@ -4607,6 +6225,7 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
       }
       this.sql.exec("UPDATE matches SET status = 'done', updated_at = ? WHERE id = ?", now, id);
     });
+    this.liveFinish(id, "reg");
     for (const c of changes) if (this.row(c.tg)) {
       this.achSync(c.tg);
       this.achKick(c.tg);
@@ -4629,7 +6248,9 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     const cur = await this.matchGet(id);
     if (!cur || cur.status !== "done") return null;
     const logs = this.sql.exec("SELECT * FROM elo_log WHERE match_id = ?", id).toArray();
-    const out = [];
+    const out = [], lg = cur.lg;
+    const people = logs.map((l) => Number(l.tg_id)).filter((x) => this.row(x));
+    const had = new Map(people.map((x) => [x, this.achReached(x)]));
     this.ctx.storage.transactionSync(() => {
       for (const l of logs) {
         const delta = Number(l.after) - Number(l.before);
@@ -4646,13 +6267,54 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
           this.sql.exec("UPDATE players SET bal = MAX(0, bal - ?) WHERE tg_id = ?", Number(l.coins), Number(l.tg_id));
           this.elog(Number(l.tg_id), "match", -Number(l.coins), `\u041C\u0430\u0442\u0447 #${id}: \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u0430`);
         }
-        out.push({ tg: Number(l.tg_id), delta });
+        const r = this.row(Number(l.tg_id));
+        if (r && !lg && Number(r.ach_maxelo) === Number(l.after)) this.sql.exec("UPDATE players SET ach_maxelo = 0 WHERE tg_id = ?", Number(l.tg_id));
+        out.push({ tg: Number(l.tg_id), delta, coins: Number(l.coins ?? 0), cal: !lg && !!r && Number(r.played) < CALIB_MATCHES, played: Number(r?.played ?? 0), took: [] });
       }
       this.sql.exec("DELETE FROM elo_log WHERE match_id = ?", id);
       this.sql.exec("UPDATE matches SET status = 'taken', stats = NULL, winner = NULL, tmpl_msg = NULL, updated_at = ? WHERE id = ?", Date.now(), id);
     });
-    for (const o of out) if (this.row(o.tg)) this.achSync(o.tg);
+    for (const o of out) if (this.row(o.tg)) {
+      o.took = this.achTakeBack(o.tg, had.get(o.tg), id);
+      this.achSync(o.tg);
+    }
     return out;
+  }
+  /** Tasks whose goal is reached now, claimed or not. */
+  achReached(tg) {
+    const S = this.achStats(tg);
+    return new Set(S ? achList(S, /* @__PURE__ */ new Map()).filter((a) => a.st === "ready").map((a) => a.id) : []);
+  }
+  /** After an undone match: the coins and banners of the tasks only that match had finished go back. */
+  achTakeBack(tg, had, match) {
+    const now = this.achReached(tg), names = [];
+    const claimed = new Set(this.sql.exec("SELECT id FROM ach_claims WHERE tg_id = ?", tg).toArray().map((x) => String(x.id)));
+    const S = this.achStats(tg);
+    if (!S) return [];
+    for (const a of achList(S, /* @__PURE__ */ new Map())) {
+      if (!had.has(a.id) || now.has(a.id)) continue;
+      this.sql.exec("DELETE FROM ach_seen WHERE tg_id = ? AND id = ?", tg, a.id);
+      if (!claimed.has(a.id)) continue;
+      this.ctx.storage.transactionSync(() => {
+        this.sql.exec("DELETE FROM ach_claims WHERE tg_id = ? AND id = ?", tg, a.id);
+        this.sql.exec("UPDATE players SET bal = MAX(0, bal - ?) WHERE tg_id = ?", a.coins, tg);
+        this.elog(tg, "ach", -a.coins, `\u0414\u043E\u0441\u0442\u0438\u0436\u0435\u043D\u0438\u0435 \xAB${a.t}\xBB \u0441\u043D\u044F\u0442\u043E: \u043C\u0430\u0442\u0447 #${match} \u043E\u0442\u043C\u0435\u043D\u0451\u043D`);
+        if (a.bn != null) {
+          this.sql.exec("UPDATE items SET status = 'gone', done_at = ? WHERE tg_id = ? AND kind = 'banner' AND idx = ? AND src = '\u0414\u043E\u0441\u0442\u0438\u0436\u0435\u043D\u0438\u0435' AND status = 'own'", Date.now(), tg, a.bn);
+          const r = this.row(tg);
+          try {
+            const p = r && r.progress ? JSON.parse(String(r.progress)) : {};
+            if (p.bEq === a.bn) {
+              p.bEq = -1;
+              this.sql.exec("UPDATE players SET progress = ? WHERE tg_id = ?", JSON.stringify(p), tg);
+            }
+          } catch {
+          }
+        }
+      });
+      names.push(a.t);
+    }
+    return names;
   }
   /* ---------- roles, punishments, notifications, tickets ---------- */
   /** Everybody with a role in the project, the owner included: the red «Staff» badge. */
@@ -4673,8 +6335,13 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     const r = this.sql.exec("SELECT role FROM roles WHERE tg_id = ?", tgId).toArray()[0];
     return r ? String(r.role) : null;
   }
+  /** The role that works now: a blocked member of the staff has none. */
+  async roleActive(tgId) {
+    return this.isBanned(tgId) ? null : this.roleOf(tgId);
+  }
   async setRole(by, byNick, target, role) {
     if (!this.row(target)) return { ok: false, error: "no_player" };
+    if (await this.roleOf(target) === role) return { ok: true, same: true };
     if (role === null) this.sql.exec("DELETE FROM roles WHERE tg_id = ?", target);
     else this.sql.exec("INSERT INTO roles (tg_id, role, by, at) VALUES (?, ?, ?, ?) ON CONFLICT(tg_id) DO UPDATE SET role = excluded.role, by = excluded.by, at = excluded.at", target, role, by, Date.now());
     this.staffIds = null;
@@ -4701,12 +6368,35 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
   async punish(by, byNick, target, type, until, reason) {
     const t = this.row(target);
     if (!t) return { ok: false, error: "no_player" };
+    if (type === "qwarn" && !qualOn(t)) return { ok: false, error: "no_qual" };
     const now = Date.now();
     this.sql.exec("INSERT INTO punishments (tg_id, type, reason, until, by, by_nick, at) VALUES (?, ?, ?, ?, ?, ?, ?)", target, type, reason, until, by, byNick, now);
     const id = Number(this.sql.exec("SELECT last_insert_rowid() AS id").one().id);
-    this.logAction(by, byNick, "punish", target, `${PUNISH_NAME[type] || type} \xB7 ${until ? "\u0434\u043E " + msk(until) : type === "warn" ? "warn" : "\u043D\u0430\u0432\u0441\u0435\u0433\u0434\u0430"} \xB7 ${reason}`);
+    this.logAction(by, byNick, "punish", target, `${PUNISH_NAME[type] || type} \xB7 ${until ? "\u0434\u043E " + msk(until) : type === "warn" || type === "qwarn" ? "warn" : "\u043D\u0430\u0432\u0441\u0435\u0433\u0434\u0430"} \xB7 ${reason}`);
     const p = this.punRow(this.sql.exec("SELECT * FROM punishments WHERE id = ?", id).one());
+    if (type === "ban") {
+      this.banMap = null;
+      this.liveBroadcast();
+    }
     if (type === "ban" || type === "mm") await this.liveExpel(target, type === "ban");
+    if (type === "qwarn") {
+      const n = this.activeWarns(target, "qwarn");
+      if (n < WARN_LIMIT) return { ok: true, p, nick: String(t.nick), warns: n };
+      this.sql.exec("UPDATE punishments SET lifted_at = ?, lifted_by = '\u0410\u0432\u0442\u043E: 3/3' WHERE tg_id = ? AND type = 'qwarn' AND lifted_at IS NULL", now, target);
+      this.sql.exec("UPDATE players SET st_ql = 0, ql_from = 0, ql_end = 0, ql_warn = 0 WHERE tg_id = ?", target);
+      this.logAction(0, SYSTEM_NICK, "punish", target, `QUAL \u0437\u0430\u043A\u0440\u044B\u0442\u0430: ${WARN_LIMIT}/${WARN_LIMIT} \u0432\u0430\u0440\u043D\u043E\u0432 \u043B\u0438\u0433\u0438`);
+      const fpl = !!Number(t.st_fpl ?? 0);
+      if (!fpl) {
+        const L = this.liveGet(), l = lobbyOf(L, "u" + target);
+        if (l && l.lg && l.st === "wait") {
+          expel(L, "u" + target, false);
+          cleanup(L, now);
+          this.liveSave();
+        }
+      }
+      this.liveBroadcast();
+      return { ok: true, p, nick: String(t.nick), warns: n, qual: fpl ? "fpl" : "closed" };
+    }
     if (type !== "warn") return { ok: true, p, nick: String(t.nick) };
     const warns = this.activeWarns(target);
     if (warns < WARN_LIMIT) return { ok: true, p, nick: String(t.nick), warns };
@@ -4718,8 +6408,8 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     this.logAction(0, SYSTEM_NICK, "punish", target, `${PUNISH_NAME.mm} \xB7 \u0434\u043E ${msk(muteUntil)} \xB7 ${why}`);
     return { ok: true, p, nick: String(t.nick), warns, auto: this.punRow(this.sql.exec("SELECT * FROM punishments WHERE id = ?", mid).one()) };
   }
-  activeWarns(tg) {
-    return Number(this.sql.exec("SELECT COUNT(*) AS n FROM punishments WHERE tg_id = ? AND type = 'warn' AND lifted_at IS NULL", tg).one().n);
+  activeWarns(tg, type = "warn") {
+    return Number(this.sql.exec("SELECT COUNT(*) AS n FROM punishments WHERE tg_id = ? AND type = ? AND lifted_at IS NULL", tg, type).one().n);
   }
   /** Name, @username and Telegram name of players, for the staff group's logs. */
   async brief(ids) {
@@ -4735,13 +6425,14 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     const cur = await this.matchGet(id);
     if (!cur || cur.status === "done") return null;
     this.sql.exec(
-      "UPDATE matches SET chat = ?, topic = ?, msg = ?, status = 'new', taker = NULL, taker_name = NULL, tmpl_msg = NULL, stats = NULL, winner = NULL, score = NULL, updated_at = ? WHERE id = ?",
+      "UPDATE matches SET chat = ?, topic = ?, msg = ?, status = 'new', taker = NULL, taker_name = NULL, tmpl_msg = NULL, stats = NULL, winner = NULL, score = NULL, cancelled = 0, fwait = 0, rem = 0, updated_at = ? WHERE id = ?",
       chat2,
       topic,
       msg,
       Date.now(),
       id
     );
+    this.ctx.waitUntil(this.armAlarm());
     return this.matchGet(id);
   }
   /* ---------- economy ---------- */
@@ -4824,7 +6515,7 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     const keys = this.keysOf(r);
     if (premOn(r)) fOwn[C.premFrame] = true;
     const spinIn = this.spinIn(r);
-    return { bal: Number(r.bal), spins: Number(r.spins) + (spinIn ? 0 : 1), spinIn, freeOpen: keys[0], keys, tOwn, vouch: this.vouchOf(r), fOwn, bOwn, sOwn, inv: inv.slice(0, 60), daily };
+    return { bal: Number(r.bal), spins: Number(r.spins) + (spinIn ? 0 : 1), spinIn, freeOpen: keys[0], keys, tOwn, vouch: this.vouchOf(r), fOwn, bOwn, sOwn, inv: [...inv.filter((x) => x.status !== "paid"), ...inv.filter((x) => x.status === "paid").slice(0, 30)].slice(0, 300), daily };
   }
   /** Gives a drop: coins, an item (a frame/banner already owned turns into coins), a free case. Returns the coins it added. */
   give(tg, d, src) {
@@ -5286,10 +6977,15 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
       recent: this.sql.exec("SELECT nick, created_at FROM players WHERE created_at >= ? AND created_at < ? ORDER BY created_at DESC LIMIT ?", from, to, last).toArray().map((r) => ({ nick: String(r.nick), at: Number(r.created_at) }))
     };
   }
-  async unpunish(by, byNick, id) {
+  async unpunish(by, byNick, id, owner = false) {
     const r = this.sql.exec("SELECT * FROM punishments WHERE id = ?", id).toArray()[0];
     if (!r || r.lifted_at != null) return { ok: false, error: "no_punishment" };
+    if (Number(r.tg_id) === by && !owner) return { ok: false, error: "self" };
     this.sql.exec("UPDATE punishments SET lifted_at = ?, lifted_by = ? WHERE id = ?", Date.now(), byNick, id);
+    if (r.type === "ban") {
+      this.banMap = null;
+      this.liveBroadcast();
+    }
     this.logAction(by, byNick, "unpunish", Number(r.tg_id), `${r.type} #${id}`);
     return { ok: true, p: this.punRow(this.sql.exec("SELECT * FROM punishments WHERE id = ?", id).one()) };
   }
@@ -5297,14 +6993,15 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
   async activePunish(tgId) {
     const now = Date.now();
     const act = this.sql.exec("SELECT * FROM punishments WHERE tg_id = ? AND lifted_at IS NULL AND (until IS NULL OR until > ?) ORDER BY id DESC", tgId, now).toArray().map((r) => this.punRow(r));
-    return { ban: act.find((p) => p.type === "ban") ?? null, mm: act.find((p) => p.type === "mm") ?? null, warns: act.filter((p) => p.type === "warn").length };
+    const last = /* @__PURE__ */ __name((type) => act.filter((p) => p.type === type).sort((a, b) => (b.until ?? Infinity) - (a.until ?? Infinity) || b.id - a.id)[0] ?? null, "last");
+    return { ban: last("ban"), mm: last("mm"), warns: act.filter((p) => p.type === "warn").length, qw: act.filter((p) => p.type === "qwarn").length };
   }
   async punishList(tgId) {
     return this.sql.exec("SELECT * FROM punishments WHERE tg_id = ? ORDER BY id DESC LIMIT 30", tgId).toArray().map((r) => this.punRow(r));
   }
   async activeBans() {
     return this.sql.exec(`SELECT p.*, pl.nick FROM punishments p LEFT JOIN players pl ON pl.tg_id = p.tg_id
-      WHERE p.lifted_at IS NULL AND p.type != 'warn' AND (p.until IS NULL OR p.until > ?) ORDER BY p.id DESC LIMIT 50`, Date.now()).toArray().map((r) => ({ ...this.punRow(r), nick: String(r.nick ?? r.tg_id) }));
+      WHERE p.lifted_at IS NULL AND p.type IN ('ban', 'mm') AND (p.until IS NULL OR p.until > ?) ORDER BY p.id DESC LIMIT 100`, Date.now()).toArray().map((r) => ({ ...this.punRow(r), nick: String(r.nick ?? r.tg_id) }));
   }
   async notify(tgId, kind, title, body) {
     this.sql.exec("INSERT INTO notifs (tg_id, kind, title, body, at) VALUES (?, ?, ?, ?, ?)", tgId, kind, title.slice(0, 120), body.slice(0, 600), Date.now());
@@ -5321,13 +7018,34 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
   }
   async ticketCreate(tgId, topic, matchId, text) {
     if (!this.row(tgId)) return { ok: false, error: "not_registered" };
-    const open = Number(this.sql.exec("SELECT COUNT(*) AS n FROM tickets WHERE tg_id = ? AND status != 'closed'", tgId).one().n);
-    if (open >= 3) return { ok: false, error: "too_many_tickets" };
+    const open = Number(this.sql.exec("SELECT COUNT(*) AS n FROM tickets WHERE tg_id = ? AND status = 'open' AND auto = 0", tgId).one().n);
+    if (open >= TICKETS_OPEN) return { ok: false, error: "too_many_tickets" };
     const now = Date.now();
     this.sql.exec("INSERT INTO tickets (tg_id, topic, match_id, status, at, updated) VALUES (?, ?, ?, 'open', ?, ?)", tgId, topic, matchId, now, now);
     const id = Number(this.sql.exec("SELECT last_insert_rowid() AS id").one().id);
     this.sql.exec("INSERT INTO ticket_msgs (ticket_id, tg_id, staff, text, at) VALUES (?, ?, 0, ?, ?)", id, tgId, text, now);
     return { ok: true, id };
+  }
+  /** The player writes on in an own ticket: it waits for the staff again (a closed one opens for a week). */
+  async ticketSay(tgId, id, text) {
+    const t = this.sql.exec("SELECT * FROM tickets WHERE id = ? AND tg_id = ?", id, tgId).toArray()[0], now = Date.now();
+    if (!t) return { ok: false, error: "no_ticket" };
+    if (t.status === "closed" && now - Number(t.updated) > 7 * DAY) return { ok: false, error: "ticket_old" };
+    let run = 0;
+    for (const m of this.sql.exec("SELECT staff FROM ticket_msgs WHERE ticket_id = ? ORDER BY id DESC LIMIT 6", id).toArray()) {
+      if (Number(m.staff)) break;
+      run++;
+    }
+    if (run >= 5) return { ok: false, error: "ticket_wait" };
+    this.sql.exec("INSERT INTO ticket_msgs (ticket_id, tg_id, staff, text, at) VALUES (?, ?, 0, ?, ?)", id, tgId, text, now);
+    this.sql.exec("UPDATE tickets SET status = 'open', updated = ? WHERE id = ?", now, id);
+    return { ok: true };
+  }
+  async ticketClose(tgId, id) {
+    const t = this.sql.exec("SELECT status FROM tickets WHERE id = ? AND tg_id = ?", id, tgId).toArray()[0];
+    if (!t) return { ok: false, error: "no_ticket" };
+    this.sql.exec("UPDATE tickets SET status = 'closed', updated = ? WHERE id = ?", Date.now(), id);
+    return { ok: true };
   }
   ticketOut(r) {
     const msgs = this.sql.exec("SELECT m.*, p.nick FROM ticket_msgs m LEFT JOIN players p ON p.tg_id = m.tg_id WHERE ticket_id = ? ORDER BY m.id", Number(r.id)).toArray().map((m) => ({ staff: !!Number(m.staff), nick: String(m.nick ?? ""), text: String(m.text), at: Number(m.at) }));
@@ -5363,7 +7081,7 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
           ORDER BY p.seen_at DESC LIMIT 30`, q, like + "%", "%" + like + "%", like + "%").toArray() : this.sql.exec("SELECT p.*, r.role FROM players p LEFT JOIN roles r ON r.tg_id = p.tg_id ORDER BY p.seen_at DESC LIMIT 30").toArray();
     const now = Date.now();
     return rows.map((r) => {
-      const act = this.sql.exec("SELECT type FROM punishments WHERE tg_id = ? AND lifted_at IS NULL AND type != 'warn' AND (until IS NULL OR until > ?)", Number(r.tg_id), now).toArray().map((x) => String(x.type));
+      const act = this.sql.exec("SELECT type FROM punishments WHERE tg_id = ? AND lifted_at IS NULL AND type IN ('ban', 'mm') AND (until IS NULL OR until > ?)", Number(r.tg_id), now).toArray().map((x) => String(x.type));
       return {
         id: Number(r.tg_id),
         nick: String(r.nick),
@@ -5407,6 +7125,8 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     const r = this.row(id);
     if (!r) return { ok: false, error: "no_player" };
     const now = Date.now();
+    const has = st === "f" ? !!Number(r.st_fpl) : st === "v" ? !!Number(r.st_v) : st === "y" ? !!r.st_yt : st === "t" ? !!r.st_tt : Number((st === "q" ? r.st_ql : r.st_pr) ?? 0) > now;
+    if (days ? has && (st === "f" || st === "v" || (st === "y" || st === "t") && String(st === "y" ? r.st_yt : r.st_tt) === url) : !has) return { ok: true, st: this.stOf(r), until: 0, same: true };
     let until = 0;
     if (st === "f") this.sql.exec("UPDATE players SET st_fpl = ? WHERE tg_id = ?", days ? now : 0, id);
     else if (st === "v") this.sql.exec("UPDATE players SET st_v = ? WHERE tg_id = ?", days ? now : 0, id);
@@ -5423,9 +7143,14 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     this.liveBroadcast();
     return { ok: true, st: this.stOf(this.row(id)), until };
   }
-  async setElo(by, byNick, id, elo2, reason) {
+  async setElo(by, byNick, id, elo2, reason, lg = "") {
     const r = this.row(id);
     if (!r) return { ok: false, error: "no_player" };
+    if (lg) {
+      this.sql.exec("UPDATE players SET q_elo = ? WHERE tg_id = ?", elo2, id);
+      this.logAction(by, byNick, "elo", id, `QUAL: ${r.q_elo} \u2192 ${elo2} \xB7 ${reason}`);
+      return { ok: true, before: Number(r.q_elo) };
+    }
     this.sql.exec("UPDATE players SET elo = ? WHERE tg_id = ?", elo2, id);
     this.achSync(id);
     this.achKick(id);
@@ -5433,10 +7158,26 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     return { ok: true, before: Number(r.elo) };
   }
   async recentMatches() {
-    return this.sql.exec("SELECT * FROM matches ORDER BY created_at DESC LIMIT 40").toArray().map((r) => {
-      const roster = JSON.parse(String(r.roster));
-      return { id: Number(r.id), status: String(r.status), taker: String(r.taker_name ?? ""), map: String(r.map ?? ""), at: Number(r.created_at), players: roster.length, real: roster.filter((p) => p.tg).length };
+    const list = this.sql.exec("SELECT * FROM matches ORDER BY created_at DESC LIMIT 60").toArray().map((r) => {
+      const roster = JSON.parse(String(r.roster)), c = Number(r.cancelled ?? 0);
+      return {
+        id: Number(r.id),
+        status: String(r.status) === "done" ? "done" : c === 1 ? "cancel" : c === 2 ? "void" : String(r.status),
+        taker: String(r.taker_name ?? ""),
+        map: String(r.map ?? ""),
+        at: Number(r.created_at),
+        players: roster.length,
+        real: roster.filter((p) => p.tg).length,
+        lg: String(r.lg ?? ""),
+        url: String(r.status) === "done" ? "" : tgLink(String(r.chat), Number(r.topic)),
+        wait: !!Number(r.fwait ?? 0)
+      };
     });
+    const more = this.sql.exec("SELECT * FROM mlog WHERE st IN ('cancel', 'noshot') AND id NOT IN (SELECT id FROM matches) ORDER BY id DESC LIMIT 30").toArray().map((r) => {
+      const roster = JSON.parse(String(r.roster));
+      return { id: Number(r.id), status: String(r.st), taker: "", map: String(r.map ?? ""), at: Number(r.at), players: roster.length, real: roster.filter((p) => p.tg).length, lg: String(r.lg ?? ""), url: "", wait: false };
+    });
+    return [...list, ...more].sort((a, b) => b.at - a.at).slice(0, 60);
   }
   async overview() {
     const one = /* @__PURE__ */ __name((q, ...a) => Number(this.sql.exec(q, ...a).one().n), "one");
@@ -5447,9 +7188,9 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
       newDay: one("SELECT COUNT(*) AS n FROM players WHERE created_at > ?", day),
       botUsers: one("SELECT COUNT(*) AS n FROM bot_users"),
       matches: one("SELECT COUNT(*) AS n FROM matches"),
-      matchesWait: one("SELECT COUNT(*) AS n FROM matches WHERE status != 'done'"),
+      matchesWait: one("SELECT COUNT(*) AS n FROM matches WHERE status != 'done' AND cancelled = 0"),
       tickets: one("SELECT COUNT(*) AS n FROM tickets WHERE status = 'open'"),
-      bans: one("SELECT COUNT(*) AS n FROM punishments WHERE lifted_at IS NULL AND type != 'warn' AND (until IS NULL OR until > ?)", Date.now())
+      bans: one("SELECT COUNT(*) AS n FROM punishments WHERE lifted_at IS NULL AND type IN ('ban', 'mm') AND (until IS NULL OR until > ?)", Date.now())
     };
   }
   /** Everyone who wrote to the bot, except players who switched off «Новости проекта». */
@@ -5555,7 +7296,7 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
   clanTags(ids) {
     const out = /* @__PURE__ */ new Map();
     if (!ids.length) return out;
-    this.sql.exec(`SELECT m.tg_id, c.tag, c.color FROM clan_members m JOIN clans c ON c.id = m.clan_id WHERE m.tg_id IN (${ids.map(() => "?").join(",")})`, ...ids).toArray().forEach((r) => out.set(Number(r.tg_id), { t: String(r.tag), c: String(r.color ?? "") }));
+    for (const part of chunks(ids)) this.sql.exec(`SELECT m.tg_id, c.tag, c.color FROM clan_members m JOIN clans c ON c.id = m.clan_id WHERE m.tg_id IN (${part.map(() => "?").join(",")})`, ...part).toArray().forEach((r) => out.set(Number(r.tg_id), { t: String(r.tag), c: String(r.color ?? "") }));
     return out;
   }
   /** Clan tags of players, for cards and captions: { tgId: { t: tag, c: colour id } }. */
@@ -5842,9 +7583,9 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
     const L = this.liveGet(), out = {};
     const ids = [...new Set(keys.filter((k) => !isBot(k)).map((k) => Number(k.slice(1))).filter((x) => Number.isSafeInteger(x)))];
     const avg = {}, Q = {};
-    if (ids.length) for (const r of this.sql.exec(`SELECT tg_id, kills, played, q_elo, q_played, q_wins, q_kills, q_deaths FROM players WHERE tg_id IN (${ids.map(() => "?").join(",")})`, ...ids).toArray()) {
-      const n = Number(r.q_played);
-      avg[Number(r.tg_id)] = Number(r.played) ? (Number(r.kills) / Number(r.played)).toFixed(1) : "\u2014";
+    for (const part of chunks(ids)) for (const r of this.sql.exec(`SELECT tg_id, kills, played, base_played, q_elo, q_played, q_wins, q_kills, q_deaths FROM players WHERE tg_id IN (${part.map(() => "?").join(",")})`, ...part).toArray()) {
+      const n = Number(r.q_played), sp = spOf(r);
+      avg[Number(r.tg_id)] = sp ? (Number(r.kills) / sp).toFixed(1) : "\u2014";
       Q[Number(r.tg_id)] = { elo: Number(r.q_elo), played: 100 + n, kd: n ? kdOf(Number(r.q_kills), Number(r.q_deaths)) : "\u2014", avg: n ? (Number(r.q_kills) / n).toFixed(1) : "\u2014", wr: n ? Math.round(Number(r.q_wins) / n * 100) : 0 };
     }
     for (const p of this.players(ids)) {
@@ -5856,6 +7597,19 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
       out[k] = { k, nick: b.nick, elo: b.elo, played: b.played, kd: b.kd, avg: b.avg, wr: b.wr, ct: "BOT", cc: "", nc: "", av: false, fEq: b.fEq, bEq: b.bEq, on: true, bot: true };
     }
     return out;
+  }
+  /** The ban screen: average kills and winrate of each team on every map, from the registered matches of the players there. */
+  mapStats(l) {
+    const slug = /* @__PURE__ */ __name((s) => s.toLowerCase().replace(/\s+/g, ""), "slug");
+    const of = /* @__PURE__ */ __name((team) => {
+      const ids = team.filter((k) => !isBot(k)).map((k) => Number(k.slice(1))), out = /* @__PURE__ */ new Map();
+      if (!ids.length) return out;
+      for (const r of this.sql.exec(`SELECT m.map AS m, COUNT(*) AS n, SUM(l.win) AS w, SUM(l.k) AS k FROM elo_log l JOIN matches m ON m.id = l.match_id
+        WHERE l.tg_id IN (${ids.map(() => "?").join(",")}) AND l.lg = ? AND m.map IS NOT NULL GROUP BY m.map`, ...ids, l.lg ?? "").toArray()) out.set(slug(String(r.m)), [Math.round(Number(r.k) / Number(r.n) * 10) / 10, Math.round(Number(r.w) / Number(r.n) * 100)]);
+      return out;
+    }, "of");
+    const a = of(l.tA), b = of(l.tB);
+    return MAPS2.map((m) => ({ a: a.get(slug(m)) ?? null, b: b.get(slug(m)) ?? null }));
   }
   liveOnline(tg) {
     return this.ctx.getWebSockets("u" + tg).length > 0;
@@ -5873,10 +7627,11 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
     for (const l of [...shown, ...lob ? [lob] : []]) if (l.lg) l.pl.forEach((k) => inQ.add(k));
     shown.forEach((l) => l.pl.forEach((k) => keys.add(k)));
     lob?.pl.forEach((k) => keys.add(k));
-    const invites = L.parties.filter((p) => p.inv.some((i) => i.k === me && now - i.at < LV.invTtl)).map((p) => {
+    const invites = L.parties.filter((p) => p.lead && p.inv.some((i) => i.k === me && now - i.at < LV.invTtl)).map((p) => {
       keys.add(p.lead);
-      return { id: p.id, from: p.lead };
+      return { id: p.id, from: p.lead, till: p.inv.find((i) => i.k === me).at + LV.invTtl };
     });
+    if (lob && lob.st === "ban" && !lob.ms) lob.ms = this.mapStats(lob);
     lob?.chat.forEach((c) => keys.add(c[0]));
     return {
       now,
@@ -5887,7 +7642,7 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
       party: party ? { id: party.id, lead: party.lead, mem: party.mem, inv: party.inv.map((i) => i.k) } : null,
       invites,
       lobbies: shown.map((l) => ({ id: l.id, st: l.st, pl: l.pl, ...l.lg ? { lg: l.lg } : {} })),
-      lobby: lob ? { id: lob.id, lg: lob.lg ?? "", st: lob.st, due: lob.due, at: lob.at, pl: lob.pl, acc: lob.acc, grp: lob.grp, caps: lob.caps, tA: lob.tA, tB: lob.tB, picks: lob.picks, bans: lob.bans, map: lob.map, host: lob.host, sid: lob.sid, match: lob.match, chat: lob.chat, cv: lob.cv, done: lob.done, due2: lob.st === "draft" ? dueTeam(lob) : "" } : null
+      lobby: lob ? { id: lob.id, lg: lob.lg ?? "", st: lob.st, due: lob.due, at: lob.at, pl: lob.pl, acc: lob.acc, grp: lob.grp, caps: lob.caps, tA: lob.tA, tB: lob.tB, picks: lob.picks, bans: lob.bans, map: lob.map, host: lob.host, sid: lob.sid, match: lob.match, chat: lob.chat, cv: lob.cv, cr: lob.cr ?? {}, done: lob.done, due2: lob.st === "draft" ? dueTeam(lob) : "", eta: eta(L, lob, now), ...lob.st === "ban" ? { ms: lob.ms } : {} } : null
     };
   }
   liveBroadcast() {
@@ -5978,6 +7733,14 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
           r = { ok: false, error: "no_player" };
           break;
         }
+        if (this.blockedBy(Number(who2.slice(1)), a.tg)) {
+          r = { ok: false, error: "inv_closed" };
+          break;
+        }
+        if (this.blockedBy(a.tg, Number(who2.slice(1)))) {
+          r = { ok: false, error: "you_blocked" };
+          break;
+        }
         r = invite(L, me, who2, now, nickOf());
         if (r.ok && r.notify) this.sql.exec("INSERT INTO inv_log (from_id, to_id, at) VALUES (?, ?, ?)", a.tg, Number(who2.slice(1)), now);
         break;
@@ -6027,8 +7790,8 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
           r = { ok: false, error: "registered" };
           break;
         }
-        r = cancelVote(L, me, !!m.on);
-        if (r.ok && lob?.done === "cancel") this.ctx.waitUntil(this.liveCancelNote(lob.match).catch((e) => console.error("cancel note", String(e))));
+        r = cancelVote(L, me, !!m.on, num(m.r));
+        if (r.ok && lob?.done === "cancel") this.ctx.waitUntil(this.liveCancelNote(lob.match, cancelReasons(lob)).catch((e) => console.error("cancel note", String(e))));
         break;
       }
       case "m_leave":
@@ -6119,9 +7882,12 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
       const g = l.grp[k], party = g != null && l.pl.filter((x) => x !== k && !isBot(x) && l.grp[x] === g).length > 0;
       this.sql.exec("INSERT OR REPLACE INTO match_meta (match_id, tg_id, host, cap, party) VALUES (?, ?, ?, ?, ?)", l.match, Number(k.slice(1)), k === l.host ? 1 : 0, l.caps.includes(k) ? 1 : 0, party ? 1 : 0);
     }
+    let demo = 0;
+    const seat = /* @__PURE__ */ __name((k, q, side) => ({ key: isBot(k) ? "d" + ++demo : k.slice(1), tg: isBot(k) ? null : Number(k.slice(1)), nick: String(P[k]?.nick ?? "\u2014"), side, cap: l.caps[q] === k, ...k === l.host ? { host: true } : {}, ...isBot(k) ? { elo: Number(P[k]?.elo ?? 1e3) } : {} }), "seat");
+    this.sql.exec("INSERT OR REPLACE INTO mlog (id, lg, map, roster, st, at) VALUES (?, ?, ?, ?, 'live', ?)", l.match, l.lg ?? "", MAPS2[l.map] || "", JSON.stringify([...l.tA.map((k) => seat(k, 0, "ct")), ...l.tB.map((k) => seat(k, 1, "t"))]), Date.now());
     const row = /* @__PURE__ */ __name((k, q) => {
       const p = P[k] || {};
-      return { nick: p.nick, me: k === l.host, cap: l.caps[q] === k, elo: p.elo, kd: p.kd, avg: p.avg, wr: p.wr, tag: p.ct, tc: p.cc, nc: p.nc };
+      return { nick: p.nick, me: k === l.host, cap: l.caps[q] === k, elo: p.elo, played: p.played, kd: p.kd, avg: p.avg, wr: p.wr, tag: p.ct, tc: p.cc, nc: p.nc, bEq: p.bEq };
     }, "row");
     const body = { id: l.match, lg: l.lg ?? "", map: MAPS2[l.map] || "", host: String(P[l.host]?.nick ?? ""), sid: l.sid, ct: l.tA.map((k) => row(k, 0)), t: l.tB.map((k) => row(k, 1)) };
     if (isBot(l.host)) return;
@@ -6146,7 +7912,12 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
   /** The teams of a live match, for the result the players send (real players linked by Telegram id). */
   async liveRoster(match) {
     const l = this.liveGet().lobbies.find((x) => x.match === match && x.st === "room");
-    if (!l) return null;
+    if (!l) {
+      const g = this.sql.exec("SELECT * FROM mlog WHERE id = ? AND st IN ('live', 'noshot') AND at > ? AND NOT EXISTS (SELECT 1 FROM matches WHERE id = mlog.id)", match, Date.now() - DAY).toArray()[0];
+      if (!g) return null;
+      const R = JSON.parse(String(g.roster)), of = /* @__PURE__ */ __name((s) => R.filter((p) => p.side === s).map((p) => ({ tg: p.tg, nick: p.nick, cap: p.cap, elo: p.elo ?? START_ELO })), "of");
+      return { ct: of("ct"), t: of("t"), map: String(g.map ?? ""), lg: g.lg === "q" ? "q" : "" };
+    }
     const P = this.livePeople(l.pl, new Set(l.lg ? l.pl : []));
     const side = /* @__PURE__ */ __name((t, q) => t.map((k) => ({ tg: isBot(k) ? null : Number(k.slice(1)), nick: String(P[k]?.nick ?? "\u2014"), cap: l.caps[q] === k, elo: Number(P[k]?.elo ?? 1e3) })), "side");
     return { ct: side(l.tA, 0), t: side(l.tB, 1), map: MAPS2[l.map] || "", lg: l.lg ?? "" };
@@ -6176,6 +7947,7 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
   /** A match that ended with no screenshot at all: one line for the staff (or for the registrars' chat). */
   async liveNoShot(match, why) {
     if (!await this.once("noshot:" + match)) return;
+    this.sql.exec("UPDATE mlog SET st = 'noshot', note = ? WHERE id = ? AND st = 'live'", why, match);
     const people = this.sql.exec("SELECT m.tg_id, p.nick FROM match_meta m LEFT JOIN players p ON p.tg_id = m.tg_id WHERE m.match_id = ?", match).toArray();
     const text = `\u{1F6AA} <b>\u041C\u0430\u0442\u0447 #${match} \u0437\u0430\u043A\u0440\u044B\u0442 \u0431\u0435\u0437 \u0441\u043A\u0440\u0438\u043D\u0430</b> \xB7 ${why}
 ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u0435\u043D. \u0416\u0438\u0432\u044B\u0435 \u0438\u0433\u0440\u043E\u043A\u0438:
@@ -6185,15 +7957,30 @@ ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u0435\u043D. \u0416\u0438\
     if (chat2 && this.env.BOT_TOKEN) await botApi(this.env.BOT_TOKEN, "sendMessage", { chat_id: chat2, parse_mode: "HTML", text });
   }
   /** The players voted the game off (7/10): a screenshot that already came must not turn into ELO. */
-  async liveCancelNote(match) {
+  async liveCancelNote(match, why) {
     await this.once("mcancel:" + match);
-    const m = await this.matchGet(match);
-    if (!m || m.status === "done") return;
+    this.sql.exec("UPDATE mlog SET st = 'cancel', note = ? WHERE id = ?", why, match);
+    const m = await this.matchGet(match), g = this.sql.exec("SELECT * FROM mlog WHERE id = ?", match).toArray()[0];
+    if (m && m.status === "done") return;
+    const R = g ? JSON.parse(String(g.roster)) : m?.roster ?? [], line = /* @__PURE__ */ __name((p) => `\u2022 ${escHtml(p.nick)}${p.host ? " (\u0445\u043E\u0441\u0442)" : ""}${p.tg ? ` [<code>${p.tg}</code>]` : " [\u0431\u043E\u0442]"}`, "line");
+    await staffSend(this.env, this, "cancelled", `\u26D4 <b>\u041C\u0430\u0442\u0447 #${match} \u043E\u0442\u043C\u0435\u043D\u0451\u043D \u0433\u043E\u043B\u043E\u0441\u043E\u0432\u0430\u043D\u0438\u0435\u043C</b> \xB7 7 \u0438\u0437 10
+\u{1F3AE} \u041B\u0438\u0433\u0430: ${g?.lg === "q" || m?.lg === "q" ? "Qual League" : "Default"} \xB7 \u041A\u0430\u0440\u0442\u0430: ${escHtml(String(g?.map ?? m?.map ?? "\u2014"))}
+\u{1F4DD} \u041F\u0440\u0438\u0447\u0438\u043D\u044B: <b>${escHtml(why || "\u043D\u0435 \u0443\u043A\u0430\u0437\u0430\u043D\u044B")}</b>
+
+\u{1F535} CT
+${R.filter((p) => p.side === "ct").map(line).join("\n")}
+\u{1F534} T
+${R.filter((p) => p.side === "t").map(line).join("\n")}
+
+ELO \u043D\u0435 \u043C\u0435\u043D\u044F\u043B\u0441\u044F.`);
+    if (!m) return;
     this.sql.exec("UPDATE matches SET cancelled = 1, updated_at = ? WHERE id = ?", Date.now(), match);
     const token = this.env.BOT_TOKEN;
     if (!token) return;
     await botApi(token, "editForumTopic", { chat_id: m.chat, message_thread_id: m.topic, name: `\u26D4 \u041C\u0430\u0442\u0447 #${match} \u043E\u0442\u043C\u0435\u043D\u0451\u043D` });
-    await botApi(token, "sendMessage", { chat_id: m.chat, message_thread_id: m.topic, parse_mode: "HTML", text: "\u26D4 <b>\u0418\u0433\u0440\u043E\u043A\u0438 \u043E\u0442\u043C\u0435\u043D\u0438\u043B\u0438 \u043C\u0430\u0442\u0447 \u0433\u043E\u043B\u043E\u0441\u043E\u0432\u0430\u043D\u0438\u0435\u043C (7 \u0438\u0437 10).</b>\nELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u044F\u0435\u0442\u0441\u044F. \u0415\u0441\u043B\u0438 \u043E\u0442\u043C\u0435\u043D\u0430 \u043D\u0435\u0447\u0435\u0441\u0442\u043D\u0430\u044F, \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u043C\u0430\u0442\u0447 \u043C\u043E\u0436\u0435\u0442 \u0430\u0434\u043C\u0438\u043D \u0438\u043B\u0438 \u0432\u043B\u0430\u0434\u0435\u043B\u0435\u0446." });
+    await botApi(token, "sendMessage", { chat_id: m.chat, message_thread_id: m.topic, parse_mode: "HTML", text: `\u26D4 <b>\u0418\u0433\u0440\u043E\u043A\u0438 \u043E\u0442\u043C\u0435\u043D\u0438\u043B\u0438 \u043C\u0430\u0442\u0447 \u0433\u043E\u043B\u043E\u0441\u043E\u0432\u0430\u043D\u0438\u0435\u043C (7 \u0438\u0437 10).</b>
+\u041F\u0440\u0438\u0447\u0438\u043D\u044B: ${escHtml(why || "\u043D\u0435 \u0443\u043A\u0430\u0437\u0430\u043D\u044B")}
+ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u044F\u0435\u0442\u0441\u044F. \u0415\u0441\u043B\u0438 \u043E\u0442\u043C\u0435\u043D\u0430 \u043D\u0435\u0447\u0435\u0441\u0442\u043D\u0430\u044F, \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u043C\u0430\u0442\u0447 \u043C\u043E\u0436\u0435\u0442 \u0430\u0434\u043C\u0438\u043D \u0438\u043B\u0438 \u0432\u043B\u0430\u0434\u0435\u043B\u0435\u0446.` });
   }
   async isOnce(key) {
     return this.sql.exec("SELECT 1 FROM once_keys WHERE k = ?", key).toArray().length > 0;
@@ -6231,8 +8018,9 @@ ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u0435\u043D. \u0416\u0438\
     this.sql.exec("DELETE FROM chat_imgs WHERE at < ?", now - 864e5);
     if (Number(this.sql.exec("SELECT COUNT(*) AS n FROM chat_imgs WHERE match_id = ? AND tg_id = ?", l.match, tg).one().n) >= 10) return { ok: false, error: "img_many" };
     const id = [...crypto.getRandomValues(new Uint8Array(12))].map((x) => x.toString(16).padStart(2, "0")).join("");
+    const sent = chat(L, me, "", now, id);
+    if (!sent.ok) return { ok: false, error: sent.error || "no_room" };
     this.sql.exec("INSERT INTO chat_imgs (id, match_id, tg_id, data, at) VALUES (?, ?, ?, ?, ?)", id, l.match, tg, data, now);
-    chat(L, me, "", now, id);
     this.liveSave();
     this.liveBroadcast();
     return { ok: true };
@@ -6256,10 +8044,305 @@ ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u0435\u043D. \u0416\u0438\
 \u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${why}` + (note ? `
 \u041A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u0439: ${note}` : "");
     const now = Date.now();
-    this.sql.exec("INSERT INTO tickets (tg_id, topic, match_id, status, at, updated) VALUES (?, 'player', ?, 'open', ?, ?)", tg, l.match, now, now);
+    this.sql.exec("INSERT INTO tickets (tg_id, topic, match_id, status, at, updated, auto) VALUES (?, 'player', ?, 'open', ?, ?, 1)", tg, l.match, now, now);
     const id = Number(this.sql.exec("SELECT last_insert_rowid() AS id").one().id);
     this.sql.exec("INSERT INTO ticket_msgs (ticket_id, tg_id, staff, text, at) VALUES (?, ?, 0, ?, ?)", id, tg, text, now);
     return { ok: true, id, text };
+  }
+  /* ---------- match history and the page of a match ---------- */
+  /** Matches of the player's calibration: their ELO stays «?» for good. */
+  calSet(tg) {
+    const played = Number(this.row(tg)?.played ?? 0);
+    const ids = this.sql.exec("SELECT match_id FROM elo_log WHERE tg_id = ? AND lg = '' ORDER BY created_at, match_id", tg).toArray().map((x) => Number(x.match_id));
+    return new Set(ids.slice(0, Math.max(0, CALIB_MATCHES - Math.max(0, played - ids.length))));
+  }
+  /** What became of a match, from its rows in «matches» and «mlog». */
+  matchSt(m, g, rejected) {
+    if (m && m.status != null) return m.status === "done" ? "done" : Number(m.cancelled) === 1 ? "cancel" : Number(m.cancelled) === 2 ? "void" : rejected ? "rej" : "wait";
+    if (g && g.st === "live") return this.liveGet().lobbies.some((l) => l.st === "room" && !l.done && l.match === Number(g.id)) ? "live" : "noshot";
+    return g && g.st === "cancel" ? "cancel" : "noshot";
+  }
+  /** Every match of a player in one league, newest first, 20 at a time (before = the last id the app has). */
+  async matchList(viewer, key, lg, before) {
+    const tg = key ? this.targetOf(key) : viewer, r0 = tg ? this.row(tg) : null;
+    if (!tg || !r0) return { ok: false, error: "no_player" };
+    const cal = this.calSet(tg), mine = tg === viewer;
+    const rows = this.sql.exec(`SELECT x.id, COALESCE(m.map, g.map) AS map, m.status, m.cancelled, m.score, m.created_at AS mat, g.id AS gid, g.st, g.at AS gat, e.win, e.k, e.a, e.d, e.before, e.after, e.rt, e.created_at AS eat, j.why
+      FROM (SELECT match_id AS id FROM match_meta WHERE tg_id = ? UNION SELECT match_id FROM elo_log WHERE tg_id = ?) x
+      LEFT JOIN matches m ON m.id = x.id LEFT JOIN mlog g ON g.id = x.id LEFT JOIN elo_log e ON e.match_id = x.id AND e.tg_id = ? LEFT JOIN match_rej j ON j.match_id = x.id AND j.tg_id = ?
+      WHERE x.id < ? AND (m.id IS NOT NULL OR g.id IS NOT NULL) AND COALESCE(m.lg, g.lg, '') = ? ORDER BY x.id DESC LIMIT 21`, tg, tg, tg, tg, before > 0 ? before : 1e12, lg).toArray();
+    const list = rows.slice(0, 20).map((r) => {
+      const has = r.win != null, win = !!Number(r.win), c = !lg && cal.has(Number(r.id)), s = scoreOf(r.score);
+      return {
+        id: Number(r.id),
+        map: String(r.map ?? ""),
+        lg,
+        st: this.matchSt(r, { st: r.st, id: r.gid }, mine && r.why != null),
+        win,
+        k: Number(r.k ?? 0),
+        a: Number(r.a ?? 0),
+        d: Number(r.d ?? 0),
+        delta: has && !c ? Number(r.after) - Number(r.before) : null,
+        cal: c,
+        score: s && has ? win ? s : [s[1], s[0]] : null,
+        rt: r.rt == null ? null : Math.round(Number(r.rt) * 100) / 100,
+        at: Number(r.mat ?? r.gat ?? r.eat ?? 0)
+      };
+    });
+    return { ok: true, list, more: rows.length > 20, nick: String(r0.nick) };
+  }
+  /** One match: the score, both teams with their numbers, or what it waits for. */
+  async matchPage(viewer, id) {
+    const m = this.sql.exec("SELECT * FROM matches WHERE id = ?", id).toArray()[0] ?? null, g = this.sql.exec("SELECT * FROM mlog WHERE id = ?", id).toArray()[0] ?? null;
+    if (!m && !g) return { ok: false, error: "no_match" };
+    const R = JSON.parse(String((m ?? g).roster)), done = !!m && m.status === "done", lg = (m ?? g).lg === "q" ? "q" : "";
+    const stats = done && m.stats ? JSON.parse(String(m.stats)) : {}, s = done ? scoreOf(m.score) : null, winner = done && m.winner ? m.winner : "";
+    const log = new Map(this.sql.exec("SELECT * FROM elo_log WHERE match_id = ?", id).toArray().map((x) => [Number(x.tg_id), x]));
+    const P = new Map(this.players(R.filter((p) => p.tg).map((p) => p.tg)).map((p) => [p.key, p]));
+    const hostTg = g ? JSON.parse(String(g.roster)).find((p) => p.host)?.key : void 0;
+    const seat = /* @__PURE__ */ __name((p) => {
+      const u = p.tg ? P.get("u" + p.tg) : void 0, l = p.tg ? log.get(p.tg) : void 0, st2 = stats[p.key], cal = !!p.tg && !lg && this.calSet(p.tg).has(id);
+      const kad = st2 && st2.length === 3 ? [st2[0], st2[1], st2[2]] : null;
+      return {
+        k: u ? u.key : "",
+        nick: u?.nick ?? p.nick,
+        tag: u?.ct ?? "",
+        tc: u?.cc ?? "",
+        nc: u?.nc ?? "",
+        av: !!u?.av,
+        cap: p.cap,
+        host: hostTg !== void 0 && p.key === hostTg,
+        bot: !p.tg,
+        kad,
+        rt: kad ? Math.round(ratingOf(kad[0], kad[1], kad[2], s ? s[0] + s[1] : 24) * 100) / 100 : null,
+        elo: l && !cal ? Number(l.after) : p.tg ? null : p.elo ?? null,
+        delta: l && !cal ? Number(l.after) - Number(l.before) : null,
+        cal,
+        mvp: false
+      };
+    }, "seat");
+    const ct = R.filter((p) => p.side === "ct").map(seat), t = R.filter((p) => p.side === "t").map(seat);
+    const best = (winner === "ct" ? ct : winner === "t" ? t : []).slice().sort((a, b) => (b.rt ?? 0) - (a.rt ?? 0) || (b.kad?.[0] ?? 0) - (a.kad?.[0] ?? 0))[0];
+    if (best) best.mvp = true;
+    const me = R.find((p) => p.tg === viewer), why = me ? await this.rejOf(id, viewer) : "", st = this.matchSt(m, g, !!why && !done);
+    const sent = this.sql.exec("SELECT 1 FROM match_reports WHERE match_id = ? AND tg_id = ?", id, viewer).toArray().length > 0;
+    const send = !!me && !sent && (st === "rej" || st === "wait" && !!m || st === "noshot" && !!g && Number(g.at) > Date.now() - DAY);
+    return { ok: true, m: { id, map: String((m ?? g).map ?? ""), lg, st, why: st === "rej" ? why : st === "cancel" ? String(g?.note ?? "") : "", at: Number(m?.created_at ?? g?.at ?? 0), score: s && winner ? winner === "ct" ? s : [s[1], s[0]] : null, winner, mine: me ? me.side : "", ct, t, send } };
+  }
+  /* ---------- messages held back by Telegram's limits ---------- */
+  /** True while older messages to this chat still wait: a new one gets in line behind them. */
+  async tgWaiting(chat2) {
+    return this.sql.exec("SELECT 1 FROM tgq WHERE chat = ? LIMIT 1", chat2).toArray().length > 0;
+  }
+  async tgPush(chat2, method, body, after, sec = 0) {
+    const now = Date.now(), last = Number(this.sql.exec("SELECT MAX(due) AS d FROM tgq WHERE chat = ?", chat2).one().d ?? 0);
+    this.sql.exec("INSERT INTO tgq (chat, method, body, after, at, due) VALUES (?, ?, ?, ?, ?, ?)", chat2, method, JSON.stringify(body), after, now, Math.max(last, now + sec * 1e3 + 200));
+    this.sql.exec("DELETE FROM tgq WHERE id <= (SELECT MAX(id) - 2000 FROM tgq)");
+    await this.armAlarm();
+  }
+  tgDue() {
+    const d = this.sql.exec("SELECT MIN(due) AS d FROM tgq").one().d;
+    return d == null ? Infinity : Number(d);
+  }
+  /** One message to each chat that is due; a group takes about 20 a minute, so the next one goes 3 seconds later. */
+  async tgStep() {
+    const token = this.env.BOT_TOKEN, seen = /* @__PURE__ */ new Set();
+    for (const q of this.sql.exec("SELECT * FROM tgq WHERE due <= ? ORDER BY id LIMIT 200", Date.now() + 100).toArray()) {
+      const chat2 = String(q.chat), id = Number(q.id);
+      if (seen.has(chat2)) continue;
+      seen.add(chat2);
+      if (!token) {
+        this.sql.exec("DELETE FROM tgq WHERE id = ?", id);
+        continue;
+      }
+      const body = JSON.parse(String(q.body));
+      let r = await botApi(token, String(q.method), body);
+      let wait = waitAsked(r) || (!r.ok && /^network|HTTP 5/.test(r.description || "") ? 5 : 0);
+      if (!r.ok && !wait) {
+        for (const k of ["text", "caption"]) if (typeof body[k] === "string") body[k] = plainHtml(body[k]);
+        r = await botApi(token, String(q.method), body);
+        wait = waitAsked(r);
+      }
+      if (wait && Number(q.tries) < 30) {
+        this.sql.exec("UPDATE tgq SET tries = tries + 1 WHERE id = ?", id);
+        this.sql.exec("UPDATE tgq SET due = ? WHERE chat = ?", Date.now() + wait * 1e3 + 300, chat2);
+        continue;
+      }
+      this.sql.exec("DELETE FROM tgq WHERE id = ?", id);
+      this.sql.exec("UPDATE tgq SET due = ? WHERE chat = ?", Date.now() + 3100, chat2);
+      if (!r.ok) {
+        console.warn("held message refused", q.method, r.description);
+        continue;
+      }
+      const [what, arg] = String(q.after).split(":");
+      if (what === "pay") await this.econPayMsg(Number(arg), chat2, r.result.message_id);
+      else if (what === "shot") await this.setSetting("shot_msg:" + arg, `${chat2}:${r.result.message_id}`);
+    }
+  }
+  /* ---------- broadcasts: a dozen people a second, from the alarm ---------- */
+  async bcastNew(text, host, byNick) {
+    const count = (await this.botUserIds()).length, now = Date.now();
+    this.sql.exec("INSERT INTO bcasts (text, host, by_nick, total, at) VALUES (?, ?, ?, ?, ?)", text, host, byNick, count, now);
+    this.sql.exec("INSERT INTO notifs (tg_id, kind, title, body, at) SELECT tg_id, 'news', '\u041D\u043E\u0432\u043E\u0441\u0442\u0438 Clutch', ?, ? FROM players", text.slice(0, 600), now);
+    this.liveBroadcast();
+    await this.armAlarm();
+    return { count };
+  }
+  async bcastLast() {
+    const b = this.sql.exec("SELECT * FROM bcasts ORDER BY id DESC LIMIT 1").toArray()[0];
+    return b ? { total: Number(b.total), sent: Number(b.sent), failed: Number(b.failed), done: b.done_at != null, at: Number(b.at), text: String(b.text).slice(0, 120) } : null;
+  }
+  bcastNext = 0;
+  bcastDue() {
+    return this.sql.exec("SELECT 1 FROM bcasts WHERE done_at IS NULL LIMIT 1").toArray().length ? this.bcastNext : Infinity;
+  }
+  async bcastStep() {
+    const b = this.sql.exec("SELECT * FROM bcasts WHERE done_at IS NULL ORDER BY id LIMIT 1").toArray()[0], token = this.env.BOT_TOKEN;
+    if (!b) return;
+    const id = Number(b.id), ids = this.sql.exec("SELECT tg_id FROM bot_users WHERE tg_id > ? ORDER BY tg_id LIMIT 12", Number(b.cur)).toArray().map((x) => Number(x.tg_id));
+    if (!ids.length || !token) {
+      this.sql.exec("UPDATE bcasts SET done_at = ? WHERE id = ?", Date.now(), id);
+      await logBroadcastDone(this.env, this, String(b.by_nick ?? ""), Number(b.sent), Number(b.failed), String(b.text)).catch(() => void 0);
+      return;
+    }
+    this.sql.exec("UPDATE bcasts SET cur = ? WHERE id = ?", ids[ids.length - 1], id);
+    const want = [];
+    for (const x of ids) if ((await this.prefsOf(x)).ntfNews !== false) want.push(x);
+    const got = await Promise.all(want.map((x) => dm(token, String(b.host), x, `<blockquote>${em("rocket")} <b>CLUTCH FACEIT</b></blockquote>
+${escHtml(String(b.text))}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", icon: "game" }).catch(() => false)));
+    const n = got.filter(Boolean).length;
+    this.sql.exec("UPDATE bcasts SET sent = sent + ?, failed = failed + ? WHERE id = ?", n, got.length - n, id);
+    this.bcastNext = Date.now() + 1e3;
+  }
+  /* ---------- the staff changes a player, a clan ---------- */
+  /** A new nick or WalkerX ID, no avatar. The lists of forbidden words do not bind the staff, somebody else's nick does. */
+  async adminEdit(by, byNick, tg, f, v, reason) {
+    const r = this.row(tg), now = Date.now();
+    if (!r) return { ok: false, error: "no_player" };
+    let before = "", after = "";
+    if (f === "nick") {
+      const nick = cleanNick2(v);
+      if (!nick) return { ok: false, error: "bad_nick" };
+      if (nick === String(r.nick)) return { ok: false, error: "same_nick" };
+      if (this.nickUsed(nick, tg)) return { ok: false, error: "nick_taken" };
+      this.sql.exec("UPDATE players SET nick = ?, nick_key = ?, nick_sk = ?, updated_at = ? WHERE tg_id = ?", nick, nickKey(nick), skeleton(nick), now, tg);
+      before = String(r.nick);
+      after = nick;
+    } else if (f === "gid") {
+      const gid = cleanGid(v);
+      if (!gid) return { ok: false, error: "bad_gid" };
+      if (gid === String(r.gid)) return { ok: false, error: "same" };
+      if (this.sql.exec("SELECT 1 FROM players WHERE gid_key = ? AND tg_id != ?", gid.toLowerCase(), tg).toArray().length) return { ok: false, error: "gid_taken" };
+      this.sql.exec("UPDATE players SET gid = ?, gid_key = ?, updated_at = ? WHERE tg_id = ?", gid, gid.toLowerCase(), now, tg);
+      before = String(r.gid);
+      after = gid;
+    } else if (f === "avatar") {
+      if (!r.avatar) return { ok: false, error: "no_avatar" };
+      this.sql.exec("UPDATE players SET avatar = NULL, updated_at = ? WHERE tg_id = ?", now, tg);
+      before = "\u0441\u0432\u043E\u044F \u0430\u0432\u0430\u0442\u0430\u0440\u043A\u0430";
+      after = "\u0441\u0442\u0430\u043D\u0434\u0430\u0440\u0442\u043D\u0430\u044F";
+    } else return { ok: false, error: "bad_field" };
+    this.logAction(by, byNick, "edit", tg, `${EDIT_NAME[f]}: ${before} \u2192 ${after} \xB7 ${reason}`);
+    this.liveBroadcast();
+    return { ok: true, before, after };
+  }
+  /** Deletes an account: the person can register again from zero. Matches keep the nick, punishments stay with the Telegram id. */
+  async adminDelete(by, byNick, tg, reason) {
+    const r = this.row(tg);
+    if (!r) return { ok: false, error: "no_player" };
+    const own = await this.getSetting("owner_id");
+    if (own && Number(own) === tg) return { ok: false, error: "owner" };
+    const l = lobbyOf(this.liveGet(), "u" + tg);
+    if (l && l.st !== "wait") return { ok: false, error: "in_match" };
+    await this.liveExpel(tg, false);
+    const m = this.memberOf(tg);
+    if (m && m.role === "leader") {
+      const next = this.sql.exec("SELECT m.tg_id FROM clan_members m JOIN players p ON p.tg_id = m.tg_id WHERE m.clan_id = ? AND m.tg_id != ? ORDER BY p.elo DESC LIMIT 1", m.clan, tg).toArray()[0];
+      if (next) {
+        this.clanLead(m.clan, Number(next.tg_id));
+        await this.notify(Number(next.tg_id), "clan", "\u0422\u044B \u043B\u0438\u0434\u0435\u0440 \u043A\u043B\u0430\u043D\u0430", "\u0410\u043A\u043A\u0430\u0443\u043D\u0442 \u043F\u0440\u0435\u0436\u043D\u0435\u0433\u043E \u043B\u0438\u0434\u0435\u0440\u0430 \u0443\u0434\u0430\u043B\u0451\u043D, \u043B\u0438\u0434\u0435\u0440\u0441\u0442\u0432\u043E \u043F\u0435\u0440\u0435\u0448\u043B\u043E \u043A \u0442\u0435\u0431\u0435.");
+      } else for (const q of ["DELETE FROM clan_reqs WHERE clan_id = ?", "DELETE FROM clans WHERE id = ?"]) this.sql.exec(q, m.clan);
+    }
+    this.ctx.storage.transactionSync(() => {
+      for (const [t, c] of [
+        ["friends", "a"],
+        ["friends", "b"],
+        ["friend_reqs", "from_id"],
+        ["friend_reqs", "to_id"],
+        ["blocks", "a"],
+        ["blocks", "b"],
+        ["clan_members", "tg_id"],
+        ["clan_reqs", "tg_id"],
+        ["items", "tg_id"],
+        ["notifs", "tg_id"],
+        ["ach_claims", "tg_id"],
+        ["ach_seen", "tg_id"],
+        ["elo_log", "tg_id"],
+        ["match_meta", "tg_id"],
+        ["match_rej", "tg_id"],
+        ["roles", "tg_id"],
+        ["econ_log", "tg_id"],
+        ["players", "tg_id"]
+      ]) this.sql.exec(`DELETE FROM ${t} WHERE ${c} = ?`, tg);
+      this.sql.exec("UPDATE tickets SET status = 'closed' WHERE tg_id = ?", tg);
+      this.sql.exec("UPDATE players SET ref_by = NULL WHERE ref_by = ?", tg);
+    });
+    this.staffIds = null;
+    this.logAction(by, byNick, "delete", tg, `${r.nick} \xB7 WalkerX ID ${r.gid} \xB7 ${r.elo} ELO, \u043C\u0430\u0442\u0447\u0435\u0439 ${r.played} \xB7 ${reason}`);
+    for (const ws of this.ctx.getWebSockets("u" + tg)) {
+      try {
+        ws.close(4004, "deleted");
+      } catch {
+      }
+    }
+    this.liveBroadcast();
+    return { ok: true, nick: String(r.nick) };
+  }
+  clanLead(clan, tg) {
+    this.sql.exec("UPDATE clan_members SET role = 'member' WHERE clan_id = ?", clan);
+    this.sql.exec("UPDATE clan_members SET role = 'leader' WHERE tg_id = ? AND clan_id = ?", tg, clan);
+    this.sql.exec("UPDATE clans SET leader = ? WHERE id = ?", tg, clan);
+  }
+  /** The staff and a clan: another name or tag, no avatar, another leader (the old one is blocked or gone), delete. Costs nothing. */
+  async clanAdmin(by, byNick, id, act, v, reason) {
+    const b = this.clanBrief(id);
+    if (!b) return { ok: false, error: "no_clan" };
+    const name = `[${b.tag}] ${b.name}`, all = this.sql.exec("SELECT tg_id FROM clan_members WHERE clan_id = ?", id).toArray().map((x) => Number(x.tg_id));
+    let text = "", tell = [b.leader];
+    if (act === "name") {
+      const n = cleanClanName(v);
+      if (!n) return { ok: false, error: "bad_clan_name" };
+      if (this.sql.exec("SELECT 1 FROM clans WHERE name_key = ? AND id != ?", clanKey(n), id).toArray().length) return { ok: false, error: "clan_name_taken" };
+      this.sql.exec("UPDATE clans SET name = ?, name_key = ? WHERE id = ?", n, clanKey(n), id);
+      text = `\u041D\u043E\u0432\u043E\u0435 \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435: ${n}`;
+    } else if (act === "tag") {
+      const t = cleanTag(v);
+      if (!t) return { ok: false, error: "bad_tag" };
+      if (this.sql.exec("SELECT 1 FROM clans WHERE tag_key = ? AND id != ?", clanKey(t), id).toArray().length) return { ok: false, error: "tag_taken" };
+      this.sql.exec("UPDATE clans SET tag = ?, tag_key = ? WHERE id = ?", t, clanKey(t), id);
+      text = `\u041D\u043E\u0432\u044B\u0439 \u0442\u0435\u0433: [${t}]`;
+    } else if (act === "avatar") {
+      this.sql.exec("UPDATE clans SET avatar = NULL, av_ver = 0, descr = '' WHERE id = ?", id);
+      text = "\u0410\u0432\u0430\u0442\u0430\u0440\u043A\u0430 \u0438 \u043E\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u0443\u0431\u0440\u0430\u043D\u044B";
+    } else if (act === "leader") {
+      const tg = this.targetOf(v);
+      if (!tg || !all.includes(tg)) return { ok: false, error: "not_member" };
+      if (tg === b.leader) return { ok: false, error: "same" };
+      this.clanLead(id, tg);
+      text = `\u041D\u043E\u0432\u044B\u0439 \u043B\u0438\u0434\u0435\u0440: ${String(this.row(tg)?.nick ?? tg)}`;
+      tell = [b.leader, tg];
+    } else if (act === "delete") {
+      this.ctx.storage.transactionSync(() => {
+        for (const q of ["DELETE FROM clan_members WHERE clan_id = ?", "DELETE FROM clan_reqs WHERE clan_id = ?", "DELETE FROM clans WHERE id = ?"]) this.sql.exec(q, id);
+      });
+      text = "\u041A\u043B\u0430\u043D \u0443\u0434\u0430\u043B\u0451\u043D";
+      tell = all;
+    } else return { ok: false, error: "bad_act" };
+    this.logAction(by, byNick, "clan", null, `${name}: ${text} \xB7 ${reason}`);
+    for (const tg of tell) await this.notify(tg, "clan", `\u041A\u043B\u0430\u043D ${name}: \u0440\u0435\u0448\u0435\u043D\u0438\u0435 \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u0438`, `${text}.
+\u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${reason}`);
+    this.liveBroadcast();
+    return { ok: true, clan: name, text, tell };
   }
   /* ---------- player rating ---------- */
   avgOf(tg) {
@@ -6275,7 +8358,8 @@ ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u0435\u043D. \u0416\u0438\
   }
   /** Top 100 calibrated players by ELO; my neighbours when I am further down. Same ELO = same place, like in the profile. */
   async top(tg, lg = "") {
-    const rows = (lg ? this.sql.exec("SELECT tg_id, q_elo AS elo FROM players WHERE (st_fpl > 0 OR st_ql > ?) AND q_played > 0 ORDER BY q_elo DESC, q_wins DESC, tg_id", Date.now()) : this.sql.exec("SELECT tg_id, elo FROM players WHERE played >= ? ORDER BY elo DESC, wins DESC, tg_id", CALIB_MATCHES)).toArray().map((r) => ({ tg: Number(r.tg_id), elo: Number(r.elo) }));
+    const out = this.outSql();
+    const rows = (lg ? this.sql.exec(`SELECT tg_id, q_elo AS elo FROM players WHERE (st_fpl > 0 OR st_ql > ?) AND q_played > 0${out} ORDER BY q_elo DESC, q_wins DESC, tg_id`, Date.now()) : this.sql.exec(`SELECT tg_id, elo FROM players WHERE played >= ?${out} ORDER BY elo DESC, wins DESC, tg_id`, CALIB_MATCHES)).toArray().map((r) => ({ tg: Number(r.tg_id), elo: Number(r.elo) }));
     const place = [];
     rows.forEach((r, i) => {
       place[i] = i && rows[i - 1].elo === r.elo ? place[i - 1] : i + 1;
@@ -6297,14 +8381,14 @@ ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u0435\u043D. \u0416\u0438\
     const got = new Set(this.sql.exec("SELECT id FROM ach_claims WHERE tg_id = ? AND id LIKE 'pt!_%' ESCAPE '!'", tg).toArray().map((x) => String(x.id)));
     return PATCHES.filter(([id]) => got.has(id)).map(([, l]) => l).join("");
   }
-  async playerPage(key) {
+  async playerPage(key, viewer = 0) {
     const tg = /^u\d+$/.test(key) ? Number(key.slice(1)) : 0, p = tg ? this.players([tg])[0] : null;
     if (!p) return { ok: false, error: "no_player" };
     const r = this.row(tg), q = qualOn(r) ? { ...this.qualOf(r), std: null, until: 0 } : null, S = this.achStats(tg), pts = {};
     if (S) {
       for (const a of achList(S, /* @__PURE__ */ new Map())) if (a.pt) pts[a.pt] = [a.have, a.goal];
     }
-    return { ok: true, q, pts, player: { ...p, pt: this.patchesOf(tg) }, avg: this.avgOf(tg), hist: this.hist(tg).map((m) => m.cal ? { ...m, before: 0, after: Math.sign(m.after - m.before) } : m) };
+    return { ok: true, q, pts, blocked: this.blockedBy(viewer, tg), player: { ...p, pt: this.patchesOf(tg) }, avg: this.avgOf(tg), hist: this.hist(tg).map((m) => m.cal ? { ...m, before: 0, after: Math.sign(m.after - m.before) } : m) };
   }
   /** Extra screenshots of a match (the first one is matches.file_id): the registrar can pick which one the bot reads. */
   async shotAdd(match, tg, fileId) {
@@ -6557,6 +8641,12 @@ ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u0435\u043D. \u0416\u0438\
 };
 var ACH_IMG_V = 2;
 var DEFAULT_PREFS = { ntfMatch: true, ntfResult: true, ntfFriends: true, ntfNews: true, sound: true, vibro: true };
+function regStep(r) {
+  const at = Number(r.updated_at), rem = Number(r.rem ?? 0), min = 6e4;
+  if (r.status === "new") return rem >= 2 ? null : { what: "nobody", at: at + (rem ? 180 : 30) * min };
+  return rem ? { what: "free", at: at + 30 * min } : { what: "warn", at: at + 20 * min };
+}
+__name(regStep, "regStep");
 function toMatch(r) {
   return {
     id: Number(r.id),
@@ -6574,11 +8664,30 @@ function toMatch(r) {
     stats: r.stats ? JSON.parse(String(r.stats)) : null,
     winner: r.winner ?? null,
     score: r.score ? JSON.parse(String(r.score)) : null,
-    cancelled: !!Number(r.cancelled ?? 0),
+    cancelled: Number(r.cancelled ?? 0) === 1,
+    closed: Number(r.cancelled ?? 0) === 2,
+    wait: !!Number(r.fwait ?? 0),
+    sender: r.sender == null ? null : Number(r.sender),
     lg: r.lg === "q" ? "q" : ""
   };
 }
 __name(toMatch, "toMatch");
+var EDIT_NAME = { nick: "\u041D\u0438\u043A", gid: "WalkerX ID", avatar: "\u0410\u0432\u0430\u0442\u0430\u0440\u043A\u0430" };
+function scoreOf(v) {
+  try {
+    const a = v ? JSON.parse(String(v)) : null;
+    return Array.isArray(a) && a.length === 2 ? [Number(a[0]), Number(a[1])] : null;
+  } catch {
+    return null;
+  }
+}
+__name(scoreOf, "scoreOf");
+function chunks(a, n = 90) {
+  const out = [];
+  for (let i = 0; i < a.length; i += n) out.push(a.slice(i, i + n));
+  return out;
+}
+__name(chunks, "chunks");
 function kdOf(k, d) {
   if (!k && !d) return "\u2014";
   return (k / Math.max(1, d)).toFixed(2);
@@ -6588,885 +8697,6 @@ function tgName(u) {
   return [u.first_name, u.last_name].filter(Boolean).join(" ").slice(0, 64);
 }
 __name(tgName, "tgName");
-
-// src/admin.ts
-var ROLE_NAME = {
-  owner: "\u0412\u043B\u0430\u0434\u0435\u043B\u0435\u0446",
-  admin: "Admin",
-  game_reg: "Game Reg",
-  anticheat: "Anti-Cheat",
-  support: "Game Support"
-};
-var ROLES = ["admin", "game_reg", "anticheat", "support"];
-var CAN = {
-  view: ["owner", "admin", "anticheat", "support", "game_reg"],
-  punish: ["owner", "admin", "anticheat"],
-  roles: ["owner", "admin"],
-  elo: ["owner", "admin"],
-  tickets: ["owner", "admin", "support"],
-  matches: ["owner", "admin", "game_reg"],
-  log: ["owner", "admin"],
-  broadcast: ["owner"],
-  stats: ["owner", "admin"],
-  promo: ["owner", "admin"],
-  economy: ["owner", "admin"],
-  settings: ["owner"]
-};
-function can(role, what) {
-  return !!role && (CAN[what] || []).includes(role);
-}
-__name(can, "can");
-async function roleFor(env, h, userId) {
-  if (env.DEV_OWNER && Number(env.DEV_OWNER) === userId) return "owner";
-  const owner = await h.getSetting("owner_id");
-  if (owner && Number(owner) === userId) return "owner";
-  if (!owner) {
-    const chat2 = await h.getSetting("games_chat");
-    if (chat2 && env.BOT_TOKEN) {
-      const r = await botApi(env.BOT_TOKEN, "getChatMember", { chat_id: chat2, user_id: userId });
-      if (r.ok && r.result.status === "creator") {
-        await h.setSetting("owner_id", String(userId));
-        return "owner";
-      }
-    }
-  }
-  return h.roleOf(userId);
-}
-__name(roleFor, "roleFor");
-function perms(role) {
-  return Object.keys(CAN).filter((k) => can(role, k));
-}
-__name(perms, "perms");
-function json(data, status = 200) {
-  return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
-}
-__name(json, "json");
-function channelUrl(st, raw) {
-  try {
-    const u = new URL(/^https?:\/\//i.test(raw.trim()) ? raw.trim() : "https://" + raw.trim()), host = u.hostname.toLowerCase().replace(/^(www|m|vm|vt)\./, "");
-    const good = st === "y" ? host === "youtube.com" || host === "youtu.be" : host === "tiktok.com";
-    return good && u.pathname.length > 1 && u.href.length <= 200 ? "https://" + u.host + u.pathname + u.search : "";
-  } catch {
-    return "";
-  }
-}
-__name(channelUrl, "channelUrl");
-var DUR = { "1h": 36e5, "1d": 864e5, "3d": 3 * 864e5, "7d": 7 * 864e5, "30d": 30 * 864e5, "forever": null };
-async function punishNotice(env, h, host, tg, type, until, reason) {
-  const name = PUNISH_NAME[type] || type;
-  const term = termText(until, type);
-  await h.notify(tg, "punish", name, `\u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${reason}
-\u0421\u0440\u043E\u043A: ${term}`);
-  const extra = type === "mm" ? "\u041F\u043E\u043A\u0430 \u0431\u0430\u043D \u0434\u0435\u0439\u0441\u0442\u0432\u0443\u0435\u0442, \u0438\u0441\u043A\u0430\u0442\u044C \u043C\u0430\u0442\u0447\u0438 \u043D\u0435\u043B\u044C\u0437\u044F." : type === "ban" ? "\u041F\u043E\u043A\u0430 \u0431\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u043A\u0430 \u0434\u0435\u0439\u0441\u0442\u0432\u0443\u0435\u0442, \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u0437\u0430\u043A\u0440\u044B\u0442\u043E." : "\u041F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u044F \u043A\u043E\u043F\u044F\u0442\u0441\u044F \u2014 \u0437\u0430 \u043F\u043E\u0432\u0442\u043E\u0440\u043D\u044B\u0435 \u043D\u0430\u0440\u0443\u0448\u0435\u043D\u0438\u044F \u0431\u0443\u0434\u0435\u0442 \u0431\u0430\u043D.";
-  await dm(
-    env.BOT_TOKEN,
-    host,
-    tg,
-    `<blockquote>${em("warn")} <b>${esc(name.toUpperCase())}</b></blockquote>
-${em("no")} \u041F\u0440\u0438\u0447\u0438\u043D\u0430: <b>${esc(reason)}</b>
-${em("hourglass")} \u0421\u0440\u043E\u043A: <b>${esc(term)}</b>
-
-${extra}
-\u041D\u0435 \u0441\u043E\u0433\u043B\u0430\u0441\u0435\u043D \u2014 \u043D\u0430\u043F\u0438\u0448\u0438 \u0432 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u0443: \xAB\u0415\u0449\u0451\xBB \u2192 \xAB\u041F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u0430\xBB.`,
-    { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", icon: "game" }
-  );
-}
-__name(punishNotice, "punishNotice");
-async function handleAdmin(req, env, url, ctx, h, user, route, body) {
-  const role = await roleFor(env, h, user.id);
-  if (!can(role, "view")) return json({ ok: false, error: "forbidden" }, 403);
-  const me = await h.reporter(user);
-  const myNick = me ? me.nick : String(user.id);
-  const meAct = { nick: myNick, tg: user.id, user: user.username };
-  const deny = /* @__PURE__ */ __name(() => json({ ok: false, error: "forbidden" }, 403), "deny");
-  const id = /* @__PURE__ */ __name((v) => {
-    const n = Number(v);
-    return Number.isSafeInteger(n) && n > 0 ? n : 0;
-  }, "id");
-  switch (route) {
-    case "admin/overview":
-      return json({ ok: true, role, perms: perms(role), stats: await h.overview() });
-    case "admin/find":
-      return json({ ok: true, players: await h.adminFind(url.searchParams.get("q") || "") });
-    case "admin/player": {
-      const r = await h.adminPlayer(id(url.searchParams.get("id")));
-      if (!r.ok) return json(r);
-      const ownerId = Number(await h.getSetting("owner_id") || 0);
-      return json({ ...r, isOwner: r.player.id === ownerId });
-    }
-    case "admin/staff": {
-      const ownerId = Number(await h.getSetting("owner_id") || 0);
-      return json({ ok: true, ownerId, staff: await h.staff() });
-    }
-    case "admin/bans":
-      return json({ ok: true, bans: await h.activeBans() });
-    case "admin/role": {
-      if (!can(role, "roles") || !body) return deny();
-      const target = id(body.id), newRole = body.role === null || body.role === "" ? null : String(body.role);
-      if (!target || newRole && !ROLES.includes(newRole)) return json({ ok: false, error: "bad_role" });
-      if (target === Number(await h.getSetting("owner_id") || 0)) return json({ ok: false, error: "owner" });
-      const cur = await h.roleOf(target);
-      if ((newRole === "admin" || cur === "admin") && role !== "owner") return deny();
-      const r = await h.setRole(user.id, myNick, target, newRole);
-      if (r.ok) {
-        const text = newRole ? `\u0422\u0435\u0431\u0435 \u0432\u044B\u0434\u0430\u043D\u0430 \u0440\u043E\u043B\u044C ${ROLE_NAME[newRole]}` : "\u0422\u0432\u043E\u044F \u0440\u043E\u043B\u044C \u0432 \u043A\u043E\u043C\u0430\u043D\u0434\u0435 \u043F\u0440\u043E\u0435\u043A\u0442\u0430 \u0441\u043D\u044F\u0442\u0430";
-        await h.notify(target, "role", text, newRole ? "\u0410\u0434\u043C\u0438\u043D-\u043F\u0430\u043D\u0435\u043B\u044C \u2014 \u0432 \u0440\u0430\u0437\u0434\u0435\u043B\u0435 \xAB\u0415\u0449\u0451\xBB." : "");
-        ctx.waitUntil(logRole(env, h, target, newRole ? ROLE_NAME[newRole] : null, meAct));
-        ctx.waitUntil(dm(env.BOT_TOKEN, url.host, target, newRole ? `<blockquote>${em("shield")} <b>\u041D\u041E\u0412\u0410\u042F \u0420\u041E\u041B\u042C</b></blockquote>
-\u0422\u0435\u0431\u0435 \u0432\u044B\u0434\u0430\u043D\u0430 \u0440\u043E\u043B\u044C <b>${esc(ROLE_NAME[newRole])}</b> \u0432 Clutch Faceit.
-
-${em("right")} \u0410\u0434\u043C\u0438\u043D-\u043F\u0430\u043D\u0435\u043B\u044C \u2014 \u0432 \u0440\u0430\u0437\u0434\u0435\u043B\u0435 \xAB\u0415\u0449\u0451\xBB.` : `<blockquote>${em("shield")} <b>\u0420\u041E\u041B\u042C \u0421\u041D\u042F\u0422\u0410</b></blockquote>
-\u0422\u0432\u043E\u044F \u0440\u043E\u043B\u044C \u0432 \u043A\u043E\u043C\u0430\u043D\u0434\u0435 Clutch Faceit \u0441\u043D\u044F\u0442\u0430.`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", icon: "game" }));
-      }
-      return json(r);
-    }
-    case "admin/punish": {
-      if (!can(role, "punish") || !body) return deny();
-      const target = id(body.id), type = String(body.type || ""), reason = String(body.reason || "").trim().slice(0, 200);
-      if (!target || !PUNISH_NAME[type]) return json({ ok: false, error: "bad_type" });
-      if (reason.length < 3) return json({ ok: false, error: "bad_reason" });
-      const dur = type === "warn" ? null : DUR[String(body.dur || "")];
-      if (type !== "warn" && dur === void 0) return json({ ok: false, error: "bad_dur" });
-      if (target === user.id) return json({ ok: false, error: "self" });
-      const ownerId = Number(await h.getSetting("owner_id") || 0);
-      const targetRole = await h.roleOf(target);
-      if (target === ownerId || targetRole === "admin" && role !== "owner") return deny();
-      const until = type === "warn" || dur === null ? null : Date.now() + dur;
-      const r = await h.punish(user.id, myNick, target, type, until, reason);
-      if (r.ok) ctx.waitUntil((async () => {
-        await punishNotice(env, h, url.host, target, type, until, reason);
-        await logPunish(env, h, r.p, meAct, r.warns);
-        if (r.auto) {
-          await punishNotice(env, h, url.host, target, "mm", r.auto.until, r.auto.reason);
-          await logPunish(env, h, r.auto, SYSTEM_NICK);
-        }
-      })());
-      return json(r);
-    }
-    case "admin/unpunish": {
-      if (!can(role, "punish") || !body) return deny();
-      const r = await h.unpunish(user.id, myNick, id(body.pid));
-      if (r.ok) ctx.waitUntil(logUnpunish(env, h, r.p, meAct));
-      if (r.ok && r.p.type !== "warn") {
-        await h.notify(r.p.tg, "punish", `${PUNISH_NAME[r.p.type]} \u0441\u043D\u044F\u0442`, "\u041D\u0430\u043A\u0430\u0437\u0430\u043D\u0438\u0435 \u0441\u043D\u044F\u0442\u043E \u0434\u043E\u0441\u0440\u043E\u0447\u043D\u043E.");
-        ctx.waitUntil(dm(env.BOT_TOKEN, url.host, r.p.tg, `<blockquote>${em("yes")} <b>\u041D\u0410\u041A\u0410\u0417\u0410\u041D\u0418\u0415 \u0421\u041D\u042F\u0422\u041E</b></blockquote>
-${esc(PUNISH_NAME[r.p.type])} \u0441\u043D\u044F\u0442 \u0434\u043E\u0441\u0440\u043E\u0447\u043D\u043E. \u0423\u0434\u0430\u0447\u043D\u043E\u0439 \u0438\u0433\u0440\u044B!`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", icon: "game" }));
-      }
-      return json(r);
-    }
-    // FPL (for good), QUAL and Premium (for a term): the owner and admins
-    case "admin/status": {
-      if (!can(role, "roles") || !body) return deny();
-      const target = id(body.id), st = String(body.st ?? ""), days = Math.round(Number(body.days));
-      if (!target || !STATUS_NAME[st] || ![0, 7, 30, 90].includes(days)) return json({ ok: false, error: "bad_status" });
-      const badge = "vyt".includes(st), link = st === "y" || st === "t" ? channelUrl(st, String(body.url ?? "")) : "";
-      if (days && (st === "y" || st === "t") && !link) return json({ ok: false, error: "bad_url" });
-      const r = await h.setStatus(user.id, myNick, target, st, days, days ? link : "");
-      if (r.ok) {
-        const name = STATUS_NAME[st], till = r.until ? "\u0434\u043E " + msk(r.until) : "\u043D\u0430\u0432\u0441\u0435\u0433\u0434\u0430";
-        const title = days ? `\u0422\u0435\u0431\u0435 \u0432\u044B\u0434\u0430\u043D \u0441\u0442\u0430\u0442\u0443\u0441 ${name}` : `\u0421\u0442\u0430\u0442\u0443\u0441 ${name} \u0441\u043D\u044F\u0442`, more = days ? badge ? st === "v" ? "\u0421\u0438\u043D\u044F\u044F \u0433\u0430\u043B\u043E\u0447\u043A\u0430: \u0442\u0432\u043E\u0439 \u0430\u043A\u043A\u0430\u0443\u043D\u0442 \u043F\u0440\u043E\u0432\u0435\u0440\u0435\u043D." : "\u0417\u043D\u0430\u0447\u043E\u043A \u0432\u0435\u0434\u0451\u0442 \u043D\u0430 \u0442\u0432\u043E\u0439 \u043A\u0430\u043D\u0430\u043B." : st === "f" ? "\u041D\u0430\u0432\u0441\u0435\u0433\u0434\u0430. \u0412\u043C\u0435\u0441\u0442\u0435 \u0441 \u043D\u0438\u043C \u043E\u0442\u043A\u0440\u044B\u0442\u0430 QUAL." : "\u0414\u0435\u0439\u0441\u0442\u0432\u0443\u0435\u0442 " + till + "." : "";
-        await h.notify(target, "role", title, more);
-        ctx.waitUntil(logStatus(env, h, target, name, !!days, till, meAct));
-        if (env.BOT_TOKEN) ctx.waitUntil(dm(env.BOT_TOKEN, url.host, target, days ? `<blockquote>${em("trophy")} <b>\u041D\u041E\u0412\u042B\u0419 \u0421\u0422\u0410\u0422\u0423\u0421: ${name.toUpperCase()}</b></blockquote>
-${esc(more)} ${badge ? "\u0417\u043D\u0430\u0447\u043E\u043A \u0443\u0436\u0435 \u0441\u0442\u043E\u0438\u0442 \u0440\u044F\u0434\u043E\u043C \u0441 \u0442\u0432\u043E\u0438\u043C \u043D\u0438\u043A\u043E\u043C." : st === "p" ? "\u041A\u043E\u0440\u043E\u043D\u0430 \u0443\u0436\u0435 \u0441\u0442\u043E\u0438\u0442 \u0440\u044F\u0434\u043E\u043C \u0441 \u0442\u0432\u043E\u0438\u043C \u043D\u0438\u043A\u043E\u043C." : "\u041F\u043B\u0430\u0448\u043A\u0430 \u0443\u0436\u0435 \u0441\u0442\u043E\u0438\u0442 \u0432 \u0442\u0432\u043E\u0451\u043C \u043F\u0440\u043E\u0444\u0438\u043B\u0435."}` : `${em("shield")} <b>${esc(title)}</b>`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u043F\u0440\u043E\u0444\u0438\u043B\u044C", icon: "game" }));
-      }
-      return json(r);
-    }
-    case "admin/elo": {
-      if (!can(role, "elo") || !body) return deny();
-      const target = id(body.id), elo2 = Math.round(Number(body.elo)), reason = String(body.reason || "").trim().slice(0, 200);
-      if (!target || !Number.isFinite(elo2) || elo2 < 100 || elo2 > 5e3) return json({ ok: false, error: "bad_elo" });
-      if (reason.length < 3) return json({ ok: false, error: "bad_reason" });
-      const r = await h.setElo(user.id, myNick, target, elo2, reason);
-      if (r.ok) {
-        await h.notify(target, "elo", `ELO \u0438\u0437\u043C\u0435\u043D\u0451\u043D: ${r.before} \u2192 ${elo2}`, `\u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${reason}`);
-        ctx.waitUntil(logElo(env, h, target, r.before, elo2, reason, meAct));
-      }
-      return json(r);
-    }
-    case "admin/tickets":
-      if (!can(role, "tickets")) return deny();
-      return json({ ok: true, tickets: await h.staffTickets(url.searchParams.get("status") || "open") });
-    case "admin/ticket": {
-      if (!can(role, "tickets") || !body) return deny();
-      const text = String(body.text || "").trim().slice(0, 1e3), close = !!body.close;
-      if (!text && !close) return json({ ok: false, error: "empty" });
-      const r = await h.ticketReply(user.id, myNick, id(body.id), text, close);
-      if (r.ok) {
-        const t = `\u041E\u0431\u0440\u0430\u0449\u0435\u043D\u0438\u0435 #${id(body.id)}`;
-        await h.notify(r.owner, "ticket", text ? `\u041E\u0442\u0432\u0435\u0442 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u0438 \xB7 ${t}` : `${t} \u0437\u0430\u043A\u0440\u044B\u0442\u043E`, text || "\u0415\u0441\u043B\u0438 \u0432\u043E\u043F\u0440\u043E\u0441 \u043E\u0441\u0442\u0430\u043B\u0441\u044F \u2014 \u0441\u043E\u0437\u0434\u0430\u0439 \u043D\u043E\u0432\u043E\u0435 \u043E\u0431\u0440\u0430\u0449\u0435\u043D\u0438\u0435.");
-        if (text) ctx.waitUntil(dm(
-          env.BOT_TOKEN,
-          url.host,
-          r.owner,
-          `<blockquote>${em("support")} <b>\u041E\u0422\u0412\u0415\u0422 \u041F\u041E\u0414\u0414\u0415\u0420\u0416\u041A\u0418</b></blockquote>
-${esc(t)}
-
-${esc(text)}`,
-          { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u043E\u0431\u0440\u0430\u0449\u0435\u043D\u0438\u044F", icon: "support" }
-        ));
-      }
-      return json(r);
-    }
-    case "admin/matches":
-      if (!can(role, "matches")) return deny();
-      return json({ ok: true, matches: await h.recentMatches() });
-    case "admin/log":
-      if (!can(role, "log")) return deny();
-      return json({ ok: true, log: await h.logs() });
-    /* ---------- statistics ---------- */
-    case "admin/stats":
-      if (!can(role, "stats")) return deny();
-      return json({ ok: true, ...await h.adminStats(Number(url.searchParams.get("days") || 7)) });
-    /* ---------- promo codes ---------- */
-    case "admin/promos":
-      if (!can(role, "promo")) return deny();
-      return json({ ok: true, promos: await h.promoList() });
-    case "admin/promo/uses":
-      if (!can(role, "promo")) return deny();
-      return json({ ok: true, uses: await h.promoUses(id(url.searchParams.get("id"))) });
-    case "admin/promo/create": {
-      if (!can(role, "promo") || !body) return deny();
-      const r = await h.promoCreate(user.id, myNick, body);
-      if (r.ok) {
-        const p = r.promo;
-        ctx.waitUntil(logPromo(env, h, "create", p.code, meAct, p.rewards.map((x) => rewardText(x, ncText)), p.max ? String(p.max) : "\u0431\u0435\u0437 \u043B\u0438\u043C\u0438\u0442\u0430", p.until ? "\u0434\u043E " + msk(p.until) : "\u0431\u0435\u0441\u0441\u0440\u043E\u0447\u043D\u043E"));
-      }
-      return json(r);
-    }
-    case "admin/promo/set": {
-      if (!can(role, "promo") || !body) return deny();
-      const action = String(body.action);
-      if (!["on", "off", "delete"].includes(action)) return json({ ok: false, error: "bad_action" });
-      const r = await h.promoSet(user.id, myNick, id(body.id), action);
-      if (r.ok) ctx.waitUntil(logPromo(env, h, action, r.code, meAct));
-      return json(r);
-    }
-    /* ---------- player economy ---------- */
-    case "admin/econ":
-      if (!can(role, "economy")) return deny();
-      return json(await h.adminEcon(id(url.searchParams.get("id"))));
-    case "admin/econ/give": {
-      if (!can(role, "economy") || !body) return deny();
-      const target = id(body.id), reason = String(body.reason || "").trim().slice(0, 200);
-      if (reason.length < 3) return json({ ok: false, error: "bad_reason" });
-      const r = await h.adminGive(user.id, myNick, target, body.reward, reason);
-      if (r.ok) {
-        ctx.waitUntil(logEcon(env, h, target, true, r.text, reason, meAct));
-        ctx.waitUntil(dm(env.BOT_TOKEN, url.host, target, `<blockquote>${em("rocket")} <b>\u041F\u041E\u0414\u0410\u0420\u041E\u041A \u041E\u0422 \u0410\u0414\u041C\u0418\u041D\u0418\u0421\u0422\u0420\u0410\u0426\u0418\u0418</b></blockquote>
-${esc(r.text)}
-
-${em("right")} \u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${esc(reason)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", icon: "game" }));
-      }
-      return json(r);
-    }
-    case "admin/econ/take": {
-      if (!can(role, "economy") || !body) return deny();
-      const target = id(body.id), reason = String(body.reason || "").trim().slice(0, 200);
-      if (reason.length < 3) return json({ ok: false, error: "bad_reason" });
-      const r = await h.adminTake(user.id, myNick, target, { t: body.t, n: body.n, ci: body.ci, id: body.item }, reason);
-      if (r.ok) ctx.waitUntil(logEcon(env, h, target, false, r.text, reason, meAct));
-      return json(r);
-    }
-    /* ---------- test mode: bots in parties and lobbies ---------- */
-    case "admin/livebots":
-      if (!body) return json({ ok: true, on: await h.liveBotsOn() });
-      if (!can(role, "settings") && !can(role, "economy")) return deny();
-      await h.liveBotsSet(!!body.on);
-      return json({ ok: true, on: await h.liveBotsOn() });
-    /* ---------- project settings ---------- */
-    case "admin/cfg":
-      if (!can(role, "settings")) return deny();
-      if (!body) return json({ ok: true, ...await h.getEconCfg() });
-      {
-        const reset = body.reset === true;
-        const r = await h.setEconCfg(reset ? null : body.cfg, user.id, myNick);
-        if (r.ok) ctx.waitUntil(logCfg(env, h, r.changes, meAct, reset));
-        return json(r.ok ? { ok: true, cfg: r.cfg, changes: r.changes } : r);
-      }
-    case "admin/broadcast": {
-      if (!can(role, "broadcast") || !body) return deny();
-      const text = String(body.text || "").trim().slice(0, 2e3);
-      if (text.length < 5) return json({ ok: false, error: "empty" });
-      const ids = await h.botUserIds();
-      await h.logAction(user.id, myNick, "broadcast", null, `${ids.length} \u043F\u043E\u043B\u0443\u0447\u0430\u0442\u0435\u043B\u0435\u0439 \xB7 ${text.slice(0, 120)}`);
-      ctx.waitUntil(logBroadcast(env, h, meAct, ids.length, text));
-      ctx.waitUntil((async () => {
-        for (let i = 0; i < ids.length; i++) {
-          await dm(env.BOT_TOKEN, url.host, ids[i], `<blockquote>${em("rocket")} <b>CLUTCH FACEIT</b></blockquote>
-${esc(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", icon: "game" });
-          if (i % 20 === 19) await new Promise((r) => setTimeout(r, 1100));
-        }
-      })());
-      return json({ ok: true, count: ids.length });
-    }
-  }
-  return json({ ok: false, error: "not_found" }, 404);
-}
-__name(handleAdmin, "handleAdmin");
-var ncText = /* @__PURE__ */ __name((id) => ncById(id)?.name ?? id, "ncText");
-
-// src/matchreg.ts
-var esc3 = /* @__PURE__ */ __name((s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]), "esc");
-var OCR_MODEL = "@cf/qwen/qwen3.8-27b";
-function nameOf(u) {
-  return u.username ? "@" + u.username : [u.first_name, u.last_name].filter(Boolean).join(" ") || String(u.id);
-}
-__name(nameOf, "nameOf");
-function captionOf2(m) {
-  let tail = "";
-  if (m.status === "done") tail = `
-
-\u2705 \u0417\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043B: <b>${esc3(m.takerName)}</b>`;
-  else if (m.status !== "new") tail = `
-
-\u{1F64B} \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u0443\u0435\u0442: <b>${esc3(m.takerName)}</b>`;
-  return m.caption + tail;
-}
-__name(captionOf2, "captionOf");
-function buttonsOf(m) {
-  if (m.status === "new") return { inline_keyboard: [[{ text: "\u{1F64B} \u0411\u0435\u0440\u0443", callback_data: "take:" + m.id }]] };
-  if (m.status === "done") return { inline_keyboard: [[{ text: "\u21A9\uFE0F \u041E\u0442\u043C\u0435\u043D\u0438\u0442\u044C \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E", callback_data: "undo:" + m.id }]] };
-  return { inline_keyboard: [[{ text: "\u{1F4DD} \u0417\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C", callback_data: "reg:" + m.id }], [{ text: "\u21A9\uFE0F \u041E\u0442\u043A\u0430\u0437\u0430\u0442\u044C\u0441\u044F", callback_data: "rel:" + m.id }]] };
-}
-__name(buttonsOf, "buttonsOf");
-async function refreshPhoto(token, m) {
-  await botApi(token, "editMessageCaption", { chat_id: m.chat, message_id: m.msg, caption: captionOf2(m), parse_mode: "HTML", reply_markup: buttonsOf(m) });
-}
-__name(refreshPhoto, "refreshPhoto");
-function firstButtons(id) {
-  return { inline_keyboard: [[{ text: "\u{1F64B} \u0411\u0435\u0440\u0443", callback_data: "take:" + id }]] };
-}
-__name(firstButtons, "firstButtons");
-async function say(token, m, text, extra = {}) {
-  return botApi(token, "sendMessage", {
-    chat_id: m.chat,
-    message_thread_id: m.topic,
-    text,
-    parse_mode: "HTML",
-    link_preview_options: { is_disabled: true },
-    ...extra
-  });
-}
-__name(say, "say");
-async function isOwner(token, chat2, userId) {
-  const r = await botApi(token, "getChatMember", { chat_id: chat2, user_id: userId });
-  return !!r.ok && r.result.status === "creator";
-}
-__name(isOwner, "isOwner");
-async function onCallback(env, h, cb) {
-  const token = env.BOT_TOKEN;
-  const answer = /* @__PURE__ */ __name((text, alert = false) => botApi(token, "answerCallbackQuery", { callback_query_id: cb.id, text, show_alert: alert }), "answer");
-  const [act, idStr, arg] = String(cb.data || "").split(":");
-  if (act === "noop") {
-    await answer("");
-    return;
-  }
-  const id = Number(idStr);
-  const m = Number.isSafeInteger(id) ? await h.matchGet(id) : null;
-  if (!m) {
-    await answer("\u042D\u0442\u043E \u0441\u0442\u0430\u0440\u044B\u0439 \u0442\u0435\u0441\u0442\u043E\u0432\u044B\u0439 \u043C\u0430\u0442\u0447 \u2014 \u043E\u0442\u043F\u0440\u0430\u0432\u044C \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442 \u0437\u0430\u043D\u043E\u0432\u043E \u0438\u0437 \u043C\u0438\u043D\u0438-\u0430\u043F\u043F\u0430.", true);
-    return;
-  }
-  if (m.cancelled && ["take", "reg", "shot", "ocr", "win", "ok"].includes(act)) {
-    const role = await roleFor(env, h, cb.from.id);
-    if (!role || !["admin", "owner"].includes(role)) {
-      await answer("\u0418\u0433\u0440\u043E\u043A\u0438 \u043E\u0442\u043C\u0435\u043D\u0438\u043B\u0438 \u044D\u0442\u043E\u0442 \u043C\u0430\u0442\u0447 \u0433\u043E\u043B\u043E\u0441\u043E\u0432\u0430\u043D\u0438\u0435\u043C (7 \u0438\u0437 10). \u0417\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0435\u0433\u043E \u043C\u043E\u0436\u0435\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0430\u0434\u043C\u0438\u043D \u0438\u043B\u0438 \u0432\u043B\u0430\u0434\u0435\u043B\u0435\u0446.", true);
-      return;
-    }
-  }
-  if (act === "take") {
-    const role = await roleFor(env, h, cb.from.id);
-    if (!role || !["game_reg", "admin", "owner"].includes(role)) {
-      await answer("\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u043C\u0430\u0442\u0447\u0438 \u043C\u043E\u0436\u0435\u0442 \u0442\u043E\u043B\u044C\u043A\u043E Game Reg. \u0420\u043E\u043B\u044C \u0432\u044B\u0434\u0430\u0451\u0442 \u0430\u0434\u043C\u0438\u043D \u0432 \u0430\u0434\u043C\u0438\u043D-\u043F\u0430\u043D\u0435\u043B\u0438.", true);
-      return;
-    }
-    const t = await h.matchUpdate(id, ["new"], { status: "taken", taker: cb.from.id, takerName: nameOf(cb.from) });
-    if (!t) {
-      await answer(`\u0418\u0433\u0440\u0443 \u0443\u0436\u0435 \u0432\u0437\u044F\u043B ${m.takerName}`, true);
-      return;
-    }
-    await answer("\u0418\u0433\u0440\u0430 \u0442\u0432\u043E\u044F. \u0416\u043C\u0438 \xAB\u0417\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C\xBB.");
-    await refreshPhoto(token, t);
-    return;
-  }
-  if (act === "su" || act === "rr") {
-    await staffAction(env, h, cb, act, m, answer);
-    return;
-  }
-  const allowed = m.taker === cb.from.id || await isOwner(token, m.chat, cb.from.id);
-  if (!allowed) {
-    await answer(m.taker ? `\u042D\u0442\u0443 \u0438\u0433\u0440\u0443 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u0443\u0435\u0442 ${m.takerName}` : "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u043D\u0430\u0436\u043C\u0438 \xAB\u0411\u0435\u0440\u0443\xBB", true);
-    return;
-  }
-  if (act === "rel") {
-    const t = await h.matchUpdate(id, ["taken", "reg", "side", "confirm"], { status: "new", taker: null, takerName: null, tmplMsg: null, stats: null, score: null, winner: null });
-    if (!t) {
-      await answer("\u0423\u0436\u0435 \u043D\u0435\u043B\u044C\u0437\u044F", true);
-      return;
-    }
-    await answer("\u0422\u044B \u043E\u0442\u043A\u0430\u0437\u0430\u043B\u0441\u044F \u043E\u0442 \u0438\u0433\u0440\u044B");
-    await refreshPhoto(token, t);
-    return;
-  }
-  if (act === "reg") {
-    let t = await h.matchUpdate(id, ["taken"], { status: "reg" });
-    if (!t && m.status === "reg" && !m.tmplMsg && await h.once(`ocrrun:${id}:${Math.floor(Date.now() / 6e4)}`)) t = m;
-    if (!t) {
-      await answer(m.status === "done" ? "\u041C\u0430\u0442\u0447 \u0443\u0436\u0435 \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043D" : "\u0428\u0430\u0431\u043B\u043E\u043D \u0443\u0436\u0435 \u0432 \u0432\u0435\u0442\u043A\u0435 \u043D\u0438\u0436\u0435 \u2B07\uFE0F", true);
-      return;
-    }
-    await answer("\u0427\u0438\u0442\u0430\u044E \u0441\u043A\u0440\u0438\u043D\u0448\u043E\u0442\u2026");
-    await sendTemplate(env, h, t);
-    return;
-  }
-  if (act === "shot") {
-    const f = await h.shotGet(id, Number(arg));
-    if (!f || !["taken", "reg"].includes(m.status)) {
-      await answer(m.status === "new" ? "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u043D\u0430\u0436\u043C\u0438 \xAB\u0411\u0435\u0440\u0443\xBB" : "\u0423\u0436\u0435 \u043D\u0435\u043B\u044C\u0437\u044F", true);
-      return;
-    }
-    await h.matchUpdate(id, [m.status], { fileId: f });
-    if (m.status === "reg" && m.tmplMsg) {
-      if (!await h.once(`ocrrun:${id}:${Math.floor(Date.now() / 6e4)}`)) {
-        await answer("\u0423\u0436\u0435 \u0447\u0438\u0442\u0430\u044E, \u043F\u043E\u0434\u043E\u0436\u0434\u0438 \u043D\u0435\u043C\u043D\u043E\u0433\u043E", true);
-        return;
-      }
-      await answer("\u0427\u0438\u0442\u0430\u044E \u044D\u0442\u043E\u0442 \u0441\u043A\u0440\u0438\u043D\u2026");
-      await sendTemplate(env, h, { ...m, fileId: f }, m.tmplMsg);
-      return;
-    }
-    await answer("\u0411\u043E\u0442 \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0435\u0442 \u044D\u0442\u043E\u0442 \u0441\u043A\u0440\u0438\u043D, \u043A\u043E\u0433\u0434\u0430 \u043D\u0430\u0436\u043C\u0451\u0448\u044C \xAB\u0417\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C\xBB", true);
-    return;
-  }
-  if (act === "ocr") {
-    if (m.status !== "reg" || !m.tmplMsg) {
-      await answer("\u0423\u0436\u0435 \u043D\u0435\u043B\u044C\u0437\u044F", true);
-      return;
-    }
-    if (!await h.once(`ocrrun:${id}:${Math.floor(Date.now() / 6e4)}`)) {
-      await answer("\u0423\u0436\u0435 \u0447\u0438\u0442\u0430\u044E, \u043F\u043E\u0434\u043E\u0436\u0434\u0438 \u043D\u0435\u043C\u043D\u043E\u0433\u043E", true);
-      return;
-    }
-    await answer("\u0427\u0438\u0442\u0430\u044E \u0441\u043A\u0440\u0438\u043D\u0448\u043E\u0442 \u0435\u0449\u0451 \u0440\u0430\u0437\u2026");
-    await sendTemplate(env, h, m, m.tmplMsg);
-    return;
-  }
-  if (act === "win") {
-    const side = arg === "ct" || arg === "t" ? arg : null;
-    if (!side) {
-      await answer("?");
-      return;
-    }
-    const t = await h.matchUpdate(id, ["side", "confirm"], { status: "confirm", winner: side });
-    if (!t) {
-      await answer("\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u043E\u0442\u043F\u0440\u0430\u0432\u044C \u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0443", true);
-      return;
-    }
-    await answer(side === "ct" ? "\u041F\u043E\u0431\u0435\u0434\u0438\u0442\u0435\u043B\u0438 \u043D\u0430\u0447\u0438\u043D\u0430\u043B\u0438 \u0437\u0430 CT" : "\u041F\u043E\u0431\u0435\u0434\u0438\u0442\u0435\u043B\u0438 \u043D\u0430\u0447\u0438\u043D\u0430\u043B\u0438 \u0437\u0430 T");
-    const changes = await computeChanges(h, t);
-    await botApi(token, "editMessageText", {
-      chat_id: m.chat,
-      message_id: cb.message?.message_id,
-      parse_mode: "HTML",
-      text: previewText(t, changes),
-      reply_markup: { inline_keyboard: [
-        [{ text: "\u2705 \u041F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u044C", callback_data: "ok:" + id }],
-        [{ text: "\u{1F504} \u0421\u043C\u0435\u043D\u0438\u0442\u044C \u0441\u0442\u043E\u0440\u043E\u043D\u0443", callback_data: `win:${id}:${side === "ct" ? "t" : "ct"}` }, { text: "\u270F\uFE0F \u0418\u0441\u043F\u0440\u0430\u0432\u0438\u0442\u044C K A D", callback_data: "fix:" + id }]
-      ] }
-    });
-    return;
-  }
-  if (act === "fix") {
-    const t = await h.matchUpdate(id, ["side", "confirm"], { status: "reg", winner: null });
-    if (!t) {
-      await answer("\u0423\u0436\u0435 \u043D\u0435\u043B\u044C\u0437\u044F", true);
-      return;
-    }
-    await answer("\u041E\u0442\u043F\u0440\u0430\u0432\u044C \u0438\u0441\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043D\u044B\u0439 \u0442\u0435\u043A\u0441\u0442");
-    await botApi(token, "editMessageText", { chat_id: m.chat, message_id: cb.message?.message_id, text: "\u270F\uFE0F \u0418\u0441\u043F\u0440\u0430\u0432\u044C \u0446\u0438\u0444\u0440\u044B \u0432 \u0448\u0430\u0431\u043B\u043E\u043D\u0435 \u0432\u044B\u0448\u0435 \u0438 \u043E\u0442\u043F\u0440\u0430\u0432\u044C \u0435\u0433\u043E \u0441\u043D\u043E\u0432\u0430." });
-    return;
-  }
-  if (act === "ok") {
-    if (m.status !== "confirm") {
-      await answer(m.status === "done" ? "\u0423\u0436\u0435 \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043D" : "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0432\u044B\u0431\u0435\u0440\u0438 \u0441\u0442\u043E\u0440\u043E\u043D\u0443", true);
-      return;
-    }
-    const changes = await computeChanges(h, m);
-    const stats = m.stats || {};
-    const rows = changes.map((c) => {
-      const s = stats[c.key] || [0, 0, 0];
-      return { tg: Number(c.key), win: c.win, k: s[0], a: s[1], d: s[2], before: c.before, after: c.after };
-    });
-    if (!await h.matchApply(id, rows)) {
-      await answer("\u0423\u0436\u0435 \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043D", true);
-      return;
-    }
-    await answer("\u041C\u0430\u0442\u0447 \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043D \u2705");
-    const done = await h.matchGet(id);
-    const posted = await staffTopic(h, "shots") ? await postShot(env, h, done, changes) : false;
-    if (posted) {
-      const del = await botApi(token, "deleteForumTopic", { chat_id: m.chat, message_thread_id: m.topic });
-      if (!del.ok) {
-        console.warn("deleteForumTopic", del.description);
-        await botApi(token, "editMessageText", { chat_id: m.chat, message_id: cb.message?.message_id, parse_mode: "HTML", text: doneText(done, changes) + "\n\n\u{1F4F8} \u041C\u0430\u0442\u0447 \u0432 \u0441\u0442\u0430\u0444\u0444-\u0433\u0440\u0443\u043F\u043F\u0435 (\xAB\u0421\u043A\u0440\u0438\u043D\u044B \u043C\u0430\u0442\u0447\u0435\u0439\xBB). \u0412\u0435\u0442\u043A\u0443 \u043D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0443\u0434\u0430\u043B\u0438\u0442\u044C: \u0434\u0430\u0439 \u0431\u043E\u0442\u0443 \u043F\u0440\u0430\u0432\u043E \xAB\u0423\u0434\u0430\u043B\u044F\u0442\u044C \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F\xBB." });
-        await botApi(token, "editMessageCaption", { chat_id: m.chat, message_id: m.msg, caption: captionOf2(done), parse_mode: "HTML" });
-        await botApi(token, "closeForumTopic", { chat_id: m.chat, message_thread_id: m.topic });
-        await botApi(token, "editForumTopic", { chat_id: m.chat, message_thread_id: m.topic, name: `\u2705 \u041C\u0430\u0442\u0447 #${id}` });
-      }
-    } else {
-      await botApi(token, "editMessageText", { chat_id: m.chat, message_id: cb.message?.message_id, parse_mode: "HTML", text: doneText(done, changes) });
-      await refreshPhoto(token, done);
-      await botApi(token, "editForumTopic", { chat_id: m.chat, message_thread_id: m.topic, name: `\u2705 \u041C\u0430\u0442\u0447 #${id}` });
-    }
-    const dms = await notifyPlayers(h, done, changes);
-    const nc = await h.nickColors(done.roster.filter((p) => p.tg).map((p) => p.tg));
-    const bn = await h.bannersOf(done.roster.filter((p) => p.tg).map((p) => p.tg));
-    const tg = await h.clanTagMap(done.roster.filter((p) => p.tg).map((p) => p.tg));
-    const queued = await h.postAdd("history", { card: buildResult(done, changes, nc, bn, tg), dms, host: await appHost(h) }, "history:" + id);
-    if (!queued) for (const d of dms) await botApi(token, "sendMessage", { chat_id: d.tg, parse_mode: "HTML", text: d.text });
-    return;
-  }
-  if (act === "undo") {
-    const back = await h.matchUndo(id);
-    if (!back) {
-      await answer("\u041D\u0435\u0447\u0435\u0433\u043E \u043E\u0442\u043C\u0435\u043D\u044F\u0442\u044C", true);
-      return;
-    }
-    await answer("\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u0430, ELO \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0451\u043D");
-    const card = await h.postForget("history:" + id);
-    if (card) await botApi(token, "deleteMessage", { chat_id: card.chat, message_id: card.msg });
-    const t = await h.matchGet(id);
-    await refreshPhoto(token, t);
-    await botApi(token, "editForumTopic", { chat_id: m.chat, message_thread_id: m.topic, name: `\u041C\u0430\u0442\u0447 #${id} \xB7 ${leagueName(m.lg)}` });
-    await say(token, t, `\u21A9\uFE0F <b>${esc3(nameOf(cb.from))}</b> \u043E\u0442\u043C\u0435\u043D\u0438\u043B \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E. ELO \u0438\u0433\u0440\u043E\u043A\u0430\u043C \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0451\u043D, \u043C\u043E\u0436\u043D\u043E \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0437\u0430\u043D\u043E\u0432\u043E.`);
-    for (const b of back) {
-      await botApi(token, "sendMessage", { chat_id: b.tg, parse_mode: "HTML", text: `\u21A9\uFE0F \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u043C\u0430\u0442\u0447\u0430 <b>#${id}</b> \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u0430 \u043C\u043E\u0434\u0435\u0440\u0430\u0442\u043E\u0440\u043E\u043C. ELO \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0451\u043D (${b.delta > 0 ? "\u2212" + b.delta : "+" + -b.delta}).` });
-    }
-    return;
-  }
-  await answer("?");
-}
-__name(onCallback, "onCallback");
-var SIDE_HEAD = { ct: "\u{1F535} CT", t: "\u{1F534} T" };
-var OCR_WAIT = 4e4;
-async function sendTemplate(env, h, m, editId = null) {
-  const token = env.BOT_TOKEN;
-  const wait = editId ? await botApi(token, "editMessageText", { chat_id: m.chat, message_id: editId, text: "\u23F3 \u0427\u0438\u0442\u0430\u044E \u0441\u043A\u0440\u0438\u043D\u0448\u043E\u0442 \u0435\u0449\u0451 \u0440\u0430\u0437\u2026", parse_mode: "HTML" }).then((r) => ({ ...r, ok: true, result: { message_id: editId } })) : await say(token, m, "\u23F3 \u0427\u0438\u0442\u0430\u044E \u0441\u043A\u0440\u0438\u043D\u0448\u043E\u0442, \u044D\u0442\u043E \u0437\u0430\u0439\u043C\u0451\u0442 \u0434\u043E \u043C\u0438\u043D\u0443\u0442\u044B\u2026");
-  let read = {};
-  let score = null;
-  let note = "";
-  try {
-    let timer;
-    const { rows, score: sc } = await Promise.race([
-      ocrScoreboard(env, m.fileId),
-      new Promise((_, rej) => {
-        timer = setTimeout(() => rej(new Error("timeout")), OCR_WAIT);
-      })
-    ]).finally(() => clearTimeout(timer ?? null));
-    read = matchRows(m.roster, rows);
-    score = sc;
-    const n = Object.keys(read).length;
-    note = n === m.roster.length ? `\u{1F916} \u041F\u0440\u043E\u0447\u0438\u0442\u0430\u043B \u0441\u043E \u0441\u043A\u0440\u0438\u043D\u0430 \u0432\u0441\u0435\u0445 ${n} \u0438\u0433\u0440\u043E\u043A\u043E\u0432 \u2014 <b>\u0441\u0432\u0435\u0440\u044C \u0446\u0438\u0444\u0440\u044B \u0441\u043E \u0441\u043A\u0440\u0438\u043D\u043E\u043C</b>.` : `\u{1F916} \u041F\u0440\u043E\u0447\u0438\u0442\u0430\u043B \u0441\u043E \u0441\u043A\u0440\u0438\u043D\u0430 ${n} \u0438\u0437 ${m.roster.length} \u0438\u0433\u0440\u043E\u043A\u043E\u0432. \u0413\u0434\u0435 <code>? ? ?</code> \u2014 \u0432\u043F\u0438\u0448\u0438 \u0441\u0430\u043C \u0438 \u0441\u0432\u0435\u0440\u044C \u043E\u0441\u0442\u0430\u043B\u044C\u043D\u043E\u0435.`;
-  } catch (e) {
-    console.warn("ocr failed", m.id, String(e));
-    note = /timeout/.test(String(e)) ? "\u{1F916} \u0421\u043A\u0440\u0438\u043D \u0447\u0438\u0442\u0430\u043B\u0441\u044F \u0441\u043B\u0438\u0448\u043A\u043E\u043C \u0434\u043E\u043B\u0433\u043E \u2014 \u0432\u043F\u0438\u0448\u0438 \u0446\u0438\u0444\u0440\u044B \u0441\u0430\u043C \u0438\u043B\u0438 \u043D\u0430\u0436\u043C\u0438 \xAB\u041F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0441\u043A\u0440\u0438\u043D \u0435\u0449\u0451 \u0440\u0430\u0437\xBB." : "\u{1F916} \u0421\u043A\u0440\u0438\u043D \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \u2014 \u0432\u043F\u0438\u0448\u0438 \u0446\u0438\u0444\u0440\u044B \u0441\u0430\u043C \u0438\u043B\u0438 \u043D\u0430\u0436\u043C\u0438 \xAB\u041F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0441\u043A\u0440\u0438\u043D \u0435\u0449\u0451 \u0440\u0430\u0437\xBB.";
-  }
-  const lines = /* @__PURE__ */ __name((side) => m.roster.filter((p) => p.side === side).map((p) => `${p.nick} \u2014 [${p.key}] ${read[p.key] ? read[p.key].join(" ") : "? ? ?"}`).join("\n"), "lines");
-  const tmpl = `\u0421\u0447\u0451\u0442: ${score ? score.join(" ") : "? ?"}
-${SIDE_HEAD.ct}
-${lines("ct")}
-${SIDE_HEAD.t}
-${lines("t")}`;
-  const text = `\u{1F4DD} <b>\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u043C\u0430\u0442\u0447\u0430 #${m.id}</b>${m.map ? " \xB7 " + esc3(m.map) : ""}
-${note}
-
-<pre>${esc3(tmpl)}</pre>
-
-\u0421\u043A\u043E\u043F\u0438\u0440\u0443\u0439 \u0448\u0430\u0431\u043B\u043E\u043D (\u043D\u0430\u0436\u043C\u0438 \u043D\u0430 \u043D\u0435\u0433\u043E), \u043F\u043E\u043F\u0440\u0430\u0432\u044C \u0446\u0438\u0444\u0440\u044B \u0432 \u0444\u043E\u0440\u043C\u0430\u0442\u0435 <b>K A D</b> \u2014 \u0443\u0431\u0438\u0439\u0441\u0442\u0432\u0430, \u043F\u043E\u043C\u043E\u0449\u0438, \u0441\u043C\u0435\u0440\u0442\u0438 \u2014 \u0438 \u043E\u0442\u043F\u0440\u0430\u0432\u044C \u0441\u044E\u0434\u0430 \u043E\u0442\u0432\u0435\u0442\u043E\u043C.
-<b>\u0421\u0447\u0451\u0442</b> \u2014 \u0441\u043D\u0430\u0447\u0430\u043B\u0430 \u0440\u0430\u0443\u043D\u0434\u044B \u043F\u043E\u0431\u0435\u0434\u0438\u0442\u0435\u043B\u0435\u0439, \u043F\u043E\u0442\u043E\u043C \u043F\u0440\u043E\u0438\u0433\u0440\u0430\u0432\u0448\u0438\u0445 (\u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 <code>\u0421\u0447\u0451\u0442: 13 11</code>).`;
-  const all = Object.keys(read).length === m.roster.length && !!score;
-  const kb = all ? void 0 : { inline_keyboard: [[{ text: "\u{1F501} \u041F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0441\u043A\u0440\u0438\u043D \u0435\u0449\u0451 \u0440\u0430\u0437", callback_data: "ocr:" + m.id }]] };
-  const sent = wait.ok ? await botApi(token, "editMessageText", { chat_id: m.chat, message_id: wait.result.message_id, text, parse_mode: "HTML", ...kb ? { reply_markup: kb } : {} }) : await say(token, m, text, kb ? { reply_markup: kb } : {});
-  const msgId = wait.ok ? wait.result.message_id : sent.result?.message_id ?? null;
-  await h.matchUpdate(m.id, ["reg"], { tmplMsg: msgId });
-}
-__name(sendTemplate, "sendTemplate");
-async function ocrScoreboard(env, fileId) {
-  if (!env.AI) throw new Error("no AI binding");
-  if (!fileId) throw new Error("no screenshot");
-  const token = env.BOT_TOKEN;
-  const f = await botApi(token, "getFile", { file_id: fileId });
-  if (!f.ok) throw new Error("getFile " + f.description);
-  const img = await fetch(`https://api.telegram.org/file/bot${token}/${f.result.file_path}`);
-  if (!img.ok) throw new Error("download " + img.status);
-  const bytes = new Uint8Array(await img.arrayBuffer());
-  let bin = "";
-  for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode(...bytes.subarray(i, i + 32768));
-  const prompt = 'This is the end-of-match scoreboard of the mobile shooter Standoff 2 (two teams, up to 5 players each). For every player row, read the nickname exactly as written and the numbers of kills (K), assists (A) and deaths (D). Ignore score/points, ping and money columns. Also read the final match score: the two numbers of rounds won by the teams, shown big at the top. Answer with JSON only: {"score":[13,11],"players":[{"name":"...","k":0,"a":0,"d":0}]}.';
-  const out = await env.AI.run(OCR_MODEL, {
-    messages: [{ role: "user", content: [
-      { type: "text", text: prompt },
-      { type: "image_url", image_url: { url: "data:image/jpeg;base64," + btoa(bin) } }
-    ] }],
-    reasoning_effort: "low",
-    max_completion_tokens: 2e3,
-    response_format: { type: "json_object" }
-  });
-  let raw = out?.response ?? out?.choices?.[0]?.message?.content ?? out;
-  if (typeof raw === "string") {
-    const j = raw.match(/\{[\s\S]*\}/);
-    raw = j ? JSON.parse(j[0]) : null;
-  }
-  const players = raw?.players;
-  if (!Array.isArray(players)) throw new Error("no players in answer");
-  const num = /* @__PURE__ */ __name((v) => {
-    const n = Math.round(Number(v));
-    return Number.isFinite(n) && n >= 0 && n < 200 ? n : -1;
-  }, "num");
-  const rows = players.map((p) => p).map((p) => ({ name: String(p.name ?? ""), k: num(p.k), a: num(p.a), d: num(p.d) })).filter((p) => p.name && p.k >= 0 && p.a >= 0 && p.d >= 0);
-  const sc = raw?.score;
-  const score = Array.isArray(sc) && sc.length === 2 ? sc.map((v) => num(v)) : null;
-  return { rows, score: score && score.every((n) => n >= 0 && n <= 40) ? [Math.max(score[0], score[1]), Math.min(score[0], score[1])] : null };
-}
-__name(ocrScoreboard, "ocrScoreboard");
-var norm = /* @__PURE__ */ __name((s) => s.toLowerCase().replace(/\[[^\]]*\]/g, "").replace(/[^\p{L}\p{N}]/gu, ""), "norm");
-function similarity(a, b) {
-  if (!a || !b) return 0;
-  if (a === b) return 1;
-  if (a.includes(b) || b.includes(a)) return 0.9;
-  const dp = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
-  for (let j = 1; j <= b.length; j++) dp[0][j] = j;
-  for (let i = 1; i <= a.length; i++)
-    for (let j = 1; j <= b.length; j++)
-      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-  return 1 - dp[a.length][b.length] / Math.max(a.length, b.length);
-}
-__name(similarity, "similarity");
-function matchRows(roster, rows) {
-  const pairs = [];
-  roster.forEach((p) => rows.forEach((r, i) => pairs.push({ key: p.key, row: i, s: similarity(norm(p.nick), norm(r.name)) })));
-  pairs.sort((x, y) => y.s - x.s);
-  const out = {}, used = /* @__PURE__ */ new Set();
-  for (const q of pairs) {
-    if (q.s < 0.6 || out[q.key] || used.has(q.row)) continue;
-    out[q.key] = [rows[q.row].k, rows[q.row].a, rows[q.row].d];
-    used.add(q.row);
-  }
-  return out;
-}
-__name(matchRows, "matchRows");
-function parseStats(text, roster) {
-  const stats = {};
-  let score = null;
-  for (const line of text.split("\n")) {
-    const sc = /^\s*сч[её]т\D*?(\d{1,2})\D+(\d{1,2})\s*$/i.exec(line);
-    if (sc) {
-      const a = Number(sc[1]), b = Number(sc[2]);
-      score = [Math.max(a, b), Math.min(a, b)];
-      continue;
-    }
-    const r = /\[([^\]\s]+)\]\s*(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})\s*$/.exec(line.trim());
-    if (r) stats[r[1]] = [Number(r[2]), Number(r[3]), Number(r[4])];
-  }
-  const missing = roster.filter((p) => !stats[p.key]).map((p) => p.nick);
-  for (const k of Object.keys(stats)) if (!roster.some((p) => p.key === k)) delete stats[k];
-  return { stats, missing, score };
-}
-__name(parseStats, "parseStats");
-async function onGroupText(env, h, msg) {
-  if (!msg.message_thread_id || !msg.from || !(msg.text || "").includes("[")) return false;
-  const m = await h.matchByTopic(String(msg.chat.id), msg.message_thread_id);
-  if (!m || !["reg", "side", "confirm"].includes(m.status)) return false;
-  const token = env.BOT_TOKEN;
-  if (m.taker !== msg.from.id && !await isOwner(token, m.chat, msg.from.id)) return false;
-  const reply = /* @__PURE__ */ __name((text, extra = {}) => botApi(token, "sendMessage", {
-    chat_id: m.chat,
-    message_thread_id: m.topic,
-    text,
-    parse_mode: "HTML",
-    reply_parameters: { message_id: msg.message_id, allow_sending_without_reply: true },
-    ...extra
-  }), "reply");
-  const { stats, missing, score } = parseStats(msg.text, m.roster);
-  if (missing.length) {
-    await reply(`\u26A0\uFE0F \u041D\u0435 \u0432\u0438\u0436\u0443 \u0446\u0438\u0444\u0440 \u0443: <b>${missing.map(esc3).join(", ")}</b>.
-\u0423 \u043A\u0430\u0436\u0434\u043E\u0433\u043E \u0438\u0433\u0440\u043E\u043A\u0430 \u0432 \u043A\u043E\u043D\u0446\u0435 \u0441\u0442\u0440\u043E\u043A\u0438 \u0434\u043E\u043B\u0436\u043D\u043E \u0431\u044B\u0442\u044C \u0442\u0440\u0438 \u0447\u0438\u0441\u043B\u0430: <b>K A D</b>, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 <code>[123456] 12 3 8</code>.`);
-    return true;
-  }
-  const t = await h.matchUpdate(m.id, ["reg", "side", "confirm"], { status: "side", stats, score, winner: null });
-  if (!t) return true;
-  await reply(
-    "\u2705 \u0421\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0430 \u043F\u0440\u0438\u043D\u044F\u0442\u0430.\n\n\u2753 <b>\u0417\u0430 \u043A\u0430\u043A\u0443\u044E \u0441\u0442\u043E\u0440\u043E\u043D\u0443 \u041D\u0410\u0427\u0418\u041D\u0410\u041B\u0410 \u0438\u0433\u0440\u0443 \u043A\u043E\u043C\u0430\u043D\u0434\u0430-\u043F\u043E\u0431\u0435\u0434\u0438\u0442\u0435\u043B\u044C?</b>\n\u0421\u043C\u043E\u0442\u0440\u0438 \u043F\u043E \u0441\u043F\u0438\u0441\u043A\u0443 \u0438\u0433\u0440\u043E\u043A\u043E\u0432 \u0432 \u043D\u0430\u0447\u0430\u043B\u0435 \u0432\u0435\u0442\u043A\u0438, \u0430 \u043D\u0435 \u043F\u043E \u0441\u043A\u0440\u0438\u043D\u0443: \u043D\u0430 \u0441\u043A\u0440\u0438\u043D\u0435 \u043F\u043E\u0431\u0435\u0434\u0438\u0442\u0435\u043B\u0438 \u043C\u043E\u0433\u0443\u0442 \u0431\u044B\u0442\u044C \u0443\u0436\u0435 \u0437\u0430 \u0434\u0440\u0443\u0433\u0443\u044E \u0441\u0442\u043E\u0440\u043E\u043D\u0443.",
-    { reply_markup: { inline_keyboard: [[{ text: "\u{1F535} CT", callback_data: `win:${m.id}:ct` }, { text: "\u{1F534} T", callback_data: `win:${m.id}:t` }]] } }
-  );
-  return true;
-}
-__name(onGroupText, "onGroupText");
-async function computeChanges(h, m) {
-  const ids = m.roster.filter((p) => p.tg).map((p) => p.tg);
-  const rating = await h.ratingOf(ids, m.lg);
-  const stats = m.stats || {};
-  return matchChanges(m.roster.map((p) => {
-    const r = p.tg ? rating[p.tg] : void 0;
-    const s = stats[p.key] || [0, 0, 0];
-    return { key: p.key, side: p.side, elo: r ? r.elo : START_ELO, played: r ? r.played : 0, k: s[0], a: s[1], d: s[2], real: !!r };
-  }), m.winner || "ct");
-}
-__name(computeChanges, "computeChanges");
-var sign = /* @__PURE__ */ __name((n) => n > 0 ? "+" + n : n < 0 ? "\u2212" + -n : "0", "sign");
-function changeLines(m, changes) {
-  const byKey = new Map(changes.map((c) => [c.key, c]));
-  const stats = m.stats || {};
-  const block = /* @__PURE__ */ __name((side) => m.roster.filter((p) => p.side === side).map((p) => {
-    const c = byKey.get(p.key), s = stats[p.key] || [0, 0, 0];
-    const tail = c ? `${c.before} \u2192 <b>${c.after}</b> (${sign(c.delta)})${c.calib ? " \xB7 \u043A\u0430\u043B\u0438\u0431\u0440." : ""}` : "\u0431\u0435\u0437 ELO (\u0434\u0435\u043C\u043E)";
-    return `${esc3(p.nick)} \xB7 ${s.join("/")} \xB7 ${tail}`;
-  }).join("\n"), "block");
-  const won = m.winner;
-  return `${SIDE_HEAD.ct} ${won === "ct" ? "\u{1F3C6} \u041F\u041E\u0411\u0415\u0414\u0410" : "\u043F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0435"}
-${block("ct")}
-
-${SIDE_HEAD.t} ${won === "t" ? "\u{1F3C6} \u041F\u041E\u0411\u0415\u0414\u0410" : "\u043F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0435"}
-${block("t")}`;
-}
-__name(changeLines, "changeLines");
-function previewText(m, changes) {
-  return `\u{1F9EE} <b>\u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0438\u0442\u043E\u0433 \u043C\u0430\u0442\u0447\u0430 #${m.id}</b> (K/A/D \xB7 ELO)
-\u0421\u0447\u0451\u0442: <b>${m.score ? m.score.join(":") : "\u043D\u0435 \u0443\u043A\u0430\u0437\u0430\u043D"}</b>
-
-${changeLines(m, changes)}
-
-\u0412\u0441\u0451 \u0432\u0435\u0440\u043D\u043E \u2014 \u0436\u043C\u0438 \xAB\u041F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u044C\xBB.`;
-}
-__name(previewText, "previewText");
-function doneText(m, changes) {
-  return `\u2705 <b>\u041C\u0430\u0442\u0447 #${m.id} \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043D</b> \xB7 ${esc3(m.takerName)}
-
-${changeLines(m, changes)}`;
-}
-__name(doneText, "doneText");
-async function notifyPlayers(h, m, changes) {
-  const dms = [];
-  const ids = changes.map((c) => Number(c.key));
-  const rating = await h.ratingOf(ids, m.lg);
-  const coins = await h.matchCoinsOf(m.id), std = m.lg === "q" ? await h.qualStds(ids) : {};
-  for (const c of changes) {
-    const r = rating[c.key];
-    const s = (m.stats || {})[c.key] || [0, 0, 0];
-    let tail;
-    if (r && r.played < CALIB_MATCHES) tail = `\u{1F3AF} \u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430 <b>${r.played}/${CALIB_MATCHES}</b>`;
-    else if (r && r.played === CALIB_MATCHES) tail = `\u{1F389} \u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0430! \u0422\u0432\u043E\u0439 \u0443\u0440\u043E\u0432\u0435\u043D\u044C: <b>${levelOf(c.after)}</b> \xB7 ${c.after} ELO`;
-    else {
-      const next = nextLevelAt(c.after);
-      tail = `\u2B50 \u0423\u0440\u043E\u0432\u0435\u043D\u044C <b>${levelOf(c.after)}</b>` + (next ? ` \xB7 \u0434\u043E \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u0433\u043E ${next - c.after} ELO` : "");
-    }
-    await h.notify(
-      Number(c.key),
-      "match",
-      `${c.win ? "\u041F\u043E\u0431\u0435\u0434\u0430" : "\u041F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0435"} \xB7 \u043C\u0430\u0442\u0447 #${m.id}${m.map ? " \xB7 " + m.map : ""}`,
-      `K/A/D ${s.join("/")}` + (c.calib ? "" : ` \xB7 ELO ${c.delta > 0 ? "+" : ""}${c.delta}`)
-    );
-    if (!(await h.prefsOf(Number(c.key))).ntfResult) continue;
-    dms.push({
-      tg: Number(c.key),
-      text: `${c.win ? "\u{1F3C6} <b>\u041F\u043E\u0431\u0435\u0434\u0430</b>" : "\u{1F480} <b>\u041F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0435</b>"} \xB7 \u043C\u0430\u0442\u0447 #${m.id}${m.map ? " \xB7 " + esc3(m.map) : ""}
-K/A/D: <b>${s.join("/")}</b>
-` + (coins[Number(c.key)]?.n ? `\u{1FA99} +<b>${coins[Number(c.key)].n}</b> Clutch Coins${coins[Number(c.key)].prem ? " (Premium \xD72)" : ""}
-` : "") + (c.calib ? "" : `ELO${m.lg === "q" ? " QUAL" : ""}: ${c.before} \u2192 <b>${c.after}</b> (${sign(c.delta)})
-`) + tail + (std[c.key] ? `
-\u{1F396} \u0421\u0442\u0430\u043D\u0434\u0430\u0440\u0442 QUAL: <b>${std[c.key].games}/${std[c.key].need}</b> \u0438\u0433\u0440 \xB7 \u0440\u0435\u0439\u0442\u0438\u043D\u0433 <b>${std[c.key].rate.toFixed(2)}</b> (\u043D\u0443\u0436\u043D\u043E \u043E\u0442 ${std[c.key].min.toFixed(2)})` : "")
-    });
-  }
-  return dms;
-}
-__name(notifyPlayers, "notifyPlayers");
-async function senderOf(h, m) {
-  const ids = await h.matchReporters(m.id);
-  const b = ids.length ? (await h.brief([ids[0]]))[ids[0]] : null;
-  return b ? who(b.nick, ids[0], b.user) : "\u2014";
-}
-__name(senderOf, "senderOf");
-async function postShot(env, h, m, changes) {
-  const elo2 = {};
-  for (const c of changes) elo2[c.key] = { after: c.after, delta: c.delta, calib: c.calib };
-  const caption = shotCaption(m, await senderOf(h, m), elo2);
-  const markup = { inline_keyboard: [[{ text: "\u21A9\uFE0F \u041E\u0442\u043C\u0435\u043D\u0438\u0442\u044C \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E", callback_data: "su:" + m.id }]] };
-  const r = m.fileId ? await staffPhoto(env, h, "shots", m.fileId, caption, markup) : await staffSend(env, h, "shots", caption, markup);
-  if (r) await h.setSetting("shot_msg:" + m.id, `${r.chat}:${r.msg}`);
-  return !!r;
-}
-__name(postShot, "postShot");
-async function staffAction(env, h, cb, act, m, answer) {
-  const token = env.BOT_TOKEN;
-  const role = await roleFor(env, h, cb.from.id);
-  const by = nameOf(cb.from);
-  const me = { nick: by, tg: cb.from.id, user: cb.from.username };
-  if (act === "su") {
-    if (!role || !["admin", "owner"].includes(role) && !(role === "game_reg" && m.taker === cb.from.id)) {
-      await answer("\u041E\u0442\u043C\u0435\u043D\u0438\u0442\u044C \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E \u043C\u043E\u0436\u0435\u0442 \u0430\u0434\u043C\u0438\u043D \u0438\u043B\u0438 \u0433\u0435\u0439\u043C-\u0440\u0435\u0433, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0435\u0451 \u0441\u0434\u0435\u043B\u0430\u043B.", true);
-      return;
-    }
-    const score = m.score;
-    const back = await h.matchUndo(m.id);
-    if (!back) {
-      await answer("\u041D\u0435\u0447\u0435\u0433\u043E \u043E\u0442\u043C\u0435\u043D\u044F\u0442\u044C", true);
-      return;
-    }
-    await answer("\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u0430, ELO \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0451\u043D");
-    const card = await h.postForget("history:" + m.id);
-    if (card) await botApi(token, "deleteMessage", { chat_id: card.chat, message_id: card.msg });
-    if (cb.message) await botApi(token, "editMessageReplyMarkup", { chat_id: cb.message.chat.id, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [[{ text: `\u21A9\uFE0F \u041E\u0442\u043C\u0435\u043D\u0435\u043D\u043E \xB7 ${by}`.slice(0, 60), callback_data: "noop" }]] } });
-    const t2 = await h.matchGet(m.id);
-    const players = await h.ratingOf(t2.roster.filter((p) => p.tg).map((p) => p.tg), t2.lg);
-    await staffSend(
-      env,
-      h,
-      "cancelled",
-      cancelText(t2, score, "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u0430 \u2014 ELO \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0451\u043D", me, players),
-      { inline_keyboard: [[{ text: "\u{1F504} \u041F\u0435\u0440\u0435\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C", callback_data: "rr:" + m.id }]] }
-    );
-    for (const b of back) {
-      await botApi(token, "sendMessage", { chat_id: b.tg, parse_mode: "HTML", text: `\u21A9\uFE0F \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u043C\u0430\u0442\u0447\u0430 <b>#${m.id}</b> \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u0430 \u043C\u043E\u0434\u0435\u0440\u0430\u0442\u043E\u0440\u043E\u043C. ELO \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0451\u043D (${b.delta > 0 ? "\u2212" + b.delta : "+" + -b.delta}).` });
-    }
-    return;
-  }
-  if (!role || !["game_reg", "admin", "owner"].includes(role)) {
-    await answer("\u041F\u0435\u0440\u0435\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u043C\u043E\u0436\u0435\u0442 Game Reg \u0438\u043B\u0438 \u0430\u0434\u043C\u0438\u043D.", true);
-    return;
-  }
-  if (m.status === "done") {
-    await answer("\u041C\u0430\u0442\u0447 \u0443\u0436\u0435 \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043D", true);
-    return;
-  }
-  const chat2 = await h.getSetting("games_chat");
-  if (!chat2) {
-    await answer("\u0411\u0435\u0441\u0435\u0434\u0430 \u0433\u0435\u0439\u043C-\u0440\u0435\u0433\u043E\u0432 \u043D\u0435 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D\u0430", true);
-    return;
-  }
-  const topic = await botApi(token, "createForumTopic", { chat_id: chat2, name: `\u{1F504} \u041C\u0430\u0442\u0447 #${m.id} \xB7 ${leagueName(m.lg)}`, icon_color: 16478047 });
-  if (!topic.ok) {
-    await answer("\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \u0441\u043E\u0437\u0434\u0430\u0442\u044C \u0432\u0435\u0442\u043A\u0443: " + (topic.description || "?"), true);
-    return;
-  }
-  const thread = topic.result.message_thread_id;
-  const caption = m.caption + `
-
-\u{1F504} <b>\u041F\u0435\u0440\u0435\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F</b> \xB7 ${actor(me)}`;
-  const sent = m.fileId ? await botApi(token, "sendPhoto", { chat_id: chat2, message_thread_id: thread, photo: m.fileId, caption, parse_mode: "HTML", reply_markup: firstButtons(m.id) }) : await botApi(token, "sendMessage", { chat_id: chat2, message_thread_id: thread, text: caption, parse_mode: "HTML", reply_markup: firstButtons(m.id) });
-  if (!sent.ok) {
-    await answer("\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0432 \u0432\u0435\u0442\u043A\u0443", true);
-    return;
-  }
-  const t = await h.matchReopen(m.id, chat2, thread, sent.result.message_id);
-  if (!t) {
-    await answer("\u0423\u0436\u0435 \u043D\u0435\u043B\u044C\u0437\u044F", true);
-    return;
-  }
-  await answer("\u041C\u0430\u0442\u0447 \u0441\u043D\u043E\u0432\u0430 \u0443 \u0433\u0435\u0439\u043C-\u0440\u0435\u0433\u043E\u0432");
-  if (cb.message) await botApi(token, "editMessageReplyMarkup", { chat_id: cb.message.chat.id, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [[{ text: `\u{1F504} \u041E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D \u043D\u0430 \u043F\u0435\u0440\u0435\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E \xB7 ${by}`.slice(0, 60), callback_data: "noop" }]] } });
-}
-__name(staffAction, "staffAction");
 
 // src/worker.ts
 var MAX_BODY = 3e5;
@@ -7552,7 +8782,9 @@ async function handleApi(req, env, url, ctx) {
     return json2({ ok: true, link: bot ? `https://t.me/${bot}?start=ref_${user.id}` : "", ...await h.refInfo(user.id) });
   }
   if (route === "top" && req.method === "GET") return json2({ ok: true, ...await h.top(user.id, url.searchParams.get("lg") === "q" ? "q" : "") });
-  if (route === "player" && req.method === "GET") return json2(await h.playerPage(url.searchParams.get("key") || ""));
+  if (route === "player" && req.method === "GET") return json2(await h.playerPage(url.searchParams.get("key") || "", user.id));
+  if (route === "matches" && req.method === "GET") return json2(await h.matchList(user.id, url.searchParams.get("key") || "", url.searchParams.get("lg") === "q" ? "q" : "", Number(url.searchParams.get("before")) || 0));
+  if (route === "match" && req.method === "GET") return json2(await h.matchPage(user.id, Math.floor(Number(url.searchParams.get("id"))) || 0));
   if (route === "subs" && req.method === "GET") return json2({ ok: true, subs: await subsOf(env, user.id) });
   if (route === "friends" && req.method === "GET") return json2(await h.friends(user));
   if (route === "search" && req.method === "GET") return json2(await h.search(user, url.searchParams.get("q") || ""));
@@ -7565,7 +8797,7 @@ async function handleApi(req, env, url, ctx) {
   if (route === "shop/order" && req.method === "GET") return json2(await h.orderStatus(Number(url.searchParams.get("id")), user.id));
   if (req.method !== "POST") return json2({ ok: false, error: "not_found" }, 404);
   const pun = await h.activePunish(user.id);
-  if (pun.ban && !["ticket", "notifs/read", "prefs"].includes(route)) return json2({ ok: false, error: "banned" }, 403);
+  if (pun.ban && !["ticket", "ticket/say", "ticket/close", "notifs/read", "prefs"].includes(route)) return json2({ ok: false, error: "banned" }, 403);
   if (route === "match/result") {
     const b = await readJson(req, 4e6);
     if (!b) return json2({ ok: false, error: "bad_body" }, 400);
@@ -7594,6 +8826,17 @@ async function handleApi(req, env, url, ctx) {
       const r = await h.register(user, body);
       if (r.ok && r.fresh) ctx.waitUntil(postRegistration(env, h, user, r.profile));
       return json2(r);
+    }
+    // «Это мой ID»: another account has it; the staff looks into it (also before registration)
+    case "gid/claim": {
+      const r = await h.gidClaim(user, body.gid);
+      if (!r.ok) return json2(r);
+      ctx.waitUntil((async () => {
+        await logGidClaim(env, h, user, r.gid, r.owner);
+        await dm(env.BOT_TOKEN, url.host, user.id, `\u{1F194} <b>\u0417\u0430\u044F\u0432\u043A\u0430 \u043D\u0430 WalkerX ID \u043F\u0440\u0438\u043D\u044F\u0442\u0430</b>
+\u0422\u044B \u043F\u0438\u0448\u0435\u0448\u044C, \u0447\u0442\u043E ID <code>${esc(r.gid)}</code> \u0442\u0432\u043E\u0439. \u0410\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u0442 \u0438 \u043D\u0430\u043F\u0438\u0448\u0435\u0442 \u0442\u0435\u0431\u0435 \u0441\u044E\u0434\u0430. \u041F\u0440\u0438\u0433\u043E\u0442\u043E\u0432\u044C \u0441\u043A\u0440\u0438\u043D \u0441\u0432\u043E\u0435\u0433\u043E \u043F\u0440\u043E\u0444\u0438\u043B\u044F \u0432 \u0438\u0433\u0440\u0435.`);
+      })());
+      return json2({ ok: true });
     }
     case "avatar":
       return json2(await h.setAvatar(user, body.av));
@@ -7635,6 +8878,8 @@ async function handleApi(req, env, url, ctx) {
       return json2(await h.friendCancel(user, body.key));
     case "friends/remove":
       return json2(await h.friendRemove(user, body.key));
+    case "block":
+      return json2(await h.blockSet(user, body.key, body.on !== false));
     // Matches live only on the server now; old app versions that simulated them have to be reopened.
     case "match/new":
     case "match/start":
@@ -7664,6 +8909,15 @@ async function handleApi(req, env, url, ctx) {
       if (r.ok) ctx.waitUntil(supportAlert(env, h, r.id, topic, text, user));
       return json2(r);
     }
+    case "ticket/say": {
+      const text = String(body.text || "").trim().slice(0, 1e3), tid = Math.floor(Number(body.id)) || 0;
+      if (text.length < 2) return json2({ ok: false, error: "short_text" });
+      const r = await h.ticketSay(user.id, tid, text);
+      if (r.ok) ctx.waitUntil(supportAlert(env, h, tid, "more", text, user));
+      return json2(r);
+    }
+    case "ticket/close":
+      return json2(await h.ticketClose(user.id, Math.floor(Number(body.id)) || 0));
     case "daily/claim":
       return json2(await h.econDaily(user.id));
     case "promo/activate": {
@@ -7719,9 +8973,10 @@ async function postPayout(env, h, user, it) {
 
 \u26A0\uFE0F <b>\u0422\u0420\u0415\u0411\u0423\u0415\u0422\u0421\u042F \u0412\u042B\u0412\u041E\u0414 \u0421\u041A\u0418\u041D\u0410</b>
 \u0421\u0432\u044F\u0436\u0438\u0442\u0435\u0441\u044C \u0441 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u0435\u043C \u0438 \u0432\u044B\u0434\u0430\u0439\u0442\u0435 \u043D\u0430\u0433\u0440\u0430\u0434\u0443 \u0447\u0435\u0440\u0435\u0437 \u0433\u043E\u043B\u0434\u0443 \u0432 \u0438\u0433\u0440\u0435 \u0438\u043B\u0438 \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0435\u0439 \u0441\u0430\u043C\u043E\u0433\u043E \u0441\u043A\u0438\u043D\u0430.`;
-  const r = await staffSend(env, h, "payouts", html, { inline_keyboard: [[{ text: "\u2705 \u0412\u044B\u0434\u0430\u043D\u043E", callback_data: `po:ok:${it.id}` }, { text: "\u274C \u041E\u0442\u043A\u043B\u043E\u043D\u0438\u0442\u044C", callback_data: `po:no:${it.id}` }]] });
-  if (r) await h.econPayMsg(it.id, r.chat, r.msg);
-  else await botApi(env.BOT_TOKEN, "sendMessage", { chat_id: user.id, text: "\u0417\u0430\u044F\u0432\u043A\u0430 \u043D\u0430 \u0432\u044B\u0432\u043E\u0434 \u043F\u0440\u0438\u043D\u044F\u0442\u0430. \u0410\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u0441\u0432\u044F\u0436\u0435\u0442\u0441\u044F \u0441 \u0442\u043E\u0431\u043E\u0439 \u0432 Telegram." });
+  const r = await staffSend(env, h, "payouts", html, { inline_keyboard: [[{ text: "\u2705 \u0412\u044B\u0434\u0430\u043D\u043E", callback_data: `po:ok:${it.id}` }, { text: "\u274C \u041E\u0442\u043A\u043B\u043E\u043D\u0438\u0442\u044C", callback_data: `po:no:${it.id}` }]] }, "pay:" + it.id);
+  if (r) {
+    if (r.msg) await h.econPayMsg(it.id, r.chat, r.msg);
+  } else await botApi(env.BOT_TOKEN, "sendMessage", { chat_id: user.id, text: "\u0417\u0430\u044F\u0432\u043A\u0430 \u043D\u0430 \u0432\u044B\u0432\u043E\u0434 \u043F\u0440\u0438\u043D\u044F\u0442\u0430. \u0410\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u0441\u0432\u044F\u0436\u0435\u0442\u0441\u044F \u0441 \u0442\u043E\u0431\u043E\u0439 \u0432 Telegram." });
 }
 __name(postPayout, "postPayout");
 async function payoutAction(env, h, cb) {
@@ -7741,6 +8996,7 @@ async function payoutAction(env, h, cb) {
   }
   await answer(act === "ok" ? "\u041E\u0442\u043C\u0435\u0447\u0435\u043D\u043E: \u0432\u044B\u0434\u0430\u043D\u043E" : "\u0417\u0430\u044F\u0432\u043A\u0430 \u043E\u0442\u043A\u043B\u043E\u043D\u0435\u043D\u0430, \u0441\u043A\u0438\u043D \u0432\u0435\u0440\u043D\u0443\u043B\u0441\u044F \u0438\u0433\u0440\u043E\u043A\u0443");
   const skin = C.skins[r.idx]?.[0] || "\u0441\u043A\u0438\u043D";
+  if (act === "ok" && r.tg === cb.from.id) await logOwnPay(env, h, skin, Number(idStr), { nick: by, tg: cb.from.id, user: cb.from.username });
   if (cb.message) await botApi(token, "editMessageReplyMarkup", {
     chat_id: cb.message.chat.id,
     message_id: cb.message.message_id,
@@ -7762,10 +9018,12 @@ async function sendMatchResult(env, url, user, b) {
   if (!Number.isSafeInteger(id) || id <= 0) return { ok: false, error: "bad_match" };
   const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(b.img || ""));
   if (!m || m[2].length > 35e5) return { ok: false, error: "bad_image", text: "\u0421\u043A\u0440\u0438\u043D\u0448\u043E\u0442 \u043D\u0435 \u043F\u043E\u0434\u043E\u0448\u0451\u043B, \u0432\u044B\u0431\u0435\u0440\u0438 \u0434\u0440\u0443\u0433\u043E\u0439" };
-  const live = await h.liveRoster(id), old = live ? null : await h.matchGet(id);
+  const live = await h.liveRoster(id), old = await h.matchGet(id);
   if (live ? ![...live.ct, ...live.t].some((p) => p.tg === user.id) : !old || !old.roster.some((p) => p.tg === user.id)) return { ok: false, error: "bad_match", text: "\u041C\u0430\u0442\u0447 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D \u0438\u043B\u0438 \u0443\u0436\u0435 \u0437\u0430\u043A\u0440\u044B\u0442" };
   if (await h.isOnce("mcancel:" + id)) return { ok: false, error: "cancelled", text: "\u0418\u0433\u0440\u043E\u043A\u0438 \u043E\u0442\u043C\u0435\u043D\u0438\u043B\u0438 \u044D\u0442\u043E\u0442 \u043C\u0430\u0442\u0447" };
-  if (!await h.reportOnce(id, user.id)) return { ok: false, error: "already" };
+  if (old && (old.closed || old.cancelled)) return { ok: false, error: "closed", text: "\u042D\u0442\u043E\u0442 \u043C\u0430\u0442\u0447 \u0443\u0436\u0435 \u0437\u0430\u043A\u0440\u044B\u0442" };
+  const redo = await h.rejOf(id, user.id);
+  if (!await h.reportOnce(id, user.id)) return { ok: false, error: "already", text: "\u0422\u044B \u0443\u0436\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u043B \u0441\u043A\u0440\u0438\u043D \u044D\u0442\u043E\u0433\u043E \u043C\u0430\u0442\u0447\u0430" };
   const roster = [];
   let demo = 0;
   if (live) for (const [sd, list] of [["ct", live.ct], ["t", live.t]])
@@ -7807,7 +9065,8 @@ ${roster.filter((p) => p.side === "t").map(line).join("\n")}
       chat_id: known.chat,
       message_thread_id: String(known.topic),
       parse_mode: "HTML",
-      caption: `\u{1F4F8} \u0415\u0449\u0451 \u0441\u043A\u0440\u0438\u043D \u043E\u0442 <b>${esc(me.nick)}</b> [<code>${user.id}</code>] \xB7 WalkerX ID <code>${esc(me.gid)}</code>
+      caption: redo ? `\u{1F195} <b>\u041D\u043E\u0432\u044B\u0439 \u0441\u043A\u0440\u0438\u043D</b> \u043E\u0442 <b>${esc(me.nick)}</b> [<code>${user.id}</code>] \xB7 WalkerX ID <code>${esc(me.gid)}</code>
+\u041F\u0440\u043E\u0448\u043B\u044B\u0439 \u043D\u0435 \u043F\u043E\u0434\u043E\u0448\u0451\u043B: ${esc(redo)}.` : `\u{1F4F8} \u0415\u0449\u0451 \u0441\u043A\u0440\u0438\u043D \u043E\u0442 <b>${esc(me.nick)}</b> [<code>${user.id}</code>] \xB7 WalkerX ID <code>${esc(me.gid)}</code>
 \u0421\u0432\u0435\u0440\u044C \u0441 \u043F\u0435\u0440\u0432\u044B\u043C \u0441\u043A\u0440\u0438\u043D\u043E\u043C. \u0411\u043E\u0442 \u0447\u0438\u0442\u0430\u0435\u0442 \u043F\u0435\u0440\u0432\u044B\u0439 \u2014 \u0435\u0441\u043B\u0438 \u044D\u0442\u043E\u0442 \u043B\u0443\u0447\u0448\u0435, \u043D\u0430\u0436\u043C\u0438 \u043A\u043D\u043E\u043F\u043A\u0443 \u043D\u0438\u0436\u0435.`
     }, file);
     if (!more.ok) {
@@ -7817,7 +9076,11 @@ ${roster.filter((p) => p.side === "t").map(line).join("\n")}
     const ph = (more.result.photo || []).reduce((x, p) => !x || p.width > x.width ? p : x, null);
     if (ph) {
       const n = await h.shotAdd(id, user.id, ph.file_id);
-      await botApi(token, "editMessageReplyMarkup", { chat_id: known.chat, message_id: more.result.message_id, reply_markup: { inline_keyboard: [[{ text: "\u{1F916} \u0427\u0438\u0442\u0430\u0442\u044C \u044D\u0442\u043E\u0442 \u0441\u043A\u0440\u0438\u043D", callback_data: `shot:${id}:${n}` }]] } });
+      await botApi(token, "editMessageReplyMarkup", { chat_id: known.chat, message_id: more.result.message_id, reply_markup: shotButtons(id, n) });
+      if (redo) {
+        const d = await h.rejDone(id, user.id, ph.file_id);
+        await botApi(token, "sendMessage", { chat_id: known.chat, message_thread_id: known.topic, parse_mode: "HTML", text: `${d.taker ? personLink(d.takerName, d.taker) + ", \u043D" : "\u041D"}\u043E\u0432\u044B\u0439 \u0441\u043A\u0440\u0438\u043D \u043D\u0430 \u043C\u0435\u0441\u0442\u0435${d.main ? ", \u0431\u043E\u0442 \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0435\u0442 \u0435\u0433\u043E, \u043A\u043E\u0433\u0434\u0430 \u043D\u0430\u0436\u043C\u0451\u0448\u044C \xAB\u0417\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C\xBB \u043F\u043E\u0434 \u043F\u0435\u0440\u0432\u044B\u043C \u0441\u043A\u0440\u0438\u043D\u043E\u043C" : ""}.` });
+      }
     }
     if (live) await h.liveSent(id, user.id);
     return { ok: true };
@@ -7827,7 +9090,9 @@ ${roster.filter((p) => p.side === "t").map(line).join("\n")}
     await h.reportUndo(id, user.id);
     await h.onceDel("mtopic:" + id);
     console.error("createForumTopic", topic.description);
-    return { ok: false, error: "tg", text: "\u0411\u043E\u0442 \u043D\u0435 \u0441\u043C\u043E\u0433 \u0441\u043E\u0437\u0434\u0430\u0442\u044C \u0432\u0435\u0442\u043A\u0443: \u043F\u0440\u043E\u0432\u0435\u0440\u044C, \u0447\u0442\u043E \u043E\u043D \u0430\u0434\u043C\u0438\u043D \u0441 \u043F\u0440\u0430\u0432\u043E\u043C \xAB\u0423\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435 \u0442\u0435\u043C\u0430\u043C\u0438\xBB" };
+    const own = Number(await h.getSetting("owner_id") || 0);
+    if (own && !waitAsked(topic) && await h.once("topicfail:" + (/* @__PURE__ */ new Date()).toISOString().slice(0, 13))) await h.notify(own, "ticket", "\u0411\u043E\u0442 \u043D\u0435 \u0441\u043C\u043E\u0433 \u0441\u043E\u0437\u0434\u0430\u0442\u044C \u0432\u0435\u0442\u043A\u0443 \u043C\u0430\u0442\u0447\u0430", `\u041F\u0440\u043E\u0432\u0435\u0440\u044C, \u0447\u0442\u043E \u0431\u043E\u0442 \u0430\u0434\u043C\u0438\u043D \u0431\u0435\u0441\u0435\u0434\u044B \u0433\u0435\u0439\u043C-\u0440\u0435\u0433\u043E\u0432 \u0441 \u043F\u0440\u0430\u0432\u043E\u043C \xAB\u0423\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435 \u0442\u0435\u043C\u0430\u043C\u0438\xBB. Telegram \u043E\u0442\u0432\u0435\u0442\u0438\u043B: ${topic.description || "?"}`);
+    return { ok: false, error: "tg", text: waitAsked(topic) ? "Telegram \u043F\u0440\u043E\u0441\u0438\u0442 \u043F\u043E\u0434\u043E\u0436\u0434\u0430\u0442\u044C, \u043E\u0442\u043F\u0440\u0430\u0432\u044C \u0441\u043A\u0440\u0438\u043D \u0435\u0449\u0451 \u0440\u0430\u0437 \u0447\u0435\u0440\u0435\u0437 \u043C\u0438\u043D\u0443\u0442\u0443" : "\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0441\u043A\u0440\u0438\u043D \u043C\u043E\u0434\u0435\u0440\u0430\u0442\u043E\u0440\u0430\u043C, \u043F\u043E\u043F\u0440\u043E\u0431\u0443\u0439 \u0435\u0449\u0451 \u0440\u0430\u0437 \u0447\u0435\u0440\u0435\u0437 \u043F\u0430\u0440\u0443 \u043C\u0438\u043D\u0443\u0442" };
   }
   const thread = topic.result.message_thread_id;
   const sent = await botApiForm(token, "sendPhoto", {
@@ -7845,7 +9110,7 @@ ${roster.filter((p) => p.side === "t").map(line).join("\n")}
   }
   const photos = sent.result.photo || [];
   const big = photos.reduce((x, p) => !x || p.width > x.width ? p : x, null);
-  await h.matchCreate({ id, chat: chat2, topic: thread, msg: sent.result.message_id, caption, roster, map, lg, fileId: big ? big.file_id : null });
+  await h.matchCreate({ id, chat: chat2, topic: thread, msg: sent.result.message_id, caption, roster, map, lg, fileId: big ? big.file_id : null, sender: user.id });
   if (live) await h.liveSent(id, user.id);
   const skips = await h.liveSkips(id);
   if (skips.length) await botApi(token, "sendMessage", { chat_id: chat2, message_thread_id: thread, parse_mode: "HTML", text: "\u{1F6AA} \u0412\u044B\u0448\u043B\u0438 \u0438\u0437 \u043C\u0430\u0442\u0447\u0430 \u0431\u0435\u0437 \u0441\u043A\u0440\u0438\u043D\u0430: " + skips.map((p) => `<b>${esc(p.nick)}</b> [<code>${p.tg}</code>]`).join(", ") });
@@ -7937,6 +9202,7 @@ async function handleWebhook(req, env, url, ctx) {
       await onPaid(env, hub(env), url.host, upd.message.from, paid);
     } catch (e) {
       console.error("payment failed", e);
+      return new Response("try again", { status: 500 });
     }
     return new Response("ok");
   }
@@ -7992,6 +9258,7 @@ async function handleWebhook(req, env, url, ctx) {
     const from = msg.from;
     ctx.waitUntil((async () => {
       await hub(env).botSeen(from);
+      ctx.waitUntil(setCommands(env).catch((e) => console.error("setMyCommands failed", String(e))));
       const text = (msg.text || "").trim();
       const emojis = (msg.entities || []).filter((e) => e.type === "custom_emoji" && e.custom_emoji_id);
       if ((msg.sticker || emojis.length) && await roleFor(env, hub(env), from.id)) {
@@ -8005,13 +9272,60 @@ async function handleWebhook(req, env, url, ctx) {
         await promoFromBot(env, url, from, promo[1]);
         return;
       }
-      if (text.startsWith("/start") || text.startsWith("/play") || text.startsWith("/help") || !text.startsWith("/"))
+      if (await botInfo(env, url, from, text)) return;
+      if (text.startsWith("/start") || text.startsWith("/play")) {
         await sendWelcome(env, url, msg.chat.id, from);
-    })());
+        return;
+      }
+      if (msg.successful_payment) return;
+      const reg = await hub(env).reporter(from);
+      if (!reg) {
+        await sendWelcome(env, url, msg.chat.id, from);
+        return;
+      }
+      await dm(env.BOT_TOKEN, url.host, from.id, `${em("support")} \u0417\u0434\u0435\u0441\u044C \u043E\u0442\u0432\u0435\u0447\u0430\u0435\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0431\u043E\u0442.
+\u0415\u0441\u043B\u0438 \u0435\u0441\u0442\u044C \u0432\u043E\u043F\u0440\u043E\u0441 \u0438\u043B\u0438 \u043F\u0440\u043E\u0431\u043B\u0435\u043C\u0430, \u043D\u0430\u043F\u0438\u0448\u0438 \u0432 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u0443: \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435, \xAB\u0415\u0449\u0451\xBB \u2192 \xAB\u041F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u0430\xBB. \u041E\u0442\u0432\u0435\u0442 \u043F\u0440\u0438\u0434\u0451\u0442 \u0441\u044E\u0434\u0430 \u0436\u0435.`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", icon: "support" });
+    })().catch((e) => console.error("private message failed", String(e))));
   }
   return new Response("ok");
 }
 __name(handleWebhook, "handleWebhook");
+async function botInfo(env, url, from, text) {
+  const cmd = /^\/(help|support|paysupport|terms)(@\w+)?(\s|$)/.exec(text)?.[1];
+  if (!cmd) return false;
+  const T = {
+    help: `<blockquote>${em("game")} <b>CLUTCH FACEIT</b></blockquote>
+\u041C\u0430\u0442\u0447\u0438 5\xD75, \u0440\u0435\u0439\u0442\u0438\u043D\u0433 ELO \u0438 \u043D\u0430\u0433\u0440\u0430\u0434\u044B \u0434\u043B\u044F WalkerX. \u0412\u0441\u0451 \u043F\u0440\u043E\u0438\u0441\u0445\u043E\u0434\u0438\u0442 \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438, \u0430 \u0431\u043E\u0442 \u043F\u0440\u0438\u0441\u044B\u043B\u0430\u0435\u0442 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u043E \u043C\u0430\u0442\u0447\u0430\u0445 \u0438 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u0430\u0445.
+
+/start \u2014 \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435
+/support \u2014 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u0430
+/paysupport \u2014 \u0432\u043E\u043F\u0440\u043E\u0441\u044B \u043F\u043E \u043E\u043F\u043B\u0430\u0442\u0435 \u0437\u0432\u0451\u0437\u0434\u0430\u043C\u0438
+/terms \u2014 \u0443\u0441\u043B\u043E\u0432\u0438\u044F \u043F\u043E\u043A\u0443\u043F\u043E\u043A`,
+    support: `<blockquote>${em("support")} <b>\u041F\u041E\u0414\u0414\u0415\u0420\u0416\u041A\u0410</b></blockquote>
+\u041D\u0430\u043F\u0438\u0448\u0438 \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438: \xAB\u0415\u0449\u0451\xBB \u2192 \xAB\u041F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u0430\xBB \u2192 \xAB\u041D\u043E\u0432\u043E\u0435 \u043E\u0431\u0440\u0430\u0449\u0435\u043D\u0438\u0435\xBB. \u041E\u0442\u0432\u0435\u0442 \u043F\u0440\u0438\u0434\u0451\u0442 \u0432 \u044D\u0442\u043E\u0442 \u0447\u0430\u0442 \u0438 \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435.`,
+    paysupport: `<blockquote>\u2B50 <b>\u041E\u041F\u041B\u0410\u0422\u0410 \u0417\u0412\u0401\u0417\u0414\u0410\u041C\u0418</b></blockquote>
+\u0415\u0441\u043B\u0438 \u0437\u0432\u0451\u0437\u0434\u044B \u0441\u043F\u0438\u0441\u0430\u043B\u0438\u0441\u044C, \u0430 \u043F\u043E\u043A\u0443\u043F\u043A\u0430 \u043D\u0435 \u043F\u0440\u0438\u0448\u043B\u0430, \u043F\u043E\u0434\u043E\u0436\u0434\u0438 \u043F\u0430\u0440\u0443 \u043C\u0438\u043D\u0443\u0442: \u0431\u043E\u0442 \u0441\u0430\u043C \u043F\u0440\u0438\u043C\u0435\u043D\u0438\u0442 \u0435\u0451 \u0438\u043B\u0438 \u0432\u0435\u0440\u043D\u0451\u0442 \u0437\u0432\u0451\u0437\u0434\u044B.
+\u041D\u0435 \u043F\u043E\u043C\u043E\u0433\u043B\u043E? \u041D\u0430\u043F\u0438\u0448\u0438 \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438: \xAB\u0415\u0449\u0451\xBB \u2192 \xAB\u041F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u0430\xBB, \u0442\u0435\u043C\u0430 \xAB\u0414\u0440\u0443\u0433\u043E\u0435\xBB. \u0423\u043A\u0430\u0436\u0438, \u0447\u0442\u043E \u043A\u0443\u043F\u0438\u043B \u0438 \u043A\u043E\u0433\u0434\u0430. \u041F\u0440\u043E\u0432\u0435\u0440\u0438\u043C \u0437\u0430\u043A\u0430\u0437 \u0438 \u0432\u0435\u0440\u043D\u0451\u043C \u0437\u0432\u0451\u0437\u0434\u044B, \u0435\u0441\u043B\u0438 \u043F\u043E\u043A\u0443\u043F\u043A\u0430 \u043D\u0435 \u0441\u0440\u0430\u0431\u043E\u0442\u0430\u043B\u0430.
+
+\u041F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u0430 Telegram \u043D\u0435 \u0440\u0435\u0448\u0430\u0435\u0442 \u0432\u043E\u043F\u0440\u043E\u0441\u044B \u043F\u043E \u043F\u043E\u043A\u0443\u043F\u043A\u0430\u043C \u0432 \u044D\u0442\u043E\u043C \u0431\u043E\u0442\u0435.`,
+    terms: `<blockquote>\u{1F4C4} <b>\u0423\u0421\u041B\u041E\u0412\u0418\u042F \u041F\u041E\u041A\u0423\u041F\u041E\u041A</b></blockquote>
+\u2022 \u0417\u0430 \u0437\u0432\u0451\u0437\u0434\u044B \u043F\u0440\u043E\u0434\u0430\u044E\u0442\u0441\u044F \u0442\u043E\u043B\u044C\u043A\u043E \u0446\u0438\u0444\u0440\u043E\u0432\u044B\u0435 \u0443\u0441\u043B\u0443\u0433\u0438 Clutch Faceit: Premium, QUAL \u041B\u0438\u0433\u0430, \u0446\u0432\u0435\u0442\u043D\u043E\u0439 \u043D\u0438\u043A, \u0441\u043C\u0435\u043D\u0430 \u043D\u0438\u043A\u0430, \u0441\u043D\u044F\u0442\u0438\u0435 \u043F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u044F, \u0441\u0431\u0440\u043E\u0441 \u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0438 \u0438 \u043F\u0430\u043A\u0435\u0442\u044B Clutch Coins.
+\u2022 \u041F\u043E\u043A\u0443\u043F\u043A\u0430 \u0432\u043A\u043B\u044E\u0447\u0430\u0435\u0442\u0441\u044F \u0441\u0440\u0430\u0437\u0443 \u043F\u043E\u0441\u043B\u0435 \u043E\u043F\u043B\u0430\u0442\u044B.
+\u2022 \u0415\u0441\u043B\u0438 \u043F\u043E\u043A\u0443\u043F\u043A\u0443 \u043D\u0435\u043B\u044C\u0437\u044F \u043F\u0440\u0438\u043C\u0435\u043D\u0438\u0442\u044C, \u0437\u0432\u0451\u0437\u0434\u044B \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0430\u044E\u0442\u0441\u044F \u0430\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0447\u0435\u0441\u043A\u0438.
+\u2022 \u041F\u0440\u0438 \u0431\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u043A\u0435 \u0437\u0430 \u043D\u0430\u0440\u0443\u0448\u0435\u043D\u0438\u0435 \u043F\u0440\u0430\u0432\u0438\u043B \u0437\u0432\u0451\u0437\u0434\u044B \u043D\u0435 \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0430\u044E\u0442\u0441\u044F.
+\u2022 \u0412\u043E\u043F\u0440\u043E\u0441\u044B \u043F\u043E \u043E\u043F\u043B\u0430\u0442\u0435: /paysupport.
+
+\u041F\u043E\u043B\u043D\u044B\u0435 \u043F\u0440\u0430\u0432\u0438\u043B\u0430 \u0435\u0441\u0442\u044C \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438: \xAB\u0415\u0449\u0451\xBB \u2192 \xAB\u041F\u0440\u0430\u0432\u0438\u043B\u0430\xBB.`
+  };
+  await dm(env.BOT_TOKEN, url.host, from.id, T[cmd], { text: cmd === "help" ? "\u0418\u0433\u0440\u0430\u0442\u044C" : "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", icon: cmd === "help" ? "game" : "support" });
+  return true;
+}
+__name(botInfo, "botInfo");
+var COMMANDS = [{ command: "start", description: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch Faceit" }, { command: "support", description: "\u041F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u0430" }, { command: "paysupport", description: "\u0412\u043E\u043F\u0440\u043E\u0441\u044B \u043F\u043E \u043E\u043F\u043B\u0430\u0442\u0435" }, { command: "terms", description: "\u0423\u0441\u043B\u043E\u0432\u0438\u044F \u043F\u043E\u043A\u0443\u043F\u043E\u043A" }];
+async function setCommands(env) {
+  if (env.BOT_TOKEN && await hub(env).once("cmds:2")) await botApi(env.BOT_TOKEN, "setMyCommands", { commands: COMMANDS });
+}
+__name(setCommands, "setCommands");
 var PROMO_ERR = {
   promo_not_found: "\u0422\u0430\u043A\u043E\u0433\u043E \u043F\u0440\u043E\u043C\u043E\u043A\u043E\u0434\u0430 \u043D\u0435\u0442 \u2014 \u043F\u0440\u043E\u0432\u0435\u0440\u044C, \u043A\u0430\u043A \u043E\u043D \u043D\u0430\u043F\u0438\u0441\u0430\u043D",
   promo_expired: "\u0421\u0440\u043E\u043A \u044D\u0442\u043E\u0433\u043E \u043F\u0440\u043E\u043C\u043E\u043A\u043E\u0434\u0430 \u0437\u0430\u043A\u043E\u043D\u0447\u0438\u043B\u0441\u044F",
@@ -8054,12 +9368,24 @@ __name(sendEmojiIds, "sendEmojiIds");
 async function groupCommand(env, m) {
   const token = env.BOT_TOKEN, chat2 = m.chat.id;
   const reply = /* @__PURE__ */ __name((text) => botApi(token, "sendMessage", { chat_id: chat2, text, parse_mode: "HTML", message_thread_id: m.message_thread_id, reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true } }), "reply");
+  const h = hub(env), bound = await h.getSetting("games_chat");
+  if (bound || await h.getSetting("owner_id")) {
+    const role = await roleFor(env, h, m.from.id);
+    if (!role || !["owner", "admin"].includes(role)) {
+      await reply("\u041F\u0440\u0438\u0432\u044F\u0437\u0430\u0442\u044C \u0431\u0435\u0441\u0435\u0434\u0443 \u043C\u043E\u0436\u0435\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0432\u043B\u0430\u0434\u0435\u043B\u0435\u0446 \u0438\u043B\u0438 \u0430\u0434\u043C\u0438\u043D \u043F\u0440\u043E\u0435\u043A\u0442\u0430.");
+      return;
+    }
+  }
   const who2 = await botApi(token, "getChatMember", { chat_id: chat2, user_id: m.from.id });
   if (!who2.ok || !["creator", "administrator"].includes(who2.result.status)) {
-    await reply("\u041F\u0440\u0438\u0432\u044F\u0437\u0430\u0442\u044C \u0431\u0435\u0441\u0435\u0434\u0443 \u043C\u043E\u0436\u0435\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0430\u0434\u043C\u0438\u043D.");
+    await reply("\u041F\u0440\u0438\u0432\u044F\u0437\u0430\u0442\u044C \u0431\u0435\u0441\u0435\u0434\u0443 \u043C\u043E\u0436\u0435\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0430\u0434\u043C\u0438\u043D \u044D\u0442\u043E\u0439 \u0433\u0440\u0443\u043F\u043F\u044B.");
     return;
   }
   if ((m.text || "").startsWith("/unbind")) {
+    if (bound !== String(chat2)) {
+      await reply("\u042D\u0442\u0430 \u0431\u0435\u0441\u0435\u0434\u0430 \u0438 \u0442\u0430\u043A \u043D\u0435 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D\u0430.");
+      return;
+    }
     await hub(env).setSetting("games_chat", null);
     await reply("\u0411\u0435\u0441\u0435\u0434\u0430 \u043E\u0442\u0432\u044F\u0437\u0430\u043D\u0430: \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u044B \u043C\u0430\u0442\u0447\u0435\u0439 \u0441\u044E\u0434\u0430 \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435 \u043F\u0440\u0438\u0445\u043E\u0434\u044F\u0442.");
     return;
@@ -8107,7 +9433,7 @@ async function handleSetup(env, url) {
     menu_button: { type: "web_app", text: "\u0418\u0433\u0440\u0430\u0442\u044C", web_app: { url: app } }
   })]);
   steps.push(["\u041A\u043E\u043C\u0430\u043D\u0434\u044B", await botApi(token, "setMyCommands", {
-    commands: [{ command: "start", description: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch Faceit" }]
+    commands: COMMANDS
   })]);
   const stats = await hub(env).stats();
   const rows = steps.map(([n, r]) => `<li>${r.ok ? "\u2705" : "\u274C"} ${n}${r.ok ? "" : " \u2014 " + esc(r.description || "?")}</li>`).join("");
@@ -8131,6 +9457,10 @@ var worker_default = {
   // Cron 21:00 UTC (00:00 МСК): reports for the staff group.
   async scheduled(ev, env, ctx) {
     ctx.waitUntil(onCron(env, hub(env), ev.scheduledTime).catch((e) => console.error("cron failed", e)));
+    ctx.waitUntil((async () => {
+      await sweepOrders(env, hub(env), await appHost(hub(env)));
+      await setCommands(env);
+    })().catch((e) => console.error("orders sweep failed", String(e))));
   }
 };
 export {

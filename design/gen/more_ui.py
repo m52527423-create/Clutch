@@ -229,7 +229,7 @@ APL = ov("apX", "apPe", 59, hdr2("Игрок", "apSub", "apClose") + f'''
 <div style="display: {H("apRoleD")}; flex-direction: column; gap: 10px; border-radius: 20px; {MGL}; padding: 14px"><span style="{MF}; font-size: 12px; font-weight: 700; letter-spacing: 2.5px; color: rgba(255,255,255,0.45)">РОЛЬ</span>
 <div style="display: flex; flex-wrap: wrap; gap: 8px">{pchip("apR", "none", "НЕТ")}{pchip("apR", "game_reg", "GAME REG")}{pchip("apR", "anticheat", "ANTI-CHEAT")}{pchip("apR", "support", "GAME SUPPORT")}{pchip("apR", "admin", "ADMIN")}</div></div>
 <div style="display: {H("apPunD")}; flex-direction: column; gap: 10px; border-radius: 20px; {MGL}; padding: 14px"><span style="{MF}; font-size: 12px; font-weight: 700; letter-spacing: 2.5px; color: rgba(255,255,255,0.45)">ВЫДАТЬ НАКАЗАНИЕ</span>
-<div style="display: flex; flex-wrap: wrap; gap: 8px">{pchip("apT", "warn", "ПРЕДУПРЕЖДЕНИЕ")}{pchip("apT", "mm", "БАН ПОИСКА")}{pchip("apT", "ban", "БЛОКИРОВКА")}</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">{pchip("apT", "warn", "ПРЕДУПРЕЖДЕНИЕ")}{pchip("apT", "mm", "МУТ")}{pchip("apT", "ban", "БЛОКИРОВКА")}</div>
 <div style="display: {H("apDurD")}; flex-wrap: wrap; gap: 8px">{pchip("apDu", "1h", "1 ЧАС")}{pchip("apDu", "1d", "1 ДЕНЬ")}{pchip("apDu", "3d", "3 ДНЯ")}{pchip("apDu", "7d", "7 ДНЕЙ")}{pchip("apDu", "30d", "30 ДНЕЙ")}{pchip("apDu", "forever", "НАВСЕГДА")}</div>
 <div style="display: flex; flex-wrap: wrap; gap: 6px">{"".join(chip(t, H("apRs" + str(i)), "rgba(255,255,255,0.04)", "rgba(255,255,255,0.10)", "rgba(255,255,255,0.7)", "height: 30px; padding: 0 10px; font-size: 11px") for i, t in enumerate(["Читы · 2.3", "Эмулятор · 2.2", "Додж · 3.2", "Руин · 3.3", "Незаход · 3.1", "Оскорбления · 5.1", "Подделка скрина · 5.2"]))}</div>
 <textarea value="{H("apReason")}" onChange="{H("apReasonIn")}" placeholder="Причина (игрок её увидит)" aria-label="Причина наказания" maxlength="200" style="{AREA}; min-height: 80px"></textarea>
@@ -256,7 +256,7 @@ JS_ADD = JS_ADD + r"""
 /* ---------- «Ещё», notifications, support, settings, invite, admin ---------- */
 ROLE_T = { owner: 'ВЛАДЕЛЕЦ', admin: 'ADMIN', game_reg: 'GAME REG', anticheat: 'ANTI-CHEAT', support: 'GAME SUPPORT' };
 TOPIC_T = { player: 'Жалоба на игрока', match: 'Проблема с матчем', bug: 'Баг в приложении', other: 'Другое' };
-PUN_T = { warn: 'Предупреждение', mm: 'Бан поиска', ban: 'Блокировка' };
+PUN_T = { warn: 'Предупреждение', mm: 'Мут', ban: 'Блокировка', qwarn: 'Варн QUAL' };
 RS_T = ['Читы (п. 2.3)', 'Эмулятор (п. 2.2)', 'Додж матча (п. 3.2)', 'Руин игры (п. 3.3)', 'Не зашёл в лобби (п. 3.1)', 'Оскорбления (п. 5.1)', 'Подделка скриншота (п. 5.2)'];
 ago_(t) { const d = Math.max(0, Date.now() - t), m = Math.floor(d / 60000); if (m < 1) return 'только что'; if (m < 60) return m + ' мин назад'; const h = Math.floor(m / 60); if (h < 24) return h + ' ч назад'; const dd = Math.floor(h / 24); return dd < 30 ? dd + ' д назад' : new Date(t).toLocaleDateString('ru-RU'); }
 when_(t) { if (!t) return 'навсегда'; const d = new Date(t); const p = (n) => String(n).padStart(2, '0'); return 'до ' + p(d.getDate()) + '.' + p(d.getMonth() + 1) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
@@ -312,7 +312,7 @@ loadRef_() { this.srv_('ref').then(r => { if (r.ok) this.setState({ refLink: r.l
 ivCopy = () => { const l = this.state.refLink; if (!l) return; this.click(); try { navigator.clipboard.writeText(l); } catch (e) {} this.showToast('Ссылка скопирована'); };
 ivShare = () => { const l = this.state.refLink; if (!l) return; this.click(); const u = 'https://t.me/share/url?url=' + encodeURIComponent(l) + '&text=' + encodeURIComponent('Залетай в Clutch Faceit — фейсит по WalkerX. Играем вместе!'); if (this.openLink_) this.openLink_(u); else window.open(u, '_blank'); };
 /* account and search bans */
-mmBlock_() { const m = this.state.mm; if (!m || (m.until && m.until < Date.now())) return false; this.click(); this.showToast('Поиск закрыт ' + this.when_(m.until) + ' · ' + m.reason); return true; }
+mmBlock_() { const m = this.state.mm; if (!m || (m.until && m.until < Date.now())) return false; this.click(); this.showToast('Мут: поиск закрыт ' + this.when_(m.until) + ' · ' + m.reason); return true; }
 banHelp = () => { this.click(); this.setState({ more: true, mv: 'help', tkT: 'other' }); this.loadMyTk_(); };
 /* admin */
 adLoad_() { this.srv_('admin/overview').then(r => { if (r.ok) this.setState({ adOv: r.stats }); }); this.adTab_(this.state.adT || 'pl'); }
@@ -356,7 +356,7 @@ moreVals(s) {
   v.moTkB = String(openTk); v.moTkBD = openTk ? 'flex' : 'none';
   const fr = (s.rin || []).length; v.moFrB = String(fr); v.moFrBD = fr ? 'flex' : 'none';
   const adN = s.adOv ? (s.adOv.tickets || 0) : 0; v.moAdB = String(adN); v.moAdBD = adN && this.has_('tickets') ? 'flex' : 'none';
-  v.ruSub = 'Действуют с 19.12.2026';
+  v.ruSub = 'Действуют с 27.12.2026';
   /* bells */
   v.unreadN = s.unread > 9 ? '9+' : String(s.unread || 0); v.unreadD = s.unread ? 'flex' : 'none'; v.unreadDot = s.unread ? 'block' : 'none';
   v.ntX = s.nt ? '0%' : '100%'; v.ntPe = pe(s.nt); v.ntSub = s.unread ? 'Новых: ' + s.unread : 'Всё прочитано';
@@ -393,7 +393,7 @@ moreVals(s) {
   Object.keys(TP).forEach(k => { const ok = this.has_(TP[k]), a = s.adT === k; v['adTD_' + k] = ok ? 'flex' : 'none'; v['adTo_' + k] = () => { this.click(); this.adTab_(k); }; v['adTB_' + k] = a ? 'rgba(255,85,0,0.16)' : 'rgba(255,255,255,0.04)'; v['adTBd_' + k] = a ? 'rgba(255,122,51,0.7)' : 'rgba(255,255,255,0.10)'; v['adTC_' + k] = a ? '#FF9A5C' : 'rgba(255,255,255,0.7)'; v['adV_' + k] = a && ok ? 'flex' : 'none'; v['adTN_' + k] = ''; v['adTND_' + k] = 'none'; });
   if (ov.tickets) { v.adTN_tk = String(ov.tickets); v.adTND_tk = 'flex'; }
   const plView = (p) => ({ nick: p.nick, ini: (p.nick || '?')[0].toUpperCase(), av: p.av ? '/api/av/u' + p.id : '', avD: p.av ? 'block' : 'none', onD: p.online ? 'block' : 'none',
-    roleD: p.role ? 'inline' : 'none', roleT: this.ROLE_T[p.role] || p.role || '', banD: p.banned || p.mmBan ? 'inline' : 'none', banT: p.banned ? 'БЛОК' : 'БАН ПОИСКА',
+    roleD: p.role ? 'inline' : 'none', roleT: this.ROLE_T[p.role] || p.role || '', banD: p.banned || p.mmBan ? 'inline' : 'none', banT: p.banned ? 'БЛОК' : 'МУТ',
     sub: 'ID ' + p.gid + (p.user ? ' · @' + p.user : '') + ' · ' + p.id, eloT: p.played >= 10 ? String(p.elo) : (p.played || 0) + '/10', eloC: p.played >= 10 ? '#FFFFFF' : '#FF9A5C', open: () => this.apOpen_(p.id) });
   v.adQ = s.adQ; v.adL = (s.adL || []).map(plView); v.adLED = (s.adL || []).length ? 'none' : 'block';
   const punView = (u, withNick) => { const live = !u.lifted && (!u.until || u.until > Date.now()), isWarn = u.type === 'warn';

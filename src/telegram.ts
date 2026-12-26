@@ -63,7 +63,12 @@ export async function webhookSecret(botToken: string): Promise<string> {
   return (await sha256Hex('clutch-webhook:' + botToken)).slice(0, 48);
 }
 
-export async function botApi<T = unknown>(token: string, method: string, body: Record<string, unknown>): Promise<{ ok: boolean; result?: T; description?: string }> {
+export interface TgAnswer<T = unknown> { ok: boolean; result?: T; description?: string; error_code?: number; parameters?: { retry_after?: number } }
+/** Seconds Telegram asks to wait (its limit was hit), 0 = another kind of answer. */
+export const waitAsked = (r: TgAnswer): number => (r.ok ? 0 : r.error_code === 429 || /too many requests/i.test(r.description || '') ? Math.max(1, Number(r.parameters?.retry_after) || Number(/retry after (\d+)/i.exec(r.description || '')?.[1]) || 3) : 0);
+export const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+export async function botApi<T = unknown>(token: string, method: string, body: Record<string, unknown>): Promise<TgAnswer<T>> {
   let r: Response;
   try {
     r = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
@@ -75,20 +80,20 @@ export async function botApi<T = unknown>(token: string, method: string, body: R
     return { ok: false, description: 'network: ' + String(e) };
   }
   try {
-    return (await r.json()) as { ok: boolean; result?: T; description?: string };
+    return (await r.json()) as TgAnswer<T>;
   } catch {
     return { ok: false, description: 'HTTP ' + r.status };
   }
 }
 
 /** Bot API call with a file (multipart). */
-export async function botApiForm<T = unknown>(token: string, method: string, fields: Record<string, string>, file?: { field: string; name: string; type: string; data: Uint8Array }): Promise<{ ok: boolean; result?: T; description?: string }> {
+export async function botApiForm<T = unknown>(token: string, method: string, fields: Record<string, string>, file?: { field: string; name: string; type: string; data: Uint8Array }): Promise<TgAnswer<T>> {
   const form = new FormData();
   for (const [k, v] of Object.entries(fields)) form.append(k, v);
   if (file) form.append(file.field, new Blob([file.data], { type: file.type }), file.name);
   try {
     const r = await fetch(`https://api.telegram.org/bot${token}/${method}`, { method: 'POST', body: form });
-    return (await r.json()) as { ok: boolean; result?: T; description?: string };
+    return (await r.json()) as TgAnswer<T>;
   } catch (e) {
     return { ok: false, description: 'network: ' + String(e) };
   }

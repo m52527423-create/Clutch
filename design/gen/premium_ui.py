@@ -183,6 +183,7 @@ def PREMIUM_PATCH(s):
     col = _pre.compile(r'^(tp|tm|mr|cn|mHost)'); top = _pre.compile(r'^(lv|lc)\d')
     for pat, suf, px, mx in SZ:
         found = sorted(set(_pre.findall(r'<span class="\{\{[\w.]+Nc\}\}">\{\{(' + pat + suf + r')\}\}</span>', h)))
+        if not found and pat in (r'ch\d+', r'iu\d+'): continue  # one repeated row since 27.12 (audit_ui.py): «c.»
         assert found, pat
         for nk in found:
             k = nk[:-1] if suf else nk; r = _pre.compile(r'<span class="\{\{[\w.]+Nc\}\}">\{\{' + _pre.escape(nk) + r'\}\}</span>')

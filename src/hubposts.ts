@@ -188,14 +188,13 @@ const clampInt = (v: unknown, lo: number, hi: number, def: number) => {
 };
 const cleanNick = (v: unknown) => String(v ?? '').replace(/[\u0000-\u001f<>[\]]/g, '').trim().slice(0, 24) || '—';
 const numStr = (v: unknown, re: RegExp) => { const s = String(v ?? '').trim(); return re.test(s) ? s : '—'; };
-const hashOf = (s: string) => { let x = 7; for (const c of s) x = (x * 31 + c.charCodeAt(0)) >>> 0; return x; };
 
 export interface CardStats { nick: string; elo: number; played: number; sp: number; wins: number; kills: number; deaths: number; avatar: boolean; banner: number; nc: string; tag?: string; tc?: string }
 
 /** «[TAG] nick» for captions. */
 export const tagNick = (nick: string, tag?: string) => (tag ? `[${tag}] ` : '') + nick;
 
-/** Ranked card from what the player's app knows about the match (other players are demo for now). */
+/** Ranked card of a live match: the host's numbers come from cardStats, everybody else's from the lobby (livePeople). In the Qual League the match count comes as 100 + n. */
 export function buildRanked(host: string, user: TgUser, me: CardStats, b: Record<string, unknown>): RankedData | null {
   const id = Math.floor(Number(b.id));
   if (!Number.isSafeInteger(id) || id <= 0) return null;
@@ -205,7 +204,7 @@ export function buildRanked(host: string, user: TgUser, me: CardStats, b: Record
     if (p && p.me) {
       wrSum[s] += me.sp ? Math.round((me.wins / me.sp) * 100) : 0;
       return {
-        nick: me.nick, elo: me.elo, calib: me.played < 10, played: me.played, nc: me.nc || undefined, tag: me.tag || undefined, tc: me.tc || undefined,
+        nick: me.nick, elo: me.elo, calib: me.played < 10, played: b.lg === 'q' ? me.sp : me.played, nc: me.nc || undefined, tag: me.tag || undefined, tc: me.tc || undefined,
         kd: me.kills || me.deaths ? (me.kills / Math.max(1, me.deaths)).toFixed(2) : '—',
         avg: me.sp ? (me.kills / me.sp).toFixed(1) : '—',
         banner: me.banner >= 0 && me.banner < BANNERS_TOTAL ? `https://${host}/img/banner${me.banner}.webp` : null, bpos: BANNER_FOCUS[me.banner] ?? bannerFocus(me.banner) ?? 70, cap: !!p.cap,
@@ -213,9 +212,10 @@ export function buildRanked(host: string, user: TgUser, me: CardStats, b: Record
     }
     const nick = cleanNick(p?.nick);
     wrSum[s] += clampInt(p?.wr, 0, 100, 50);
+    const played = clampInt(p?.played, 0, 1e6, 0), bn = clampInt(p?.bEq, -1, BANNERS_TOTAL - 1, -1);
     return {
-      nick, elo: clampInt(p?.elo, 100, 5000, 1000), calib: false, played: 20 + (hashOf(nick) % 140),
-      kd: numStr(p?.kd, /^\d{1,2}\.\d{1,2}$/), avg: numStr(p?.avg, /^\d{1,3}(\.\d)?$/), banner: null, cap: !!p?.cap,
+      nick, elo: clampInt(p?.elo, 100, 5000, 1000), calib: played < 10, played: b.lg === 'q' && played >= 100 ? played - 100 : played,
+      kd: numStr(p?.kd, /^\d{1,2}\.\d{1,2}$/), avg: numStr(p?.avg, /^\d{1,3}(\.\d)?$/), banner: bn >= 0 ? `https://${host}/img/banner${bn}.webp` : null, bpos: BANNER_FOCUS[bn] ?? bannerFocus(bn) ?? 70, cap: !!p?.cap,
       // live lobbies send the other real players' clan tag and gradient nick too
       tag: /^[A-Za-z0-9]{2,5}$/.test(String(p?.tag ?? '')) ? String(p!.tag) : undefined,
       tc: p?.tc && ncById(String(p.tc)) ? String(p.tc) : undefined, nc: p?.nc && ncById(String(p.nc)) ? String(p.nc) : undefined,

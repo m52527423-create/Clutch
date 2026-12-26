@@ -10,7 +10,7 @@
 import { leagueName } from './qual';
 import type { Env } from './worker';
 import type { Hub, MatchRow, RosterPlayer, Punishment } from './hub';
-import { botApi, botApiForm, type TgUser } from './telegram';
+import { botApi, botApiForm, waitAsked, type TgAnswer, type TgUser } from './telegram';
 import { em, esc, PUNISH_NAME } from './botui';
 import { mapEm } from './hubposts';
 import { levelOf, CALIB_MATCHES } from './elo';
@@ -29,7 +29,8 @@ export const STAFF_TOPICS: { kind: StaffKind; name: string; icons: string[] }[] 
 ];
 
 export const LINE = '━━━━━━━━━━━━━━';
-const plain = (html: string) => html.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, '$1');
+export const plainHtml = (html: string) => html.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, '$1');
+const plain = plainHtml;
 
 /** Level badge before a nick: 🔒 while calibrating, then the level as a keycap. */
 const KEYCAP = ['', '1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣', '🔟'];
@@ -74,26 +75,37 @@ export async function staffTopic(h: Pick<Hub, 'getSetting'>, kind: StaffKind): P
   return chat && topic ? { chat, topic: Number(topic) } : null;
 }
 
-/** Text into a staff topic (plain emoji if Telegram refuses the animated ones). Returns the message id. */
-export async function staffSend(env: Env, h: Pick<Hub, 'getSetting'>, kind: StaffKind, html: string, markup?: unknown): Promise<{ chat: string; msg: number } | null> {
+type Line = Pick<Hub, 'getSetting' | 'tgPush' | 'tgWaiting'>;
+/** Sends to a group in order. When Telegram's limit is hit (about 20 messages a minute to one group) the message waits in the Hub's line and goes out later:
+ *  { queued: true }; `after` tells the Hub what to do with its id then («pay:<item>», «shot:<match>»). */
+async function lineUp(env: Env, h: Line, chat: string, method: string, body: Record<string, unknown>, after = ''): Promise<TgAnswer<{ message_id: number }> & { queued?: boolean }> {
+  if (await h.tgWaiting(chat)) { await h.tgPush(chat, method, body, after); return { ok: true, queued: true }; }
+  const r = await botApi<{ message_id: number }>(env.BOT_TOKEN!, method, body);
+  const wait = waitAsked(r) || (!r.ok && /^network|HTTP 5/.test(r.description || '') ? 5 : 0);
+  if (wait) { await h.tgPush(chat, method, body, after, wait); return { ok: true, queued: true }; }
+  return r;
+}
+
+/** Text into a staff topic (plain emoji if Telegram refuses the animated ones). Returns the message id, 0 while it waits in line. */
+export async function staffSend(env: Env, h: Line, kind: StaffKind, html: string, markup?: unknown, after = ''): Promise<{ chat: string; msg: number } | null> {
   const t = await staffTopic(h, kind);
   if (!t || !env.BOT_TOKEN) return null;
   const body = { chat_id: t.chat, message_thread_id: t.topic, text: html, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, reply_markup: markup };
-  let r = await botApi<{ message_id: number }>(env.BOT_TOKEN, 'sendMessage', body);
-  if (!r.ok) r = await botApi<{ message_id: number }>(env.BOT_TOKEN, 'sendMessage', { ...body, text: plain(html) });
+  let r = await lineUp(env, h, t.chat, 'sendMessage', body, after);
+  if (!r.ok) r = await lineUp(env, h, t.chat, 'sendMessage', { ...body, text: plain(html) }, after);
   if (!r.ok) { console.warn('staff send failed', kind, r.description); return null; }
-  return { chat: t.chat, msg: r.result!.message_id };
+  return { chat: t.chat, msg: r.result?.message_id ?? 0 };
 }
 
 /** Photo (a Telegram file_id) with a caption into a staff topic. */
-export async function staffPhoto(env: Env, h: Pick<Hub, 'getSetting'>, kind: StaffKind, fileId: string, html: string, markup?: unknown): Promise<{ chat: string; msg: number } | null> {
+export async function staffPhoto(env: Env, h: Line, kind: StaffKind, fileId: string, html: string, markup?: unknown, after = ''): Promise<{ chat: string; msg: number } | null> {
   const t = await staffTopic(h, kind);
   if (!t || !env.BOT_TOKEN) return null;
   const body = { chat_id: t.chat, message_thread_id: t.topic, photo: fileId, caption: html, parse_mode: 'HTML', reply_markup: markup };
-  let r = await botApi<{ message_id: number }>(env.BOT_TOKEN, 'sendPhoto', body);
-  if (!r.ok) r = await botApi<{ message_id: number }>(env.BOT_TOKEN, 'sendPhoto', { ...body, caption: plain(html) });
-  if (!r.ok) { console.warn('staff photo failed', kind, r.description); return staffSend(env, h, kind, html, markup); }
-  return { chat: t.chat, msg: r.result!.message_id };
+  let r = await lineUp(env, h, t.chat, 'sendPhoto', body, after);
+  if (!r.ok) r = await lineUp(env, h, t.chat, 'sendPhoto', { ...body, caption: plain(html) }, after);
+  if (!r.ok) { console.warn('staff photo failed', kind, r.description); return staffSend(env, h, kind, html, markup, after); }
+  return { chat: t.chat, msg: r.result?.message_id ?? 0 };
 }
 
 /* ---------------- /staff ---------------- */
@@ -168,7 +180,7 @@ async function briefOf(h: HubStub, tg: number): Promise<Brief> {
   return (await h.brief([tg]))[tg] || { nick: String(tg), user: '', name: '', gid: '' };
 }
 
-const PUNISH_TITLE: Record<string, string> = { warn: '⚠️ <b>Выдача варна</b>', mm: '🤐 <b>Выдача мута</b>', ban: '⛔ <b>Выдача бана</b>' };
+const PUNISH_TITLE: Record<string, string> = { warn: '⚠️ <b>Выдача варна</b>', mm: '🤐 <b>Выдача мута</b>', ban: '⛔ <b>Выдача бана</b>', qwarn: '⚠️ <b>Выдача варна QUAL</b>' };
 function span(until: number | null, from: number): string {
   if (!until) return 'навсегда';
   const h = Math.round((until - from) / 3600_000);
@@ -178,9 +190,9 @@ function span(until: number | null, from: number): string {
 /** Punishment post, the same in the staff logs and in the public «Наказание» topic. */
 function punishHtml(p: Punishment, b: Brief, by: Actor, warns?: number): string {
   const rows = [`👤 <b>Игрок:</b> ${who(b.nick, p.tg, b.user)}`];
-  if (p.type === 'warn') rows.push(`⚠️ <b>Варны:</b> ${warns ?? '?'}/3`);
+  if (p.type === 'warn' || p.type === 'qwarn') rows.push(`⚠️ <b>Варны${p.type === 'qwarn' ? ' QUAL' : ''}:</b> ${warns ?? '?'}/3`);
   else rows.push(`⏳ <b>Длительность:</b> ${span(p.until, p.at)}`);
-  if (p.type === 'mm') rows.push('🎮 <b>Запрет:</b> поиск матчей');
+  if (p.type === 'mm') rows.push('🎮 <b>Запрет:</b> играть матчи');
   rows.push(`📝 <b>Причина:</b> ${esc(p.reason)}`, `🤖 <b>Исполнитель:</b> ${actor(by)}`);
   return head(PUNISH_TITLE[p.type] || esc(p.type)) + `<blockquote>${rows.join('\n')}</blockquote>`;
 }
@@ -190,14 +202,49 @@ async function hubPunish(env: Env, h: HubStub, html: string): Promise<void> {
   const chat = await h.getSetting('hub_chat'), topic = await h.getSetting('hub_punish');
   if (!chat || !topic || !env.BOT_TOKEN) return;
   const body = { chat_id: chat, message_thread_id: Number(topic), text: html, parse_mode: 'HTML', link_preview_options: { is_disabled: true } };
-  const r = await botApi(env.BOT_TOKEN, 'sendMessage', body);
-  if (!r.ok) await botApi(env.BOT_TOKEN, 'sendMessage', { ...body, text: plain(html) });
+  const r = await lineUp(env, h, chat, 'sendMessage', body);
+  if (!r.ok) await lineUp(env, h, chat, 'sendMessage', { ...body, text: plain(html) });
 }
 
-export async function logPunish(env: Env, h: HubStub, p: Punishment, by: Actor, warns?: number): Promise<void> {
-  const html = punishHtml(p, await briefOf(h, p.tg), by, warns);
+export async function logPunish(env: Env, h: HubStub, p: Punishment, by: Actor, warns?: number, extra = ''): Promise<void> {
+  const html = punishHtml(p, await briefOf(h, p.tg), by, warns) + (extra ? `\n<blockquote>${extra}</blockquote>` : '');
   await staffSend(env, h, 'logs', html);
   await hubPunish(env, h, html);
+}
+
+/** A registrar registered a match they played in: allowed, but marked. */
+export async function logOwnMatch(env: Env, h: HubStub, match: number, by: Actor, delta: number): Promise<void> {
+  await staffSend(env, h, 'logs', head('⚠️ <b>Гейм-рег зарегистрировал свой матч</b>') +
+    `<blockquote>🆔 <b>Матч:</b> #${match}\n📊 <b>Его ELO:</b> ${delta > 0 ? '+' : ''}${delta}\n🤖 <b>Исполнитель:</b> ${actor(by)}\nОн сам играл в этом матче, проверь результат в «Скрины матчей».</blockquote>`);
+}
+/** A withdrawal marked as paid by the person who asked for it. */
+export async function logOwnPay(env: Env, h: HubStub, what: string, id: number, by: Actor): Promise<void> {
+  await staffSend(env, h, 'logs', head('⚠️ <b>Выплата самому себе</b>') + `<blockquote>🎮 <b>Скин:</b> ${esc(what)}\n🧾 <b>Заявка:</b> #${id}\n🤖 <b>Исполнитель:</b> ${actor(by)}\nЗаявку подтвердил тот же человек, который её подал.</blockquote>`);
+}
+export async function logEdit(env: Env, h: HubStub, target: number, field: string, before: string, after: string, reason: string, by: Actor): Promise<void> {
+  const b = await briefOf(h, target);
+  await staffSend(env, h, 'logs', head('✏️ <b>Изменение аккаунта</b>') +
+    `<blockquote>👤 <b>Игрок:</b> ${who(b.nick, target, b.user)}\n🔧 <b>${esc(field)}:</b> ${esc(before)} → <b>${esc(after)}</b>\n📝 <b>Причина:</b> ${esc(reason)}\n🤖 <b>Исполнитель:</b> ${actor(by)}</blockquote>`);
+}
+export async function logDelete(env: Env, h: HubStub, target: number, nick: string, reason: string, by: Actor): Promise<void> {
+  await staffSend(env, h, 'logs', head('🗑 <b>Удаление аккаунта</b>') + `<blockquote>👤 <b>Игрок:</b> ${who(nick, target)}\n📝 <b>Причина:</b> ${esc(reason)}\n🤖 <b>Исполнитель:</b> ${actor(by)}</blockquote>`);
+}
+export async function logRefund(env: Env, h: HubStub, target: number, title: string, stars: number, order: number, took: string, reason: string, by: Actor): Promise<void> {
+  const b = await briefOf(h, target);
+  await staffSend(env, h, 'logs', head('↩️ <b>Возврат звёзд</b>') +
+    `<blockquote>👤 <b>Игрок:</b> ${who(b.nick, target, b.user)}\n🛒 <b>Заказ #${order}:</b> ${esc(title)}\n💰 <b>Вернули:</b> ${stars} ⭐${took ? `\n➖ <b>Забрано:</b> ${esc(took)}` : ''}\n📝 <b>Причина:</b> ${esc(reason)}\n🤖 <b>Исполнитель:</b> ${actor(by)}</blockquote>`);
+}
+export async function logClan(env: Env, h: HubStub, clan: string, text: string, reason: string, by: Actor): Promise<void> {
+  await staffSend(env, h, 'logs', head('🏰 <b>Решение по клану</b>') + `<blockquote>🏰 <b>Клан:</b> ${esc(clan)}\n🔧 ${esc(text)}\n📝 <b>Причина:</b> ${esc(reason)}\n🤖 <b>Исполнитель:</b> ${actor(by)}</blockquote>`);
+}
+/** Somebody says the WalkerX ID of another account is theirs. */
+export async function logGidClaim(env: Env, h: HubStub, user: TgUser, gid: string, owner: number): Promise<boolean> {
+  const b = await briefOf(h, owner), name = [user.first_name, user.last_name].filter(Boolean).join(' ') || String(user.id);
+  return !!(await staffSend(env, h, 'logs', head('🆔 <b>Спор за WalkerX ID</b>') +
+    `<blockquote>🎮 <b>WalkerX ID:</b> <code>${esc(gid)}</code>\n🙋 <b>Говорит, что его:</b> ${who(name, user.id, user.username)}\n👤 <b>Сейчас у:</b> ${who(b.nick, owner, b.user)}\n\nПроверь скрин профиля в игре. Если прав новый игрок, смени ID старому в админке: игрок → «Изменить» → WalkerX ID.</blockquote>`));
+}
+export async function logBroadcastDone(env: Env, h: Line, by: string, sent: number, failed: number, text: string): Promise<void> {
+  await staffSend(env, h, 'logs', head('📣 <b>Рассылка закончена</b>') + `<blockquote>✅ <b>Дошло:</b> ${sent}\n🚫 <b>Не дошло:</b> ${failed}${failed ? ' (закрыли бота)' : ''}\n💬 ${esc(text.slice(0, 200))}\n🤖 <b>Исполнитель:</b> ${esc(by)}</blockquote>`);
 }
 
 export async function logUnpunish(env: Env, h: HubStub, p: Punishment, by: Actor): Promise<void> {
@@ -260,7 +307,7 @@ export async function logCfg(env: Env, h: HubStub, changes: string[], by: Actor,
 }
 
 export async function logBroadcast(env: Env, h: HubStub, by: Actor, count: number, text: string): Promise<void> {
-  await staffSend(env, h, 'logs', head('📣 <b>Рассылка</b>') +
+  await staffSend(env, h, 'logs', head('📣 <b>Рассылка началась</b>') +
     `<blockquote>👥 <b>Получателей:</b> ${count}\n💬 ${esc(text.slice(0, 300))}\n🤖 <b>Исполнитель:</b> ${actor(by)}</blockquote>`);
 }
 

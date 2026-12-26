@@ -45,6 +45,12 @@ input, textarea { user-select: text; -webkit-user-select: text; }
   color: rgba(255,255,255,.6);
   font: 500 14px/1.45 system-ui, sans-serif;
 }
+#bootGo {
+  margin-top: 4px; height: 48px; padding: 0 28px; border: 0; border-radius: 14px;
+  background: linear-gradient(180deg, #FF7A33, #FF5500); color: #0B0B0C;
+  font: 700 14px 'Chakra Petch', sans-serif; letter-spacing: 1.5px;
+}
+#bootGo[hidden] { display: none; }
 @keyframes bootPulse { 50% { opacity: .55; transform: scale(.96); } }
 
 #err {

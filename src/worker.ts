@@ -1,15 +1,15 @@
 // Clutch Faceit Worker: mini app files, API for the mini app, Telegram bot webhook.
 import { leagueName } from './qual';
 import { Hub } from './hub';
-import { botApi, botApiForm, checkInitData, webhookSecret, type TgUser } from './telegram';
-import { firstButtons, onCallback, onGroupText, type CbQuery, type GroupMsg } from './matchreg';
+import { botApi, botApiForm, checkInitData, waitAsked, webhookSecret, type TgUser } from './telegram';
+import { firstButtons, onCallback, onGroupText, shotButtons, type CbQuery, type GroupMsg } from './matchreg';
 import type { RosterPlayer } from './hub';
 import { CALIB_MATCHES, levelOf } from './elo';
 import { E, em, esc, dm } from './botui';
 import { appHost, buildWin, hubCommand, tagNick } from './hubposts';
 import { handleAdmin, perms, roleFor } from './admin';
-import { onPaid, onPreCheckout, prices, shopBuy, type Paid, type PreCheckout } from './shop';
-import { onCron, postRegistration, staffCommand, staffSend, mskFull, personLink, logPromoUse } from './staff';
+import { onPaid, onPreCheckout, prices, shopBuy, sweepOrders, type Paid, type PreCheckout } from './shop';
+import { onCron, postRegistration, staffCommand, staffSend, mskFull, personLink, logPromoUse, logOwnPay, logGidClaim } from './staff';
 import { C as ECON, RARITY_RU, type Drop, type EconCfg } from './econ';
 
 export { Hub };
@@ -114,7 +114,9 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
     return json({ ok: true, link: bot ? `https://t.me/${bot}?start=ref_${user.id}` : '', ...(await h.refInfo(user.id)) });
   }
   if (route === 'top' && req.method === 'GET') return json({ ok: true, ...((await h.top(user.id, url.searchParams.get('lg') === 'q' ? 'q' : '')) as object) });
-  if (route === 'player' && req.method === 'GET') return json(await h.playerPage(url.searchParams.get('key') || ''));
+  if (route === 'player' && req.method === 'GET') return json(await h.playerPage(url.searchParams.get('key') || '', user.id));
+  if (route === 'matches' && req.method === 'GET') return json(await h.matchList(user.id, url.searchParams.get('key') || '', url.searchParams.get('lg') === 'q' ? 'q' : '', Number(url.searchParams.get('before')) || 0));
+  if (route === 'match' && req.method === 'GET') return json(await h.matchPage(user.id, Math.floor(Number(url.searchParams.get('id'))) || 0));
   if (route === 'subs' && req.method === 'GET') return json({ ok: true, subs: await subsOf(env, user.id) });
   if (route === 'friends' && req.method === 'GET') return json(await h.friends(user));
   if (route === 'search' && req.method === 'GET') return json(await h.search(user, url.searchParams.get('q') || ''));
@@ -125,7 +127,7 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
 
   if (req.method !== 'POST') return json({ ok: false, error: 'not_found' }, 404);
   const pun = await h.activePunish(user.id);
-  if (pun.ban && !['ticket', 'notifs/read', 'prefs'].includes(route)) return json({ ok: false, error: 'banned' }, 403);
+  if (pun.ban && !['ticket', 'ticket/say', 'ticket/close', 'notifs/read', 'prefs'].includes(route)) return json({ ok: false, error: 'banned' }, 403);
   if (route === 'match/result') {
     const b = await readJson(req, 4_000_000);
     if (!b) return json({ ok: false, error: 'bad_body' }, 400);
@@ -155,6 +157,16 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
       const r = await h.register(user, body);
       if (r.ok && r.fresh) ctx.waitUntil(postRegistration(env, h, user, r.profile));
       return json(r);
+    }
+    // «Это мой ID»: another account has it; the staff looks into it (also before registration)
+    case 'gid/claim': {
+      const r = await h.gidClaim(user, body.gid);
+      if (!r.ok) return json(r);
+      ctx.waitUntil((async () => {
+        await logGidClaim(env, h, user, r.gid, r.owner);
+        await dm(env.BOT_TOKEN!, url.host, user.id, `🆔 <b>Заявка на WalkerX ID принята</b>\nТы пишешь, что ID <code>${esc(r.gid)}</code> твой. Администрация проверит и напишет тебе сюда. Приготовь скрин своего профиля в игре.`);
+      })());
+      return json({ ok: true });
     }
     case 'avatar':
       return json(await h.setAvatar(user, body.av));
@@ -196,6 +208,8 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
       return json(await h.friendCancel(user, body.key));
     case 'friends/remove':
       return json(await h.friendRemove(user, body.key));
+    case 'block':
+      return json(await h.blockSet(user, body.key, body.on !== false));
     // Matches live only on the server now; old app versions that simulated them have to be reopened.
     case 'match/new': case 'match/start': case 'notify/match':
       return json({ ok: false, error: 'old_app' });
@@ -224,6 +238,15 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
       if (r.ok) ctx.waitUntil(supportAlert(env, h, r.id, topic, text, user));
       return json(r);
     }
+    case 'ticket/say': {
+      const text = String(body.text || '').trim().slice(0, 1000), tid = Math.floor(Number(body.id)) || 0;
+      if (text.length < 2) return json({ ok: false, error: 'short_text' });
+      const r = await h.ticketSay(user.id, tid, text);
+      if (r.ok) ctx.waitUntil(supportAlert(env, h, tid, 'more', text, user));
+      return json(r);
+    }
+    case 'ticket/close':
+      return json(await h.ticketClose(user.id, Math.floor(Number(body.id)) || 0));
     case 'daily/claim':
       return json(await h.econDaily(user.id));
     case 'promo/activate': {
@@ -272,8 +295,8 @@ async function postPayout(env: Env, h: ReturnType<typeof hub>, user: TgUser, it:
   const html = `🛒 <b>ЗАЯВКА НА ВЫВОД СКИНА</b>\n\n<blockquote>👤 <b>Пользователь:</b> ${user.username ? '@' + esc(user.username) : personLink(b?.name || b?.nick || 'профиль', user.id)}\n🆔 <b>Telegram ID:</b> <code>${user.id}</code>\n🎭 <b>Ник:</b> <code>${esc(b?.nick || '—')}</code> · WalkerX ID <code>${esc(b?.gid || '—')}</code>\n\n` +
     `🎮 <b>Скин:</b> ${esc(skin ? skin[0] : '?')} (${skin ? RARITY_RU[skin[1]] : '?'})\n📦 <b>Откуда:</b> ${esc(it.src || '—')} · ${mskFull(it.at)}${it.legacy ? '\n⚠️ <b>Выбит до серверной экономики</b> — проверь честность' : ''}\n🧾 <b>Заявка:</b> #${it.id}</blockquote>\n\n` +
     `⚠️ <b>ТРЕБУЕТСЯ ВЫВОД СКИНА</b>\nСвяжитесь с пользователем и выдайте награду через голду в игре или передачей самого скина.`;
-  const r = await staffSend(env, h, 'payouts', html, { inline_keyboard: [[{ text: '✅ Выдано', callback_data: `po:ok:${it.id}` }, { text: '❌ Отклонить', callback_data: `po:no:${it.id}` }]] });
-  if (r) await h.econPayMsg(it.id, r.chat, r.msg);
+  const r = await staffSend(env, h, 'payouts', html, { inline_keyboard: [[{ text: '✅ Выдано', callback_data: `po:ok:${it.id}` }, { text: '❌ Отклонить', callback_data: `po:no:${it.id}` }]] }, 'pay:' + it.id);
+  if (r) { if (r.msg) await h.econPayMsg(it.id, r.chat, r.msg); }
   else await botApi(env.BOT_TOKEN!, 'sendMessage', { chat_id: user.id, text: 'Заявка на вывод принята. Администрация свяжется с тобой в Telegram.' });
 }
 
@@ -289,6 +312,7 @@ async function payoutAction(env: Env, h: ReturnType<typeof hub>, cb: CbQuery): P
   if (!r.ok) { await answer('Заявка уже обработана', true); return; }
   await answer(act === 'ok' ? 'Отмечено: выдано' : 'Заявка отклонена, скин вернулся игроку');
   const skin = ECON.skins[r.idx]?.[0] || 'скин';
+  if (act === 'ok' && r.tg === cb.from.id) await logOwnPay(env, h, skin, Number(idStr), { nick: by, tg: cb.from.id, user: cb.from.username });
   if (cb.message) await botApi(token, 'editMessageReplyMarkup', { chat_id: cb.message.chat.id, message_id: cb.message.message_id,
     reply_markup: { inline_keyboard: [[{ text: (act === 'ok' ? `✅ Выдано · ${by}` : `❌ Отклонено · ${by}`).slice(0, 60), callback_data: 'noop' }]] } });
   await h.notify(r.tg, 'shop', act === 'ok' ? `Скин выдан: ${skin}` : `Вывод отклонён: ${skin}`, act === 'ok' ? 'Проверь игру — награда у тебя.' : 'Скин вернулся в инвентарь. Вопросы — в поддержку.');
@@ -312,10 +336,12 @@ async function sendMatchResult(env: Env, url: URL, user: TgUser, b: Record<strin
   const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(b.img || ''));
   if (!m || m[2].length > 3_500_000) return { ok: false, error: 'bad_image', text: 'Скриншот не подошёл, выбери другой' };
   // Only a match the server ran itself: from its room, or (the room is gone) one the registrars already have with this player in it.
-  const live = await h.liveRoster(id), old = live ? null : await h.matchGet(id);
+  const live = await h.liveRoster(id), old = await h.matchGet(id);
   if (live ? ![...live.ct, ...live.t].some((p) => p.tg === user.id) : !old || !old.roster.some((p) => p.tg === user.id)) return { ok: false, error: 'bad_match', text: 'Матч не найден или уже закрыт' };
   if (await h.isOnce('mcancel:' + id)) return { ok: false, error: 'cancelled', text: 'Игроки отменили этот матч' };
-  if (!(await h.reportOnce(id, user.id))) return { ok: false, error: 'already' };
+  if (old && (old.closed || old.cancelled)) return { ok: false, error: 'closed', text: 'Этот матч уже закрыт' };
+  const redo = await h.rejOf(id, user.id); // my last screenshot was turned down
+  if (!(await h.reportOnce(id, user.id))) return { ok: false, error: 'already', text: 'Ты уже отправил скрин этого матча' };
   const roster: RosterPlayer[] = [];
   let demo = 0;
   // every real player is linked by Telegram id, test bots are «demo» players
@@ -345,13 +371,19 @@ async function sendMatchResult(env: Env, url: URL, user: TgUser, b: Record<strin
   if (known) {
     const more = await botApiForm<{ message_id: number; photo?: { file_id: string; width: number }[] }>(token, 'sendPhoto', {
       chat_id: known.chat, message_thread_id: String(known.topic), parse_mode: 'HTML',
-      caption: `📸 Ещё скрин от <b>${esc(me.nick)}</b> [<code>${user.id}</code>] · WalkerX ID <code>${esc(me.gid)}</code>\nСверь с первым скрином. Бот читает первый — если этот лучше, нажми кнопку ниже.`,
+      caption: redo
+        ? `🆕 <b>Новый скрин</b> от <b>${esc(me.nick)}</b> [<code>${user.id}</code>] · WalkerX ID <code>${esc(me.gid)}</code>\nПрошлый не подошёл: ${esc(redo)}.`
+        : `📸 Ещё скрин от <b>${esc(me.nick)}</b> [<code>${user.id}</code>] · WalkerX ID <code>${esc(me.gid)}</code>\nСверь с первым скрином. Бот читает первый — если этот лучше, нажми кнопку ниже.`,
     }, file);
     if (!more.ok) { await h.reportUndo(id, user.id); return { ok: false, error: 'tg', text: 'Не получилось отправить скрин модераторам' }; }
     const ph = (more.result!.photo || []).reduce<{ file_id: string; width: number } | null>((x, p) => (!x || p.width > x.width ? p : x), null);
     if (ph) {
       const n = await h.shotAdd(id, user.id, ph.file_id);
-      await botApi(token, 'editMessageReplyMarkup', { chat_id: known.chat, message_id: more.result!.message_id, reply_markup: { inline_keyboard: [[{ text: '🤖 Читать этот скрин', callback_data: `shot:${id}:${n}` }]] } });
+      await botApi(token, 'editMessageReplyMarkup', { chat_id: known.chat, message_id: more.result!.message_id, reply_markup: shotButtons(id, n) });
+      if (redo) {
+        const d = await h.rejDone(id, user.id, ph.file_id);
+        await botApi(token, 'sendMessage', { chat_id: known.chat, message_thread_id: known.topic, parse_mode: 'HTML', text: `${d.taker ? personLink(d.takerName, d.taker) + ', н' : 'Н'}овый скрин на месте${d.main ? ', бот прочитает его, когда нажмёшь «Зарегистрировать» под первым скрином' : ''}.` });
+      }
     }
     if (live) await h.liveSent(id, user.id);
     return { ok: true };
@@ -361,7 +393,10 @@ async function sendMatchResult(env: Env, url: URL, user: TgUser, b: Record<strin
   if (!topic.ok) {
     await h.reportUndo(id, user.id); await h.onceDel('mtopic:' + id);
     console.error('createForumTopic', topic.description);
-    return { ok: false, error: 'tg', text: 'Бот не смог создать ветку: проверь, что он админ с правом «Управление темами»' };
+    // the player can do nothing about the group's rights or limits: that is for the owner
+    const own = Number((await h.getSetting('owner_id')) || 0);
+    if (own && !waitAsked(topic) && (await h.once('topicfail:' + new Date().toISOString().slice(0, 13)))) await h.notify(own, 'ticket', 'Бот не смог создать ветку матча', `Проверь, что бот админ беседы гейм-регов с правом «Управление темами». Telegram ответил: ${topic.description || '?'}`);
+    return { ok: false, error: 'tg', text: waitAsked(topic) ? 'Telegram просит подождать, отправь скрин ещё раз через минуту' : 'Не получилось отправить скрин модераторам, попробуй ещё раз через пару минут' };
   }
   const thread = topic.result!.message_thread_id;
   const sent = await botApiForm<{ message_id: number; photo?: { file_id: string; width: number }[] }>(token, 'sendPhoto', {
@@ -378,7 +413,7 @@ async function sendMatchResult(env: Env, url: URL, user: TgUser, b: Record<strin
   }
   const photos = sent.result!.photo || [];
   const big = photos.reduce<{ file_id: string; width: number } | null>((x, p) => (!x || p.width > x.width ? p : x), null);
-  await h.matchCreate({ id, chat, topic: thread, msg: sent.result!.message_id, caption, roster, map, lg, fileId: big ? big.file_id : null });
+  await h.matchCreate({ id, chat, topic: thread, msg: sent.result!.message_id, caption, roster, map, lg, fileId: big ? big.file_id : null, sender: user.id });
   if (live) await h.liveSent(id, user.id); // only the sender's match screen closes
   const skips = await h.liveSkips(id);
   if (skips.length) await botApi(token, 'sendMessage', { chat_id: chat, message_thread_id: thread, parse_mode: 'HTML', text: '🚪 Вышли из матча без скрина: ' + skips.map((p) => `<b>${esc(p.nick)}</b> [<code>${p.tg}</code>]`).join(', ') });
@@ -476,7 +511,8 @@ async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionCon
   }
   const paid = upd?.message?.successful_payment;
   if (paid && upd?.message?.from) {
-    try { await onPaid(env, hub(env), url.host, upd.message.from, paid); } catch (e) { console.error('payment failed', e); }
+    // A failure in the middle: no «ok», so Telegram brings the payment again (applying it is safe to repeat; the cron finishes what is left).
+    try { await onPaid(env, hub(env), url.host, upd.message.from, paid); } catch (e) { console.error('payment failed', e); return new Response('try again', { status: 500 }); }
     return new Response('ok');
   }
   const cb = upd?.callback_query;
@@ -520,6 +556,7 @@ async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionCon
     const from = msg.from;
     ctx.waitUntil((async () => {
       await hub(env).botSeen(from);
+      ctx.waitUntil(setCommands(env).catch((e) => console.error('setMyCommands failed', String(e))));
       const text = (msg.text || '').trim();
       // Staff send an emoji sticker or animated emoji → the bot answers with its id (for map emoji, buttons…).
       const emojis = (msg.entities || []).filter((e) => e.type === 'custom_emoji' && e.custom_emoji_id);
@@ -532,11 +569,36 @@ async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionCon
       // t.me/<bot>?start=promo_CODE: the code is activated right in the chat.
       const promo = /^\/start\s+promo_([A-Za-z0-9_-]{3,24})/.exec(text);
       if (promo) { await promoFromBot(env, url, from, promo[1]); return; }
-      if (text.startsWith('/start') || text.startsWith('/play') || text.startsWith('/help') || !text.startsWith('/'))
-        await sendWelcome(env, url, msg.chat.id, from);
-    })());
+      if (await botInfo(env, url, from, text)) return;
+      if (text.startsWith('/start') || text.startsWith('/play')) { await sendWelcome(env, url, msg.chat.id, from); return; }
+      // anything else: the bot does not read letters, but it knows where they are read
+      if (msg.successful_payment) return;
+      const reg = await hub(env).reporter(from);
+      if (!reg) { await sendWelcome(env, url, msg.chat.id, from); return; }
+      await dm(env.BOT_TOKEN!, url.host, from.id, `${em('support')} Здесь отвечает только бот.\nЕсли есть вопрос или проблема, напиши в поддержку: приложение, «Ещё» → «Поддержка». Ответ придёт сюда же.`, { text: 'Открыть Clutch', icon: 'support' });
+    })().catch((e) => console.error('private message failed', String(e))));
   }
   return new Response('ok');
+}
+
+/** /help, /support, /paysupport, /terms. Telegram asks every bot that sells for Stars to answer /paysupport. */
+async function botInfo(env: Env, url: URL, from: TgUser, text: string): Promise<boolean> {
+  const cmd = /^\/(help|support|paysupport|terms)(@\w+)?(\s|$)/.exec(text)?.[1];
+  if (!cmd) return false;
+  const T: Record<string, string> = {
+    help: `<blockquote>${em('game')} <b>CLUTCH FACEIT</b></blockquote>\nМатчи 5×5, рейтинг ELO и награды для WalkerX. Всё происходит в приложении, а бот присылает сообщения о матчах и результатах.\n\n/start — открыть приложение\n/support — поддержка\n/paysupport — вопросы по оплате звёздами\n/terms — условия покупок`,
+    support: `<blockquote>${em('support')} <b>ПОДДЕРЖКА</b></blockquote>\nНапиши в приложении: «Ещё» → «Поддержка» → «Новое обращение». Ответ придёт в этот чат и в приложение.`,
+    paysupport: `<blockquote>⭐ <b>ОПЛАТА ЗВЁЗДАМИ</b></blockquote>\nЕсли звёзды списались, а покупка не пришла, подожди пару минут: бот сам применит её или вернёт звёзды.\nНе помогло? Напиши в приложении: «Ещё» → «Поддержка», тема «Другое». Укажи, что купил и когда. Проверим заказ и вернём звёзды, если покупка не сработала.\n\nПоддержка Telegram не решает вопросы по покупкам в этом боте.`,
+    terms: `<blockquote>📄 <b>УСЛОВИЯ ПОКУПОК</b></blockquote>\n• За звёзды продаются только цифровые услуги Clutch Faceit: Premium, QUAL Лига, цветной ник, смена ника, снятие предупреждения, сброс статистики и пакеты Clutch Coins.\n• Покупка включается сразу после оплаты.\n• Если покупку нельзя применить, звёзды возвращаются автоматически.\n• При блокировке за нарушение правил звёзды не возвращаются.\n• Вопросы по оплате: /paysupport.\n\nПолные правила есть в приложении: «Ещё» → «Правила».`,
+  };
+  await dm(env.BOT_TOKEN!, url.host, from.id, T[cmd], { text: cmd === 'help' ? 'Играть' : 'Открыть Clutch', icon: cmd === 'help' ? 'game' : 'support' });
+  return true;
+}
+const COMMANDS = [{ command: 'start', description: 'Открыть Clutch Faceit' }, { command: 'support', description: 'Поддержка' }, { command: 'paysupport', description: 'Вопросы по оплате' }, { command: 'terms', description: 'Условия покупок' }];
+
+/** The «/» menu of the bot. Once per version of the list: with the first private message or the nightly cron. */
+async function setCommands(env: Env): Promise<void> {
+  if (env.BOT_TOKEN && (await hub(env).once('cmds:2'))) await botApi(env.BOT_TOKEN, 'setMyCommands', { commands: COMMANDS });
 }
 
 export const PROMO_ERR: Record<string, string> = {
@@ -580,9 +642,16 @@ async function sendEmojiIds(env: Env, chat: number, text: string, emojis: { offs
 async function groupCommand(env: Env, m: NonNullable<TgUpdate['message']> & { from: TgUser }): Promise<void> {
   const token = env.BOT_TOKEN!, chat = m.chat.id;
   const reply = (text: string) => botApi(token, 'sendMessage', { chat_id: chat, text, parse_mode: 'HTML', message_thread_id: m.message_thread_id, reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true } });
+  const h = hub(env), bound = await h.getSetting('games_chat');
+  // Once the project has an owner, only the owner and the admins choose where the matches go (a stranger could take them to a group of theirs).
+  if (bound || (await h.getSetting('owner_id'))) {
+    const role = await roleFor(env, h, m.from.id);
+    if (!role || !['owner', 'admin'].includes(role)) { await reply('Привязать беседу может только владелец или админ проекта.'); return; }
+  }
   const who = await botApi<{ status: string }>(token, 'getChatMember', { chat_id: chat, user_id: m.from.id });
-  if (!who.ok || !['creator', 'administrator'].includes(who.result!.status)) { await reply('Привязать беседу может только админ.'); return; }
+  if (!who.ok || !['creator', 'administrator'].includes(who.result!.status)) { await reply('Привязать беседу может только админ этой группы.'); return; }
   if ((m.text || '').startsWith('/unbind')) {
+    if (bound !== String(chat)) { await reply('Эта беседа и так не привязана.'); return; }
     await hub(env).setSetting('games_chat', null);
     await reply('Беседа отвязана: результаты матчей сюда больше не приходят.');
     return;
@@ -631,7 +700,7 @@ async function handleSetup(env: Env, url: URL): Promise<Response> {
     menu_button: { type: 'web_app', text: 'Играть', web_app: { url: app } },
   })]);
   steps.push(['Команды', await botApi(token, 'setMyCommands', {
-    commands: [{ command: 'start', description: 'Открыть Clutch Faceit' }],
+    commands: COMMANDS,
   })]);
   const stats = await hub(env).stats();
   const rows = steps.map(([n, r]) => `<li>${r.ok ? '✅' : '❌'} ${n}${r.ok ? '' : ' — ' + esc(r.description || '?')}</li>`).join('');
@@ -658,5 +727,9 @@ export default {
   // Cron 21:00 UTC (00:00 МСК): reports for the staff group.
   async scheduled(ev: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(onCron(env, hub(env), ev.scheduledTime).catch((e) => console.error('cron failed', e)));
+    ctx.waitUntil((async () => {
+      await sweepOrders(env, hub(env), await appHost(hub(env)));
+      await setCommands(env);
+    })().catch((e) => console.error('orders sweep failed', String(e))));
   },
 } satisfies ExportedHandler<Env>;
