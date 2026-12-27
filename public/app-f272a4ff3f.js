@@ -328,6 +328,7 @@
       var m;
       try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (m.t === 'bye') { var bc = window.__clutch && window.__clutch.comp; if (bc) bc.loadMe_(); LIVE.tries = 5; ws.close(); return; } // banned: the ban screen comes at once
+      if (m.t === 're') { var rc = window.__clutch && window.__clutch.comp; if (rc) rc.loadMe_(); return; } // something about me changed (a check, ELO back)
       if (m.t === 's') { var c = window.__clutch && window.__clutch.comp; if (c && c.liveApply_) c.liveApply_(m.v); return; }
       if ((m.t === 'r' || m.t === 'err') && m.q != null && LIVE.wait[m.q]) {
         var f = LIVE.wait[m.q]; delete LIVE.wait[m.q];
@@ -375,6 +376,7 @@
     o.mm = p.mm || null;
     o.warns = p.warns || 0;
     o.qw = p.qw || 0; // QUAL warnings
+    o.ck = m.check ? Object.assign({}, m.check, { end: m.check.left ? Date.now() + m.check.left : 0 }) : null; // called for an anti-cheat check
     o.pend = m.pend || []; // my matches that wait for the registrars or for another screenshot
     // Paid gradient nick (always set, so the canvas demo values never leak into a real account).
     var pr = m.profile || {};
@@ -674,6 +676,7 @@
           if (r.cfg && self.cfgApply_) self.cfgApply_(r.cfg);
           if (r.profile.nick && r.profile.nick !== self.state.nick) { st.nick = r.profile.nick; st.nickT = r.profile.nick; }
           self.setState(Object.assign({ meR: r.profile }, st));
+          if (self.ckSync_) self.ckSync_();
         });
       }
       /* ---------- the current match survives closing the app ---------- */
@@ -832,6 +835,7 @@
           if (++tries > 40) { clearInterval(waitMain); return; }
           if (st.phase !== 5 || st.hstep < 5) return;
           clearInterval(waitMain);
+          if (self.ckSync_) self.ckSync_();
           if (!st.mLive && self.restoreMatch_()) self.showToast('Матч ещё идёт — отправь скрин или отмените игру');
           if (online) liveConnect();
         }, 500);

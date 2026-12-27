@@ -19,6 +19,7 @@ import { ratingOf as cardRating } from './cards';
 import { levelOf, CALIB_MATCHES, START_ELO } from './elo';
 import { cleanNick, nickKey, nickProblem, skeleton } from './names';
 import { regSweep } from './matchreg';
+import { CHECK_WHY, CK, checkBanText, checkStep, checkSweep, postSignal, type Check, type CheckCard, type CheckJob, type CheckMe, type CheckPatch, type CheckSt, type CheckVerdict } from './anticheat';
 import { QUAL, DAY, stdFrom, stdOk, type League, type QualProfile, type QualStd } from './qual';
 import { C as CAT, SPIN_FREE_MS, THEMES, rollCase, rollWheel, dailyReward, mergeCfg, validateCfg, defaultCfg, cleanReward, rewardText, itemName, VOUCHERS, type Drop, type EconCfg, type Reward, PREM, premCfg } from './econ';
 
@@ -370,6 +371,16 @@ export class Hub extends DurableObject<Env> {
     this.sql.exec('CREATE TABLE IF NOT EXISTS blocks (a INTEGER NOT NULL, b INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (a, b))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS req_log (from_id INTEGER NOT NULL, to_id INTEGER NOT NULL, at INTEGER NOT NULL, dm INTEGER NOT NULL DEFAULT 0)');
     this.sql.exec('CREATE INDEX IF NOT EXISTS req_log_from ON req_log (from_id, at)');
+    // Anti-cheat: checks by a call, the bot's messages about them in the staff topic, complaints about cheats, ELO given back after a cheater.
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS checks (id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER NOT NULL, st TEXT NOT NULL, by_id INTEGER, by_nick TEXT, by_user TEXT, why TEXT NOT NULL, note TEXT, match_id INTEGER, at INTEGER NOT NULL,
+      sent_at INTEGER, seen_at INTEGER, due INTEGER NOT NULL DEFAULT 0, warned INTEGER NOT NULL DEFAULT 0, ready_at INTEGER, taker INTEGER, taker_nick TEXT, taker_user TEXT, link TEXT, call_at INTEGER, later INTEGER NOT NULL DEFAULT 0, ask INTEGER NOT NULL DEFAULT 0,
+      joined INTEGER, chat TEXT, msg INTEGER, proof TEXT, ban_id INTEGER, nodm INTEGER NOT NULL DEFAULT 0, verdict TEXT, done_at INTEGER, done_by TEXT)`);
+    this.sql.exec('CREATE INDEX IF NOT EXISTS checks_tg ON checks (tg_id, st)');
+    this.sql.exec('CREATE INDEX IF NOT EXISTS checks_st ON checks (st)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS check_msgs (chat TEXT NOT NULL, msg INTEGER NOT NULL, check_id INTEGER NOT NULL, kind TEXT NOT NULL, PRIMARY KEY (chat, msg))');
+    this.sql.exec("CREATE TABLE IF NOT EXISTS cheat_reps (id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER NOT NULL, by_id INTEGER NOT NULL, match_id INTEGER, kind TEXT NOT NULL, note TEXT, at INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0)");
+    this.sql.exec('CREATE INDEX IF NOT EXISTS cheat_reps_tg ON cheat_reps (tg_id, done, at)');
+    this.sql.exec("CREATE TABLE IF NOT EXISTS elo_back (match_id INTEGER NOT NULL, tg_id INTEGER NOT NULL, n INTEGER NOT NULL, lg TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL, PRIMARY KEY (match_id, tg_id))");
     if (!this.sql.exec('PRAGMA table_info(tickets)').toArray().some((c) => c.name === 'auto')) {
       this.sql.exec('ALTER TABLE tickets ADD COLUMN auto INTEGER NOT NULL DEFAULT 0'); // a complaint from the match room
       this.sql.exec("UPDATE tickets SET auto = 1 WHERE topic = 'player' AND id IN (SELECT ticket_id FROM ticket_msgs WHERE text LIKE 'Жалоба на %WalkerX ID%')");
@@ -553,7 +564,7 @@ export class Hub extends DurableObject<Env> {
     return until;
   }
 
-  async me(user: TgUser): Promise<Res<{ profile: Profile | null; progress: Record<string, unknown> | null; unread?: number; prefs?: Prefs; daily?: string; punish?: ActivePunish; pend?: { id: number; map: string; lg: string; why: string }[]; role?: string | null; econ?: EconState; cfg?: EconCfg; clan?: ReturnType<Hub['myClan']>; clanCfg?: typeof CLAN; liveBots?: boolean; pt?: string; ach?: { done: number; total: number; ready: number } }>> {
+  async me(user: TgUser): Promise<Res<{ profile: Profile | null; progress: Record<string, unknown> | null; unread?: number; prefs?: Prefs; daily?: string; punish?: ActivePunish; check?: CheckMe; pend?: { id: number; map: string; lg: string; why: string }[]; role?: string | null; econ?: EconState; cfg?: EconCfg; clan?: ReturnType<Hub['myClan']>; clanCfg?: typeof CLAN; liveBots?: boolean; pt?: string; ach?: { done: number; total: number; ready: number } }>> {
     if (!this.row(user.id)) return { ok: true, profile: null, progress: null };
     this.qualCheck(user.id);
     const r = this.row(user.id)!;
@@ -569,7 +580,7 @@ export class Hub extends DurableObject<Env> {
     const pend = this.sql.exec(`SELECT m.id, m.map, m.lg, j.why FROM match_meta x JOIN matches m ON m.id = x.match_id LEFT JOIN match_rej j ON j.match_id = m.id AND j.tg_id = x.tg_id
       WHERE x.tg_id = ? AND m.status != 'done' AND m.cancelled = 0 AND m.created_at > ? ORDER BY j.why IS NULL, m.id DESC LIMIT 4`, user.id, Date.now() - 3 * DAY).toArray()
       .map((x) => ({ id: Number(x.id), map: String(x.map ?? ''), lg: String(x.lg ?? ''), why: x.why == null ? '' : String(x.why) }));
-    return { ok: true, pend, ach: A ? { done: A.done, total: A.total, ready: A.ready } : undefined, profile: this.profileOf(r), progress, pt: this.patchesOf(user.id), unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ''), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id), cfg: this.cfgFor(r), clan: this.myClan(user.id), clanCfg: CLAN, liveBots: await this.liveBotsOn() };
+    return { ok: true, pend, check: this.checkMe(user.id), ach: A ? { done: A.done, total: A.total, ready: A.ready } : undefined, profile: this.profileOf(r), progress, pt: this.patchesOf(user.id), unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ''), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id), cfg: this.cfgFor(r), clan: this.myClan(user.id), clanCfg: CLAN, liveBots: await this.liveBotsOn() };
   }
 
   async register(user: TgUser, body: { nick?: unknown; gid?: unknown; device?: unknown }): Promise<Res<{ profile: Profile; fresh?: boolean }>> {
@@ -951,6 +962,7 @@ export class Hub extends DurableObject<Env> {
     this.qualSweep();
     // Slow work (a card's picture takes seconds) goes on beside the lobby timers, one of each kind at a time.
     if (this.regDue() <= Date.now() + 100) this.beside('reg', () => regSweep(this.env, this as unknown as DurableObjectStub<Hub>));
+    if (this.checkDue() <= Date.now() + 100) this.beside('check', () => checkSweep(this.env, this as unknown as DurableObjectStub<Hub>));
     if (this.tgDue() <= Date.now() + 100) this.beside('tg', () => this.tgStep());
     if (this.bcastDue() <= Date.now() + 100) this.beside('bcast', () => this.bcastStep());
     if (Date.now() + 300 >= Number((await this.getSetting('post_next')) || 0)) this.beside('post', () => this.postStep());
@@ -966,7 +978,7 @@ export class Hub extends DurableObject<Env> {
   /** One alarm for every clock: lobby timers, QUAL terms, matches left by a registrar, held-back messages, broadcasts, group cards (one every POST_GAP_MS). */
   private async armAlarm(): Promise<void> {
     const w = (what: string, due: () => number) => (this.busyWith.has(what) ? Infinity : due());
-    let t = Math.min(Lv.nextDue(this.liveGet()), this.qualDue(), w('reg', () => this.regDue()), w('tg', () => this.tgDue()), w('bcast', () => this.bcastDue()));
+    let t = Math.min(Lv.nextDue(this.liveGet()), this.qualDue(), w('reg', () => this.regDue()), w('check', () => this.checkDue()), w('tg', () => this.tgDue()), w('bcast', () => this.bcastDue()));
     if (!this.busyWith.has('post') && this.sql.exec('SELECT 1 FROM post_queue LIMIT 1').toArray().length) {
       const next = Number((await this.getSetting('post_next')) || 0) || Number((await this.getSetting('post_last')) || 0) + POST_GAP_MS;
       t = Math.min(t, Math.max(Date.now() + 200, next));
@@ -1359,6 +1371,7 @@ export class Hub extends DurableObject<Env> {
     });
     this.liveFinish(id, 'reg');
     for (const c of changes) if (this.row(c.tg)) { this.achSync(c.tg); this.achKick(c.tg); this.refPay(c.tg); if (q) this.qualCheck(c.tg); }
+    this.ctx.waitUntil(this.cheatSignals({ ...cur, roster: cur.roster }, changes).catch((e) => console.error('cheat signal', String(e))));
     return true;
   }
 
@@ -1379,7 +1392,8 @@ export class Hub extends DurableObject<Env> {
     const had = new Map(people.map((x) => [x, this.achReached(x)]));
     this.ctx.storage.transactionSync(() => {
       for (const l of logs) {
-        const delta = Number(l.after) - Number(l.before);
+        // lost ELO that was already given back (a cheater in the other team) is not given twice
+        const back = Number(this.sql.exec('SELECT n FROM elo_back WHERE match_id = ? AND tg_id = ?', id, Number(l.tg_id)).toArray()[0]?.n ?? 0), delta = Number(l.after) - Number(l.before) + back;
         this.sql.exec(String(l.lg ?? '') === 'q' ? 'UPDATE players SET q_elo = MAX(100, q_elo - ?), q_played = MAX(0, q_played - 1), q_wins = MAX(0, q_wins - ?), q_kills = MAX(0, q_kills - ?), q_assists = MAX(0, q_assists - ?), q_deaths = MAX(0, q_deaths - ?) WHERE tg_id = ?'
           : 'UPDATE players SET elo = MAX(100, elo - ?), played = MAX(0, played - 1), wins = MAX(0, wins - ?), kills = MAX(0, kills - ?), assists = MAX(0, assists - ?), deaths = MAX(0, deaths - ?) WHERE tg_id = ?',
           delta, Number(l.win), Number(l.k), Number(l.a), Number(l.d), Number(l.tg_id));
@@ -1393,6 +1407,7 @@ export class Hub extends DurableObject<Env> {
         out.push({ tg: Number(l.tg_id), delta, coins: Number(l.coins ?? 0), cal: !lg && !!r && Number(r.played) < CALIB_MATCHES, played: Number(r?.played ?? 0), took: [] });
       }
       this.sql.exec('DELETE FROM elo_log WHERE match_id = ?', id);
+      this.sql.exec('DELETE FROM elo_back WHERE match_id = ?', id);
       this.sql.exec("UPDATE matches SET status = 'taken', stats = NULL, winner = NULL, tmpl_msg = NULL, updated_at = ? WHERE id = ?", Date.now(), id);
     });
     for (const o of out) if (this.row(o.tg)) { o.took = this.achTakeBack(o.tg, had.get(o.tg)!, id); this.achSync(o.tg); }
@@ -1475,7 +1490,7 @@ export class Hub extends DurableObject<Env> {
       by: String(r.by_nick ?? ''), at: Number(r.at), lifted: r.lifted_at != null, liftedBy: String(r.lifted_by ?? '') };
   }
 
-  async punish(by: number, byNick: string, target: number, type: string, until: number | null, reason: string): Promise<Res<{ p: Punishment; nick: string; warns?: number; auto?: Punishment; qual?: 'closed' | 'fpl' }>> {
+  async punish(by: number, byNick: string, target: number, type: string, until: number | null, reason: string, fromCheck = false): Promise<Res<{ p: Punishment; nick: string; warns?: number; auto?: Punishment; qual?: 'closed' | 'fpl' }>> {
     const t = this.row(target);
     if (!t) return { ok: false, error: 'no_player' };
     if (type === 'qwarn' && !qualOn(t)) return { ok: false, error: 'no_qual' };
@@ -1485,6 +1500,10 @@ export class Hub extends DurableObject<Env> {
     this.logAction(by, byNick, 'punish', target, `${PUNISH_NAME[type] || type} · ${until ? 'до ' + msk(until) : type === 'warn' || type === 'qwarn' ? 'warn' : 'навсегда'} · ${reason}`);
     const p = this.punRow(this.sql.exec('SELECT * FROM punishments WHERE id = ?', id).one());
     if (type === 'ban') { this.banMap = null; this.liveBroadcast(); }
+    if (type === 'ban' && !fromCheck) { // blocked by hand while a check goes on: there is nothing left to check (a short ban doesn't free from a check that was refused)
+      const c = this.checkNow(target);
+      if (c && (c.st !== 'ref' || until === null)) await this.checkDone(c.id, [c.st], 'ban', by, byNick);
+    }
     if (type === 'ban' || type === 'mm') await this.liveExpel(target, type === 'ban');
     // Rule 6.4: warns of the Qual League, 3/3 close it even if it is paid for. FPL is given by hand and opens QUAL by itself: the staff decides.
     if (type === 'qwarn') {
@@ -2076,7 +2095,11 @@ export class Hub extends DurableObject<Env> {
     if (!r || r.lifted_at != null) return { ok: false, error: 'no_punishment' };
     if (Number(r.tg_id) === by && !owner) return { ok: false, error: 'self' }; // nobody lifts their own
     this.sql.exec('UPDATE punishments SET lifted_at = ?, lifted_by = ? WHERE id = ?', Date.now(), byNick, id);
-    if (r.type === 'ban') { this.banMap = null; this.liveBroadcast(); }
+    if (r.type === 'ban') {
+      this.banMap = null; this.liveBroadcast();
+      const c = this.checkRows("c.ban_id = ? AND c.st != 'done'", id)[0]; // the ban «до проверки» lifted by hand: the check is off
+      if (c) await this.checkDone(c.id, [c.st], 'void', by, byNick);
+    }
     this.logAction(by, byNick, 'unpunish', Number(r.tg_id), `${r.type} #${id}`);
     return { ok: true, p: this.punRow(this.sql.exec('SELECT * FROM punishments WHERE id = ?', id).one()) };
   }
@@ -2199,7 +2222,7 @@ export class Hub extends DurableObject<Env> {
     });
   }
 
-  async adminPlayer(id: number): Promise<Res<{ player: AdminRow & { st: Statuses;  name: string; device: string; created: number; seen: number; wins: number; kills: number; deaths: number; refBy: number | null; invited: number }; punishments: Punishment[]; hist: MatchHist[]; clan: { id: number; name: string; tag: string; lead: boolean; av: boolean } | null; q: { on: boolean; elo: number; played: number; warns: number } }>> {
+  async adminPlayer(id: number): Promise<Res<{ player: AdminRow & { st: Statuses;  name: string; device: string; created: number; seen: number; wins: number; kills: number; deaths: number; refBy: number | null; invited: number }; punishments: Punishment[]; check: Check | null; checks: Check[]; reps: { people: number; total: number }; hist: MatchHist[]; clan: { id: number; name: string; tag: string; lead: boolean; av: boolean } | null; q: { on: boolean; elo: number; played: number; warns: number } }>> {
     const r = this.row(id);
     if (!r) return { ok: false, error: 'no_player' };
     const [row] = await this.adminFind(String(id));
@@ -2211,6 +2234,7 @@ export class Hub extends DurableObject<Env> {
       player: { ...row, st: this.stOf(r), name: String(r.tg_name ?? ''), device: String(r.device), created: Number(r.created_at), seen: Number(r.seen_at), wins: Number(r.wins), kills: Number(r.kills), deaths: Number(r.deaths),
         refBy: r.ref_by == null ? null : Number(r.ref_by), invited: Number(this.sql.exec('SELECT COUNT(*) AS n FROM players WHERE ref_by = ?', id).one().n) },
       punishments: await this.punishList(id),
+      check: this.checkNow(id), checks: this.checkRows("c.tg_id = ? AND c.st = 'done' AND c.verdict != 'void' ORDER BY c.id DESC LIMIT 5", id), reps: this.repSum(id),
       hist: this.hist(id),
     };
   }
@@ -2733,9 +2757,10 @@ export class Hub extends DurableObject<Env> {
     const pun = await this.activePunish(a.tg);
     if (pun.ban) { err('banned'); try { ws.send('{"t":"bye","e":"banned"}'); ws.close(4003, 'banned'); } catch { /* closed */ } return; }
     if (pun.mm && ['l_join', 'l_bots', 'p_acc', 'm_acc'].includes(String(m.a))) { err('mm_ban'); return; }
+    if (['l_join', 'l_bots', 'p_acc'].includes(String(m.a)) && this.checkBlocks(a.tg)) { err('check'); return; }
     if (m.a === 'l_join') for (const k of Lv.partyOf(L, me)?.mem || []) if (k !== me && !Lv.isBot(k)) {
       const q = await this.activePunish(Number(k.slice(1)));
-      if (q.mm || q.ban) { err('mate_ban'); return; }
+      if (q.mm || q.ban || this.checkBlocks(Number(k.slice(1)))) { err('mate_ban'); return; }
     }
     let r: Lv.Res;
     const can = (k: Lv.Key) => this.hasQual(Number(k.slice(1)));
@@ -2843,7 +2868,7 @@ export class Hub extends DurableObject<Env> {
     for (const k of l.pl) {
       if (Lv.isBot(k)) continue;
       const g = l.grp[k], party = g != null && l.pl.filter((x) => x !== k && !Lv.isBot(x) && l.grp[x] === g).length > 0;
-      this.sql.exec('INSERT OR REPLACE INTO match_meta (match_id, tg_id, host, cap, party) VALUES (?, ?, ?, ?, ?)', l.match, Number(k.slice(1)), k === l.host ? 1 : 0, l.caps.includes(k) ? 1 : 0, party ? 1 : 0);
+      this.sql.exec('INSERT OR REPLACE INTO match_meta (match_id, tg_id, host, cap, party) VALUES (?, ?, ?, ?, ?)', l.match, Number(k.slice(1)), k === l.host ? 1 : 0, l.caps.includes(k) ? 1 : 0, party ? g + 1 : 0); // > 1: the number of the party, to know who played with whom
     }
     // the match goes into everybody's history from this moment
     let demo = 0;
@@ -2972,7 +2997,7 @@ export class Hub extends DurableObject<Env> {
   }
 
   /** A complaint from the match room: a ticket for the admins, one per player and match. */
-  async matchReport(tg: number, key: string, reason: string, note: string): Promise<Res<{ id: number; text: string }>> {
+  async matchReport(tg: number, key: string, reason: string, note: string): Promise<Res<{ id: number; text: string; rep?: { tg: number; match: number; note: string; people: number; total: number } }>> {
     const why = REPORT_REASONS[reason];
     if (!why) return { ok: false, error: 'bad_reason' };
     const L = this.liveGet(), l = Lv.lobbyOf(L, 'u' + tg);
@@ -2981,6 +3006,11 @@ export class Hub extends DurableObject<Env> {
     const who = Number(key.slice(1)), r = this.row(who);
     if (!r) return { ok: false, error: 'no_player' };
     if (!(await this.once(`rep:${l.match}:${tg}:${who}`))) return { ok: false, error: 'already' };
+    // cheats go straight to the anti-cheat's topic, everything else (or no staff group yet) is a ticket
+    if (reason === 'cheat') {
+      const n = await this.repAdd(who, tg, l.match, 'cheat', note);
+      if (await this.getSetting('staff_chat')) return { ok: true, id: 0, text: '', rep: { tg: who, match: l.match, note, ...n } };
+    }
     const text = `Жалоба на ${String(r.nick)} [${who}] · WalkerX ID ${String(r.gid)}\nМатч #${l.match} · ${Lv.MAPS[l.map] || '—'}\nПричина: ${why}` + (note ? `\nКомментарий: ${note}` : '');
     const now = Date.now();
     this.sql.exec("INSERT INTO tickets (tg_id, topic, match_id, status, at, updated, auto) VALUES (?, 'player', ?, 'open', ?, ?, 1)", tg, l.match, now, now);
@@ -3078,6 +3108,7 @@ export class Hub extends DurableObject<Env> {
       if (!r.ok) { console.warn('held message refused', q.method, r.description); continue; }
       const [what, arg] = String(q.after).split(':');
       if (what === 'pay') await this.econPayMsg(Number(arg), chat, r.result!.message_id);
+      else if (what === 'chk') await this.checkMsg(chat, r.result!.message_id, Number(arg), 'card');
       else if (what === 'shot') await this.setSetting('shot_msg:' + arg, `${chat}:${r.result!.message_id}`);
     }
   }
@@ -3165,7 +3196,7 @@ export class Hub extends DurableObject<Env> {
     }
     this.ctx.storage.transactionSync(() => {
       for (const [t, c] of [['friends', 'a'], ['friends', 'b'], ['friend_reqs', 'from_id'], ['friend_reqs', 'to_id'], ['blocks', 'a'], ['blocks', 'b'], ['clan_members', 'tg_id'], ['clan_reqs', 'tg_id'], ['items', 'tg_id'], ['notifs', 'tg_id'],
-        ['ach_claims', 'tg_id'], ['ach_seen', 'tg_id'], ['elo_log', 'tg_id'], ['match_meta', 'tg_id'], ['match_rej', 'tg_id'], ['roles', 'tg_id'], ['econ_log', 'tg_id'], ['players', 'tg_id']]) this.sql.exec(`DELETE FROM ${t} WHERE ${c} = ?`, tg);
+        ['ach_claims', 'tg_id'], ['ach_seen', 'tg_id'], ['elo_log', 'tg_id'], ['match_meta', 'tg_id'], ['match_rej', 'tg_id'], ['roles', 'tg_id'], ['econ_log', 'tg_id'], ['checks', 'tg_id'], ['cheat_reps', 'tg_id'], ['players', 'tg_id']]) this.sql.exec(`DELETE FROM ${t} WHERE ${c} = ?`, tg);
       this.sql.exec("UPDATE tickets SET status = 'closed' WHERE tg_id = ?", tg);
       this.sql.exec('UPDATE players SET ref_by = NULL WHERE ref_by = ?', tg);
     });
@@ -3442,6 +3473,219 @@ export class Hub extends DurableObject<Env> {
     return { ok: true, got: take.map((a) => ({ id: a.id, t: a.t, tier: a.tier, coins: a.coins, bn: a.bn })), coins, state: this.econState(tg)!, ach: this.achState(tg, false)! };
   }
 
+  /* ---------- anti-cheat: checks by a call with screen sharing (anticheat.ts) ---------- */
+
+  private checkRows(where: string, ...a: SqlStorageValue[]): Check[] {
+    return this.sql.exec(`SELECT c.*, p.nick, p.gid, p.device, p.tg_username, p.tg_name FROM checks c LEFT JOIN players p ON p.tg_id = c.tg_id WHERE ${where}`, ...a).toArray().map(toCheck);
+  }
+  async checkGet(id: number): Promise<Check | null> { return this.checkRows('c.id = ?', id)[0] ?? null; }
+  /** The player's check that is not over yet (also the one behind a ban «до проверки»). */
+  private checkNow(tg: number): Check | null { return this.checkRows("c.tg_id = ? AND c.st != 'done' ORDER BY c.id DESC LIMIT 1", tg)[0] ?? null; }
+  async checkOf(tg: number): Promise<Check | null> { return this.checkNow(tg); }
+  /** Called for a check: no matches until it is over. «hold» is not told to the player: the call comes after the match. */
+  private checkBlocks(tg: number): boolean { return this.sql.exec("SELECT 1 FROM checks WHERE tg_id = ? AND st IN ('wait', 'seen', 'later', 'ready', 'call') LIMIT 1", tg).toArray().length > 0; }
+  private inMatch(tg: number): boolean { const l = Lv.lobbyOf(this.liveGet(), 'u' + tg); return !!l && l.st !== 'wait'; }
+  /** What the app shows to the player. */
+  private checkMe(tg: number): CheckMe | undefined {
+    const c = this.checkNow(tg);
+    if (!c || c.st === 'hold') return undefined;
+    return { id: c.id, st: c.st, why: CHECK_WHY[c.why] ?? CHECK_WHY.sus, match: c.match, left: c.due && c.st !== 'call' ? Math.max(0, c.due - Date.now()) : 0, link: c.st === 'call' ? c.link : '', later: c.later, ask: c.ask, ban: c.ban };
+  }
+  /** The player's app asks for /api/me again right now. */
+  private liveTell(tg: number): void { for (const ws of this.ctx.getWebSockets('u' + tg)) { try { ws.send('{"t":"re"}'); } catch { /* closed */ } } }
+
+  async checkMsg(chat: string, msg: number, id: number, kind: 'card' | 'note' | 'proof'): Promise<void> {
+    this.sql.exec('INSERT OR REPLACE INTO check_msgs (chat, msg, check_id, kind) VALUES (?, ?, ?, ?)', chat, msg, id, kind);
+    if (kind === 'card') this.sql.exec('UPDATE checks SET chat = ?, msg = ? WHERE id = ?', chat, msg, id);
+  }
+  async checkByMsg(chat: string, msg: number): Promise<{ c: Check; kind: string } | null> {
+    const r = this.sql.exec('SELECT check_id, kind FROM check_msgs WHERE chat = ? AND msg = ?', chat, msg).toArray()[0];
+    const c = r ? await this.checkGet(Number(r.check_id)) : null;
+    return c ? { c, kind: String(r.kind) } : null;
+  }
+  /** The only check that waits for a link (somebody sent it without «Ответить»). */
+  async checkWaiting(): Promise<Check | null> { const L = this.checkRows("c.st = 'ready'"); return L.length === 1 ? L[0] : null; }
+
+  async checkNew(p: { by: number; byNick: string; byUser: string; byRole: string; tg: number; why: string; note: string; match: number | null }): Promise<Res<{ c: Check }>> {
+    if (!this.row(p.tg)) return { ok: false, error: 'no_player' };
+    if (p.tg === p.by) return { ok: false, error: 'self' };
+    const role = await this.roleOf(p.tg), own = Number((await this.getSetting('owner_id')) || 0);
+    if (p.tg === own || (role === 'admin' && p.byRole !== 'owner') || (role && p.byRole === 'anticheat')) return { ok: false, error: 'ck_staff' };
+    if (this.checkNow(p.tg)) return { ok: false, error: 'ck_active' };
+    if (this.isBanned(p.tg)) return { ok: false, error: 'ck_banned' };
+    const now = Date.now(), last = this.sql.exec("SELECT done_at FROM checks WHERE tg_id = ? AND verdict = 'clean' ORDER BY id DESC LIMIT 1", p.tg).toArray()[0];
+    if (last && Number(last.done_at) > now - CK.clean && p.byRole === 'anticheat' && !this.sql.exec('SELECT 1 FROM cheat_reps WHERE tg_id = ? AND done = 0 LIMIT 1', p.tg).toArray().length) return { ok: false, error: 'ck_clean' };
+    const hold = this.inMatch(p.tg);
+    this.sql.exec('INSERT INTO checks (tg_id, st, by_id, by_nick, by_user, why, note, match_id, at, sent_at, due) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      p.tg, hold ? 'hold' : 'wait', p.by, p.byNick, p.byUser, CHECK_WHY[p.why] ? p.why : 'sus', p.note.slice(0, 200), p.match, now, hold ? null : now, hold ? now + CK.poll : 0);
+    const id = Number(this.sql.exec('SELECT last_insert_rowid() AS id').one().id);
+    this.logAction(p.by, p.byNick, 'check', p.tg, `Проверка #${id} · ${CHECK_WHY[p.why] ?? CHECK_WHY.sus}${p.note ? ' · ' + p.note : ''}`);
+    if (!hold) { await this.liveExpel(p.tg, false); this.liveTell(p.tg); }
+    await this.armAlarm();
+    return { ok: true, c: (await this.checkGet(id))! };
+  }
+
+  /** Moves a check on, only from the states given: two people can press at once. */
+  async checkSet(id: number, from: CheckSt[], set: CheckPatch): Promise<Check | null> {
+    const cur = await this.checkGet(id);
+    if (!cur || !from.includes(cur.st)) return null;
+    const col: Record<keyof CheckPatch, string> = { st: 'st', due: 'due', warned: 'warned', seen: 'seen_at', ready: 'ready_at', taker: 'taker', takerNick: 'taker_nick', takerUser: 'taker_user', link: 'link', callAt: 'call_at', later: 'later', ask: 'ask', joined: 'joined', proof: 'proof', nodm: 'nodm', verdict: 'verdict', done: 'done_at' };
+    const ks = Object.keys(set) as (keyof CheckPatch)[];
+    if (ks.length) this.sql.exec(`UPDATE checks SET ${ks.map((k) => col[k] + ' = ?').join(', ')} WHERE id = ?`, ...ks.map((k) => (set[k] ?? null) as SqlStorageValue), id);
+    this.liveTell(cur.tg);
+    await this.armAlarm();
+    return this.checkGet(id);
+  }
+
+  /** Did not answer, refused or left: a ban that ends with the check itself. */
+  async checkRefuse(id: number, by: number, byNick: string): Promise<{ c: Check; p: Punishment } | null> {
+    const c = await this.checkGet(id);
+    if (!c || !['wait', 'seen', 'later', 'ready', 'call'].includes(c.st)) return null;
+    if (c.ban) { const n = await this.checkSet(id, [c.st], { st: 'ref', due: 0, warned: 0, link: '' }); return n ? { c: n, p: this.punRow(this.sql.exec('SELECT * FROM punishments WHERE id = ?', c.ban).one()) } : null; }
+    this.sql.exec("UPDATE checks SET st = 'ref', due = 0, warned = 0, link = '' WHERE id = ?", id);
+    const r = await this.punish(by, byNick, c.tg, 'ban', null, checkBanText(id), true);
+    if (!r.ok) return null;
+    this.sql.exec('UPDATE checks SET ban_id = ? WHERE id = ?', r.p.id, id);
+    this.liveTell(c.tg);
+    return { c: (await this.checkGet(id))!, p: r.p };
+  }
+
+  /** The check is over. clean and void open everything again, cheat takes the ban «до проверки» away because a real one follows. */
+  async checkDone(id: number, from: CheckSt[], verdict: CheckVerdict, by: number, byNick: string): Promise<Check | null> {
+    const c = await this.checkGet(id);
+    if (!c || !from.includes(c.st)) return null;
+    if (c.ban) { this.sql.exec('UPDATE punishments SET lifted_at = ?, lifted_by = ? WHERE id = ? AND lifted_at IS NULL', Date.now(), verdict === 'cheat' ? 'Проверка #' + id : byNick, c.ban); this.banMap = null; }
+    this.sql.exec("UPDATE checks SET st = 'done', verdict = ?, due = 0, link = '', done_at = ?, done_by = ? WHERE id = ?", verdict, Date.now(), byNick, id);
+    if (verdict === 'clean') this.sql.exec('UPDATE cheat_reps SET done = 1 WHERE tg_id = ?', c.tg);
+    if (by || verdict !== 'void') this.logAction(by, byNick, 'check_' + verdict, c.tg, `Проверка #${id}`);
+    this.liveTell(c.tg); this.liveBroadcast();
+    return this.checkGet(id);
+  }
+
+  /** What the clock of the checks has to do now (hub alarm). */
+  async checkJobs(): Promise<{ what: CheckJob; c: Check }[]> {
+    const now = Date.now(), out: { what: CheckJob; c: Check }[] = [];
+    for (const c of this.checkRows("c.st IN ('hold', 'seen', 'later', 'ready', 'call')")) {
+      const n = checkStep(c);
+      if (!n || n.at > now) continue;
+      let what: CheckJob | null = n.what;
+      if (what === 'start') {
+        if (this.inMatch(c.tg)) { this.sql.exec('UPDATE checks SET due = ? WHERE id = ?', now + CK.poll, c.id); what = null; }
+        else { this.sql.exec("UPDATE checks SET st = 'wait', sent_at = ?, due = 0 WHERE id = ?", now, c.id); await this.liveExpel(c.tg, false); this.liveTell(c.tg); }
+      } else if (what === 'time') { this.sql.exec("UPDATE checks SET st = 'seen', due = ?, warned = 0 WHERE id = ?", now + CK.answer, c.id); this.liveTell(c.tg); }
+      else if (what === 'warn' || what === 'ping' || what === 'long') this.sql.exec('UPDATE checks SET warned = 1 WHERE id = ?', c.id);
+      if (what) out.push({ what, c: (await this.checkGet(c.id))! });
+    }
+    return out;
+  }
+  private checkDue(): number {
+    let t = Infinity;
+    for (const r of this.sql.exec("SELECT st, due, warned, ready_at, call_at FROM checks WHERE st IN ('hold', 'seen', 'later', 'ready', 'call')").toArray()) { const n = checkStep({ st: String(r.st) as CheckSt, due: Number(r.due), warned: !!Number(r.warned), ready: Number(r.ready_at ?? 0), callAt: Number(r.call_at ?? 0) }); if (n) t = Math.min(t, n.at); }
+    return t;
+  }
+
+  /** A complaint about cheats or a suspicious result. Returns how many different players complained in the last 7 days. */
+  async repAdd(tg: number, by: number, match: number | null, kind: 'cheat' | 'stat', note: string): Promise<{ id: number; people: number; total: number }> {
+    this.sql.exec('INSERT INTO cheat_reps (tg_id, by_id, match_id, kind, note, at) VALUES (?, ?, ?, ?, ?, ?)', tg, by, match, kind, note.slice(0, 300), Date.now());
+    const id = Number(this.sql.exec('SELECT last_insert_rowid() AS id').one().id);
+    return { id, ...this.repSum(tg) };
+  }
+  private repSum(tg: number): { people: number; total: number } {
+    const r = this.sql.exec("SELECT COUNT(DISTINCT by_id) AS p, COUNT(*) AS n FROM cheat_reps WHERE tg_id = ? AND kind = 'cheat' AND done = 0 AND at > ?", tg, Date.now() - 7 * DAY).one();
+    return { people: Number(r.p), total: Number(r.n) };
+  }
+  /** The staff looked and calls nobody: these complaints don't count any more. */
+  async repClose(tg: number): Promise<number> { this.sql.exec('UPDATE cheat_reps SET done = 1 WHERE tg_id = ? AND done = 0', tg); return Number(this.sql.exec('SELECT changes() AS n').one().n); }
+  /** Whoever complained about this player and was right. */
+  async repAuthors(tg: number): Promise<number[]> {
+    const L = this.sql.exec("SELECT DISTINCT by_id FROM cheat_reps WHERE tg_id = ? AND kind = 'cheat' AND done = 0 AND at > ?", tg, Date.now() - 30 * DAY).toArray().map((x) => Number(x.by_id)).filter((x) => x > 0 && this.row(x));
+    this.sql.exec('UPDATE cheat_reps SET done = 1 WHERE tg_id = ?', tg);
+    return L;
+  }
+
+  /** Everything the inspector wants to see before the call. */
+  async checkCard(tg: number): Promise<CheckCard | null> {
+    const r = this.row(tg);
+    if (!r) return null;
+    const sp = spOf(r), k = Number(r.kills), d = Number(r.deaths), now = Date.now();
+    const pun = this.sql.exec('SELECT type, COUNT(*) AS n FROM punishments WHERE tg_id = ? GROUP BY type', tg).toArray();
+    return {
+      tg, nick: String(r.nick), gid: String(r.gid), user: String(r.tg_username ?? ''), device: String(r.device), elo: Number(r.elo), played: Number(r.played), kd: kdOf(k, d), avg: sp ? (k / sp).toFixed(1) : '—', wr: sp ? Math.round((winsOf(r) / sp) * 100) : 0,
+      created: Number(r.created_at), online: now - Number(r.seen_at) < ONLINE_MS, busy: this.inMatch(tg), banned: this.isBanned(tg), ...this.repSum(tg),
+      past: this.sql.exec("SELECT id, verdict, done_at FROM checks WHERE tg_id = ? AND st = 'done' AND verdict != 'void' ORDER BY id DESC LIMIT 3", tg).toArray().map((x) => ({ id: Number(x.id), verdict: String(x.verdict), at: Number(x.done_at) })),
+      // party numbers are kept from 27.12 on (before that only «was in a party» = 1)
+      mates: this.sql.exec(`SELECT y.tg_id, p.nick, COUNT(*) AS n FROM match_meta x JOIN match_meta y ON y.match_id = x.match_id AND y.party = x.party AND y.tg_id != x.tg_id JOIN players p ON p.tg_id = y.tg_id
+        WHERE x.tg_id = ? AND x.party > 1 GROUP BY y.tg_id ORDER BY n DESC LIMIT 3`, tg).toArray().map((x) => ({ tg: Number(x.tg_id), nick: String(x.nick), n: Number(x.n) })),
+      warns: Number(pun.find((x) => x.type === 'warn')?.n ?? 0), bans: Number(pun.find((x) => x.type === 'ban')?.n ?? 0),
+    };
+  }
+  /** The last match of the past 3 days where these two played against each other (0 = none): the inspector may want revenge. */
+  async checkFaced(a: number, b: number): Promise<number> {
+    const r = this.sql.exec('SELECT x.match_id FROM elo_log x JOIN elo_log y ON y.match_id = x.match_id AND y.tg_id = ? WHERE x.tg_id = ? AND x.win != y.win AND x.created_at > ? ORDER BY x.created_at DESC LIMIT 1', b, a, Date.now() - 3 * DAY).toArray()[0];
+    return r ? Number(r.match_id) : 0;
+  }
+
+  /** A cheater is caught: whoever lost to them in the last 7 days gets the lost ELO back, once per match. Their teammates keep what they won. */
+  async checkRefund(tg: number): Promise<{ tg: number; sum: number; lg: League; matches: number[]; cal: boolean }[]> {
+    const now = Date.now(), out = new Map<string, { tg: number; sum: number; lg: League; matches: number[]; cal: boolean }>();
+    this.ctx.storage.transactionSync(() => {
+      for (const m of this.sql.exec('SELECT match_id, lg FROM elo_log WHERE tg_id = ? AND win = 1 AND created_at > ?', tg, now - 7 * DAY).toArray()) {
+        const id = Number(m.match_id), lg: League = m.lg === 'q' ? 'q' : '';
+        for (const l of this.sql.exec('SELECT tg_id, before, after FROM elo_log WHERE match_id = ? AND win = 0 AND after < before', id).toArray()) {
+          const who = Number(l.tg_id), n = Number(l.before) - Number(l.after), r = this.row(who);
+          if (!r || this.isBanned(who)) continue;
+          this.sql.exec('INSERT OR IGNORE INTO elo_back (match_id, tg_id, n, lg, at) VALUES (?, ?, ?, ?, ?)', id, who, n, lg, now);
+          if (!Number(this.sql.exec('SELECT changes() AS n').one().n)) continue;
+          this.sql.exec(`UPDATE players SET ${lg ? 'q_elo = q_elo' : 'elo = elo'} + ? WHERE tg_id = ?`, n, who);
+          const key = who + ':' + lg, o = out.get(key) ?? { tg: who, sum: 0, lg, matches: [], cal: !lg && Number(r.played) < CALIB_MATCHES };
+          o.sum += n; o.matches.push(id); out.set(key, o);
+        }
+      }
+    });
+    for (const o of out.values()) { this.achSync(o.tg); this.achKick(o.tg); this.liveTell(o.tg); }
+    if (out.size) this.liveBroadcast();
+    return [...out.values()];
+  }
+
+  /** After a registered match: results far above what people play are shown to the anti-cheat, once a week per player. Matches with test bots don't count. */
+  private async cheatSignals(m: MatchRow, changes: { tg: number; win: boolean; k: number; a: number; d: number }[]): Promise<void> {
+    if (m.roster.some((p) => !p.tg)) return;
+    const rounds = m.score && m.score.length === 2 ? m.score[0] + m.score[1] : 24, now = Date.now();
+    for (const c of changes) {
+      const r = this.row(c.tg);
+      if (!r) continue;
+      const lvl = levelOf(Number(m.lg ? r.q_elo : r.elo)), top = lvl >= 8 ? 1.3 : 1, kd = c.k / Math.max(1, c.d);
+      const L = this.sql.exec('SELECT k, d FROM elo_log WHERE tg_id = ? ORDER BY created_at DESC LIMIT 5', c.tg).toArray(), sk = L.reduce((x, y) => x + Number(y.k), 0), sd = L.reduce((x, y) => x + Number(y.d), 0);
+      const one = c.k >= 25 && kd >= 3 * top && c.k / rounds >= 1.2, run = L.length === 5 && sk / 5 >= 18 && sk / Math.max(1, sd) >= 2.5 * top;
+      if ((!one && !run) || this.checkNow(c.tg)) continue;
+      if (this.sql.exec("SELECT 1 FROM cheat_reps WHERE tg_id = ? AND kind = 'stat' AND at > ? LIMIT 1", c.tg, now - 7 * DAY).toArray().length) continue;
+      if (this.sql.exec("SELECT 1 FROM checks WHERE tg_id = ? AND verdict = 'clean' AND done_at > ? LIMIT 1", c.tg, now - CK.clean).toArray().length) continue;
+      const text = one ? `Матч #${m.id}: ${c.k}/${c.a}/${c.d}, K/D ${kd.toFixed(2)} за ${rounds} раундов` : `Последние 5 матчей: K/D ${(sk / Math.max(1, sd)).toFixed(2)}, в среднем ${(sk / 5).toFixed(1)} убийств`;
+      await this.repAdd(c.tg, 0, m.id, 'stat', text);
+      await postSignal(this.env, this as unknown as DurableObjectStub<Hub>, c.tg, text, m.id);
+    }
+  }
+
+  /** The admin panel: checks that go on, the last ones, and whom people complain about. */
+  async checkList(): Promise<{ act: Check[]; past: Check[]; reps: { tg: number; nick: string; people: number; total: number; stat: string; at: number }[] }> {
+    const reps = this.sql.exec(`SELECT r.tg_id, p.nick, COUNT(DISTINCT CASE WHEN r.kind = 'cheat' THEN r.by_id END) AS n, SUM(r.kind = 'cheat') AS t, MAX(CASE WHEN r.kind = 'stat' THEN r.note END) AS s, MAX(r.at) AS at FROM cheat_reps r JOIN players p ON p.tg_id = r.tg_id
+      WHERE r.done = 0 AND r.at > ? GROUP BY r.tg_id ORDER BY n DESC, at DESC LIMIT 30`, Date.now() - 7 * DAY).toArray()
+      .map((r) => ({ tg: Number(r.tg_id), nick: String(r.nick), people: Number(r.n), total: Number(r.t), stat: String(r.s ?? ''), at: Number(r.at) })).filter((r) => !this.isBanned(r.tg) && !this.checkNow(r.tg));
+    return { act: this.checkRows("c.st != 'done' ORDER BY c.id DESC LIMIT 40"), past: this.checkRows("c.st = 'done' ORDER BY c.done_at DESC LIMIT 30"), reps };
+  }
+  /** Who runs checks: the Anti-Cheat role (admins if nobody has it). */
+  async checkPeople(): Promise<{ tg: number; nick: string }[]> {
+    const all = await this.staff(), g = all.filter((x) => x.role === 'anticheat' && !this.isBanned(x.id));
+    return (g.length ? g : all.filter((x) => x.role === 'admin')).slice(0, 8).map((x) => ({ tg: x.id, nick: x.nick }));
+  }
+  /** One player by nick, WalkerX ID, Telegram id or @username (the /check command). */
+  async checkFind(raw: string): Promise<number> {
+    const q = String(raw || '').normalize('NFKC').trim().replace(/^[#@]/, '').toLowerCase().slice(0, 32);
+    if (!q) return 0;
+    const r = this.sql.exec("SELECT tg_id FROM players WHERE nick_key = ? OR gid_key = ? OR CAST(tg_id AS TEXT) = ? OR LOWER(COALESCE(tg_username, '')) = ? ORDER BY nick_key = ? DESC LIMIT 1", nickKey(q) || q, q, q, q, nickKey(q) || q).toArray()[0];
+    return r ? Number(r.tg_id) : 0;
+  }
+
   async stats(): Promise<{ players: number; botUsers: number; errors: number }> {
     const one = (q: string) => Number(this.sql.exec(q).one().n);
     return {
@@ -3510,6 +3754,13 @@ export interface MatchRow {
   wait?: boolean; // its screenshot was turned down, a new one is awaited
   sender: number | null; // who sent the first screenshot
   lg: League;
+}
+
+function toCheck(r: Record<string, SqlStorageValue>): Check {
+  const n = (v: unknown) => (v == null ? 0 : Number(v)), t = (v: unknown) => (v == null ? '' : String(v));
+  return { id: n(r.id), tg: n(r.tg_id), nick: t(r.nick) || String(r.tg_id), gid: t(r.gid), user: t(r.tg_username), device: t(r.device), st: String(r.st) as CheckSt, by: n(r.by_id), byNick: t(r.by_nick), byUser: t(r.by_user), why: t(r.why), note: t(r.note), match: n(r.match_id),
+    at: n(r.at), sent: n(r.sent_at), seen: n(r.seen_at), due: n(r.due), warned: !!n(r.warned), ready: n(r.ready_at), taker: n(r.taker), takerNick: t(r.taker_nick), takerUser: t(r.taker_user), link: t(r.link), callAt: n(r.call_at), later: n(r.later), ask: n(r.ask),
+    joined: n(r.joined), chat: t(r.chat), msg: n(r.msg), proof: t(r.proof), ban: n(r.ban_id), nodm: !!n(r.nodm), verdict: t(r.verdict) as CheckVerdict | '', done: n(r.done_at), doneBy: t(r.done_by) };
 }
 
 function toMatch(r: Record<string, SqlStorageValue>): MatchRow {

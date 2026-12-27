@@ -6,6 +6,7 @@
 //   Отчет                    — daily report at 00:00 МСК, weekly one on Mondays
 //   Скрины матчей            — registered matches (screenshot + result, «Отменить регистрацию»)
 //   Отменённые матчи         — undone registrations («Перерегистрировать»)
+//   Проверки                 — anti-cheat (anticheat.ts): complaints, calls, verdicts; the only topic where people write, so it stays open
 // `/staff` in the group (by the project owner or an admin) creates the topics and closes them: only the bot writes there.
 import { leagueName } from './qual';
 import type { Env } from './worker';
@@ -14,9 +15,10 @@ import { botApi, botApiForm, waitAsked, type TgAnswer, type TgUser } from './tel
 import { em, esc, PUNISH_NAME } from './botui';
 import { mapEm } from './hubposts';
 import { levelOf, CALIB_MATCHES } from './elo';
+import { isCheckBan, type Check } from './anticheat';
 
 type HubStub = DurableObjectStub<Hub>;
-export type StaffKind = 'logs' | 'payouts' | 'regs' | 'picks' | 'report' | 'shots' | 'cancelled';
+export type StaffKind = 'logs' | 'payouts' | 'regs' | 'picks' | 'report' | 'shots' | 'cancelled' | 'checks';
 
 export const STAFF_TOPICS: { kind: StaffKind; name: string; icons: string[] }[] = [
   { kind: 'logs', name: 'logs', icons: ['⚙️', '⚙', '🛠', '🔧'] },
@@ -26,6 +28,7 @@ export const STAFF_TOPICS: { kind: StaffKind; name: string; icons: string[] }[] 
   { kind: 'report', name: 'Отчет', icons: ['🌐', '📊', '📈'] },
   { kind: 'shots', name: 'Скрины матчей', icons: ['📥', '📸', '📷'] },
   { kind: 'cancelled', name: 'Отменённые матчи', icons: ['🚫', '⛔', '❌'] },
+  { kind: 'checks', name: 'Проверки', icons: ['👮‍♂️', '🔎', '🛃'] },
 ];
 
 export const LINE = '━━━━━━━━━━━━━━';
@@ -78,7 +81,7 @@ export async function staffTopic(h: Pick<Hub, 'getSetting'>, kind: StaffKind): P
 type Line = Pick<Hub, 'getSetting' | 'tgPush' | 'tgWaiting'>;
 /** Sends to a group in order. When Telegram's limit is hit (about 20 messages a minute to one group) the message waits in the Hub's line and goes out later:
  *  { queued: true }; `after` tells the Hub what to do with its id then («pay:<item>», «shot:<match>»). */
-async function lineUp(env: Env, h: Line, chat: string, method: string, body: Record<string, unknown>, after = ''): Promise<TgAnswer<{ message_id: number }> & { queued?: boolean }> {
+export async function lineUp(env: Env, h: Line, chat: string, method: string, body: Record<string, unknown>, after = ''): Promise<TgAnswer<{ message_id: number }> & { queued?: boolean }> {
   if (await h.tgWaiting(chat)) { await h.tgPush(chat, method, body, after); return { ok: true, queued: true }; }
   const r = await botApi<{ message_id: number }>(env.BOT_TOKEN!, method, body);
   const wait = waitAsked(r) || (!r.ok && /^network|HTTP 5/.test(r.description || '') ? 5 : 0);
@@ -156,10 +159,10 @@ export async function staffCommand(env: Env, h: HubStub, m: GroupMessage, projec
     const made = await botApi<{ message_thread_id: number }>(token, 'createForumTopic', { chat_id: chat, name: t.name, icon_custom_emoji_id: pick(t.icons) });
     if (!made.ok) { lines.push(`• ${esc(t.name)} — не получилось: ${esc(made.description || '?')}`); continue; }
     await h.setSetting('staff_' + t.kind, String(made.result!.message_thread_id));
-    await botApi(token, 'closeForumTopic', { chat_id: chat, message_thread_id: made.result!.message_thread_id });
+    if (t.kind !== 'checks') await botApi(token, 'closeForumTopic', { chat_id: chat, message_thread_id: made.result!.message_thread_id });
     lines.push(`• ${esc(t.name)} — создана`);
   }
-  await reply(`<b>Стафф-группа подключена</b>\n${lines.join('\n')}\n\nТемы закрыты: пишет только бот. Отчёты — каждый день в 00:00 МСК.\n<code>/staff status</code> — проверить, <code>/staff off</code> — отвязать.`);
+  await reply(`<b>Стафф-группа подключена</b>\n${lines.join('\n')}\n\nТемы закрыты: пишет только бот. Открыта только «Проверки», там работает античит. Отчёты — каждый день в 00:00 МСК.\n<code>/staff status</code> — проверить, <code>/staff off</code> — отвязать.`);
 }
 
 async function staffStatus(h: HubStub): Promise<string> {
@@ -191,7 +194,7 @@ function span(until: number | null, from: number): string {
 function punishHtml(p: Punishment, b: Brief, by: Actor, warns?: number): string {
   const rows = [`👤 <b>Игрок:</b> ${who(b.nick, p.tg, b.user)}`];
   if (p.type === 'warn' || p.type === 'qwarn') rows.push(`⚠️ <b>Варны${p.type === 'qwarn' ? ' QUAL' : ''}:</b> ${warns ?? '?'}/3`);
-  else rows.push(`⏳ <b>Длительность:</b> ${span(p.until, p.at)}`);
+  else rows.push(`⏳ <b>Длительность:</b> ${isCheckBan(p.reason) ? 'до проверки' : span(p.until, p.at)}`);
   if (p.type === 'mm') rows.push('🎮 <b>Запрет:</b> играть матчи');
   rows.push(`📝 <b>Причина:</b> ${esc(p.reason)}`, `🤖 <b>Исполнитель:</b> ${actor(by)}`);
   return head(PUNISH_TITLE[p.type] || esc(p.type)) + `<blockquote>${rows.join('\n')}</blockquote>`;
@@ -206,12 +209,16 @@ async function hubPunish(env: Env, h: HubStub, html: string): Promise<void> {
   if (!r.ok) await lineUp(env, h, chat, 'sendMessage', { ...body, text: plain(html) });
 }
 
-export async function logPunish(env: Env, h: HubStub, p: Punishment, by: Actor, warns?: number, extra = ''): Promise<void> {
-  const html = punishHtml(p, await briefOf(h, p.tg), by, warns) + (extra ? `\n<blockquote>${extra}</blockquote>` : '');
-  await staffSend(env, h, 'logs', html);
-  await hubPunish(env, h, html);
+export async function logPunish(env: Env, h: HubStub, p: Punishment, by: Actor, warns?: number, extra = '', pub = extra): Promise<void> {
+  const base = punishHtml(p, await briefOf(h, p.tg), by, warns), more = (t: string) => (t ? `\n<blockquote>${t}</blockquote>` : '');
+  await staffSend(env, h, 'logs', base + more(extra));
+  await hubPunish(env, h, base + more(pub)); // pub: what the public group may see (no links into the staff group)
 }
 
+/** Anti-cheat: a call for a check, its end without a punishment (punishments go through logPunish). */
+export async function logCheck(env: Env, h: HubStub, title: string, c: Check, by: Actor, more: string): Promise<void> {
+  await staffSend(env, h, 'logs', head(title) + `<blockquote>👤 <b>Игрок:</b> ${who(c.nick, c.tg, c.user)}\n🆔 <b>Проверка:</b> #${c.id}${c.match ? ` · матч #${c.match}` : ''}\n${more}\n🤖 <b>Исполнитель:</b> ${actor(by)}</blockquote>`);
+}
 /** A registrar registered a match they played in: allowed, but marked. */
 export async function logOwnMatch(env: Env, h: HubStub, match: number, by: Actor, delta: number): Promise<void> {
   await staffSend(env, h, 'logs', head('⚠️ <b>Гейм-рег зарегистрировал свой матч</b>') +

@@ -10,6 +10,7 @@ import { appHost, buildWin, hubCommand, tagNick } from './hubposts';
 import { handleAdmin, perms, roleFor } from './admin';
 import { onPaid, onPreCheckout, prices, shopBuy, sweepOrders, type Paid, type PreCheckout } from './shop';
 import { onCron, postRegistration, staffCommand, staffSend, mskFull, personLink, logPromoUse, logOwnPay, logGidClaim } from './staff';
+import { askLater, joinCheck, onCheckButton, onCheckText, onPlayerButton, postComplaint, readyCheck, relayFromPlayer, seenCheck, type AcMessage } from './anticheat';
 import { C as ECON, RARITY_RU, type Drop, type EconCfg } from './econ';
 
 export { Hub };
@@ -127,7 +128,7 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
 
   if (req.method !== 'POST') return json({ ok: false, error: 'not_found' }, 404);
   const pun = await h.activePunish(user.id);
-  if (pun.ban && !['ticket', 'ticket/say', 'ticket/close', 'notifs/read', 'prefs'].includes(route)) return json({ ok: false, error: 'banned' }, 403);
+  if (pun.ban && !['ticket', 'ticket/say', 'ticket/close', 'notifs/read', 'prefs', 'check/ready', 'check/join'].includes(route)) return json({ ok: false, error: 'banned' }, 403);
   if (route === 'match/result') {
     const b = await readJson(req, 4_000_000);
     if (!b) return json({ ok: false, error: 'bad_body' }, 400);
@@ -215,9 +216,25 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
       return json({ ok: false, error: 'old_app' });
     case 'match/report': {
       const r = await h.matchReport(user.id, String(body.k ?? '').slice(0, 24), String(body.reason ?? ''), String(body.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 300));
+      if (r.ok && r.rep) {
+        const rep = r.rep, me = await h.reporter(user);
+        ctx.waitUntil(postComplaint(env, h, rep, { nick: me ? me.nick : String(user.id), tg: user.id, user: user.username }).catch((e) => console.error('complaint', String(e))));
+        return json({ ok: true, id: 0, ac: true });
+      }
       if (r.ok) ctx.waitUntil(supportAlert(env, h, r.id, 'player', r.text, user));
       return json(r);
     }
+    /* ---------- anti-cheat: the player's side of a check ---------- */
+    case 'check/seen':
+      await seenCheck(env, h, user.id);
+      return json({ ok: true });
+    case 'check/ready':
+      return json((await readyCheck(env, h, user.id)) ? { ok: true } : { ok: false, error: 'ck_state' });
+    case 'check/later':
+      return json(await askLater(env, h, user.id, Math.floor(Number(body.min))));
+    case 'check/join':
+      await joinCheck(env, h, user.id);
+      return json({ ok: true });
     case 'match/img':
       return json(await h.chatImg(user.id, body.img));
     case 'win':
@@ -520,6 +537,10 @@ async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionCon
     try { await payoutAction(env, hub(env), cb as CbQuery); } catch (e) { console.error('payout failed', e); }
     return new Response('ok');
   }
+  if (cb && /^c[kp]:/.test(String(cb.data || ''))) {
+    try { await (String(cb.data).startsWith('ck:') ? onCheckButton : onPlayerButton)(env, hub(env), cb as CbQuery); } catch (e) { console.error('check button failed', cb.data, String(e)); }
+    return new Response('ok');
+  }
   if (cb) {
     // Awaited, not waitUntil: reading a screenshot can take longer than waitUntil allows.
     try { await onCallback(env, hub(env), cb as CbQuery); } catch (e) { console.error('callback failed', cb.data, e); }
@@ -547,6 +568,9 @@ async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionCon
     ctx.waitUntil(groupCommand(env, gm as Required<Pick<NonNullable<TgUpdate['message']>, 'chat' | 'from' | 'message_id'>> & NonNullable<TgUpdate['message']>));
     return new Response('ok');
   }
+  if (gm && gm.chat.type === 'supergroup' && gm.message_thread_id && gm.from) {
+    try { if (await onCheckText(env, hub(env), gm as AcMessage)) return new Response('ok'); } catch (e) { console.error('check text failed', String(e)); }
+  }
   if (gm && gm.chat.type === 'supergroup' && gm.message_thread_id && gm.text) {
     try { await onGroupText(env, hub(env), gm as GroupMsg); } catch (e) { console.error('group text failed', e); }
     return new Response('ok');
@@ -573,6 +597,7 @@ async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionCon
       if (text.startsWith('/start') || text.startsWith('/play')) { await sendWelcome(env, url, msg.chat.id, from); return; }
       // anything else: the bot does not read letters, but it knows where they are read
       if (msg.successful_payment) return;
+      if (!text.startsWith('/') && (await relayFromPlayer(env, hub(env), msg as AcMessage))) return;
       const reg = await hub(env).reporter(from);
       if (!reg) { await sendWelcome(env, url, msg.chat.id, from); return; }
       await dm(env.BOT_TOKEN!, url.host, from.id, `${em('support')} Здесь отвечает только бот.\nЕсли есть вопрос или проблема, напиши в поддержку: приложение, «Ещё» → «Поддержка». Ответ придёт сюда же.`, { text: 'Открыть Clutch', icon: 'support' });

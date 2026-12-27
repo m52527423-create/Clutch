@@ -10,6 +10,7 @@ import { msk } from './botui';
 import { EDIT_NAME, STATUS_NAME, SYSTEM_NICK } from './hub';
 import { closeMatch, freeMatch } from './matchreg';
 import { refundStars } from './shop';
+import { CHECK_ERR, CHECK_WHY, startCheck, cancelCheck } from './anticheat';
 
 type HubStub = DurableObjectStub<Hub>;
 
@@ -25,6 +26,7 @@ export const ROLES = ['admin', 'game_reg', 'anticheat', 'support'];
 const CAN: Record<string, string[]> = {
   view: ['owner', 'admin', 'anticheat', 'support', 'game_reg'],
   punish: ['owner', 'admin', 'anticheat'],
+  check: ['owner', 'admin', 'anticheat'], // calls for a check (anticheat.ts)
   roles: ['owner', 'admin'],
   elo: ['owner', 'admin'],
   tickets: ['owner', 'admin', 'support'],
@@ -164,6 +166,22 @@ export async function handleAdmin(req: Request, env: Env, url: URL, ctx: Executi
         if (r.auto) { await punishNotice(env, h, url.host, target, 'mm', r.auto.until, r.auto.reason); await logPunish(env, h, r.auto, SYSTEM_NICK); }
       })());
       return json(r);
+    }
+    /* ---------- anti-cheat ---------- */
+    case 'admin/checks':
+      if (!can(role, 'check')) return deny();
+      return json({ ok: true, ...(await h.checkList()) });
+    case 'admin/check': {
+      if (!can(role, 'check') || !body) return deny();
+      const target = id(body.id), why = String(body.why || 'sus');
+      if (!target || !CHECK_WHY[why]) return json({ ok: false, error: 'bad_type' });
+      const r = await startCheck(env, h, { by: user, byNick: myNick, byRole: role!, tg: target, why, note: String(body.note || '').slice(0, 200) });
+      return json(r.ok ? { ok: true, st: r.c.st, id: r.c.id } : { ok: false, error: r.error, text: CHECK_ERR[r.error] || 'Не получилось' });
+    }
+    case 'admin/check/cancel': {
+      if (!can(role, 'check') || !body) return deny();
+      const err = await cancelCheck(env, h, id(body.id), user, myNick, role!);
+      return json(err ? { ok: false, error: err, text: CHECK_ERR[err] || 'Не получилось' } : { ok: true });
     }
     case 'admin/unpunish': {
       if (!can(role, 'punish') || !body) return deny();

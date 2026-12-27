@@ -243,7 +243,7 @@ plVals3(s) {
     v['os' + i + 'B'] = cur ? '#FFFFFF' : 'rgba(255,255,255,0.03)'; v['os' + i + 'C'] = cur ? '#0B0B0C' : (side === 'A' ? '#4FA3FF' : '#FFB020'); v['os' + i + 'D'] = cur ? '#FFFFFF' : (side === 'A' ? (pk ? 'rgba(79,163,255,0.9)' : 'rgba(79,163,255,0.35)') : (pk ? 'rgba(255,176,32,0.9)' : 'rgba(255,176,32,0.35)')); }
   const dueCap = M[due === 'A' ? caps[0] : caps[1]];
   v.drQ = myT ? 'ВЫ В КОМАНДЕ ' + (dueCap && M[myT === 'A' ? caps[0] : caps[1]] ? M[myT === 'A' ? caps[0] : caps[1]][0].toUpperCase() : '') : 'КТО ВАС ВЫБЕРЕТ?'; v.drQs = done ? 'Составы собраны' : 'Выбирает ' + (dueCap ? dueCap[0] : '');
-  v.drSt = myT ? 'Вы в команде ' + M[myT === 'A' ? caps[0] : caps[1]][0] : ('Выбирает ' + (dueCap ? dueCap[0] : '')); v.drStI = myT ? '✓' : '•••'; v.drStC = myT ? '#2BD46A' : 'rgba(255,255,255,0.5)';
+  v.drSt = myT ? 'Вы в команде ' + mN(myT === 'A' ? caps[0] : caps[1]) : ('Выбирает ' + (dueCap ? dueCap[0] : '')); v.drStI = myT ? '✓' : '•••'; v.drStC = myT ? '#2BD46A' : 'rgba(255,255,255,0.5)';
   const picked = new Set(s.tA.concat(s.tB)), leftK = M.map((m, k) => k).filter(k => !picked.has(k)), GC = { 1: '#9B6BFF', 2: '#2BD46A', 3: '#3FB3E0', 4: '#FFC53D' };
   const groups = []; leftK.forEach(k => { const g = M[k][8]; if (g && !groups.includes(g)) groups.push(g); }); groups.sort((a, b) => a - b);
   const fill = (p, k) => { const m = M[k]; v[p + 'N'] = m ? m[0] : ''; v[p + 'Tag'] = m ? tag(k) : ''; v[p + 'E'] = m ? m[3] : ''; v[p + 'K'] = m ? m[4] : ''; v[p + 'A'] = m ? m[5] : ''; v[p + 'W'] = m ? m[6] + '%' : ''; v[p + 'M'] = m ? m[11] : ''; v[p + 'Src'] = src(k); v[p + 'Img'] = im(k); v[p + 'Bd'] = '1px solid rgba(255,255,255,0.08)';
