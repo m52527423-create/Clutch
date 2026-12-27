@@ -1,5 +1,5 @@
 {
- "_": "Achievements: the list, tiers and the banners they give. Banner indexes go on after the shop banners (catalog.json). levelSets: the level banners of each season, levels 1..10; the last set is the current one, a level 10 banner of any season stays forever.",
+ "_": "Achievements: the list, tiers and the banners they give. Banner indexes go on after the shop banners (catalog.json). levelSets: the level banners of each season, levels 1..10; the last set is the current one, a level 10 banner of any season stays forever. Banner 61 «Чёрное облако» belongs to no task: only the prize wheel gives it (catalog.json wheel), so the next season's set starts at 62.",
  "tiers": {
   "c": {
    "name": "ОБЫЧНОЕ",
@@ -281,6 +281,11 @@
    "Уровень 10",
    "legend",
    82
+  ],
+  [
+   "Чёрное облако",
+   "legend",
+   88
   ]
  ],
  "levelSets": [

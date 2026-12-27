@@ -210,7 +210,7 @@ __name(ncGradient, "ncGradient");
 
 // src/achievements.json
 var achievements_default = {
-  _: "Achievements: the list, tiers and the banners they give. Banner indexes go on after the shop banners (catalog.json). levelSets: the level banners of each season, levels 1..10; the last set is the current one, a level 10 banner of any season stays forever.",
+  _: "Achievements: the list, tiers and the banners they give. Banner indexes go on after the shop banners (catalog.json). levelSets: the level banners of each season, levels 1..10; the last set is the current one, a level 10 banner of any season stays forever. Banner 61 \xAB\u0427\u0451\u0440\u043D\u043E\u0435 \u043E\u0431\u043B\u0430\u043A\u043E\xBB belongs to no task: only the prize wheel gives it (catalog.json wheel), so the next season's set starts at 62.",
   tiers: {
     c: {
       name: "\u041E\u0411\u042B\u0427\u041D\u041E\u0415",
@@ -492,6 +492,11 @@ var achievements_default = {
       "\u0423\u0440\u043E\u0432\u0435\u043D\u044C 10",
       "legend",
       82
+    ],
+    [
+      "\u0427\u0451\u0440\u043D\u043E\u0435 \u043E\u0431\u043B\u0430\u043A\u043E",
+      "legend",
+      88
     ]
   ],
   levelSets: [
@@ -1048,7 +1053,7 @@ var catalog_default = {
       9e3
     ],
     [
-      "\u0413\u0443\u043B\u044C",
+      "\u0420\u0430\u0441\u043A\u0430\u0442",
       "epic",
       14e3
     ],
@@ -1143,11 +1148,32 @@ var catalog_default = {
   ],
   noCase: {
     frames: [
+      5,
       10,
       11
     ]
   },
+  gone: {
+    frames: [
+      5
+    ]
+  },
   premFrame: 11,
+  bannerFocus: [
+    75,
+    75,
+    55,
+    70,
+    65,
+    45,
+    65,
+    85,
+    60,
+    88,
+    70,
+    85,
+    80
+  ],
   rarityWeights: {
     common: 55,
     rare: 28,
@@ -1200,8 +1226,13 @@ var catalog_default = {
       ],
       [
         "frame",
-        -1,
+        1,
         "rare"
+      ],
+      [
+        "banner",
+        61,
+        "legend"
       ]
     ],
     weights: [
@@ -1211,8 +1242,9 @@ var catalog_default = {
       0.1,
       5,
       5,
-      38.4,
-      4.5
+      37.4,
+      4.5,
+      1
     ]
   },
   daily: [
@@ -1429,6 +1461,205 @@ __name(longestRun, "longestRun");
 var MSK = 3 * 36e5;
 var mskDayNo = /* @__PURE__ */ __name((t) => Math.floor((t + MSK) / 864e5), "mskDayNo");
 var mskHour = /* @__PURE__ */ __name((t) => new Date(t + MSK).getUTCHours(), "mskHour");
+
+// src/econ.ts
+var C = catalog_default;
+var goneFrame = /* @__PURE__ */ __name((i) => (C.gone && C.gone.frames || []).includes(Number(i)), "goneFrame");
+var WHEEL_BANNER = C.wheel.prizes.find((p) => p[0] === "banner")?.[1] ?? -1;
+var pickWeighted = /* @__PURE__ */ __name((weights, rnd2) => {
+  let r = rnd2() * weights.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < weights.length; i++) {
+    if (r < weights[i]) return i;
+    r -= weights[i];
+  }
+  return weights.length - 1;
+}, "pickWeighted");
+var THEMES = [["orange", "\u041E\u0440\u0430\u043D\u0436\u0435\u0432\u044B\u0439"], ["red", "\u041A\u0440\u0430\u0441\u043D\u044B\u0439"], ["green", "\u0417\u0435\u043B\u0451\u043D\u044B\u0439"], ["blue", "\u0421\u0438\u043D\u0438\u0439"], ["yellow", "\u0416\u0451\u043B\u0442\u044B\u0439"], ["violet", "\u0424\u0438\u043E\u043B\u0435\u0442"], ["pink", "\u0420\u043E\u0437\u043E\u0432\u044B\u0439"], ["teal", "\u0411\u0438\u0440\u044E\u0437\u0430"], ["lime", "\u041B\u0430\u0439\u043C"], ["bw", "\u0427/\u0411"]];
+var THEME_PRICES = [0, 1e3, 1e3, 1e3, 1e3, 1500, 1500, 1500, 1500, 2500];
+var SERVICES = ["nick", "nc30", "nc90", "unwarn", "reset", "pr30", "pr90", "pr180", "ql30"];
+var PREM = { mult: 2, off: 10 };
+var premCfg = /* @__PURE__ */ __name((c) => {
+  const cut = /* @__PURE__ */ __name((a) => a.map((n) => Math.round(n * (100 - PREM.off) / 100)), "cut");
+  return { ...c, frames: cut(c.frames), banners: cut(c.banners), cases: cut(c.cases), themes: cut(c.themes), daily: c.daily.map((n) => n * PREM.mult) };
+}, "premCfg");
+function defaultCfg() {
+  return {
+    frames: C.frames.map((f) => f[2]),
+    banners: C.banners.map((b) => b[2]),
+    cases: C.cases.map((c) => c[2]),
+    themes: THEME_PRICES.slice(),
+    weights: { ...C.rarityWeights },
+    daily: C.daily.slice(),
+    dupCoins: C.dupCoins,
+    startBal: C.startBal,
+    matchCoins: 20,
+    killCoins: 1,
+    stars: { nick: 29, nc30: 29, nc90: 69, unwarn: 35, reset: 99, pr30: 100, pr90: 250, pr180: 450, ql30: 300 },
+    packs: C.packs.map((p) => [p[0], p[1]])
+  };
+}
+__name(defaultCfg, "defaultCfg");
+var int = /* @__PURE__ */ __name((v, lo, hi) => {
+  const n = Number(v);
+  return Number.isInteger(n) && n >= lo && n <= hi ? n : null;
+}, "int");
+function mergeCfg(stored) {
+  const d = defaultCfg();
+  const v = validateCfg(stored, true);
+  return v.ok ? v.cfg : d;
+}
+__name(mergeCfg, "mergeCfg");
+function validateCfg(raw, lenient = false) {
+  const d = defaultCfg();
+  const o = raw && typeof raw === "object" ? raw : {};
+  const list = /* @__PURE__ */ __name((key, lo, hi) => {
+    const a = Array.isArray(o[key]) ? o[key] : null;
+    return d[key].map((def, i) => {
+      const n = a ? int(a[i], lo, hi) : null;
+      if (n === null && !lenient && (a || key !== "themes")) throw key;
+      return n ?? def;
+    });
+  }, "list");
+  try {
+    const frames = list("frames", 0, 1e7), banners = list("banners", 0, 1e7);
+    const cases = list("cases", 0, 1e7), daily = list("daily", 0, 1e6);
+    const themes = list("themes", 0, 1e7).map((n, i) => i === 0 ? 0 : n);
+    const w = o.weights && typeof o.weights === "object" ? o.weights : {};
+    const weights = {};
+    for (const r of ["common", "rare", "epic", "legend"]) {
+      const n = int(w[r], 0, 100);
+      if (n === null && !lenient) throw "weights";
+      weights[r] = n ?? d.weights[r];
+    }
+    if (weights.common + weights.rare + weights.epic + weights.legend !== 100) {
+      if (!lenient) throw "weights_sum";
+      Object.assign(weights, d.weights);
+    }
+    const one = /* @__PURE__ */ __name((key, lo, hi) => {
+      const n = int(o[key], lo, hi);
+      if (n === null && !lenient) throw key;
+      return n ?? d[key];
+    }, "one");
+    const st = o.stars && typeof o.stars === "object" ? o.stars : {};
+    const stars = {};
+    for (const k of SERVICES) {
+      const n = int(st[k], 1, 1e5);
+      if (n === null && !lenient && k !== "ql30") throw "stars";
+      stars[k] = n ?? d.stars[k];
+    }
+    const pk = Array.isArray(o.packs) ? o.packs : [];
+    const packs = d.packs.map((def, i) => {
+      const p = Array.isArray(pk[i]) ? pk[i] : [];
+      const c = int(p[0], 1, 1e8), s = int(p[1], 1, 1e5);
+      if ((c === null || s === null) && !lenient) throw "packs";
+      return [c ?? def[0], s ?? def[1]];
+    });
+    return { ok: true, cfg: { frames, banners, cases, themes, weights, daily, dupCoins: one("dupCoins", 0, 1e6), startBal: one("startBal", 0, 1e6), matchCoins: one("matchCoins", 0, 1e5), killCoins: one("killCoins", 0, 1e4), stars, packs } };
+  } catch (e) {
+    return { ok: false, error: "bad_" + String(e) };
+  }
+}
+__name(validateCfg, "validateCfg");
+function rollCase(ci, cfg, rnd2 = Math.random) {
+  const [key] = C.cases[ci], price = cfg.cases[ci];
+  const named = C.named.includes(key);
+  const rars = ["common", "rare", "epic", "legend"];
+  const rar = rars[pickWeighted(rars.map((r) => cfg.weights[r]), rnd2)];
+  const pool = [];
+  const noCase = C.noCase && C.noCase.frames || [];
+  if (!named) C.frames.forEach((f, i) => {
+    if (f[1] === rar && !noCase.includes(i)) pool.push(["frame", i]);
+  });
+  C.banners.forEach((b, i) => {
+    if (b[1] === rar) pool.push(["banner", i]);
+  });
+  C.skins.forEach((s, i) => {
+    if (s[2] === key && s[1] === rar) {
+      pool.push(["skin", i]);
+      pool.push(["skin", i]);
+    }
+  });
+  if (rar === "common" || !pool.length || rnd2() < 0.35) return ["coin", Math.round(price * C.coinMult[rar] / 100) * 100, rar];
+  const p = pool[Math.floor(rnd2() * pool.length)];
+  return [p[0], p[1], rar];
+}
+__name(rollCase, "rollCase");
+function rollWheel(rnd2 = Math.random) {
+  const k = pickWeighted(C.wheel.weights, rnd2);
+  return { k, drop: C.wheel.prizes[k].slice() };
+}
+__name(rollWheel, "rollWheel");
+var SPIN_FREE_MS = 864e5;
+function dailyReward(n, cfg) {
+  return n >= 7 ? ["case", 0, "epic"] : ["coin", cfg.daily[Math.max(1, n) - 1], "common"];
+}
+__name(dailyReward, "dailyReward");
+function itemName(kind, idx) {
+  if (kind === "frame") return `\u0420\u0430\u043C\u043A\u0430 \xAB${C.frames[idx]?.[0] ?? "?"}\xBB`;
+  if (kind === "banner") return `\u0411\u0430\u043D\u043D\u0435\u0440 \xAB${bannerInfo(idx)?.name ?? "?"}\xBB`;
+  if (kind === "skin") return C.skins[idx]?.[0] ?? "\u0421\u043A\u0438\u043D";
+  if (kind === "theme") return `\u0426\u0432\u0435\u0442 \u043E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u0438\u044F \xAB${THEMES[idx]?.[1] ?? "?"}\xBB`;
+  return kind;
+}
+__name(itemName, "itemName");
+var RARITY_RU = { common: "\u043E\u0431\u044B\u0447\u043D\u044B\u0439", rare: "\u0440\u0435\u0434\u043A\u0438\u0439", epic: "\u044D\u043F\u0438\u0447\u0435\u0441\u043A\u0438\u0439", legend: "\u043B\u0435\u0433\u0435\u043D\u0434\u0430\u0440\u043D\u044B\u0439" };
+var VOUCHERS = { v_nick: "nick", v_unwarn: "unwarn", v_reset: "reset" };
+function cleanReward(raw, ncOk) {
+  const o = raw && typeof raw === "object" ? raw : {};
+  const t = String(o.t || "");
+  if (t === "coins") {
+    const n = int(o.n, 1, 1e8);
+    return n === null ? null : { t, n };
+  }
+  if (t === "spins") {
+    const n = int(o.n, 1, 1e3);
+    return n === null ? null : { t, n };
+  }
+  if (t === "case") {
+    const ci = int(o.ci, 0, C.cases.length - 1), n = int(o.n, 1, 100);
+    return ci === null || n === null ? null : { t, ci, n };
+  }
+  if (t === "frame" || t === "banner" || t === "skin") {
+    const max = (t === "frame" ? C.frames : t === "banner" ? C.banners : C.skins).length - 1;
+    const i = int(o.i, 0, max);
+    return i === null || t === "frame" && (i === C.premFrame || goneFrame(i)) ? null : { t, i };
+  }
+  if (t === "nc") {
+    const days = int(o.days, 1, 3650), g = String(o.g || "");
+    return days === null || g && !ncOk(g) ? null : { t, days, g };
+  }
+  if (t in VOUCHERS) {
+    const n = int(o.n, 1, 100);
+    return n === null ? null : { t, n };
+  }
+  return null;
+}
+__name(cleanReward, "cleanReward");
+var fmtN = /* @__PURE__ */ __name((n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " "), "fmtN");
+function rewardText(r, ncName2 = (x) => x) {
+  switch (r.t) {
+    case "coins":
+      return `${fmtN(r.n)} Clutch Coins`;
+    case "spins":
+      return `${r.n} ${r.n === 1 ? "\u043F\u043E\u043F\u044B\u0442\u043A\u0430" : r.n < 5 ? "\u043F\u043E\u043F\u044B\u0442\u043A\u0438" : "\u043F\u043E\u043F\u044B\u0442\u043E\u043A"} \u0440\u0443\u043B\u0435\u0442\u043A\u0438`;
+    case "case":
+      return `\u041A\u0435\u0439\u0441 ${C.cases[r.ci]?.[1] ?? "?"}${r.n > 1 ? " \xD7" + r.n : ""}`;
+    case "frame":
+    case "banner":
+    case "skin":
+      return itemName(r.t, r.i);
+    case "nc":
+      return `\u0426\u0432\u0435\u0442\u043D\u043E\u0439 \u043D\u0438\u043A \u043D\u0430 ${r.days} \u0434\u043D.${r.g ? " (\xAB" + ncName2(r.g) + "\xBB)" : ""}`;
+    case "v_nick":
+      return `\u0421\u043C\u0435\u043D\u0430 \u043D\u0438\u043A\u0430${r.n > 1 ? " \xD7" + r.n : ""}`;
+    case "v_unwarn":
+      return `\u0421\u043D\u044F\u0442\u0438\u0435 \u0432\u0430\u0440\u043D\u0430${r.n > 1 ? " \xD7" + r.n : ""}`;
+    case "v_reset":
+      return `\u0421\u0431\u0440\u043E\u0441 \u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0438${r.n > 1 ? " \xD7" + r.n : ""}`;
+  }
+  return r.t;
+}
+__name(rewardText, "rewardText");
 
 // src/cards.ts
 var esc2 = /* @__PURE__ */ __name((s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]), "esc");
@@ -2007,23 +2238,7 @@ function buildResult(m, changes, nc = {}, banners = {}, tags = {}) {
   return { id: m.id, league: leagueName(m.lg), map: MAPS[mapSlug(m.map)] || m.map || "", winner, score: sc, players };
 }
 __name(buildResult, "buildResult");
-var FRAMES = [["\u041B\u0435\u0434\u044F\u043D\u043E\u0439 \u043A\u0440\u0438\u0441\u0442\u0430\u043B\u043B", "epic"], ["\u0410\u043C\u0435\u0442\u0438\u0441\u0442", "rare"], ["\u0420\u0443\u0431\u0438\u043D\u043E\u0432\u043E\u0435 \u0437\u043E\u043B\u043E\u0442\u043E", "legend"], ["\u0418\u043D\u0435\u0439", "rare"], ["\u041D\u0435\u043A\u0440\u043E\u043C\u0430\u043D\u0442", "legend"], ["\u041F\u043B\u0430\u043C\u044F", "common"], ["\xD3\u043D\u0438", "legend"], ["\u0421\u0438\u043D\u0435\u0435 \u043F\u043B\u0430\u043C\u044F", "epic"], ["\u041B\u0430\u0437\u0443\u0440\u044C", "epic"], ["\u041D\u0435\u043E\u043D", "rare"]];
-var BANNERS = [
-  ["\u0413\u043B\u0443\u0431\u0438\u043D\u0430", "rare"],
-  ["\u041A\u0438\u0446\u0443\u043D\u044D", "epic"],
-  ["\u041F\u043E\u0437\u044B\u0432\u043D\u043E\u0439", "epic"],
-  ["\u0412\u0437\u0433\u043B\u044F\u0434", "rare"],
-  ["\u0421\u0430\u043C\u043E\u0446\u0432\u0435\u0442", "legend"],
-  ["\u0421\u043A\u0443\u043B\u044C\u043F\u0442\u043E\u0440", "common"],
-  ["\u041F\u0440\u043E\u043A\u043B\u044F\u0442\u0438\u0435", "epic"],
-  ["\u041F\u0440\u0438\u0433\u043E\u0432\u043E\u0440", "legend"],
-  ["\u0422\u0435\u043D\u044C", "rare"],
-  ["\u0413\u0443\u043B\u044C", "epic"],
-  ["\u0411\u0435\u043D\u0437\u043E\u043F\u0438\u043B\u0430", "legend"],
-  ["\u0421\u0442\u0440\u0430\u043D\u043D\u0438\u043A", "rare"],
-  ["\u0417\u043C\u0435\u0439", "epic"]
-];
-var BANNER_FOCUS = [75, 75, 55, 70, 65, 45, 65, 85, 60, 80, 70, 85, 80];
+var BANNER_FOCUS = C.bannerFocus;
 var SKINS = [["Butterfly \xABLegacy\xBB", "legend", "butterfly"], ["M4A1 \xABBubblegum\xBB", "epic", "m4"], ["Karambit \xABScratch\xBB", "legend", "karambit"], ["AKR \xABNecromancer\xBB", "epic", "akr"]];
 var CASE_NAMES = ["Crimson", "Emerald", "Cobalt", "Violet", "Onyx", "Ember", "Gold", "Jack", "WTFBOB"];
 function buildWin(user, nick, b) {
@@ -2039,8 +2254,9 @@ function buildWin(user, nick, b) {
     const rar = ["common", "rare", "epic", "legend"].find((r) => r === b.rar) || "common";
     return { ...base, amount: amt, kind: "coin", rarity: rar, title: `${amt} Clutch Coins`, sub: "Coins \u0434\u043E\u0431\u0430\u0432\u043B\u0435\u043D\u044B \u043D\u0430 \u0431\u0430\u043B\u0430\u043D\u0441", img: "card/coins.png" };
   }
-  if (kind === "frame" && FRAMES[idx]) return { ...base, kind: "frame", rarity: FRAMES[idx][1], title: `\u0420\u0430\u043C\u043A\u0430 \xAB${FRAMES[idx][0]}\xBB`, sub: "\u041D\u0430\u0433\u0440\u0430\u0434\u0430 \u0436\u0434\u0451\u0442 \u0442\u0435\u0431\u044F \u0432 \u0438\u043D\u0432\u0435\u043D\u0442\u0430\u0440\u0435", img: `img/frame${idx}.webp` };
-  if (kind === "banner" && BANNERS[idx]) return { ...base, kind: "banner", rarity: BANNERS[idx][1], title: `\u0411\u0430\u043D\u043D\u0435\u0440 \xAB${BANNERS[idx][0]}\xBB`, sub: "\u041D\u0430\u0433\u0440\u0430\u0434\u0430 \u0436\u0434\u0451\u0442 \u0442\u0435\u0431\u044F \u0432 \u0438\u043D\u0432\u0435\u043D\u0442\u0430\u0440\u0435", img: `img/banner${idx}.webp`, pos: BANNER_FOCUS[idx] };
+  const fr = C.frames[idx], bn = bannerInfo(idx);
+  if (kind === "frame" && fr && !goneFrame(idx)) return { ...base, kind: "frame", rarity: fr[1], title: `\u0420\u0430\u043C\u043A\u0430 \xAB${fr[0]}\xBB`, sub: "\u041D\u0430\u0433\u0440\u0430\u0434\u0430 \u0436\u0434\u0451\u0442 \u0442\u0435\u0431\u044F \u0432 \u0438\u043D\u0432\u0435\u043D\u0442\u0430\u0440\u0435", img: `img/frame${idx}.webp` };
+  if (kind === "banner" && bn) return { ...base, kind: "banner", rarity: bn.rarity, title: `\u0411\u0430\u043D\u043D\u0435\u0440 \xAB${bn.name}\xBB`, sub: idx === WHEEL_BANNER ? "\u042D\u043A\u0441\u043A\u043B\u044E\u0437\u0438\u0432: \u0442\u043E\u043B\u044C\u043A\u043E \u0438\u0437 \u0440\u0443\u043B\u0435\u0442\u043A\u0438" : "\u041D\u0430\u0433\u0440\u0430\u0434\u0430 \u0436\u0434\u0451\u0442 \u0442\u0435\u0431\u044F \u0432 \u0438\u043D\u0432\u0435\u043D\u0442\u0430\u0440\u0435", img: `img/banner${idx}.webp`, pos: BANNER_FOCUS[idx] ?? bannerFocus(idx) ?? 70 };
   if (kind === "skin" && SKINS[idx]) return { ...base, kind: "skin", rarity: SKINS[idx][1], title: SKINS[idx][0], sub: "\u041D\u0430\u0433\u0440\u0430\u0434\u0430 \u0436\u0434\u0451\u0442 \u0442\u0435\u0431\u044F \u0432 \u0438\u043D\u0432\u0435\u043D\u0442\u0430\u0440\u0435", img: `card/${SKINS[idx][2]}.webp` };
   return null;
 }
@@ -2145,208 +2361,6 @@ async function runPost(env, h, kind, raw, textOnly = false) {
   return posted || (dms.length ? { chat: "", msg: 0, dmOnly: true } : null);
 }
 __name(runPost, "runPost");
-
-// src/econ.ts
-var C = catalog_default;
-var pickWeighted = /* @__PURE__ */ __name((weights, rnd2) => {
-  let r = rnd2() * weights.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < weights.length; i++) {
-    if (r < weights[i]) return i;
-    r -= weights[i];
-  }
-  return weights.length - 1;
-}, "pickWeighted");
-var THEMES = [["orange", "\u041E\u0440\u0430\u043D\u0436\u0435\u0432\u044B\u0439"], ["red", "\u041A\u0440\u0430\u0441\u043D\u044B\u0439"], ["green", "\u0417\u0435\u043B\u0451\u043D\u044B\u0439"], ["blue", "\u0421\u0438\u043D\u0438\u0439"], ["yellow", "\u0416\u0451\u043B\u0442\u044B\u0439"], ["violet", "\u0424\u0438\u043E\u043B\u0435\u0442"], ["pink", "\u0420\u043E\u0437\u043E\u0432\u044B\u0439"], ["teal", "\u0411\u0438\u0440\u044E\u0437\u0430"], ["lime", "\u041B\u0430\u0439\u043C"], ["bw", "\u0427/\u0411"]];
-var THEME_PRICES = [0, 1e3, 1e3, 1e3, 1e3, 1500, 1500, 1500, 1500, 2500];
-var SERVICES = ["nick", "nc30", "nc90", "unwarn", "reset", "pr30", "pr90", "pr180", "ql30"];
-var PREM = { mult: 2, off: 10 };
-var premCfg = /* @__PURE__ */ __name((c) => {
-  const cut = /* @__PURE__ */ __name((a) => a.map((n) => Math.round(n * (100 - PREM.off) / 100)), "cut");
-  return { ...c, frames: cut(c.frames), banners: cut(c.banners), cases: cut(c.cases), themes: cut(c.themes), daily: c.daily.map((n) => n * PREM.mult) };
-}, "premCfg");
-function defaultCfg() {
-  return {
-    frames: C.frames.map((f) => f[2]),
-    banners: C.banners.map((b) => b[2]),
-    cases: C.cases.map((c) => c[2]),
-    themes: THEME_PRICES.slice(),
-    weights: { ...C.rarityWeights },
-    daily: C.daily.slice(),
-    dupCoins: C.dupCoins,
-    startBal: C.startBal,
-    matchCoins: 20,
-    killCoins: 1,
-    stars: { nick: 29, nc30: 29, nc90: 69, unwarn: 35, reset: 99, pr30: 100, pr90: 250, pr180: 450, ql30: 300 },
-    packs: C.packs.map((p) => [p[0], p[1]])
-  };
-}
-__name(defaultCfg, "defaultCfg");
-var int = /* @__PURE__ */ __name((v, lo, hi) => {
-  const n = Number(v);
-  return Number.isInteger(n) && n >= lo && n <= hi ? n : null;
-}, "int");
-function mergeCfg(stored) {
-  const d = defaultCfg();
-  const v = validateCfg(stored, true);
-  return v.ok ? v.cfg : d;
-}
-__name(mergeCfg, "mergeCfg");
-function validateCfg(raw, lenient = false) {
-  const d = defaultCfg();
-  const o = raw && typeof raw === "object" ? raw : {};
-  const list = /* @__PURE__ */ __name((key, lo, hi) => {
-    const a = Array.isArray(o[key]) ? o[key] : null;
-    return d[key].map((def, i) => {
-      const n = a ? int(a[i], lo, hi) : null;
-      if (n === null && !lenient && (a || key !== "themes")) throw key;
-      return n ?? def;
-    });
-  }, "list");
-  try {
-    const frames = list("frames", 0, 1e7), banners = list("banners", 0, 1e7);
-    const cases = list("cases", 0, 1e7), daily = list("daily", 0, 1e6);
-    const themes = list("themes", 0, 1e7).map((n, i) => i === 0 ? 0 : n);
-    const w = o.weights && typeof o.weights === "object" ? o.weights : {};
-    const weights = {};
-    for (const r of ["common", "rare", "epic", "legend"]) {
-      const n = int(w[r], 0, 100);
-      if (n === null && !lenient) throw "weights";
-      weights[r] = n ?? d.weights[r];
-    }
-    if (weights.common + weights.rare + weights.epic + weights.legend !== 100) {
-      if (!lenient) throw "weights_sum";
-      Object.assign(weights, d.weights);
-    }
-    const one = /* @__PURE__ */ __name((key, lo, hi) => {
-      const n = int(o[key], lo, hi);
-      if (n === null && !lenient) throw key;
-      return n ?? d[key];
-    }, "one");
-    const st = o.stars && typeof o.stars === "object" ? o.stars : {};
-    const stars = {};
-    for (const k of SERVICES) {
-      const n = int(st[k], 1, 1e5);
-      if (n === null && !lenient && k !== "ql30") throw "stars";
-      stars[k] = n ?? d.stars[k];
-    }
-    const pk = Array.isArray(o.packs) ? o.packs : [];
-    const packs = d.packs.map((def, i) => {
-      const p = Array.isArray(pk[i]) ? pk[i] : [];
-      const c = int(p[0], 1, 1e8), s = int(p[1], 1, 1e5);
-      if ((c === null || s === null) && !lenient) throw "packs";
-      return [c ?? def[0], s ?? def[1]];
-    });
-    return { ok: true, cfg: { frames, banners, cases, themes, weights, daily, dupCoins: one("dupCoins", 0, 1e6), startBal: one("startBal", 0, 1e6), matchCoins: one("matchCoins", 0, 1e5), killCoins: one("killCoins", 0, 1e4), stars, packs } };
-  } catch (e) {
-    return { ok: false, error: "bad_" + String(e) };
-  }
-}
-__name(validateCfg, "validateCfg");
-function rollCase(ci, cfg, rnd2 = Math.random) {
-  const [key] = C.cases[ci], price = cfg.cases[ci];
-  const named = C.named.includes(key);
-  const rars = ["common", "rare", "epic", "legend"];
-  const rar = rars[pickWeighted(rars.map((r) => cfg.weights[r]), rnd2)];
-  const pool = [];
-  const noCase = C.noCase && C.noCase.frames || [];
-  if (!named) C.frames.forEach((f, i) => {
-    if (f[1] === rar && !noCase.includes(i)) pool.push(["frame", i]);
-  });
-  C.banners.forEach((b, i) => {
-    if (b[1] === rar) pool.push(["banner", i]);
-  });
-  C.skins.forEach((s, i) => {
-    if (s[2] === key && s[1] === rar) {
-      pool.push(["skin", i]);
-      pool.push(["skin", i]);
-    }
-  });
-  if (rar === "common" || !pool.length || rnd2() < 0.35) return ["coin", Math.round(price * C.coinMult[rar] / 100) * 100, rar];
-  const p = pool[Math.floor(rnd2() * pool.length)];
-  return [p[0], p[1], rar];
-}
-__name(rollCase, "rollCase");
-function rollWheel(fOwn, rnd2 = Math.random) {
-  const k = pickWeighted(C.wheel.weights, rnd2);
-  let drop = C.wheel.prizes[k].slice();
-  if (drop[0] === "frame") {
-    const cand = C.frames.map((_, i) => i).filter((i) => !fOwn[i] && C.frames[i][1] === "rare");
-    drop = ["frame", cand.length ? cand[Math.floor(rnd2() * cand.length)] : C.frames.findIndex((f) => f[1] === "rare"), "rare"];
-  }
-  return { k, drop };
-}
-__name(rollWheel, "rollWheel");
-var SPIN_FREE_MS = 864e5;
-function dailyReward(n, cfg) {
-  return n >= 7 ? ["case", 0, "epic"] : ["coin", cfg.daily[Math.max(1, n) - 1], "common"];
-}
-__name(dailyReward, "dailyReward");
-function itemName(kind, idx) {
-  if (kind === "frame") return `\u0420\u0430\u043C\u043A\u0430 \xAB${C.frames[idx]?.[0] ?? "?"}\xBB`;
-  if (kind === "banner") return `\u0411\u0430\u043D\u043D\u0435\u0440 \xAB${bannerInfo(idx)?.name ?? "?"}\xBB`;
-  if (kind === "skin") return C.skins[idx]?.[0] ?? "\u0421\u043A\u0438\u043D";
-  if (kind === "theme") return `\u0426\u0432\u0435\u0442 \u043E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u0438\u044F \xAB${THEMES[idx]?.[1] ?? "?"}\xBB`;
-  return kind;
-}
-__name(itemName, "itemName");
-var RARITY_RU = { common: "\u043E\u0431\u044B\u0447\u043D\u044B\u0439", rare: "\u0440\u0435\u0434\u043A\u0438\u0439", epic: "\u044D\u043F\u0438\u0447\u0435\u0441\u043A\u0438\u0439", legend: "\u043B\u0435\u0433\u0435\u043D\u0434\u0430\u0440\u043D\u044B\u0439" };
-var VOUCHERS = { v_nick: "nick", v_unwarn: "unwarn", v_reset: "reset" };
-function cleanReward(raw, ncOk) {
-  const o = raw && typeof raw === "object" ? raw : {};
-  const t = String(o.t || "");
-  if (t === "coins") {
-    const n = int(o.n, 1, 1e8);
-    return n === null ? null : { t, n };
-  }
-  if (t === "spins") {
-    const n = int(o.n, 1, 1e3);
-    return n === null ? null : { t, n };
-  }
-  if (t === "case") {
-    const ci = int(o.ci, 0, C.cases.length - 1), n = int(o.n, 1, 100);
-    return ci === null || n === null ? null : { t, ci, n };
-  }
-  if (t === "frame" || t === "banner" || t === "skin") {
-    const max = (t === "frame" ? C.frames : t === "banner" ? C.banners : C.skins).length - 1;
-    const i = int(o.i, 0, max);
-    return i === null || t === "frame" && i === C.premFrame ? null : { t, i };
-  }
-  if (t === "nc") {
-    const days = int(o.days, 1, 3650), g = String(o.g || "");
-    return days === null || g && !ncOk(g) ? null : { t, days, g };
-  }
-  if (t in VOUCHERS) {
-    const n = int(o.n, 1, 100);
-    return n === null ? null : { t, n };
-  }
-  return null;
-}
-__name(cleanReward, "cleanReward");
-var fmtN = /* @__PURE__ */ __name((n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " "), "fmtN");
-function rewardText(r, ncName2 = (x) => x) {
-  switch (r.t) {
-    case "coins":
-      return `${fmtN(r.n)} Clutch Coins`;
-    case "spins":
-      return `${r.n} ${r.n === 1 ? "\u043F\u043E\u043F\u044B\u0442\u043A\u0430" : r.n < 5 ? "\u043F\u043E\u043F\u044B\u0442\u043A\u0438" : "\u043F\u043E\u043F\u044B\u0442\u043E\u043A"} \u0440\u0443\u043B\u0435\u0442\u043A\u0438`;
-    case "case":
-      return `\u041A\u0435\u0439\u0441 ${C.cases[r.ci]?.[1] ?? "?"}${r.n > 1 ? " \xD7" + r.n : ""}`;
-    case "frame":
-    case "banner":
-    case "skin":
-      return itemName(r.t, r.i);
-    case "nc":
-      return `\u0426\u0432\u0435\u0442\u043D\u043E\u0439 \u043D\u0438\u043A \u043D\u0430 ${r.days} \u0434\u043D.${r.g ? " (\xAB" + ncName2(r.g) + "\xBB)" : ""}`;
-    case "v_nick":
-      return `\u0421\u043C\u0435\u043D\u0430 \u043D\u0438\u043A\u0430${r.n > 1 ? " \xD7" + r.n : ""}`;
-    case "v_unwarn":
-      return `\u0421\u043D\u044F\u0442\u0438\u0435 \u0432\u0430\u0440\u043D\u0430${r.n > 1 ? " \xD7" + r.n : ""}`;
-    case "v_reset":
-      return `\u0421\u0431\u0440\u043E\u0441 \u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0438${r.n > 1 ? " \xD7" + r.n : ""}`;
-  }
-  return r.t;
-}
-__name(rewardText, "rewardText");
 
 // src/matchreg.ts
 var esc3 = /* @__PURE__ */ __name((s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]), "esc");
@@ -4846,6 +4860,7 @@ function newLive() {
 __name(newLive, "newLive");
 var isBot = /* @__PURE__ */ __name((k) => k[0] === "b", "isBot");
 var rnd = /* @__PURE__ */ __name((a, b) => a + Math.floor(Math.random() * (b - a + 1)), "rnd");
+var BOT_FRAMES = [0, 1, 2, 3, 4, 6, 7, 8, 9];
 var shuf = /* @__PURE__ */ __name((a) => a.map((x) => [Math.random(), x]).sort((p, q2) => p[0] - q2[0]).map((p) => p[1]), "shuf");
 function partyOf(L, k) {
   return L.parties.find((p) => p.mem.includes(k));
@@ -4865,7 +4880,7 @@ function makeBot(L) {
   const free = BOT_NAMES.filter((n) => !used.has(n));
   const nick = free.length ? free[rnd(0, free.length - 1)] : "Bot" + (L.bSeq + 1);
   const k = "b" + ++L.bSeq, elo2 = rnd(850, 2250), played = rnd(25, 400);
-  const bot = { k, nick, elo: elo2, played, kd: (0.75 + Math.random() * 0.8).toFixed(2), avg: (11 + Math.random() * 12).toFixed(1), wr: rnd(38, 66), fEq: Math.random() < 0.5 ? rnd(0, 9) : -1, bEq: Math.random() < 0.6 ? rnd(0, 12) : -1 };
+  const bot = { k, nick, elo: elo2, played, kd: (0.75 + Math.random() * 0.8).toFixed(2), avg: (11 + Math.random() * 12).toFixed(1), wr: rnd(38, 66), fEq: Math.random() < 0.5 ? BOT_FRAMES[rnd(0, BOT_FRAMES.length - 1)] : -1, bEq: Math.random() < 0.6 ? rnd(0, 12) : -1 };
   L.bots[k] = bot;
   return bot;
 }
@@ -5621,7 +5636,7 @@ function cfgDiff(a, b) {
     if (v !== b.themes[i]) out.push(`\u0426\u0432\u0435\u0442 \xAB${THEMES[i][1]}\xBB: ${v} \u2192 ${b.themes[i]}`);
   });
   a.frames.forEach((v, i) => {
-    if (v !== b.frames[i] && i !== C.premFrame) out.push(`\u0420\u0430\u043C\u043A\u0430 \xAB${C.frames[i][0]}\xBB: ${v} \u2192 ${b.frames[i]}`);
+    if (v !== b.frames[i] && i !== C.premFrame && !goneFrame(i)) out.push(`\u0420\u0430\u043C\u043A\u0430 \xAB${C.frames[i][0]}\xBB: ${v} \u2192 ${b.frames[i]}`);
   });
   a.banners.forEach((v, i) => {
     if (v !== b.banners[i]) out.push(`\u0411\u0430\u043D\u043D\u0435\u0440 \xAB${C.banners[i][0]}\xBB: ${v} \u2192 ${b.banners[i]}`);
@@ -5912,6 +5927,40 @@ var Hub = class extends DurableObject {
     if (!this.sql.exec("PRAGMA table_info(players)").toArray().some((c) => c.name === "nick_sk")) this.sql.exec("ALTER TABLE players ADD COLUMN nick_sk TEXT");
     this.sql.exec("CREATE INDEX IF NOT EXISTS players_sk ON players (nick_sk)");
     for (const r of this.sql.exec("SELECT tg_id, nick FROM players WHERE nick_sk IS NULL").toArray()) this.sql.exec("UPDATE players SET nick_sk = ? WHERE tg_id = ?", skeleton(String(r.nick)), Number(r.tg_id));
+    this.dropGone();
+  }
+  /** Frames taken out of the project (catalog.json «gone»; owner, 27.12: «Пламя»): once for each, the owners get its shop price back,
+   *  whoever wears it takes it off, promo codes give the coins instead. */
+  dropGone() {
+    for (const i of C.gone && C.gone.frames || []) {
+      const key = "gone:frame" + i, now = Date.now(), [name, , price] = C.frames[i];
+      if (this.sql.exec("SELECT 1 FROM once_keys WHERE k = ?", key).toArray().length) continue;
+      this.ctx.storage.transactionSync(() => {
+        this.sql.exec("INSERT INTO once_keys (k, at) VALUES (?, ?)", key, now);
+        for (const it of this.sql.exec("SELECT DISTINCT tg_id FROM items WHERE kind = 'frame' AND idx = ? AND status IN ('own', 'pending')", i).toArray()) {
+          const tg = Number(it.tg_id);
+          this.sql.exec("UPDATE items SET status = 'gone', done_at = ? WHERE tg_id = ? AND kind = 'frame' AND idx = ? AND status IN ('own', 'pending')", now, tg, i);
+          if (!this.row(tg)) continue;
+          this.sql.exec("UPDATE players SET bal = bal + ? WHERE tg_id = ?", price, tg);
+          this.elog(tg, "admin", price, `\u0420\u0430\u043C\u043A\u0430 \xAB${name}\xBB \u0443\u0431\u0440\u0430\u043D\u0430 \u0438\u0437 \u0438\u0433\u0440\u044B: \u043C\u043E\u043D\u0435\u0442\u044B \u0432\u0435\u0440\u043D\u0443\u043B\u0438\u0441\u044C`);
+          this.sql.exec("INSERT INTO notifs (tg_id, kind, title, body, at) VALUES (?, ?, ?, ?, ?)", tg, "shop", `\u0420\u0430\u043C\u043A\u0438 \xAB${name}\xBB \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435\u0442`, `\u041C\u044B \u0443\u0431\u0440\u0430\u043B\u0438 \u0435\u0451 \u0438\u0437 Clutch \u0438 \u0432\u0435\u0440\u043D\u0443\u043B\u0438 \u0442\u0435\u0431\u0435 ${price} \u043C\u043E\u043D\u0435\u0442.`, now);
+        }
+        for (const p of this.sql.exec("SELECT tg_id, progress FROM players WHERE progress LIKE ?", `%"fEq":${i}%`).toArray()) {
+          try {
+            const g = JSON.parse(String(p.progress));
+            if (g.fEq === i) this.sql.exec("UPDATE players SET progress = ? WHERE tg_id = ?", JSON.stringify({ ...g, fEq: -1 }), Number(p.tg_id));
+          } catch {
+          }
+        }
+        for (const p of this.sql.exec("SELECT id, rewards FROM promos").toArray()) {
+          try {
+            const R = JSON.parse(String(p.rewards)), N = R.map((x) => x.t === "frame" && x.i === i ? { t: "coins", n: price } : x);
+            if (JSON.stringify(N) !== JSON.stringify(R)) this.sql.exec("UPDATE promos SET rewards = ? WHERE id = ?", JSON.stringify(N), Number(p.id));
+          } catch {
+          }
+        }
+      });
+    }
   }
   row(tgId) {
     const rows = this.sql.exec("SELECT * FROM players WHERE tg_id = ?", tgId).toArray();
@@ -6246,7 +6295,7 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
       gid: String(r.gid),
       device: r.device === "pc" ? "pc" : "mobile",
       av: !!r.avatar,
-      fEq: typeof prog.fEq === "number" && (prog.fEq !== C.premFrame || premOn(r)) ? prog.fEq : -1,
+      fEq: typeof prog.fEq === "number" && !goneFrame(prog.fEq) && (prog.fEq !== C.premFrame || premOn(r)) ? prog.fEq : -1,
       bEq: typeof prog.bEq === "number" ? prog.bEq : -1,
       online: Date.now() - seen < ONLINE_MS,
       seen,
@@ -7192,7 +7241,8 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
         tg
       );
       const own = /* @__PURE__ */ __name((key, kind, max) => (Array.isArray(p[key]) ? p[key] : []).forEach((v, i) => {
-        if (v && i < max) this.sql.exec("INSERT INTO items (tg_id, kind, idx, src, legacy, at) VALUES (?, ?, ?, '\u041F\u0435\u0440\u0435\u043D\u0435\u0441\u0435\u043D\u043E \u0438\u0437 \u0441\u0442\u0430\u0440\u043E\u0439 \u0432\u0435\u0440\u0441\u0438\u0438', 1, ?)", tg, kind, i, now);
+        if (v && kind === "frame" && goneFrame(i)) this.sql.exec("UPDATE players SET bal = bal + ? WHERE tg_id = ?", C.frames[i][2], tg);
+        else if (v && i < max) this.sql.exec("INSERT INTO items (tg_id, kind, idx, src, legacy, at) VALUES (?, ?, ?, '\u041F\u0435\u0440\u0435\u043D\u0435\u0441\u0435\u043D\u043E \u0438\u0437 \u0441\u0442\u0430\u0440\u043E\u0439 \u0432\u0435\u0440\u0441\u0438\u0438', 1, ?)", tg, kind, i, now);
       }), "own");
       own("fOwn", "frame", C.frames.length);
       own("bOwn", "banner", C.banners.length);
@@ -7300,7 +7350,7 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     if (!r) return { ok: false, error: "not_registered" };
     const st = this.econState(tg), free = !st.spinIn;
     if (st.spins <= 0) return { ok: false, error: "no_spins" };
-    const { k, drop } = rollWheel(st.fOwn);
+    const { k, drop } = rollWheel();
     let got = { dup: false, credit: 0 };
     this.ctx.storage.transactionSync(() => {
       if (free) this.sql.exec("UPDATE players SET spin_at = ? WHERE tg_id = ?", Date.now(), tg);
@@ -7313,7 +7363,7 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
   }
   async econBuy(tg, kind, idx) {
     const list = kind === "frame" ? C.frames : kind === "banner" ? C.banners : kind === "theme" ? THEMES : null;
-    if (!list || !Number.isInteger(idx) || !list[idx] || kind === "theme" && idx === 0) return { ok: false, error: "bad_item" };
+    if (!list || !Number.isInteger(idx) || !list[idx] || kind === "theme" && idx === 0 || kind === "frame" && goneFrame(idx)) return { ok: false, error: "bad_item" };
     this.econEnsure(tg);
     const r = this.row(tg);
     if (!r) return { ok: false, error: "not_registered" };

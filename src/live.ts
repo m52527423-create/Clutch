@@ -39,6 +39,8 @@ export interface Live { v: 1; pSeq: number; lSeq: number; bSeq: number; parties:
 export function newLive(): Live { return { v: 1, pSeq: 0, lSeq: 0, bSeq: 0, parties: [], lobbies: [], bots: {} }; }
 export const isBot = (k: Key) => k[0] === 'b';
 const rnd = (a: number, b: number) => a + Math.floor(Math.random() * (b - a + 1));
+/** What test bots may wear: the frames of the shop (not Premium, not the ones taken out of the project). */
+const BOT_FRAMES = [0, 1, 2, 3, 4, 6, 7, 8, 9];
 const shuf = <T>(a: T[]) => a.map((x) => [Math.random(), x] as [number, T]).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
 
 export function partyOf(L: Live, k: Key): Party | undefined { return L.parties.find((p) => p.mem.includes(k)); }
@@ -50,7 +52,7 @@ export function makeBot(L: Live): Bot {
   const free = BOT_NAMES.filter((n) => !used.has(n));
   const nick = free.length ? free[rnd(0, free.length - 1)] : 'Bot' + (L.bSeq + 1);
   const k = 'b' + ++L.bSeq, elo = rnd(850, 2250), played = rnd(25, 400);
-  const bot: Bot = { k, nick, elo, played, kd: (0.75 + Math.random() * 0.8).toFixed(2), avg: (11 + Math.random() * 12).toFixed(1), wr: rnd(38, 66), fEq: Math.random() < 0.5 ? rnd(0, 9) : -1, bEq: Math.random() < 0.6 ? rnd(0, 12) : -1 };
+  const bot: Bot = { k, nick, elo, played, kd: (0.75 + Math.random() * 0.8).toFixed(2), avg: (11 + Math.random() * 12).toFixed(1), wr: rnd(38, 66), fEq: Math.random() < 0.5 ? BOT_FRAMES[rnd(0, BOT_FRAMES.length - 1)] : -1, bEq: Math.random() < 0.6 ? rnd(0, 12) : -1 };
   L.bots[k] = bot;
   return bot;
 }

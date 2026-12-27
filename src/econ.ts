@@ -16,9 +16,14 @@ interface Catalog {
   wheel: { prizes: Drop[]; weights: number[] }; daily: number[]; packs: [number, number, string][];
   startBal: number; startSpins: number; importCap: number;
   noCase?: { frames: number[] }; // shop-only frames
+  gone?: { frames: number[] }; // taken out of the project: the slot stays, nobody can get or wear it
+  bannerFocus: number[]; // horizontal focus (%) of the shop banners' pictures
   premFrame: number; // comes with Premium, never sold or dropped
 }
 export const C = CAT as unknown as Catalog;
+export const goneFrame = (i: unknown): boolean => ((C.gone && C.gone.frames) || []).includes(Number(i));
+/** The banner only the prize wheel gives. */
+export const WHEEL_BANNER = C.wheel.prizes.find((p) => p[0] === 'banner')?.[1] ?? -1;
 
 const pickWeighted = (weights: number[], rnd: () => number) => {
   let r = rnd() * weights.reduce((a, b) => a + b, 0);
@@ -120,15 +125,10 @@ export function rollCase(ci: number, cfg: EconCfg, rnd: () => number = Math.rand
   return [p[0], p[1], rar];
 }
 
-/** The prize wheel: a sector index and its prize (a frame prize becomes a rare frame the player doesn't have yet). */
-export function rollWheel(fOwn: boolean[], rnd: () => number = Math.random): { k: number; drop: Drop } {
+/** The prize wheel: a sector index and exactly what is drawn in it (owner, 27.12: the frame too). */
+export function rollWheel(rnd: () => number = Math.random): { k: number; drop: Drop } {
   const k = pickWeighted(C.wheel.weights, rnd);
-  let drop = C.wheel.prizes[k].slice() as Drop;
-  if (drop[0] === 'frame') {
-    const cand = C.frames.map((_, i) => i).filter((i) => !fOwn[i] && C.frames[i][1] === 'rare');
-    drop = ['frame', cand.length ? cand[Math.floor(rnd() * cand.length)] : C.frames.findIndex((f) => f[1] === 'rare'), 'rare'];
-  }
-  return { k, drop };
+  return { k, drop: C.wheel.prizes[k].slice() as Drop };
 }
 
 /** The free spin comes back this long after the last free one. */
@@ -163,7 +163,7 @@ export function cleanReward(raw: unknown, ncOk: (id: string) => boolean): Reward
   if (t === 'case') { const ci = int(o.ci, 0, C.cases.length - 1), n = int(o.n, 1, 100); return ci === null || n === null ? null : { t, ci, n }; }
   if (t === 'frame' || t === 'banner' || t === 'skin') {
     const max = (t === 'frame' ? C.frames : t === 'banner' ? C.banners : C.skins).length - 1;
-    const i = int(o.i, 0, max); return i === null || (t === 'frame' && i === C.premFrame) ? null : { t, i };
+    const i = int(o.i, 0, max); return i === null || (t === 'frame' && (i === C.premFrame || goneFrame(i))) ? null : { t, i };
   }
   if (t === 'nc') { const days = int(o.days, 1, 3650), g = String(o.g || ''); return days === null || (g && !ncOk(g)) ? null : { t, days, g }; }
   if (t in VOUCHERS) { const n = int(o.n, 1, 100); return n === null ? null : { t: t as Reward['t'], n }; }

@@ -327,7 +327,7 @@ s=s.replace(_ea,"editAcc = () => { if (this.state.phase === 5) { this.peOpen(); 
 # --- gradient nicks (paid): wrap nick holes in a span whose class the renderer fills (21.12) ---
 _NCRE = re.compile(r'\{\{((?:fq[abr]|iu|mr[AB]|tm[AB]|cn|lv|dp|ch|pc|lc\d+_|pb\d+r)\d+N|pfN|nickT|nickShow|pcNick0|plPartyN|dc[AB]N|cc[AB]N)\}\}')
 _nck = []; _tgk = []; _tgb = []
-_TGBLK = re.compile(r'^(lv\d+N|lc\d+_\d+N|dp\d+N|cn\d+N)$')
+_TGBLK = re.compile(r'^(lv\d+N|lc\d+_\d+N|dp\d+N|cn\d+N|tm[AB]\d+N)$')
 # these show their tag in a hole of their own (friends, profile popup, my card, party, podium) or are not nicks
 _TGSKIP = re.compile(r'^(fq[abr]\d+N|pfN|nickT|pcNick0|pb\d+r\d+N|pc\d+N|plPartyN|dc[AB]N|cc[AB]N)$')
 def _wrap(m):

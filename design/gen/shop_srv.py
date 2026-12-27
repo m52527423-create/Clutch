@@ -113,7 +113,7 @@ assert "nk: false, sv: false }; }" in JS_ADD
 # stats after a paid reset: K/D, AVG and winrate count matches since the reset (sp), the match count stays whole
 _r1 = "v.meWr = pl ? Math.round((R.wins || 0) / pl * 100) + '%' : '—';"
 assert _r1 in RENDER_FN
-RENDER_FN = RENDER_FN.replace(_r1, "const sp_ = R.sp != null ? R.sp : pl; v.meWr = sp_ ? Math.round((R.wins || 0) / sp_ * 100) + '%' : '—';", 1)
+RENDER_FN = RENDER_FN.replace(_r1, "const sp_ = R.sp != null ? R.sp : pl; v.meWr = sp_ ? Math.round((R.wins || 0) / sp_ * 100) + '%' : '—'; v.meAvg = sp_ ? ((R.kills || 0) / sp_).toFixed(1) : '—';", 1)
 _r2 = "avg: pl ? (k / pl).toFixed(1) : '—', wr: pl ? Math.round((R.wins || 0) / pl * 100) : 0 }; }"
 assert _r2 in JS_ADD
 JS_ADD = JS_ADD.replace(_r2, "avg: (R.sp != null ? R.sp : pl) ? (k / (R.sp != null ? R.sp : pl)).toFixed(1) : '—', wr: (R.sp != null ? R.sp : pl) ? Math.round((R.wins || 0) / (R.sp != null ? R.sp : pl) * 100) : 0 }; }", 1)
@@ -208,7 +208,7 @@ renderVals() { const v = this.renderVals0(); const s = this.state; if (this.bdNi
   /* Clan tag before every nick (clan_ui.py): mine from myClan, real players from server lists, demo players from their pool. */
   const TG = this.TGK || [], TB = this.TGB_ || (this.TGB_ = (this.TGB || []).reduce((o, k) => (o[k] = 1, o), {})), MC = s.myClan, TM = this.tagMap_ ? this.tagMap_(s) : {};
   for (let i = 0; i < TG.length; i++) { const k = TG[i], t = v[k]; let e = null;
-    if (typeof t === 'string' && t) { if (MC && nick && (t === nick || t.indexOf(nick + ' ') === 0)) e = [MC.tag, MC.color || '', '']; else e = TM[t] || null; }
+    if (typeof t === 'string' && t) { if (MC && nick && (t === nick || t.indexOf(nick + ' ') === 0)) e = [MC.tag, MC.color || '', '']; else e = TM[t] || TM[t.replace(' ♛', '')] || null; }
     v[k + 'Tg'] = e ? '[' + e[0] + ']' : ''; v[k + 'TgD'] = e ? (TB[k] ? 'block' : 'inline') : 'none'; v[k + 'TgNc'] = e && e[1] ? 'nc nc-' + e[1] : ''; v[k + 'TgC'] = e && !e[1] && e[2] ? e[2] : '#FFFFFF'; }
   return v; }
 """

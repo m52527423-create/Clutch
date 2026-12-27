@@ -145,7 +145,7 @@ aud2Vals(s) {
   /* QUAL warnings in the standard's box */
   v.qwD = s.qw > 0 && s.phase === 5 ? 'flex' : 'none'; v.qwT = 'Варны QUAL: ' + s.qw + ' из 3. На третьем лига закроется.';
   /* shop: how many frames and banners are sold for coins */
-  const pm = this.FRPM; v.shFrN = this.FR.filter((x, i) => i !== pm).length + ' шт'; v.shBnN = (this.NBS || this.BN.length) + ' шт';
+  const pm = this.FRPM; v.shFrN = this.FR.filter((x, i) => i !== pm && !this.FRG.includes(i)).length + ' шт'; v.shBnN = (this.NBS || this.BN.length) + ' шт';
   v.claProf = () => { const k = s.clA; if (/^u/.test(String(k))) { this.setState({ clA: '' }); this.plPfOpen(k); } };
   return v;
 }

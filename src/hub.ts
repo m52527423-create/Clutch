@@ -21,7 +21,7 @@ import { cleanNick, nickKey, nickProblem, skeleton } from './names';
 import { regSweep } from './matchreg';
 import { CHECK_WHY, CK, checkBanText, checkStep, checkSweep, postSignal, type Check, type CheckCard, type CheckJob, type CheckMe, type CheckPatch, type CheckSt, type CheckVerdict } from './anticheat';
 import { QUAL, DAY, stdFrom, stdOk, type League, type QualProfile, type QualStd } from './qual';
-import { C as CAT, SPIN_FREE_MS, THEMES, rollCase, rollWheel, dailyReward, mergeCfg, validateCfg, defaultCfg, cleanReward, rewardText, itemName, VOUCHERS, type Drop, type EconCfg, type Reward, PREM, premCfg } from './econ';
+import { C as CAT, SPIN_FREE_MS, THEMES, rollCase, rollWheel, dailyReward, mergeCfg, validateCfg, defaultCfg, cleanReward, rewardText, itemName, goneFrame, VOUCHERS, type Drop, type EconCfg, type Reward, PREM, premCfg } from './econ';
 
 export interface Profile {
   nick: string;
@@ -68,7 +68,7 @@ function cfgDiff(a: EconCfg, b: EconCfg): string[] {
   const RAR: Record<string, string> = { common: 'обычная', rare: 'редкая', epic: 'эпическая', legend: 'легендарная' };
   a.cases.forEach((v, i) => { if (v !== b.cases[i]) out.push(`Кейс ${CAT.cases[i][1]}: ${v} → ${b.cases[i]}`); });
   a.themes.forEach((v, i) => { if (v !== b.themes[i]) out.push(`Цвет «${THEMES[i][1]}»: ${v} → ${b.themes[i]}`); });
-  a.frames.forEach((v, i) => { if (v !== b.frames[i] && i !== CAT.premFrame) out.push(`Рамка «${CAT.frames[i][0]}»: ${v} → ${b.frames[i]}`); });
+  a.frames.forEach((v, i) => { if (v !== b.frames[i] && i !== CAT.premFrame && !goneFrame(i)) out.push(`Рамка «${CAT.frames[i][0]}»: ${v} → ${b.frames[i]}`); });
   a.banners.forEach((v, i) => { if (v !== b.banners[i]) out.push(`Баннер «${CAT.banners[i][0]}»: ${v} → ${b.banners[i]}`); });
   for (const k of Object.keys(a.weights) as (keyof EconCfg['weights'])[]) if (a.weights[k] !== b.weights[k]) out.push(`Шанс (${RAR[k]}): ${a.weights[k]}% → ${b.weights[k]}%`);
   a.daily.forEach((v, i) => { if (v !== b.daily[i]) out.push(`Награда дня ${i + 1}: ${v} → ${b.daily[i]}`); });
@@ -391,6 +391,33 @@ export class Hub extends DurableObject<Env> {
     if (!this.sql.exec('PRAGMA table_info(players)').toArray().some((c) => c.name === 'nick_sk')) this.sql.exec('ALTER TABLE players ADD COLUMN nick_sk TEXT');
     this.sql.exec('CREATE INDEX IF NOT EXISTS players_sk ON players (nick_sk)');
     for (const r of this.sql.exec('SELECT tg_id, nick FROM players WHERE nick_sk IS NULL').toArray()) this.sql.exec('UPDATE players SET nick_sk = ? WHERE tg_id = ?', skeleton(String(r.nick)), Number(r.tg_id));
+    this.dropGone();
+  }
+
+  /** Frames taken out of the project (catalog.json «gone»; owner, 27.12: «Пламя»): once for each, the owners get its shop price back,
+   *  whoever wears it takes it off, promo codes give the coins instead. */
+  private dropGone(): void {
+    for (const i of (CAT.gone && CAT.gone.frames) || []) {
+      const key = 'gone:frame' + i, now = Date.now(), [name, , price] = CAT.frames[i];
+      if (this.sql.exec('SELECT 1 FROM once_keys WHERE k = ?', key).toArray().length) continue;
+      this.ctx.storage.transactionSync(() => {
+        this.sql.exec('INSERT INTO once_keys (k, at) VALUES (?, ?)', key, now);
+        for (const it of this.sql.exec("SELECT DISTINCT tg_id FROM items WHERE kind = 'frame' AND idx = ? AND status IN ('own', 'pending')", i).toArray()) {
+          const tg = Number(it.tg_id);
+          this.sql.exec("UPDATE items SET status = 'gone', done_at = ? WHERE tg_id = ? AND kind = 'frame' AND idx = ? AND status IN ('own', 'pending')", now, tg, i);
+          if (!this.row(tg)) continue;
+          this.sql.exec('UPDATE players SET bal = bal + ? WHERE tg_id = ?', price, tg);
+          this.elog(tg, 'admin', price, `Рамка «${name}» убрана из игры: монеты вернулись`);
+          this.sql.exec('INSERT INTO notifs (tg_id, kind, title, body, at) VALUES (?, ?, ?, ?, ?)', tg, 'shop', `Рамки «${name}» больше нет`, `Мы убрали её из Clutch и вернули тебе ${price} монет.`, now);
+        }
+        for (const p of this.sql.exec('SELECT tg_id, progress FROM players WHERE progress LIKE ?', `%"fEq":${i}%`).toArray()) {
+          try { const g = JSON.parse(String(p.progress)) as Record<string, unknown>; if (g.fEq === i) this.sql.exec('UPDATE players SET progress = ? WHERE tg_id = ?', JSON.stringify({ ...g, fEq: -1 }), Number(p.tg_id)); } catch { /* unreadable: nothing is worn */ }
+        }
+        for (const p of this.sql.exec('SELECT id, rewards FROM promos').toArray()) {
+          try { const R = JSON.parse(String(p.rewards)) as Reward[], N = R.map((x): Reward => (x.t === 'frame' && x.i === i ? { t: 'coins', n: price } : x)); if (JSON.stringify(N) !== JSON.stringify(R)) this.sql.exec('UPDATE promos SET rewards = ? WHERE id = ?', JSON.stringify(N), Number(p.id)); } catch { /* unreadable */ }
+        }
+      });
+    }
   }
 
   private row(tgId: number): Record<string, SqlStorageValue> | null {
@@ -679,7 +706,7 @@ export class Hub extends DurableObject<Env> {
       gid: String(r.gid),
       device: r.device === 'pc' ? 'pc' : 'mobile',
       av: !!r.avatar,
-      fEq: typeof prog.fEq === 'number' && (prog.fEq !== CAT.premFrame || premOn(r)) ? prog.fEq : -1,
+      fEq: typeof prog.fEq === 'number' && !goneFrame(prog.fEq) && (prog.fEq !== CAT.premFrame || premOn(r)) ? prog.fEq : -1,
       bEq: typeof prog.bEq === 'number' ? prog.bEq : -1,
       online: Date.now() - seen < ONLINE_MS,
       seen,
@@ -1571,7 +1598,8 @@ export class Hub extends DurableObject<Env> {
       this.sql.exec('UPDATE players SET bal = ?, spins = ?, free_open = ?, econ_init = 1 WHERE tg_id = ?',
         had ? num(p.bal, this.econCfg().startBal, CAT.importCap) : this.econCfg().startBal, had ? num(p.spins, CAT.startSpins, 20) : CAT.startSpins, num(p.freeOpen, 0, 10), tg);
       const own = (key: string, kind: string, max: number) => (Array.isArray(p[key]) ? (p[key] as unknown[]) : []).forEach((v, i) => {
-        if (v && i < max) this.sql.exec("INSERT INTO items (tg_id, kind, idx, src, legacy, at) VALUES (?, ?, ?, 'Перенесено из старой версии', 1, ?)", tg, kind, i, now);
+        if (v && kind === 'frame' && goneFrame(i)) this.sql.exec('UPDATE players SET bal = bal + ? WHERE tg_id = ?', CAT.frames[i][2], tg);
+        else if (v && i < max) this.sql.exec("INSERT INTO items (tg_id, kind, idx, src, legacy, at) VALUES (?, ?, ?, 'Перенесено из старой версии', 1, ?)", tg, kind, i, now);
       });
       own('fOwn', 'frame', CAT.frames.length);
       own('bOwn', 'banner', CAT.banners.length);
@@ -1681,7 +1709,7 @@ export class Hub extends DurableObject<Env> {
     if (!r) return { ok: false, error: 'not_registered' };
     const st = this.econState(tg)!, free = !st.spinIn;
     if (st.spins <= 0) return { ok: false, error: 'no_spins' };
-    const { k, drop } = rollWheel(st.fOwn);
+    const { k, drop } = rollWheel();
     let got = { dup: false, credit: 0 };
     this.ctx.storage.transactionSync(() => {
       if (free) this.sql.exec('UPDATE players SET spin_at = ? WHERE tg_id = ?', Date.now(), tg);
@@ -1695,7 +1723,7 @@ export class Hub extends DurableObject<Env> {
 
   async econBuy(tg: number, kind: string, idx: number): Promise<Res<{ state: EconState }>> {
     const list: unknown[] | null = kind === 'frame' ? CAT.frames : kind === 'banner' ? CAT.banners : kind === 'theme' ? THEMES : null;
-    if (!list || !Number.isInteger(idx) || !list[idx] || (kind === 'theme' && idx === 0)) return { ok: false, error: 'bad_item' };
+    if (!list || !Number.isInteger(idx) || !list[idx] || (kind === 'theme' && idx === 0) || (kind === 'frame' && goneFrame(idx))) return { ok: false, error: 'bad_item' };
     this.econEnsure(tg);
     const r = this.row(tg);
     if (!r) return { ok: false, error: 'not_registered' };

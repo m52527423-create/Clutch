@@ -56,10 +56,11 @@ def ME_PATCH(s):
     s = s[:t] + elo_box + s[t:]
 
     # 3) stat tiles
-    for val, lab, hole in (("0", "Матчи", "meMt"), ("0", "Победы", "meWn"), ("—", "Винрейт", "meWr"), ("—", "K/D", "meKd")):
+    # matches, winrate, AVG, K/D (owner, 27.12): the second tile was «Победы», the third «Винрейт»
+    for val, lab, hole, lab2 in (("0", "Матчи", "meMt", "Матчи"), ("0", "Победы", "meWr", "Винрейт"), ("—", "Винрейт", "meAvg", "AVG"), ("—", "K/D", "meKd", "K/D")):
         old = f'>{val}</span><span style="font-size: 11px; color: #8E8E95; letter-spacing: 0.5px">{lab}</span>'
         assert old in s, lab
-        s = s.replace(old, f'>{H(hole)}</span><span style="font-size: 11px; color: #8E8E95; letter-spacing: 0.5px">{lab}</span>', 1)
+        s = s.replace(old, f'>{H(hole)}</span><span style="font-size: 11px; color: #8E8E95; letter-spacing: 0.5px">{lab2}</span>', 1)
 
     # 4) last matches: empty state or the list
     k = s.index('Матчей пока нет. Жми')
@@ -107,7 +108,7 @@ meVals(s) {
   if (L < 10) { const lo = this.LVF[L - 1], hi = this.LVF[L]; v.meBarW = Math.max(4, Math.min(100, Math.round((e - lo) / (hi - lo) * 100))) + '%'; v.meBarT = 'До ' + (L + 1) + ' уровня — ' + (hi - e) + ' ELO'; } else { v.meBarW = '100%'; v.meBarT = 'Максимальный уровень'; }
   const H = R.hist || [], last = H[0], d = last ? last.after - last.before : 0;
   const lcal = cal || !!(last && last.cal); v.meLast = last ? (d > 0 ? '+' : d < 0 ? '−' : '') + (lcal ? '?' : Math.abs(d)) + ' за последний' : ''; v.meLastC = d > 0 ? '#2BD46A' : d < 0 ? '#FF3B45' : '#8E8E95';
-  v.meMt = String(pl); v.meWn = String(R.wins || 0); v.meWr = pl ? Math.round((R.wins || 0) / pl * 100) + '%' : '—';
+  v.meMt = String(pl); v.meWr = pl ? Math.round((R.wins || 0) / pl * 100) + '%' : '—';
   v.meKd = (R.kills || R.deaths) ? ((R.kills || 0) / Math.max(1, R.deaths || 0)).toFixed(2) : '—';
   // rating tab card
   v.mrCalD = cal ? 'flex' : 'none'; v.mrLvD = cal ? 'none' : 'block'; v.mrCalN = Math.min(pl, 10) + '/10';

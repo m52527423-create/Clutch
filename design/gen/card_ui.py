@@ -7,13 +7,15 @@ CD_BAN, CD_BODY, CD_AV = 98, 80, 80   # banner, the part under it, avatar
 JS_ADD = JS_ADD + r"""
 nkW_(t) { const F = "700 20px 'Chakra Petch'"; let ok = false; try { ok = !document.fonts || document.fonts.check(F, t); } catch (e) {} const M = this.nkM || (this.nkM = {}), k = (ok ? '1' : '0') + t; if (M[k] !== undefined) return M[k];
   let w = t.length * 12; try { const c = this.nkC || (this.nkC = document.createElement('canvas').getContext('2d')); c.font = F + ', sans-serif'; w = c.measureText(t).width; } catch (e) {} return (M[k] = w); }
-cdFit_(v, p, bs, fr, t, cal) { const W = (typeof window !== 'undefined' && window.__W) || 390, C = fr ? 146 : 110, n = ['s', 'v', 'y', 't'].filter(c => bs.indexOf(c) >= 0).length, b = n * 22 + (bs.indexOf('p') >= 0 ? 32 : 0), av = W - 42 - C - 14, w = this.nkW_(t || ' ') / 20 + 0.2, inl = b > 0 && (av - b - 2) / w >= 17, fs = Math.max(14, Math.min(22, (av - (inl ? b + 2 : 0)) / w));
-  v[p + 'Fs'] = (Math.floor(fs * 2) / 2) + 'px'; v[p + 'BiD'] = inl ? 'flex' : 'none'; v[p + 'BuD'] = b && !inl ? 'flex' : 'none'; v[p + 'CdC'] = C + 'px'; v[p + 'CdX'] = fr ? '36px' : '16px'; v[p + 'CdY'] = fr ? '-32px' : '-20px'; v[p + 'CdH'] = b && !inl && /[fq]/.test(bs) ? '90px' : '80px'; v[p + 'CdT'] = b && !inl ? '-28px' : '-25px'; }
+cdFit_(v, p, bs, fr, t, cal) { const W = (typeof window !== 'undefined' && window.__W) || 390, C = fr ? 127 : 110, n = ['s', 'v', 'y', 't'].filter(c => bs.indexOf(c) >= 0).length, b = n * 22 + (bs.indexOf('p') >= 0 ? 32 : 0), av = W - 42 - C - 14, w = this.nkW_(t || ' ') / 20 + 0.2, inl = b > 0 && (av - b - 2) / w >= 17, fs = Math.max(14, Math.min(22, (av - (inl ? b + 2 : 0)) / w));
+  v[p + 'Fs'] = (Math.floor(fs * 2) / 2) + 'px'; v[p + 'BiD'] = inl ? 'flex' : 'none'; v[p + 'BuD'] = b && !inl ? 'flex' : 'none'; v[p + 'CdC'] = C + 'px'; v[p + 'CdX'] = fr ? '27px' : '16px'; v[p + 'CdY'] = fr ? '-25px' : '-20px'; v[p + 'CdH'] = b && !inl && /[fq]/.test(bs) ? '90px' : '80px'; v[p + 'CdT'] = b && !inl ? '-28px' : '-25px'; }
 """
 RENDER_FN = RENDER_FN + r"""
 cardVals(s) { const v = {}, my = s.phase === 5 ? s.mySt || '' : '', MC = s.phase === 5 ? s.myClan : null, r = String(s.pf || ''), R = r ? this.frP_(r) : null, f0 = s.fEq >= 0, f1 = !!R && R.fr >= 0;
   this.cdFit_(v, 'my', my, f0, (MC ? '[' + MC.tag + '] ' : '') + (s.nick || s.nickT || ''));
   this.cdFit_(v, 'pf', R ? this.stMap_(s)[R.nick] || '' : '', f1, R ? (R.tag ? '[' + R.tag + '] ' : '') + R.nick : '');
+  /* a frame lies on the avatar's edge (27.12): under it the avatar has no ring of its own and small corners */
+  const box = (p, i) => { v[p + 'AvR'] = this.fr_(i, @AV@, 18); v[p + 'AvB'] = i >= 0 ? '0' : '3px solid #FF5500'; v[p + 'AvS'] = i >= 0 ? 'none' : '0 0 0 4px #141416'; }; box('my', f0 ? s.fEq : -1); box('pf', f1 ? R.fr : -1);
   let g = this.fg(f0 ? s.fEq : 0, @AV@); v.frL = g[0]; v.frT = g[1]; v.frW = g[2]; g = this.fg(f1 ? R.fr : 0, @AV@); v.pfFrL = g[0]; v.pfFrT = g[1]; v.pfFrW = g[2];
   v.stTop = '@TOP@px'; return v; }
 """.replace('@AV@', str(CD_AV)).replace('@TOP@', str(76 + CD_BAN + CD_BODY + 2 + 12))
@@ -39,7 +41,8 @@ def CARD_PATCH(s):
         e = s.index(lvl0, r); X = s[r:e]
         X = sub(X, row0, row1)
         X = sub(X, '<div style="position: relative; width: 88px; height: 88px; flex-shrink: 0">', '<div style="position: absolute; left: {{%sCdX}}; top: {{%sCdY}}; width: %dpx; height: %dpx; transition: left 0.3s ease, top 0.3s ease">' % (p, p, CD_AV, CD_AV))
-        X = sub(X, 'width: 88px; height: 88px; box-sizing: border-box; border-radius: 20px;', 'width: %dpx; height: %dpx; box-sizing: border-box; border-radius: 18px;' % (CD_AV, CD_AV))
+        X = sub(X, 'width: 88px; height: 88px; box-sizing: border-box; border-radius: 20px;', 'width: %dpx; height: %dpx; box-sizing: border-box; border-radius: {{%sAvR}};' % (CD_AV, CD_AV, p))
+        X = sub(X, 'border: 3px solid %s; overflow: hidden; box-shadow: 0 0 0 4px #141416' % ('{{avBd}}' if p == 'my' else '#FF5500'), 'border: {{%sAvB}}; overflow: hidden; box-shadow: {{%sAvS}}' % (p, p))
         for a, b in av_in: X = sub(X, a, b)
         X = sub(X, col0, '<div style="position: absolute; left: {{%sCdC}}; right: 14px; top: {{%sCdT}}; display: flex; flex-direction: column; gap: 2px; transition: left 0.3s ease">' % (p, p))
         X = sub(X, nick_fs, "font-family: 'Chakra Petch', sans-serif; font-size: {{%sFs}}; line-height: 26px; font-weight: 700; color: #FFFFFF;" % p)
@@ -79,9 +82,9 @@ def CARD_PATCH(s):
     a = '<div style="position: relative; height: 92px; background: linear-gradient(135deg, #2A1206, #0F0F11 70%)">'; assert s.count(a) == 2, s.count(a)
     s = s.replace(a, a.replace('height: 92px;', 'height: 92px; overflow: hidden;'))
     # no hairline of the picture at the banner's lower edge (seen on phones with a fractional scale): a strip of the card's colour covers the seam
-    a = '<div style="position: relative; z-index: 1; display: flex; align-items: flex-end; gap: 34px;'; assert s.count(a) == 2, s.count(a)
+    a = '<div style="position: relative; z-index: 1; display: flex; align-items: flex-end; gap: 24px;'; assert s.count(a) == 2, s.count(a)
     s = s.replace(a, '<div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 90px; height: 4px; background: #121214"></div>' + a)
-    a = '<div style="display: flex; align-items: flex-end; gap: 14px; padding: 0 16px 16px; margin-top: -52px; position: relative">'; assert s.count(a) == 1, s.count(a)
+    a = '<div style="display: flex; align-items: flex-end; gap: {{peGp}}; padding: 0 16px {{pePb}} {{pePl}};'; assert s.count(a) == 1, s.count(a)
     return s.replace(a, '<div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 126px; height: 4px; background: #141416"></div>' + a)
 import re as _bre0
 # Match rows on my and another player's profile (owner's reference, 25.12): every match is its own plate, the map shows faintly on the left.

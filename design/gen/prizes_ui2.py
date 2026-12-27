@@ -48,23 +48,23 @@ FREE=overlay("freeX","freePe",50,f'''{hdr("Бесплатные призы",H("f
 # ---------------- cosmetics ----------------
 def avatar_box(size, frame_hole_src, frame_hole_op, extra=""):
     pad=round(size*0.25)
-    return f'''<div style="position: relative; width: {size}px; height: {size}px; flex-shrink: 0; {extra}"><div style="position: absolute; inset: 0; border-radius: {round(size*0.22)}px; overflow: hidden; background: linear-gradient(160deg, #2A2A30, #111113); border: 2px solid {H("pvAvBd")}"><img src="{H("avShow")}" alt="" style="width: 100%; height: 100%; object-fit: cover"></div>
+    return f'''<div style="position: relative; width: {size}px; height: {size}px; flex-shrink: 0; {extra}"><div style="position: absolute; inset: 0; border-radius: {H(frame_hole_src+"R")}; overflow: hidden; background: linear-gradient(160deg, #2A2A30, #111113); border: {H(frame_hole_src+"B")}; box-sizing: border-box"><img src="{H("avShow")}" alt="" style="width: 100%; height: 100%; object-fit: cover"></div>
 <img src="{H(frame_hole_src)}" alt="" style="position: absolute; left: {H(frame_hole_src+"L")}; top: {H(frame_hole_src+"T")}; width: {H(frame_hole_src+"W")}; height: {H(frame_hole_src+"W")}; pointer-events: none; opacity: {H(frame_hole_op)}; transition: opacity 0.3s ease"></div>'''
 def mini_profile(ban_src,ban_op,fr_src,fr_op):
     return f'''<div style="position: relative; overflow: hidden; border-radius: 22px; background: #121214; border: 1px solid rgba(255,255,255,0.10)">
 <div style="position: relative; height: 92px; background: linear-gradient(135deg, #2A1206, #0F0F11 70%)"><img src="{H(ban_src)}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: {H(ban_src+"Pos")} center; transform: scale(1.04); transform-origin: {H(ban_src+"Pos")} center; opacity: {H(ban_op)}; transition: opacity 0.3s ease"><div style="position: absolute; left: 0; right: 0; bottom: 0; height: 40px; background: linear-gradient(180deg, rgba(18,18,20,0), #121214)"></div>
 <span style="position: absolute; top: 10px; left: 12px; {FC}; font-size: 10px; font-weight: 700; letter-spacing: 2px; color: rgba(255,255,255,0.6); background: rgba(0,0,0,0.45); border-radius: 6px; padding: 2px 7px">ПРЕДПРОСМОТР</span></div>
-<div style="position: relative; z-index: 1; display: flex; align-items: flex-end; gap: 34px; padding: 0 14px 14px 36px; margin-top: -40px">{avatar_box(70,fr_src,fr_op)}
+<div style="position: relative; z-index: 1; display: flex; align-items: flex-end; gap: 24px; padding: 0 14px 18px 28px; margin-top: -44px">{avatar_box(72,fr_src,fr_op)}
 <div style="display: flex; flex-direction: column; gap: 3px; padding-bottom: 4px; min-width: 0"><span style="{FC}; font-size: 19px; font-weight: 700; color: #FFFFFF">{H("nickShow")}</span><span style="font-size: 12px; color: rgba(255,255,255,0.5)">ID {H("gidShow")}</span></div></div></div>'''
 def selinfo(p):
     return f'''<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px"><div style="display: flex; flex-direction: column; gap: 3px; min-width: 0"><span style="{RU}; font-size: 18px; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{H(p+"Name")}</span><span style="{FC}; font-size: 11px; font-weight: 700; letter-spacing: 2px; color: {H(p+"RarC")}">{H(p+"Rar")}</span></div>
 <button type="button" onClick="{H(p+"Do")}" style="height: 48px; padding: 0 18px; border-radius: 14px; border: {H(p+"ActBd")}; background: {H(p+"ActBg")}; color: {H(p+"ActFg")}; {FC}; font-size: 14px; font-weight: 700; letter-spacing: 1px; display: flex; align-items: center; gap: 6px; white-space: nowrap; flex-shrink: 0">{H(p+"Act")}<span style="display: {H(p+"CoinD")}; line-height: 0">{coin(16)}</span></button></div>'''
 FTILES='<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">'+"".join(f'''<button type="button" onClick="{H("sf"+str(i))}" style="position: relative; overflow: hidden; border-radius: 16px; padding: 10px 6px 9px; background: #101012; border: 1.5px solid {H("fTB"+str(i))}; display: flex; flex-direction: column; align-items: center; gap: 4px; font-family: inherit">
 <span aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 0; height: 2px; background: {RAR[r][1]}"></span>
-<div style="position: relative; width: 74px; height: 74px; display: flex; align-items: center; justify-content: center"><div style="position: relative; width: {round(72*FRFIT[i][0]/360)}px; height: {round(72*FRFIT[i][0]/360)}px; border-radius: 8px; background: linear-gradient(160deg, #2A2A30, #141416)">{frame_img(i,round(72*FRFIT[i][0]/360))}</div></div>
+<div style="position: relative; width: 82px; height: 80px; display: flex; align-items: center; justify-content: center">{frame_on(i,round(76*FRFIT[i][0]/360))}</div>
 <span style="font-size: 11.5px; font-weight: 600; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%">{n}</span>
-<span style="{SA}; font-size: 13px; color: {H("fTC"+str(i))}">{H("fTP"+str(i))}</span></button>''' for i,(u,n,r,pr) in enumerate(CAT_FRAMES))+'</div>'
-FRAMES_OV=overlay("fsX","fsPe",52,f'''{hdr("Рамки",f"{len(CAT_FRAMES)} рамок · за монеты","closeFS")}{mini_profile("pvBan","pvBanOp","fsPrev","fsPrevOp")}{selinfo("fs")}{sec("ВСЕ РАМКИ")}{FTILES}''')
+<span style="{SA}; font-size: 13px; color: {H("fTC"+str(i))}">{H("fTP"+str(i))}</span></button>''' for i,(u,n,r,pr) in enumerate(CAT_FRAMES) if i not in FRAME_GONE)+'</div>'
+FRAMES_OV=overlay("fsX","fsPe",52,f'''{hdr("Рамки",f"{len(FRAMES_ON) - 1} рамок · за монеты","closeFS")}{mini_profile("pvBan","pvBanOp","fsPrev","fsPrevOp")}{selinfo("fs")}{sec("ВСЕ РАМКИ")}{FTILES}''')
 BTILES='<div style="display: flex; flex-direction: column; gap: 8px">'+"".join(f'''<button type="button" onClick="{H("sb"+str(i))}" style="position: relative; overflow: hidden; height: 78px; border-radius: 16px; padding: 0; background: #101012; border: 1.5px solid {H("bTB"+str(i))}; font-family: inherit; text-align: left">
 <img src="{u}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; {banner_style(i)}">
 <span aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(90deg, rgba(7,7,9,0.88), rgba(7,7,9,0.62) 30%, rgba(7,7,9,0) 62%), linear-gradient(0deg, rgba(7,7,9,0.55), rgba(7,7,9,0) 45%)"></span>
@@ -148,7 +148,7 @@ PAY=f'''<div style="position: absolute; inset: 0; z-index: 92; background: rgba(
 <button type="button" onClick="{H("payNo")}" style="width: 100%; height: 44px; border-radius: 14px; border: 0; background: transparent; color: rgba(255,255,255,0.6); {FC}; font-size: 14px; font-weight: 700">Отмена</button></div></div>'''
 OVERLAYS=FREE+"\n"+FRAMES_OV+"\n"+BANNERS_OV+"\n"+CASES_OV+"\n"+OPEN_OV
 
-FLY_FRAME=f'<div style="position: relative; width: 132px; height: 132px"><div style="position: absolute; inset: 0; border-radius: 18px; overflow: hidden; background: linear-gradient(160deg, #2A2A30, #111113)"><img src="{H("avShow")}" alt="" style="width: 100%; height: 100%; object-fit: cover"></div><img src="{H("rvFrame")}" alt="" style="position: absolute; left: {H("rvFL")}; top: {H("rvFT")}; width: {H("rvFW")}; height: {H("rvFW")}"></div>'
+FLY_FRAME=f'<div style="position: relative; width: 132px; height: 132px"><div style="position: absolute; inset: 0; border-radius: {H("rvFR")}; overflow: hidden; background: linear-gradient(160deg, #2A2A30, #111113)"><img src="{H("avShow")}" alt="" style="width: 100%; height: 100%; object-fit: cover"></div><img src="{H("rvFrame")}" alt="" style="position: absolute; left: {H("rvFL")}; top: {H("rvFT")}; width: {H("rvFW")}; height: {H("rvFW")}"></div>'
 FLY_BANNER=f'<div style="width: 340px; height: 112px; border-radius: 16px; overflow: hidden"><img src="{H("rvBanner")}" alt="" style="width: 100%; height: 100%; object-fit: cover; object-position: {H("rvBPos")} center; transform: scale(1.04)"></div>'
 FLY_SPINS=SPIN2(140)
 def flyart(kind,html):
@@ -163,7 +163,7 @@ REVEAL=f'''<div role="dialog" aria-modal="true" aria-label="Получен пр�
 <button type="button" onClick="{H("rvAlt")}" style="height: 48px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.12); background: transparent; color: rgba(255,255,255,0.8); {FC}; font-size: 14px; font-weight: 700; letter-spacing: 1px; display: {H("rvB2D")}">{H("rvB2")}</button></div></div>'''
 TOPLAYER=REVEAL+"\n"+PAY
 import json as _j
-JS_DATA="NOCASE = "+_j.dumps(FRAME_NOCASE)+";\nFR = "+_j.dumps([[u,n,r,p] for u,n,r,p in CAT_FRAMES],ensure_ascii=False)+";\nBN = "+_j.dumps([[u,n,r,p] for u,n,r,p in ALL_BANNERS],ensure_ascii=False)+";\nNBS = "+str(len(CAT_BANNERS))+";\nRAR = "+_j.dumps(RAR,ensure_ascii=False)+";\nFRFIT = "+_j.dumps(FRFIT)+";\nBFOC = "+_j.dumps(BFOC)+";\nCASES = "+_j.dumps(CASE_LIST)+";\nSK = "+_j.dumps([[a,b,c,d] for a,b,c,d in SKINS],ensure_ascii=False)+";\nNAMEDK = "+_j.dumps({k:1 for k in NAMED})+";\nPACKS = [[1000, 100], [5500, 450], [12000, 900], [32000, 2200]];\n"
+JS_DATA="NOCASE = "+_j.dumps(FRAME_NOCASE)+";\nFRG = "+_j.dumps(FRAME_GONE)+"; // frames taken out of the project\nFR = "+_j.dumps([[u,n,r,p] for u,n,r,p in CAT_FRAMES],ensure_ascii=False)+";\nBN = "+_j.dumps([[u,n,r,p] for u,n,r,p in ALL_BANNERS],ensure_ascii=False)+";\nNBS = "+str(len(CAT_BANNERS))+";\nRAR = "+_j.dumps(RAR,ensure_ascii=False)+";\nFRFIT = "+_j.dumps(FRFIT)+";\nBFOC = "+_j.dumps(BFOC)+";\nCASES = "+_j.dumps(CASE_LIST)+";\nSK = "+_j.dumps([[a,b,c,d] for a,b,c,d in SKINS],ensure_ascii=False)+";\nNAMEDK = "+_j.dumps({k:1 for k in NAMED})+";\nPACKS = [[1000, 100], [5500, 450], [12000, 900], [32000, 2200]];\n"
 STATE_ADD="sOwn: [0, 0, 0, 0], free: false, ptab: 0, claimed: false, bal: 5853, spins: 1, wRot: 0, wDur: 0, spinning: false, fs: false, bs: false, cs: false, co: false, fOwn: ["+",".join(["false"]*len(CAT_FRAMES))+"], bOwn: ["+",".join(["false"]*len(CAT_BANNERS))+"], fEq: -1, bEq: -1, fSel: 0, bSel: 0, coIdx: 0, slots: [], reelX: 0, reelDur: 0, opening: false, freeOpen: 0, rv: false, rvShow: false, rvWhere: '', coWin: false, fly: 0, rvKind: 'coin', rvIdx: 0, rvAmt: 0, rvSrc: '', pa: false, paIdx: 0, "
 JS_ADD=JS_DATA+r"""
 fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
@@ -214,9 +214,12 @@ rvMain = () => { const s = this.state; this.click(); this.setState({ rv: false, 
   else if (s.rvKind === 'skin') this.showToast('Скин добавлен в инвентарь'); };
 rvAlt = () => { this.click(); this.setState({ rv: false, rvShow: false, coWin: false }); };
 countUp(a, b) { const n = 14; let k = 0; clearInterval(this.cu); this.cu = setInterval(() => { k++; this.setState({ bal: Math.round(a + (b - a) * k / n) }); if (k >= n) clearInterval(this.cu); }, 45); }
+/* corner radius of an avatar of side A: under a frame its own small one, without a frame r */
+fr_(i, A, r) { const f = i >= 0 && this.FRFIT[i]; return f ? (A * f[3] / 100).toFixed(1) + 'px' : r + 'px'; }
 fg(i, A) { const f = this.FRFIT[i], W = A * 360 / f[0]; return [(A / 2 - f[1] / 360 * W).toFixed(1) + 'px', (A / 2 - f[2] / 360 * W).toFixed(1) + 'px', W.toFixed(1) + 'px']; }
 claim = () => { const s = this.state; if (s.claimed) return; this.click(); this.setState({ claimed: true }); this.rvWhere_ = 'daily'; this.showReveal({ rvKind: 'coin', rvAmt: 75, rvRar: 'common', rvFrom: 'Награда дня · день 3' }); };
-PRZ = [['coin', 500, 'rare'], ['case', 0, 'epic'], ['coin', 100, 'common'], ['skin', 3, 'epic'], ['coin', 1000, 'epic'], ['spins', 2, 'rare'], ['coin', 200, 'common'], ['frame', -1, 'rare']];
+PRZ = """+_j.dumps(WH_PRIZES, ensure_ascii=False)+r""";
+WHA = """+f"{WH_A:g}"+r"""; // degrees of one sector of the wheel
 spin = () => { if (this.state.rv) this.setState({ rv: false, rvShow: false }); const s = this.state; if (s.spinning || s.spins <= 0) return; this.click(); this.whoosh();
   const W = [[0, 25], [1, 1], [2, 18], [3, 10], [4, 30], [5, 5], [6, 8], [7, 3]];
   let r = Math.random() * 100, k = 4; for (const [i, w] of W) { if (r < w) { k = i; break; } r -= w; }
@@ -244,8 +247,9 @@ cosmVals(s) {
   v.pvBan = s.bEq >= 0 ? B[s.bEq][0] : B[0][0]; v.pvBanOp = s.bEq >= 0 ? 1 : 0;
   v.pvFr = s.fEq >= 0 ? F[s.fEq][0] : F[0][0]; v.pvFrOp = s.fEq >= 0 ? 1 : 0;
   v.fsPrev = F[s.fSel][0]; v.fsPrevOp = 1; v.bsPrev = B[s.bSel][0]; v.bsPrevOp = 1;
-  let g = this.fg(s.fSel, 70); v.fsPrevL = g[0]; v.fsPrevT = g[1]; v.fsPrevW = g[2];
-  g = this.fg(s.fEq >= 0 ? s.fEq : 0, 70); v.pvFrL = g[0]; v.pvFrT = g[1]; v.pvFrW = g[2];
+  v.fsPrevR = this.fr_(s.fSel, 72, 16); v.fsPrevB = '0'; v.pvFrR = this.fr_(s.fEq, 72, 16); v.pvFrB = s.fEq >= 0 ? '0' : '2px solid rgba(255,255,255,0.12)';
+  let g = this.fg(s.fSel, 72); v.fsPrevL = g[0]; v.fsPrevT = g[1]; v.fsPrevW = g[2];
+  g = this.fg(s.fEq >= 0 ? s.fEq : 0, 72); v.pvFrL = g[0]; v.pvFrT = g[1]; v.pvFrW = g[2];
   v.bsPrevPos = this.BFOC[s.bSel] + '%'; v.pvBanPos = this.BFOC[s.bEq >= 0 ? s.bEq : 0] + '%';
   const act = (own, eq, sel, price) => own ? (eq === sel ? ['СНЯТЬ', '1px solid rgba(255,255,255,0.18)', 'transparent', '#FFFFFF', 'none'] : ['НАДЕТЬ', '0', 'linear-gradient(180deg, #FF7A33, #FF5500)', '#0B0B0C', 'none']) : ['КУПИТЬ · ' + f(price), '0', 'linear-gradient(180deg, #FF7A33, #FF5500)', '#0B0B0C', 'inline-block'];
   let a = act(s.fOwn[s.fSel], s.fEq, s.fSel, F[s.fSel][3]); v.fsName = F[s.fSel][1]; v.fsRar = R[F[s.fSel][2]][0]; v.fsRarC = R[F[s.fSel][2]][1]; v.fsAct = a[0]; v.fsActBd = a[1]; v.fsActBg = a[2]; v.fsActFg = a[3]; v.fsCoinD = a[4]; v.fsDo = this.fsDo;
@@ -276,7 +280,7 @@ cosmVals(s) {
   v.rvRar = rr[0]; v.rvRarC = rr[1]; v.rvGlow = rr[1] + '40'; v.rvBeam = rr[1] + '33'; v.rvLine = s.rvShow ? 1 : 0;
   v.rvItOp = s.rvShow ? 1 : 0; v.rvItY0 = s.rvShow ? '0px' : '24px'; v.rvItS = s.rvShow ? 1 : 0.92; v.rvItB = s.rvShow ? '0px' : '8px';
   ['coin', 'frame', 'banner', 'case', 'spins', 'skin'].forEach(k => { const a = s.rvKind === k; v['rk_' + k] = a ? 1 : 0; v['rkd_' + k] = a ? 'block' : 'none'; v['rkf_' + k] = a ? 'flex' : 'none'; }); v.rvSkin = this.SK[s.rvKind === 'skin' ? s.rvIdx : 0][2];
-  v.rvFrame = F[s.rvKind === 'frame' ? s.rvIdx : 0][0]; const rg = this.fg(s.rvKind === 'frame' ? s.rvIdx : 0, 132); v.rvFL = rg[0]; v.rvFT = rg[1]; v.rvFW = rg[2]; v.rvBPos = this.BFOC[s.rvKind === 'banner' ? s.rvIdx : 0] + '%'; v.rvBanner = B[s.rvKind === 'banner' ? s.rvIdx : 0][0];
+  v.rvFrame = F[s.rvKind === 'frame' ? s.rvIdx : 0][0]; const rg = this.fg(s.rvKind === 'frame' ? s.rvIdx : 0, 132); v.rvFR = this.fr_(s.rvKind === 'frame' ? s.rvIdx : 0, 132, 18); v.rvFL = rg[0]; v.rvFT = rg[1]; v.rvFW = rg[2]; v.rvBPos = this.BFOC[s.rvKind === 'banner' ? s.rvIdx : 0] + '%'; v.rvBanner = B[s.rvKind === 'banner' ? s.rvIdx : 0][0];
   v.rvHead = s.rvFrom || ''; v.rvRarT = rr[0];
   const O = { case: [0, -14], wheel: [0, -60], daily: [45, -128], pay: [0, 300] }[s.rvWhere] || [0, 0];
   v.rvFx = (s.rvShow ? 0 : O[0]) + 'px'; v.rvFy = (s.rvShow ? 0 : O[1]) + 'px'; v.rvSc = s.rvShow ? 1 : 0.12;
@@ -287,7 +291,7 @@ cosmVals(s) {
   v.rvNameFs = '34px';
   if (s.rvKind === 'coin') { v.rvName = '+' + f(s.rvAmt); v.rvNameFs = '60px'; v.rvSub = 'CLUTCH COINS'; v.rvRarC = 'rgba(255,255,255,0.55)'; v.rvB1 = 'ЗАБРАТЬ'; v.rvB2 = ''; }
   else if (s.rvKind === 'frame') { v.rvName = F[s.rvIdx][1]; v.rvSub = s.rvDup ? 'УЖЕ ЕСТЬ · +2 000 МОНЕТ' : 'РАМКА · ' + rr[0]; v.rvB1 = s.rvDup ? 'ЗАБРАТЬ 2 000' : 'НАДЕТЬ'; v.rvB2 = s.rvDup ? '' : 'В ИНВЕНТАРЬ'; }
-  else if (s.rvKind === 'banner') { v.rvName = B[s.rvIdx][1]; v.rvSub = s.rvDup ? 'УЖЕ ЕСТЬ · +2 000 МОНЕТ' : 'БАННЕР · ' + rr[0]; v.rvB1 = s.rvDup ? 'ЗАБРАТЬ 2 000' : 'НАДЕТЬ'; v.rvB2 = s.rvDup ? '' : 'В ИНВЕНТАРЬ'; }
+  else if (s.rvKind === 'banner') { v.rvName = B[s.rvIdx][1]; v.rvSub = s.rvDup ? 'УЖЕ ЕСТЬ · +2 000 МОНЕТ' : 'БАННЕР · ' + (this.PRZ.some((p) => p[0] === 'banner' && p[1] === s.rvIdx) ? 'ЭКСКЛЮЗИВ РУЛЕТКИ' : rr[0]); v.rvB1 = s.rvDup ? 'ЗАБРАТЬ 2 000' : 'НАДЕТЬ'; v.rvB2 = s.rvDup ? '' : 'В ИНВЕНТАРЬ'; }
   else if (s.rvKind === 'skin') { v.rvName = this.SK[s.rvIdx][0]; v.rvNameFs = '28px'; v.rvSub = 'СКИН · ' + rr[0]; v.rvB1 = 'ЗАБРАТЬ'; v.rvB2 = ''; }
   else if (s.rvKind === 'case') { v.rvName = 'Кейс Crimson'; v.rvSub = 'БЕСПЛАТНОЕ ОТКРЫТИЕ'; v.rvB1 = 'ОТКРЫТЬ СЕЙЧАС'; v.rvB2 = 'ПОЗЖЕ'; }
   else { v.rvName = '+2 прокрутки'; v.rvSub = 'РУЛЕТКА · КРУТИ СРАЗУ'; v.rvB1 = 'ЗАБРАТЬ'; v.rvB2 = ''; }

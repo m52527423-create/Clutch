@@ -1,6 +1,6 @@
 {
  "worker": "dist/worker.js",
- "worker_sha": "5215db054772f5d8",
+ "worker_sha": "827ea22b0a1987b4",
  "headers": "public/_headers",
  "files": [
   {
@@ -14,7 +14,7 @@
   {
    "path": "/index.html",
    "src": "public/index.html",
-   "hash": "a246684cc92e4391addced50ae93b085",
+   "hash": "84fd5d7c845c696b6be6e36f9ac208ba",
    "size": 1458,
    "type": "text/html",
    "binary": false
@@ -28,10 +28,10 @@
    "binary": false
   },
   {
-   "path": "/screen-3b44013aab.html",
-   "src": "public/screen-3b44013aab.html",
-   "hash": "913ed2986e207d52e9c593175724ed59",
-   "size": 2585319,
+   "path": "/screen-8dc0a27440.html",
+   "src": "public/screen-8dc0a27440.html",
+   "hash": "38a0f9e0c94ba14438c576bd3dd6ef06",
+   "size": 2595787,
    "type": "text/html",
    "binary": false
   },
@@ -46,7 +46,7 @@
   {
    "path": "/version.json",
    "src": "public/version.json",
-   "hash": "fc67d30b854d50140980d24b07bc3161",
+   "hash": "be9a2bacb97ad962d82389c376119bf2",
    "size": 24,
    "type": "application/json",
    "binary": false
@@ -516,6 +516,14 @@
    "binary": true
   },
   {
+   "path": "/img/banner61.webp",
+   "src": "public/img/banner61.webp",
+   "hash": "f0ce7f931d097b91edd11abd6a6f6d1f",
+   "size": 27650,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
    "path": "/img/banner7.webp",
    "src": "public/img/banner7.webp",
    "hash": "c7a4e9af0a21f027522b3244893fa833",
@@ -534,8 +542,8 @@
   {
    "path": "/img/banner9.webp",
    "src": "public/img/banner9.webp",
-   "hash": "f09e91d68e0334244b419c6033e2b62f",
-   "size": 56880,
+   "hash": "adb3acde38996f9b8fdd3798d4c4e273",
+   "size": 49468,
    "type": "image/webp",
    "binary": true
   },
@@ -760,14 +768,6 @@
    "src": "public/img/frame4.webp",
    "hash": "b55ed151084d22be434fbdd4da05a708",
    "size": 49818,
-   "type": "image/webp",
-   "binary": true
-  },
-  {
-   "path": "/img/frame5.webp",
-   "src": "public/img/frame5.webp",
-   "hash": "5b89c1c46bef27dfa796f9c936b609d6",
-   "size": 56030,
    "type": "image/webp",
    "binary": true
   },

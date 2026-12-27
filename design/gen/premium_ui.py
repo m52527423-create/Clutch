@@ -81,13 +81,13 @@ _psw("nc = s.myNc && this.ncOn_ && this.ncOn_() ? s.myNc : '';", "nc = this.ncSh
 _psw("ncOn_() {", "ncShow_() { const s = this.state; return s.myNc && (this.ncOn_() || (s.myPr || 0) > Date.now()) ? s.myNc : ''; }\nncOn_() {")
 _psw("const me = s.myNc && this.ncOn_() ? 'nc nc-' + s.myNc : ''", "const me = this.ncShow_() ? 'nc nc-' + s.myNc : ''")
 _psw("v.peNc = s.myNc && (s.myNcUntil || 0) > Date.now() ? 'nc nc-' + s.myNc : ''", "v.peNc = this.ncShow_() ? 'nc nc-' + s.myNc : ''")
-# the Premium frame is never sold: shop page, search, admin lists
+# the Premium frame is never sold: shop page, search, admin lists (nor are the frames taken out of the project, FRG)
 _psw("  if (s.bal < item[3]) { this.click(); this.showToast('Не хватает монет — пополни в магазине'); return; }\n  if (this.buyBusy_) return;", "  if (isF && sel === this.FRPM) { this.prOpen(); return; }\n  if (s.bal < item[3]) { this.click(); this.showToast('Не хватает монет — пополни в магазине'); return; }\n  if (this.buyBusy_) return;")
 _psw("(s.fOwn && s.fOwn[i] ? 'куплено' : f(x[3]) + ' монет')", "(i === this.FRPM ? 'с Premium' : s.fOwn && s.fOwn[i] ? 'куплено' : f(x[3]) + ' монет')")
-_psw("  this.FR.forEach((x, i) => add('рамка рамки'", "  add('премиум premium прем подписка', 'Premium', 'Подписка', '', '★', this.prOpen);\n  this.FR.forEach((x, i) => add('рамка рамки'")
-_psw("Math.min.apply(null, this.FR.map(x => x[3]))", "Math.min.apply(null, this.FR.map(x => x[3]).filter(x => x > 0))")
-_psw("t === 'frame' ? this.FR.map((x, i) => ({ img: x[0], n: x[1], r: x[2], i }))", "t === 'frame' ? this.FR.map((x, i) => ({ img: x[0], n: x[1], r: x[2], i })).filter(x => x.i !== this.FRPM)")
-_psw("row(['frames', i], x[1], { img: x[0], imgD: 'block' })) : [];", "row(['frames', i], x[1], { img: x[0], imgD: 'block' })).filter((x, i) => i !== this.FRPM) : [];")
+_psw("  this.FR.forEach((x, i) => add('рамка рамки'", "  add('премиум premium прем подписка', 'Premium', 'Подписка', '', '★', this.prOpen);\n  this.FR.forEach((x, i) => this.FRG.includes(i) || add('рамка рамки'")
+_psw("Math.min.apply(null, this.FR.map(x => x[3]))", "Math.min.apply(null, this.FR.filter((x, i) => !this.FRG.includes(i)).map(x => x[3]).filter(x => x > 0))")
+_psw("t === 'frame' ? this.FR.map((x, i) => ({ img: x[0], n: x[1], r: x[2], i }))", "t === 'frame' ? this.FR.map((x, i) => ({ img: x[0], n: x[1], r: x[2], i })).filter(x => x.i !== this.FRPM && !this.FRG.includes(x.i))")
+_psw("row(['frames', i], x[1], { img: x[0], imgD: 'block' })) : [];", "row(['frames', i], x[1], { img: x[0], imgD: 'block' })).filter((x, i) => i !== this.FRPM && !this.FRG.includes(i)) : [];")
 # settings: Premium prices, coins for a match
 _psw("P.st = ['nick', 'nc30', 'nc90', 'unwarn', 'reset'].map(", "P.st = ['nick', 'nc30', 'nc90', 'unwarn', 'reset', 'pr30', 'pr90', 'pr180'].map(")
 _psw("P.ms = [['startBal'], ['dupCoins']]", "P.ms = [['startBal'], ['dupCoins'], ['matchCoins'], ['killCoins']]")

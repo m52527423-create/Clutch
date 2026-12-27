@@ -6,7 +6,7 @@ import re as _xre, json as _xj
 # ---------- rating ----------
 def _tp_av(sz, r, p):
     """Avatar box with the frame; p = hole prefix ('tp0' or 'c.')."""
-    return (f'<div style="position: relative; width: {sz}px; height: {sz}px; flex-shrink: 0"><div style="position: absolute; inset: 0; border-radius: {r}px; overflow: hidden; background: #0B0B0C; display: flex; align-items: center; justify-content: center">'
+    return (f'<div style="position: relative; width: {sz}px; height: {sz}px; flex-shrink: 0"><div style="position: absolute; inset: 0; border-radius: {H(p + "AvR")}; overflow: hidden; background: #0B0B0C; display: flex; align-items: center; justify-content: center">'
             f'<img src="{LOGO}" alt="" style="position: absolute; left: 50%; top: 50%; width: {round(sz * .85)}px; height: {round(sz * .85)}px; transform: translate(-50%, -50%); mix-blend-mode: screen; opacity: 0.45"><span style="position: relative; {FC}; font-size: {round(sz * .56)}px; font-weight: 700; line-height: 1; color: #8E8E95">?</span>'
             f'<img src="{H(p + "Av")}" alt="" style="display: {H(p + "AvD")}; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover"></div>'
             f'<img src="{H(p + "Fr")}" alt="" style="display: {H(p + "FrD")}; position: absolute; left: {H(p + "FrL")}; top: {H(p + "FrT")}; width: {H(p + "FrW")}; height: {H(p + "FrW")}; pointer-events: none"></div>')
@@ -34,7 +34,7 @@ TP_ROW = f"""<button type="button" onClick="{H("c.go")}" style="position: relati
 <span style="position: relative; flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px"><span style="display: flex; align-items: center; gap: 6px; min-width: 0">{_tp_nick("c.", 15)}<span style="display: {H("c.meD")}; flex-shrink: 0; padding: 1px 6px; border-radius: 6px; background: #FF5500; color: #0B0B0C; {FC}; font-size: 10px; font-weight: 700">ТЫ</span></span>
 <span style="font-size: 11px; color: rgba(255,255,255,0.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">K/D <b style="color: #FFFFFF">{H("c.Kd")}</b> · AVG <b style="color: #FFFFFF">{H("c.avg")}</b></span></span>
 <img src="{H("c.L")}" alt="" style="position: relative; width: 36px; height: 36px; object-fit: contain; flex-shrink: 0">
-<span style="position: relative; width: 50px; flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 2px"><span style="font-family: 'Saira Condensed', sans-serif; font-weight: 800; font-size: 21px; line-height: 1; color: #FFFFFF">{H("c.E")}</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: {H("c.wc")}">{H("c.wr")}% WR</span></span></button>"""
+<span style="position: relative; width: 50px; flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-shadow: 0 1px 3px rgba(0,0,0,0.95), 0 0 9px rgba(0,0,0,0.85)"><span style="font-family: 'Saira Condensed', sans-serif; font-weight: 800; font-size: 21px; line-height: 1; color: #FFFFFF">{H("c.E")}</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; color: {H("c.wc")}">{H("c.wr")}% WR</span></span></button>"""
 _TP_SEP = '<div style="display: {{tpNrD}}; align-items: center; justify-content: center; gap: 10px; padding: 6px 0"><span style="flex: 1; height: 1px; background: rgba(255,255,255,0.10)"></span><span style="font-family: \'JetBrains Mono\', monospace; font-size: 11px; color: rgba(255,255,255,0.4)">· · · ТВОЯ ПОЗИЦИЯ · · ·</span><span style="flex: 1; height: 1px; background: rgba(255,255,255,0.10)"></span></div>'
 TP_HTML = f"""<div style="display: {H("tpD")}; align-items: flex-end; gap: 8px; margin-top: 10px">{tp_pod(1)}{tp_pod(0)}{tp_pod(2)}</div>
 <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 6px"><sc-for list="{H("tpL")}" as="c">{TP_ROW}</sc-for>{_TP_SEP}<sc-for list="{H("tpNr")}" as="c">{TP_ROW}</sc-for></div>
@@ -66,7 +66,7 @@ tpLoad_() { this.srv_('top').then(r => { if (!r || !r.ok) { if (!this.state.tpS)
 tpAll = () => { this.click(); this.setState({ tpFull: !this.state.tpFull }); };
 tpGo_(p) { if (p.me) { this.setTab(0); return; } if (/^u/.test(p.key)) this.plPfOpen(p.key); }
 tpItem_(p, sz) { const fi = p.fEq >= 0 && p.fEq < this.FR.length ? p.fEq : -1, bi = p.bEq >= 0 && p.bEq < this.BN.length ? p.bEq : -1, g = fi >= 0 ? this.fg(fi, sz) : ['0', '0', '0px'];
-  return { n: String(p.n), N: p.nick, Nc: p.nc ? 'nc nc-' + p.nc : '', T: p.ct ? '[' + p.ct + ']' : '', TD: p.ct ? 'inline' : 'none', TNc: p.cc ? 'nc nc-' + p.cc : '', Av: p.av ? '/api/av/' + p.key : '', AvD: p.av ? 'block' : 'none',
+  return { n: String(p.n), N: p.nick, Nc: p.nc ? 'nc nc-' + p.nc : '', T: p.ct ? '[' + p.ct + ']' : '', TD: p.ct ? 'inline' : 'none', TNc: p.cc ? 'nc nc-' + p.cc : '', Av: p.av ? '/api/av/' + p.key : '', AvD: p.av ? 'block' : 'none', AvR: this.fr_(fi, sz, { 78: 16, 62: 12 }[sz] || 8),
     Fr: fi >= 0 ? this.FR[fi][0] : '', FrD: fi >= 0 ? 'block' : 'none', FrL: g[0], FrT: g[1], FrW: g[2], Bn: bi >= 0 ? this.BN[bi][0] : '', BnD: bi >= 0 ? 'block' : 'none', BnP: (bi >= 0 ? this.BFOC[bi] : 50) + '%',
     L: this.LVURL[this.lvOf_(p.elo) - 1], E: String(p.elo), Kd: p.kd, avg: p.avg, wr: String(p.wr), wc: p.wr >= 50 ? '#2BD46A' : '#FF6B72', meD: p.me ? 'inline' : 'none', bg: p.me ? 'linear-gradient(120deg, rgba(255,85,0,0.16), #0F0F11 60%)' : '#0F0F11', bd: p.me ? 'rgba(255,122,51,0.45)' : 'rgba(255,255,255,0.07)', go: () => this.tpGo_(p) }; }
 /* ---------- complaint ---------- */
@@ -124,7 +124,7 @@ fixVals(s) {
   const T = s.tpS || [], SZ = [78, 62, 62];
   for (let i = 0; i < 3; i++) { const p = T[i], k = 'tp' + i, x = p ? this.tpItem_(p, SZ[i]) : null;
     if (x) Object.keys(x).forEach(q => { v[k + q] = x[q]; }); else ['Nc', 'T', 'TNc', 'Av', 'Fr', 'Bn', 'L', 'E', 'Kd'].forEach(q => { v[k + q] = ''; });
-    if (!x) { this.bdPut_(v, k, '', 4); v[k + 'N'] = 'Свободно'; v[k + 'TD'] = v[k + 'AvD'] = v[k + 'FrD'] = v[k + 'BnD'] = 'none'; v[k + 'FrL'] = v[k + 'FrT'] = v[k + 'FrW'] = '0px'; v[k + 'BnP'] = '50%'; }
+    if (!x) { this.bdPut_(v, k, '', 4); v[k + 'N'] = 'Свободно'; v[k + 'TD'] = v[k + 'AvD'] = v[k + 'FrD'] = v[k + 'BnD'] = 'none'; v[k + 'FrL'] = v[k + 'FrT'] = v[k + 'FrW'] = '0px'; v[k + 'BnP'] = '50%'; v[k + 'AvR'] = i ? '12px' : '16px'; }
     v[k + 'ED'] = x ? 'flex' : 'none'; v[k + 'S'] = x ? ' · ' + x.avg + ' · ' + x.wr + '%' : 'место ждёт игрока'; v[k + 'Go'] = x ? x.go : () => {}; }
   v.tpD = T.length ? 'flex' : 'none'; const end = s.tpFull ? 100 : 10; v.tpL = T.slice(3, end).map(p => this.tpItem_(p, 40));
   const mi = T.findIndex(p => p.me), nr = s.tpNear && s.tpNear.length ? s.tpNear : mi >= end ? T.slice(mi - 1, mi + 2) : [];
