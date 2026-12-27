@@ -2890,6 +2890,7 @@ export class Hub extends DurableObject<Env> {
       const q = await this.activePunish(Number(k.slice(1)));
       if (q.mm || q.ban || this.checkBlocks(Number(k.slice(1)))) { err('mate_ban'); return; }
     }
+    const had = Lv.partyOf(L, me), was = had && { id: had.id, lead: had.lead, mem: had.mem.slice() }; // for the party's news
     let r: Lv.Res;
     const can = (k: Lv.Key) => this.hasQual(Number(k.slice(1)));
     switch (m.a) {
@@ -2932,6 +2933,7 @@ export class Hub extends DurableObject<Env> {
     }
     if (r.ok && (m.a === 'm_acc' || m.a === 'm_pick' || m.a === 'm_ban')) await Lv.tick(L, (k, lg) => this.liveElo(k, lg), now, { room: (l) => this.liveRoom(l, a.host) });
     if (r.ok) { Lv.cleanup(L, now); this.liveSave(); await this.armAlarm(); this.liveBroadcast(); }
+    if (r.ok) this.partyNews(String(m.a), L, me, nickOf, was, key(m.k));
     ws.send(JSON.stringify({ t: 'r', q: m.q ?? null, ok: r.ok, e: r.error ?? null, joined: r.joined ?? null })); // q: the app's request number (id is the party / lobby id)
     if (r.ok && ['l_join', 'l_bots', 'p_acc', 'p_bot'].includes(String(m.a))) await this.liveFound(a.host);
     // invitations also come as a message from the bot
@@ -2943,6 +2945,23 @@ export class Hub extends DurableObject<Env> {
       await this.notify(tg, 'friend', n.text, '');
       if (this.env.BOT_TOKEN && a.host && (await this.prefsOf(tg)).ntfFriends) await dm(this.env.BOT_TOKEN, a.host, tg, `👥 <b>${n.text.replace(/[<>&]/g, '')}</b>`, { text: 'Открыть пати', icon: 'user' }).catch(() => false);
     }
+  }
+  /** A line on the screens of the others in the party: who came, who left, who leads now. */
+  private partyNews(a: string, L: Lv.Live, me: Lv.Key, nickOf: () => string, was: { id: number; lead: Lv.Key; mem: Lv.Key[] } | undefined, who: Lv.Key): void {
+    const say = (k: Lv.Key, m: string) => { if (!Lv.isBot(k)) for (const ws of this.ctx.getWebSockets('u' + k.slice(1))) { try { ws.send(JSON.stringify({ t: 'say', m })); } catch { /* closed */ } } };
+    const nick = (k: Lv.Key) => (Lv.isBot(k) ? L.bots[k]?.nick : String(this.sql.exec('SELECT nick FROM players WHERE tg_id = ?', Number(k.slice(1))).toArray()[0]?.nick ?? '')) || 'Игрок';
+    if (a === 'p_kick') {
+      if (!was || !was.mem.includes(who)) return;
+      say(who, 'Лидер убрал тебя из пати');
+      for (const k of was.mem) if (k !== me && k !== who) say(k, nick(who) + ' больше не в пати');
+      return;
+    }
+    const now = Lv.partyOf(L, me), out = was && was.mem.length > 1 && now?.id !== was.id;
+    if (out) {
+      const left = L.parties.find((p) => p.id === was.id), rest = was.mem.filter((k) => k !== me), lead = left && left.mem.length > 1 && left.lead !== was.lead ? left.lead : '';
+      for (const k of rest) say(k, nickOf() + ' вышел из пати' + (!lead ? '' : lead === k ? '. Теперь лидер ты' : '. Новый лидер: ' + nick(lead)));
+    }
+    if (a === 'p_acc' && now) for (const k of now.mem) if (k !== me) say(k, nickOf() + ' зашёл в пати');
   }
   async webSocketClose(): Promise<void> { this.liveBroadcast(); }
   async webSocketError(): Promise<void> { this.liveBroadcast(); }

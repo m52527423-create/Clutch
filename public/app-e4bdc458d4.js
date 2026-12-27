@@ -329,6 +329,7 @@
       try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (m.t === 'bye') { var bc = window.__clutch && window.__clutch.comp; if (bc) bc.loadMe_(); LIVE.tries = 5; ws.close(); return; } // banned: the ban screen comes at once
       if (m.t === 're') { var rc = window.__clutch && window.__clutch.comp; if (rc) rc.loadMe_(); return; } // something about me changed (a check, ELO back)
+      if (m.t === 'say') { var sc = window.__clutch && window.__clutch.comp; if (sc && sc.state.phase === 5) sc.showToast(String(m.m || '')); return; } // party news: somebody left, a new leader
       if (m.t === 's') { var c = window.__clutch && window.__clutch.comp; if (c && c.liveApply_) c.liveApply_(m.v); return; }
       if ((m.t === 'r' || m.t === 'err') && m.q != null && LIVE.wait[m.q]) {
         var f = LIVE.wait[m.q]; delete LIVE.wait[m.q];

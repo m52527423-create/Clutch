@@ -325,11 +325,11 @@ _ea="editAcc = () => { this.click();"
 assert s.count(_ea)==1
 s=s.replace(_ea,"editAcc = () => { if (this.state.phase === 5) { this.peOpen(); return; } this.click();",1)
 # --- gradient nicks (paid): wrap nick holes in a span whose class the renderer fills (21.12) ---
-_NCRE = re.compile(r'\{\{((?:fq[abr]|iu|mr[AB]|tm[AB]|cn|lv|dp|ch|pc|lc\d+_|pb\d+r)\d+N|pfN|nickT|nickShow|pcNick0|plPartyN|dc[AB]N|cc[AB]N)\}\}')
+_NCRE = re.compile(r'\{\{((?:fq[abr]|iu|mr[AB]|tm[AB]|cn|lv|dp|ch|pc|lc\d+_|pb\d+r)\d+N|pfN|nickT|nickShow|pcNick[012]|plPartyN|dc[AB]N|cc[AB]N)\}\}')
 _nck = []; _tgk = []; _tgb = []
 _TGBLK = re.compile(r'^(lv\d+N|lc\d+_\d+N|dp\d+N|cn\d+N|tm[AB]\d+N)$')
 # these show their tag in a hole of their own (friends, profile popup, my card, party, podium) or are not nicks
-_TGSKIP = re.compile(r'^(fq[abr]\d+N|pfN|nickT|pcNick0|pb\d+r\d+N|pc\d+N|plPartyN|dc[AB]N|cc[AB]N)$')
+_TGSKIP = re.compile(r'^(fq[abr]\d+N|pfN|nickT|pcNick[012]|pb\d+r\d+N|pc\d+N|plPartyN|dc[AB]N|cc[AB]N)$')
 def _wrap(m):
     st = m.string; i = m.start()
     if st.rfind('>', 0, i) < st.rfind('<', 0, i): return m.group(0)  # inside a tag: leave it
@@ -362,6 +362,8 @@ s = PZ['ACCEPT_BTN'](s)
 s = PZ['AUD_PATCH2'](s)
 # --- anti-cheat (anti_ui.py) ---
 s = PZ['ANTI_PATCH'](s)
+# --- the party's places: the leader in the middle (party_ui.py) ---
+s = PZ['PARTY_PATCH'](s)
 # --- one background on every page: flat, with the sparks (bg_ui.py) ---
 s = PZ['BG_PATCH'](s)
 s_new=s.replace(_cdm,"componentDidMount() { try { document.addEventListener('touchstart', () => {}, { passive: true }); } catch (e) {} this.startEmbers(); try { localStorage.removeItem('clutch_reg'); } catch (e) {} }",1)

@@ -8884,6 +8884,7 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
         }
       }
     }
+    const had = partyOf(L, me), was = had && { id: had.id, lead: had.lead, mem: had.mem.slice() };
     let r;
     const can2 = /* @__PURE__ */ __name((k) => this.hasQual(Number(k.slice(1))), "can");
     switch (m.a) {
@@ -8980,6 +8981,7 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
       await this.armAlarm();
       this.liveBroadcast();
     }
+    if (r.ok) this.partyNews(String(m.a), L, me, nickOf, was, key(m.k));
     ws.send(JSON.stringify({ t: "r", q: m.q ?? null, ok: r.ok, e: r.error ?? null, joined: r.joined ?? null }));
     if (r.ok && ["l_join", "l_bots", "p_acc", "p_bot"].includes(String(m.a))) await this.liveFound(a.host);
     for (const n of r.notify || []) if (n.inv) {
@@ -8988,6 +8990,32 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
       this.sql.exec("UPDATE inv_log SET dm = ? WHERE from_id = ? AND to_id = ? AND at = ?", now, a.tg, tg, now);
       await this.notify(tg, "friend", n.text, "");
       if (this.env.BOT_TOKEN && a.host && (await this.prefsOf(tg)).ntfFriends) await dm(this.env.BOT_TOKEN, a.host, tg, `\u{1F465} <b>${n.text.replace(/[<>&]/g, "")}</b>`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u043F\u0430\u0442\u0438", icon: "user" }).catch(() => false);
+    }
+  }
+  /** A line on the screens of the others in the party: who came, who left, who leads now. */
+  partyNews(a, L, me, nickOf, was, who2) {
+    const say2 = /* @__PURE__ */ __name((k, m) => {
+      if (!isBot(k)) for (const ws of this.ctx.getWebSockets("u" + k.slice(1))) {
+        try {
+          ws.send(JSON.stringify({ t: "say", m }));
+        } catch {
+        }
+      }
+    }, "say");
+    const nick = /* @__PURE__ */ __name((k) => (isBot(k) ? L.bots[k]?.nick : String(this.sql.exec("SELECT nick FROM players WHERE tg_id = ?", Number(k.slice(1))).toArray()[0]?.nick ?? "")) || "\u0418\u0433\u0440\u043E\u043A", "nick");
+    if (a === "p_kick") {
+      if (!was || !was.mem.includes(who2)) return;
+      say2(who2, "\u041B\u0438\u0434\u0435\u0440 \u0443\u0431\u0440\u0430\u043B \u0442\u0435\u0431\u044F \u0438\u0437 \u043F\u0430\u0442\u0438");
+      for (const k of was.mem) if (k !== me && k !== who2) say2(k, nick(who2) + " \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435 \u0432 \u043F\u0430\u0442\u0438");
+      return;
+    }
+    const now = partyOf(L, me), out = was && was.mem.length > 1 && now?.id !== was.id;
+    if (out) {
+      const left2 = L.parties.find((p) => p.id === was.id), rest = was.mem.filter((k) => k !== me), lead = left2 && left2.mem.length > 1 && left2.lead !== was.lead ? left2.lead : "";
+      for (const k of rest) say2(k, nickOf() + " \u0432\u044B\u0448\u0435\u043B \u0438\u0437 \u043F\u0430\u0442\u0438" + (!lead ? "" : lead === k ? ". \u0422\u0435\u043F\u0435\u0440\u044C \u043B\u0438\u0434\u0435\u0440 \u0442\u044B" : ". \u041D\u043E\u0432\u044B\u0439 \u043B\u0438\u0434\u0435\u0440: " + nick(lead)));
+    }
+    if (a === "p_acc" && now) {
+      for (const k of now.mem) if (k !== me) say2(k, nickOf() + " \u0437\u0430\u0448\u0451\u043B \u0432 \u043F\u0430\u0442\u0438");
     }
   }
   async webSocketClose() {

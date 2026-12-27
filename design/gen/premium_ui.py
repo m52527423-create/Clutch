@@ -176,7 +176,7 @@ def PREMIUM_PATCH(s):
         a = f'<{m[2]} style="{"; ".join(out)}; display: flex; align-items: {al}; gap: {2 if col else 4}px"><span{mq} style="{"; ".join(inn)}; min-width: 0; flex: 0 1 auto">'
         h = h[:m.start()] + a + h[m.end():e.start()] + '</span>' + badge + h[e.start():]
     keys = []
-    SZ = [(r'tp\d', 'N', 13, 4), (r'dp\d+', 'N', 11, 2), (r'pcNick0', '', 14, 2), (r'lc\d+_\d+', 'N', 13, 4), (r'lv\d+', 'N', 12, 3), (r'cn\d+', 'N', 10, 3),
+    SZ = [(r'tp\d', 'N', 13, 4), (r'dp\d+', 'N', 11, 2), (r'pcNick[012]', '', 14, 2), (r'lc\d+_\d+', 'N', 13, 4), (r'lv\d+', 'N', 12, 3), (r'cn\d+', 'N', 10, 3),
           (r'tm[AB]\d+', 'N', 13, 4), (r'mHost', '', 15, 4), (r'mr[AB]\d+', 'N', 14, 4), (r'ch\d+', 'N', 11, 4), (r'fq[rab]\d+', 'N', 15, 4), (r'iu\d+', 'N', 14, 4), (r'peNick', '', 19, 4), (r'c\.', 'N', 14, 4), (r'dc[AB]', 'N', 14, 4), (r'cc[AB]', 'N', 12, 2)]
     low = _pre.compile(r'^dp\d')
     # narrow cards: the badges stand in a line of their own under the nick; lobby slots and lobby chips: on the top edge, so the nick keeps its room
