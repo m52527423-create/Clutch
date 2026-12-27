@@ -3749,7 +3749,7 @@ export class Hub extends DurableObject<Env> {
 }
 
 /** Version of the achievement pictures (design/assets/card/ach): bump it after drawing them again. */
-const ACH_IMG_V = 2;
+const ACH_IMG_V = 3;
 
 export interface Punishment { id: number; tg: number; type: string; reason: string; until: number | null; by: string; at: number; lifted: boolean; liftedBy: string }
 export interface ActivePunish { ban: Punishment | null; mm: Punishment | null; warns: number; qw: number }
