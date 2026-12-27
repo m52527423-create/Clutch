@@ -9839,7 +9839,7 @@ ${escHtml(String(b.text))}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C
     };
   }
 };
-var ACH_IMG_V = 2;
+var ACH_IMG_V = 3;
 var DEFAULT_PREFS = { ntfMatch: true, ntfResult: true, ntfFriends: true, ntfNews: true, sound: true, vibro: true };
 function regStep(r) {
   const at = Number(r.updated_at), rem = Number(r.rem ?? 0), min = 6e4;
