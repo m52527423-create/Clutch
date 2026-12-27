@@ -5,7 +5,8 @@ import { botApi, botApiForm, checkInitData, waitAsked, webhookSecret, type TgUse
 import { firstButtons, onCallback, onGroupText, shotButtons, type CbQuery, type GroupMsg } from './matchreg';
 import type { RosterPlayer } from './hub';
 import { CALIB_MATCHES, levelOf } from './elo';
-import { E, em, esc, dm } from './botui';
+import { em, emId, esc, dm } from './botui';
+import { emojiCommand, loadOwn } from './emojipack';
 import { appHost, buildWin, hubCommand, tagNick } from './hubposts';
 import { handleAdmin, perms, roleFor } from './admin';
 import { onPaid, onPreCheckout, prices, shopBuy, sweepOrders, type Paid, type PreCheckout } from './shop';
@@ -485,7 +486,7 @@ export function welcomeText(name: string, profile: { nick: string; elo?: number;
         `Для начала тебе нужно пройти регистрацию: прочитать правила и привязать свой WalkerX ID.\n\n` +
         `Жми кнопку ниже ${em('down')}`,
       button: 'Пройти регистрацию',
-      icon: E.shield[0],
+      icon: emId('shield'),
     };
   }
   return {
@@ -495,7 +496,7 @@ export function welcomeText(name: string, profile: { nick: string; elo?: number;
         : `${em('trophy')} Уровень <b>${levelOf(profile.elo ?? 1000)}</b> · <b>${profile.elo}</b> ELO\n\n`) +
       `Жми «Играть», чтобы найти матч ${em('down')}`,
     button: 'Играть',
-    icon: E.game[0],
+    icon: emId('game'),
   };
 }
 
@@ -593,6 +594,8 @@ async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionCon
       // t.me/<bot>?start=promo_CODE: the code is activated right in the chat.
       const promo = /^\/start\s+promo_([A-Za-z0-9_-]{3,24})/.exec(text);
       if (promo) { await promoFromBot(env, url, from, promo[1]); return; }
+      const emo = /^\/emoji(?:@\w+)?(?:\s+(.*))?$/i.exec(text);
+      if (emo && (await roleFor(env, hub(env), from.id)) === 'owner') { await emojiCommand(env, hub(env), url.origin, from.id, emo[1] || ''); return; }
       if (await botInfo(env, url, from, text)) return;
       if (text.startsWith('/start') || text.startsWith('/play')) { await sendWelcome(env, url, msg.chat.id, from); return; }
       // anything else: the bot does not read letters, but it knows where they are read
@@ -641,7 +644,7 @@ async function promoFromBot(env: Env, url: URL, from: TgUser, code: string): Pro
   const pun = await h.activePunish(from.id);
   const r = pun.ban ? { ok: false as const, error: 'banned' } : await h.promoActivate(from.id, code);
   const text = r.ok
-    ? `<blockquote>${em('rocket')} <b>ПРОМОКОД АКТИВИРОВАН</b></blockquote>\nКод <code>${esc(r.code)}</code>\n\n${(r.text as string[]).map((t) => '🎁 ' + esc(t)).join('\n')}\n\n${em('right')} Всё уже на твоём аккаунте.`
+    ? `<blockquote>${em('gift')} <b>ПРОМОКОД АКТИВИРОВАН</b></blockquote>\nКод <code>${esc(r.code)}</code>\n\n${(r.text as string[]).map((t) => '🎁 ' + esc(t)).join('\n')}\n\n${em('right')} Всё уже на твоём аккаунте.`
     : `<blockquote>${em('no')} <b>ПРОМОКОД НЕ СРАБОТАЛ</b></blockquote>\n${esc(PROMO_ERR[r.error] || 'Не получилось, попробуй ещё раз')}`;
   await dm(token, url.host, from.id, text, { text: 'Открыть Clutch', icon: 'game' });
   if (r.ok) await logPromoUse(env, h, from.id, r.code, r.text as string[], r.used, r.max, 'ссылка в боте');
@@ -740,7 +743,8 @@ export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
     try {
-      if (url.pathname.startsWith('/api/')) return await handleApi(req, env, url, ctx);
+      if (url.pathname.startsWith('/api/')) { ctx.waitUntil(loadOwn(hub(env)).catch(() => {})); return await handleApi(req, env, url, ctx); }
+      if (url.pathname === '/tg/webhook') await loadOwn(hub(env)).catch(() => {});
       if (url.pathname === '/tg/webhook') return await handleWebhook(req, env, url, ctx);
       if (url.pathname === '/tg/setup') return await handleSetup(env, url);
     } catch (e) {
@@ -751,6 +755,7 @@ export default {
   },
   // Cron 21:00 UTC (00:00 МСК): reports for the staff group.
   async scheduled(ev: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    await loadOwn(hub(env)).catch(() => {});
     ctx.waitUntil(onCron(env, hub(env), ev.scheduledTime).catch((e) => console.error('cron failed', e)));
     ctx.waitUntil((async () => {
       await sweepOrders(env, hub(env), await appHost(hub(env)));

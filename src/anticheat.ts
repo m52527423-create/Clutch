@@ -285,7 +285,7 @@ async function refuse(env: Env, h: HubStub, c: Check, by: Actor, byId: number, b
   await refreshCard(env, h, r.c);
   if (!again) await logPunish(env, h, r.p, by, undefined, `🛡 Проверка #${c.id}: ${why}`);
   await h.notify(c.tg, 'punish', 'Бан до проверки', `${why}. Чтобы снять бан, открой приложение и пройди проверку.`);
-  await tell(env, c.tg, q(`${em('no')} <b>БАН ДО ПРОВЕРКИ</b>`) + `${esc(why)}: по правилу 2.5 это отказ.\n\nБан снимется, как только пройдёшь проверку. Когда будешь готов к звонку, нажми кнопку.`, [[{ text: '✅ Пройти проверку', callback_data: `cp:ok:${c.id}` }], [openApp(await appHost(h), 'Открыть Clutch')]]);
+  await tell(env, c.tg, q(`${em('ban')} <b>БАН ДО ПРОВЕРКИ</b>`) + `${esc(why)}: по правилу 2.5 это отказ.\n\nБан снимется, как только пройдёшь проверку. Когда будешь готов к звонку, нажми кнопку.`, [[{ text: '✅ Пройти проверку', callback_data: `cp:ok:${c.id}` }], [openApp(await appHost(h), 'Открыть Clutch')]]);
   return true;
 }
 
@@ -335,7 +335,7 @@ async function cheater(env: Env, h: HubStub, c: Check, rule: string, by: TgUser,
   const people = new Set(back.map((x) => x.tg)).size, sum = back.reduce((a, x) => a + x.sum, 0);
   const gave = people ? `\n↩️ Вернули ELO тем, кто ему проиграл: ${sum} (${people} ${plural(people, 'игроку', 'игрокам', 'игрокам')})` : '';
   if (p.ok) await logPunish(env, h, p.p as Punishment, act, undefined, `🛡 Проверка #${c.id}${c.proof ? ` · <a href="${esc(c.proof)}">доказательство</a>` : ''}${gave}`, `🛡 Проверка #${c.id}${gave}`);
-  await tell(env, c.tg, q(`${em('no')} <b>АККАУНТ ЗАБЛОКИРОВАН</b>`) + `Причина: <b>${esc(reason)}</b>\nСрок: <b>навсегда</b>\n\nНе согласен? Напиши в поддержку: «Ещё» → «Поддержка».`, [[openApp(host, 'Открыть Clutch')]]);
+  await tell(env, c.tg, q(`${em('ban')} <b>АККАУНТ ЗАБЛОКИРОВАН</b>`) + `Причина: <b>${esc(reason)}</b>\nСрок: <b>навсегда</b>\n\nНе согласен? Напиши в поддержку: «Ещё» → «Поддержка».`, [[openApp(host, 'Открыть Clutch')]]);
   await h.notify(c.tg, 'punish', 'Блокировка', `Причина: ${reason}\nСрок: навсегда`);
   await acSend(env, h, `⛔ <b>${esc(c.nick)} забанен:</b> ${esc(why)}\n${people ? `↩️ Тем, кто проиграл ему за 7 дней, вернулось ELO: ${sum} (${people} ${plural(people, 'игроку', 'игрокам', 'игрокам')}).` : 'За 7 дней никто не терял из-за него ELO.'}` +
     (card?.mates.length ? '\n👥 С кем он играл в пати (п. 2.4), их тоже можно проверить:' : ''), card?.mates.length ? card.mates.map((m) => [{ text: `🛡 ${m.nick} · вместе ${m.n}`, callback_data: `ck:new:${m.tg}:sus` }]) : undefined, { c: n });

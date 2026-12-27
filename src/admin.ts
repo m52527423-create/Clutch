@@ -90,7 +90,7 @@ async function punishNotice(env: Env, h: HubStub, host: string, tg: number, type
   const extra = type === 'mm' ? 'Пока мут действует, играть матчи нельзя. Остальное в приложении работает.' : type === 'ban' ? 'Пока блокировка действует, приложение закрыто.'
     : type === 'qwarn' ? 'Это предупреждение лиги QUAL. На 3/3 лига закрывается, даже если она оплачена.' : 'Предупреждения копятся: на 3/3 будет мут на 2 часа, за тяжёлые нарушения бан.';
   await dm(env.BOT_TOKEN!, host, tg,
-    `<blockquote>${em('warn')} <b>${esc(name.toUpperCase())}</b></blockquote>\n` +
+    `<blockquote>${em(type === 'ban' ? 'ban' : 'warn')} <b>${esc(name.toUpperCase())}</b></blockquote>\n` +
     `${em('no')} Причина: <b>${esc(reason)}</b>\n` +
     `${em('hourglass')} Срок: <b>${esc(term)}</b>\n\n` +
     `${extra}\nНе согласен — напиши в поддержку: «Ещё» → «Поддержка».`,
@@ -342,7 +342,7 @@ export async function handleAdmin(req: Request, env: Env, url: URL, ctx: Executi
       const r = await h.adminGive(user.id, myNick, target, body.reward, reason);
       if (r.ok) {
         ctx.waitUntil(logEcon(env, h, target, true, r.text, reason, meAct));
-        ctx.waitUntil(dm(env.BOT_TOKEN!, url.host, target, `<blockquote>${em('rocket')} <b>ПОДАРОК ОТ АДМИНИСТРАЦИИ</b></blockquote>\n${esc(r.text)}\n\n${em('right')} Причина: ${esc(reason)}`, { text: 'Открыть Clutch', icon: 'game' }));
+        ctx.waitUntil(dm(env.BOT_TOKEN!, url.host, target, `<blockquote>${em('gift')} <b>ПОДАРОК ОТ АДМИНИСТРАЦИИ</b></blockquote>\n${esc(r.text)}\n\n${em('right')} Причина: ${esc(reason)}`, { text: 'Открыть Clutch', icon: 'game' }));
       }
       return json(r);
     }

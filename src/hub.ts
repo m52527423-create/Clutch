@@ -5,6 +5,7 @@ import { DurableObject } from 'cloudflare:workers';
 import type { Env } from './worker';
 import type { TgUser } from './telegram';
 import { em, msk, PUNISH_NAME } from './botui';
+import { setOwn } from './ownemoji';
 import { runPost, tgLink, POST_GAP_MS, type PostKind, type CardStats } from './hubposts';
 import { ITEMS, isItem, itemsFor, type ItemId } from './shop';
 import { ncById, NICK_COLORS } from './nickcolor';
@@ -392,6 +393,7 @@ export class Hub extends DurableObject<Env> {
     this.sql.exec('CREATE INDEX IF NOT EXISTS players_sk ON players (nick_sk)');
     for (const r of this.sql.exec('SELECT tg_id, nick FROM players WHERE nick_sk IS NULL').toArray()) this.sql.exec('UPDATE players SET nick_sk = ? WHERE tg_id = ?', skeleton(String(r.nick)), Number(r.tg_id));
     this.dropGone();
+    setOwn(this.sql.exec("SELECT v FROM settings WHERE k = 'emoji_own'").toArray().map((x) => String(x.v))[0] ?? null); // our own emoji in the messages the Hub sends
   }
 
   /** Frames taken out of the project (catalog.json «gone»; owner, 27.12: «Пламя»): once for each, the owners get its shop price back,
@@ -862,6 +864,7 @@ export class Hub extends DurableObject<Env> {
 
   async setSetting(k: string, v: string | null): Promise<void> {
     if (k === 'owner_id') this.staffIds = null;
+    if (k === 'emoji_own') setOwn(v);
     if (v === null) this.sql.exec('DELETE FROM settings WHERE k = ?', k);
     else this.sql.exec('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', k, v);
   }
@@ -3194,7 +3197,7 @@ export class Hub extends DurableObject<Env> {
     this.sql.exec('UPDATE bcasts SET cur = ? WHERE id = ?', ids[ids.length - 1], id);
     const want: number[] = [];
     for (const x of ids) if ((await this.prefsOf(x)).ntfNews !== false) want.push(x);
-    const got = await Promise.all(want.map((x) => dm(token, String(b.host), x, `<blockquote>${em('rocket')} <b>CLUTCH FACEIT</b></blockquote>\n${escHtml(String(b.text))}`, { text: 'Открыть Clutch', icon: 'game' }).catch(() => false)));
+    const got = await Promise.all(want.map((x) => dm(token, String(b.host), x, `<blockquote>${em('mega')} <b>CLUTCH FACEIT</b></blockquote>\n${escHtml(String(b.text))}`, { text: 'Открыть Clutch', icon: 'game' }).catch(() => false)));
     const n = got.filter(Boolean).length;
     this.sql.exec('UPDATE bcasts SET sent = sent + ?, failed = failed + ? WHERE id = ?', n, got.length - n, id);
     this.bcastNext = Date.now() + 1000;

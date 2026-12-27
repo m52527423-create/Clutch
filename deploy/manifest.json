@@ -1,6 +1,6 @@
 {
  "worker": "dist/worker.js",
- "worker_sha": "827ea22b0a1987b4",
+ "worker_sha": "f4a829f8d99fa1d0",
  "headers": "public/_headers",
  "files": [
   {
@@ -1298,6 +1298,166 @@
    "size": 71530,
    "type": "image/png",
    "binary": true
+  },
+  {
+   "path": "/card/emoji/01_logo.tgs",
+   "src": "public/card/emoji/01_logo.tgs",
+   "hash": "71a17f8f69eadc456387c1d8282a9332",
+   "size": 2805,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/02_coin.tgs",
+   "src": "public/card/emoji/02_coin.tgs",
+   "hash": "cc18bb8ce3f8ce6c42a53606be1eb464",
+   "size": 6302,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/03_fire.tgs",
+   "src": "public/card/emoji/03_fire.tgs",
+   "hash": "63f5e7713292c1f88d6b520a21eb92a8",
+   "size": 3607,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/04_gamepad.tgs",
+   "src": "public/card/emoji/04_gamepad.tgs",
+   "hash": "47b5e4f89f6516627f57053041a5725a",
+   "size": 2769,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/05_swords.tgs",
+   "src": "public/card/emoji/05_swords.tgs",
+   "hash": "20fbaba4905af38418b0770dadae8b5c",
+   "size": 1457,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/06_target.tgs",
+   "src": "public/card/emoji/06_target.tgs",
+   "hash": "a707d179d54d7cfa08888d63ffa97a45",
+   "size": 1622,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/07_trophy.tgs",
+   "src": "public/card/emoji/07_trophy.tgs",
+   "hash": "985ecb72439175baf57874e6eeed5c46",
+   "size": 2182,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/08_shield.tgs",
+   "src": "public/card/emoji/08_shield.tgs",
+   "hash": "31646b4f17ceaf9f379275b8856f186f",
+   "size": 2477,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/09_timer.tgs",
+   "src": "public/card/emoji/09_timer.tgs",
+   "hash": "29dd1da0cfb47beaceb932f0b6d439c4",
+   "size": 1926,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/10_rocket.tgs",
+   "src": "public/card/emoji/10_rocket.tgs",
+   "hash": "4b59a46ab96f255700460e4839d13151",
+   "size": 1856,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/11_warn.tgs",
+   "src": "public/card/emoji/11_warn.tgs",
+   "hash": "b754d2b96af06a894190d12a281e5c32",
+   "size": 987,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/12_ban.tgs",
+   "src": "public/card/emoji/12_ban.tgs",
+   "hash": "e15ed442533f248a83ed8a648549c674",
+   "size": 2487,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/13_megaphone.tgs",
+   "src": "public/card/emoji/13_megaphone.tgs",
+   "hash": "fb63d079d2fc3b523f0d0e79fcdcf625",
+   "size": 1604,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/14_gift.tgs",
+   "src": "public/card/emoji/14_gift.tgs",
+   "hash": "b3c3f4e2974dd012b769953ba3d4f4f8",
+   "size": 2055,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/15_case.tgs",
+   "src": "public/card/emoji/15_case.tgs",
+   "hash": "3f1a0b1c8b2d87452a2a67663b0d173d",
+   "size": 2969,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/16_chart.tgs",
+   "src": "public/card/emoji/16_chart.tgs",
+   "hash": "02fc73827f5f4dd37f32ae22b4f8f995",
+   "size": 1406,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/17_support.tgs",
+   "src": "public/card/emoji/17_support.tgs",
+   "hash": "516f4f902e281c31e1052d06484863ef",
+   "size": 1365,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/18_bell.tgs",
+   "src": "public/card/emoji/18_bell.tgs",
+   "hash": "818255158efb633207fb69ff298fdb0b",
+   "size": 1211,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/19_down.tgs",
+   "src": "public/card/emoji/19_down.tgs",
+   "hash": "0c3930c240ca36cab1aca68911b5d12f",
+   "size": 1092,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/20_live.tgs",
+   "src": "public/card/emoji/20_live.tgs",
+   "hash": "43fe4568f61db4f0ba2788c7932b49ad",
+   "size": 1673,
+   "type": "application/octet-stream",
+   "binary": false
   },
   {
    "path": "/card/fonts/chakra-petch-latin-600-normal.woff2",

@@ -1,5 +1,6 @@
 // Shared bot helpers: animated (premium) emoji, HTML escaping, private messages with an app button.
 import { botApi, botApiForm, pause, waitAsked } from './telegram';
+import { ownId } from './ownemoji';
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -26,9 +27,13 @@ export const E = {
   calendar: ['5274055917766202507', '🗓'],
   link: ['5271604874419647061', '🔗'],
   vote: ['5350387571199319521', '🗳'],
+  // only in our own pack: a plain emoji until the owner has made it with /emoji
+  coin: ['', '🪙'], fire: ['', '🔥'], ban: ['', '🔨'], mega: ['', '📢'], gift: ['', '🎁'], case: ['', '💼'], bell: ['', '🔔'], live: ['', '🔴'],
 } as const;
 export type EmojiKey = keyof typeof E;
-export const em = (k: EmojiKey) => `<tg-emoji emoji-id="${E[k][0]}">${E[k][1]}</tg-emoji>`;
+/** Our own emoji if the pack is made (ownemoji.ts), else the one from the list above. */
+export const emId = (k: EmojiKey): string => ownId(k) || E[k][0];
+export const em = (k: EmojiKey) => { const id = emId(k); return id ? `<tg-emoji emoji-id="${id}">${E[k][1]}</tg-emoji>` : E[k][1]; };
 const plain = (html: string) => html.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, '$1');
 
 export function appUrl(host: string): string {
@@ -45,7 +50,7 @@ export function msk(ts: number): string {
 /** Private message with an "open the app" button. Falls back to plain emoji if Telegram refuses the animated ones. */
 export async function dm(token: string, host: string, chatId: number, html: string, button?: { text: string; icon?: EmojiKey }): Promise<boolean> {
   const kb = (withIcon: boolean) => button
-    ? { inline_keyboard: [[{ text: button.text, web_app: { url: appUrl(host) }, ...(withIcon && button.icon ? { icon_custom_emoji_id: E[button.icon][0] } : {}) }]] }
+    ? { inline_keyboard: [[{ text: button.text, web_app: { url: appUrl(host) }, ...(withIcon && button.icon && emId(button.icon) ? { icon_custom_emoji_id: emId(button.icon) } : {}) }]] }
     : undefined;
   const body = { chat_id: chatId, text: html, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, reply_markup: kb(true) };
   let r = await botApi(token, 'sendMessage', body);
@@ -60,7 +65,7 @@ export async function dm(token: string, host: string, chatId: number, html: stri
 /** Private message with a picture: a Telegram file_id (already uploaded) or the image bytes. Same fallbacks as dm(). */
 export async function dmPhoto(token: string, host: string, chatId: number, photo: string | Uint8Array, html: string, button?: { text: string; icon?: EmojiKey }): Promise<{ ok: boolean; fileId?: string }> {
   const kb = (withIcon: boolean) => button
-    ? JSON.stringify({ inline_keyboard: [[{ text: button.text, web_app: { url: appUrl(host) }, ...(withIcon && button.icon ? { icon_custom_emoji_id: E[button.icon][0] } : {}) }]] })
+    ? JSON.stringify({ inline_keyboard: [[{ text: button.text, web_app: { url: appUrl(host) }, ...(withIcon && button.icon && emId(button.icon) ? { icon_custom_emoji_id: emId(button.icon) } : {}) }]] })
     : '';
   type Sent = { photo?: { file_id: string; width: number }[] };
   const send = (caption: string, withIcon: boolean) => {
