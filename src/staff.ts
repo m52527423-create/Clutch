@@ -230,7 +230,7 @@ function checkHtml(title: string, c: Check, by: Actor, more: string): string {
 /** A registrar registered a match they played in: allowed, but marked. */
 export async function logOwnMatch(env: Env, h: HubStub, match: number, by: Actor, delta: number): Promise<void> {
   await staffSend(env, h, 'logs', head('⚠️ <b>Гейм-рег зарегистрировал свой матч</b>') +
-    `<blockquote>🆔 <b>Матч:</b> #${match}\n📊 <b>Его ELO:</b> ${delta > 0 ? '+' : ''}${delta}\n🤖 <b>Исполнитель:</b> ${actor(by)}\nОн сам играл в этом матче, проверь результат в «Скрины матчей».</blockquote>`);
+    `<blockquote>🆔 <b>Матч:</b> #${match}\n${em('elo')} <b>Его ELO:</b> ${delta > 0 ? '+' : ''}${delta}\n🤖 <b>Исполнитель:</b> ${actor(by)}\nОн сам играл в этом матче, проверь результат в «Скрины матчей».</blockquote>`);
 }
 /** A withdrawal marked as paid by the person who asked for it. */
 export async function logOwnPay(env: Env, h: HubStub, what: string, id: number, by: Actor): Promise<void> {
@@ -283,7 +283,7 @@ export async function logStatus(env: Env, h: HubStub, target: number, name: stri
 export async function logElo(env: Env, h: HubStub, target: number, before: number, after: number, reason: string, by: Actor): Promise<void> {
   const b = await briefOf(h, target);
   await staffSend(env, h, 'logs', head('📈 <b>Изменение ELO</b>') +
-    `<blockquote>👤 <b>Игрок:</b> ${who(b.nick, target, b.user)}\n📊 <b>ELO:</b> ${before} → <b>${after}</b> (${after - before > 0 ? '+' : ''}${after - before})\n📝 <b>Причина:</b> ${esc(reason)}\n🤖 <b>Исполнитель:</b> ${actor(by)}</blockquote>`);
+    `<blockquote>👤 <b>Игрок:</b> ${who(b.nick, target, b.user)}\n${em('elo')} <b>ELO:</b> ${before} → <b>${after}</b> (${after - before > 0 ? '+' : ''}${after - before})\n📝 <b>Причина:</b> ${esc(reason)}\n🤖 <b>Исполнитель:</b> ${actor(by)}</blockquote>`);
 }
 
 export async function logPurchase(env: Env, h: HubStub, tg: number, title: string, stars: number, detail: string): Promise<void> {

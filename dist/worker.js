@@ -28,9 +28,9 @@ var PACK = [
   ["mega", "13_megaphone", "\u{1F4E2}", ["\u{1F4E3}"]],
   ["gift", "14_gift", "\u{1F381}"],
   ["case", "15_case", "\u{1F4BC}", ["\u{1F4E6}"]],
-  ["chart", "16_chart", "\u{1F4C8}", ["\u{1F4CA}"]],
+  ["elo", "16_elo", "\u{1F4C8}"],
   ["support", "17_support", "\u{1F3A7}"],
-  ["bell", "18_bell", "\u{1F514}"],
+  ["mvp", "18_mvp", "\u{1F947}"],
   ["down", "19_down", "\u{1F447}"],
   ["live", "20_live", "\u{1F534}"]
 ];
@@ -204,7 +204,8 @@ var E = {
   mega: ["", "\u{1F4E2}"],
   gift: ["", "\u{1F381}"],
   case: ["", "\u{1F4BC}"],
-  bell: ["", "\u{1F514}"],
+  elo: ["", "\u{1F4C8}"],
+  mvp: ["", "\u{1F947}"],
   live: ["", "\u{1F534}"]
 };
 var emId = /* @__PURE__ */ __name((k) => ownId(k) || E[k][0], "emId");
@@ -2370,7 +2371,7 @@ ${em("timer")} \u0418\u0433\u0440\u0430 \u0438\u0434\u0451\u0442 \u0434\u043E 13
     const sc = r.score ? `${winH2 === "ct" ? r.score[0] : r.score[1]}:${winH2 === "t" ? r.score[0] : r.score[1]}` : "\u2014";
     return `${em("shield")} <b>\u041B\u0438\u0433\u0430:</b> ${esc(r.league)}
 ${em("game")} <b>\u041C\u0430\u0442\u0447:</b> #${r.id}
-${em("trophy")} <b>MVP:</b> ${esc(mvp ? tagNick(mvp.nick, mvp.tag) : "\u2014")}
+${em("mvp")} <b>MVP:</b> ${esc(mvp ? tagNick(mvp.nick, mvp.tag) : "\u2014")}
 ${mapEm(r.map)} <b>\u041A\u0430\u0440\u0442\u0430:</b> ${esc(r.map || "\u2014")}
 ${em("chart")} <b>\u0421\u0447\u0451\u0442 CT:T:</b> ${sc}
 <i>\u0421\u0442\u043E\u0440\u043E\u043D\u044B \u0432\u0442\u043E\u0440\u043E\u0439 \u043F\u043E\u043B\u043E\u0432\u0438\u043D\u044B</i>`;
@@ -3671,7 +3672,7 @@ function dossier(d) {
   const rows = [
     `\u{1F464} ${personLink(d.nick, d.tg, d.user)} \xB7 <code>${d.tg}</code>`,
     `\u{1F3AE} WalkerX ID <code>${esc(d.gid)}</code> \xB7 ${d.device === "pc" ? "\u{1F4BB} \u041F\u041A" : "\u{1F4F1} \u0442\u0435\u043B\u0435\u0444\u043E\u043D"}`,
-    `\u{1F4CA} ${d.played < 10 ? `\u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430 ${d.played}/10` : `<b>${d.elo}</b> ELO \xB7 \u043C\u0430\u0442\u0447\u0435\u0439 ${d.played}`} \xB7 K/D <b>${d.kd}</b> \xB7 AVG <b>${d.avg}</b> \xB7 \u043F\u043E\u0431\u0435\u0434 ${d.wr}%`,
+    `${em("elo")} ${d.played < 10 ? `\u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430 ${d.played}/10` : `<b>${d.elo}</b> ELO \xB7 \u043C\u0430\u0442\u0447\u0435\u0439 ${d.played}`} \xB7 K/D <b>${d.kd}</b> \xB7 AVG <b>${d.avg}</b> \xB7 \u043F\u043E\u0431\u0435\u0434 ${d.wr}%`,
     `\u{1F6A9} \u0416\u0430\u043B\u043E\u0431 \u043D\u0430 \u0447\u0438\u0442\u044B \u0437\u0430 7 \u0434\u043D\u0435\u0439: <b>${d.total}</b>${d.total ? ` (\u043E\u0442 ${d.people} ${plural(d.people, "\u0438\u0433\u0440\u043E\u043A\u0430", "\u0438\u0433\u0440\u043E\u043A\u043E\u0432", "\u0438\u0433\u0440\u043E\u043A\u043E\u0432")})` : ""}`
   ];
   rows.push(d.past.length ? `\u{1F5C2} \u041F\u0440\u043E\u0448\u043B\u044B\u0435 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0438: ${d.past.map((p) => `#${p.id} ${VERDICT[p.verdict] || "?"} (${day(p.at)})`).join(", ")}` : "\u{1F5C2} \u0420\u0430\u043D\u044C\u0448\u0435 \u043D\u0435 \u043F\u0440\u043E\u0432\u0435\u0440\u044F\u043B\u0438");
@@ -4487,7 +4488,7 @@ ${more}
 __name(checkHtml, "checkHtml");
 async function logOwnMatch(env, h, match, by, delta) {
   await staffSend(env, h, "logs", head("\u26A0\uFE0F <b>\u0413\u0435\u0439\u043C-\u0440\u0435\u0433 \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043B \u0441\u0432\u043E\u0439 \u043C\u0430\u0442\u0447</b>") + `<blockquote>\u{1F194} <b>\u041C\u0430\u0442\u0447:</b> #${match}
-\u{1F4CA} <b>\u0415\u0433\u043E ELO:</b> ${delta > 0 ? "+" : ""}${delta}
+${em("elo")} <b>\u0415\u0433\u043E ELO:</b> ${delta > 0 ? "+" : ""}${delta}
 \u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${actor(by)}
 \u041E\u043D \u0441\u0430\u043C \u0438\u0433\u0440\u0430\u043B \u0432 \u044D\u0442\u043E\u043C \u043C\u0430\u0442\u0447\u0435, \u043F\u0440\u043E\u0432\u0435\u0440\u044C \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442 \u0432 \xAB\u0421\u043A\u0440\u0438\u043D\u044B \u043C\u0430\u0442\u0447\u0435\u0439\xBB.</blockquote>`);
 }
@@ -4572,7 +4573,7 @@ __name(logStatus, "logStatus");
 async function logElo(env, h, target, before, after, reason, by) {
   const b = await briefOf(h, target);
   await staffSend(env, h, "logs", head("\u{1F4C8} <b>\u0418\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0435 ELO</b>") + `<blockquote>\u{1F464} <b>\u0418\u0433\u0440\u043E\u043A:</b> ${who(b.nick, target, b.user)}
-\u{1F4CA} <b>ELO:</b> ${before} \u2192 <b>${after}</b> (${after - before > 0 ? "+" : ""}${after - before})
+${em("elo")} <b>ELO:</b> ${before} \u2192 <b>${after}</b> (${after - before > 0 ? "+" : ""}${after - before})
 \u{1F4DD} <b>\u041F\u0440\u0438\u0447\u0438\u043D\u0430:</b> ${esc(reason)}
 \u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${actor(by)}</blockquote>`);
 }

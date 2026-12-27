@@ -28,7 +28,7 @@ export const E = {
   link: ['5271604874419647061', '🔗'],
   vote: ['5350387571199319521', '🗳'],
   // only in our own pack: a plain emoji until the owner has made it with /emoji
-  coin: ['', '🪙'], fire: ['', '🔥'], ban: ['', '🔨'], mega: ['', '📢'], gift: ['', '🎁'], case: ['', '💼'], bell: ['', '🔔'], live: ['', '🔴'],
+  coin: ['', '🪙'], fire: ['', '🔥'], ban: ['', '🔨'], mega: ['', '📢'], gift: ['', '🎁'], case: ['', '💼'], elo: ['', '📈'], mvp: ['', '🥇'], live: ['', '🔴'],
 } as const;
 export type EmojiKey = keyof typeof E;
 /** Our own emoji if the pack is made (ownemoji.ts), else the one from the list above. */

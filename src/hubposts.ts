@@ -295,7 +295,7 @@ function captionOf(kind: PostKind, d: unknown): string {
     const mvp = r.players.find((p) => p.mvp);
     const winH2 = r.winner === 'ct' ? 't' : 'ct';
     const sc = r.score ? `${winH2 === 'ct' ? r.score[0] : r.score[1]}:${winH2 === 't' ? r.score[0] : r.score[1]}` : '—';
-    return `${em('shield')} <b>Лига:</b> ${esc(r.league)}\n${em('game')} <b>Матч:</b> #${r.id}\n${em('trophy')} <b>MVP:</b> ${esc(mvp ? tagNick(mvp.nick, mvp.tag) : '—')}\n${mapEm(r.map)} <b>Карта:</b> ${esc(r.map || '—')}\n${em('chart')} <b>Счёт CT:T:</b> ${sc}\n<i>Стороны второй половины</i>`;
+    return `${em('shield')} <b>Лига:</b> ${esc(r.league)}\n${em('game')} <b>Матч:</b> #${r.id}\n${em('mvp')} <b>MVP:</b> ${esc(mvp ? tagNick(mvp.nick, mvp.tag) : '—')}\n${mapEm(r.map)} <b>Карта:</b> ${esc(r.map || '—')}\n${em('chart')} <b>Счёт CT:T:</b> ${sc}\n<i>Стороны второй половины</i>`;
   }
   const w = d as WinJob;
   const who = `<a href="tg://user?id=${w.tg}">${esc(w.nick)}</a>`;

@@ -124,7 +124,7 @@ async function react(env: Env, chat: string | number, msg: number): Promise<void
 
 function dossier(d: CheckCard): string {
   const rows = [`👤 ${personLink(d.nick, d.tg, d.user)} · <code>${d.tg}</code>`, `🎮 WalkerX ID <code>${esc(d.gid)}</code> · ${d.device === 'pc' ? '💻 ПК' : '📱 телефон'}`,
-    `📊 ${d.played < 10 ? `Калибровка ${d.played}/10` : `<b>${d.elo}</b> ELO · матчей ${d.played}`} · K/D <b>${d.kd}</b> · AVG <b>${d.avg}</b> · побед ${d.wr}%`,
+    `${em('elo')} ${d.played < 10 ? `Калибровка ${d.played}/10` : `<b>${d.elo}</b> ELO · матчей ${d.played}`} · K/D <b>${d.kd}</b> · AVG <b>${d.avg}</b> · побед ${d.wr}%`,
     `🚩 Жалоб на читы за 7 дней: <b>${d.total}</b>${d.total ? ` (от ${d.people} ${plural(d.people, 'игрока', 'игроков', 'игроков')})` : ''}`];
   rows.push(d.past.length ? `🗂 Прошлые проверки: ${d.past.map((p) => `#${p.id} ${VERDICT[p.verdict] || '?'} (${day(p.at)})`).join(', ')}` : '🗂 Раньше не проверяли');
   if (d.mates.length) rows.push(`👥 Играл в пати: ${d.mates.map((m) => `${personLink(m.nick, m.tg)} (${m.n})`).join(', ')}`);

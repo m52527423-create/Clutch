@@ -1,257 +1,158 @@
-"""Clutch emoji pack: 20 animated emoji for the bot's messages and the group. python3 emoji20.py -> tgs/*.tgs
-Every loop starts and ends on the full, readable picture (Telegram shows frame 0 while it loads)."""
-import json, math, os, re, sys, xml.etree.ElementTree as ET
+"""Clutch emoji pack, second look (owner's reference 27.12: the «news» emoji of Telegram): strict and bright. python3 emoji20.py -> tgs/*.tgs
+Rules: one plain object seen from the front; one two-stop gradient; the outline is the same hue, darker; one or two short white glints; flat details;
+every emoji has a colour of its own; one short clear movement; frame 0 is the full picture."""
+import json, math, os, sys
 from fontTools.ttLib import TTFont
 from fontTools.pens.svgPathPen import SVGPathPen
+from svgelements import Path, Move, CubicBezier
 from lot import *
-HERE = os.path.dirname(os.path.abspath(__file__)); OUT = '#200D07'; W = 30   # the dark outline: half of the stroke shows
-FULL = [json.load(open(HERE + '/logo_paths.json'))[i] for i in (1, 2, 3, 5, 6)]
-def logo(cx, cy, w): k = w / 915; return [tf(d, k, cx - 590 * k, cy - 588 * k) for d in FULL]
-def text(t, cx, cy, h, font='exo-2-latin-800-italic', gap=0):
-    f = TTFont(f'{HERE}/../assets/card/fonts/{font}.woff2'); gs, cm = f.getGlyphSet(), f.getBestCmap(); cap = f['OS/2'].sCapHeight; k = h / cap; x = 0; L = []
-    for c in t:
-        g = cm[ord(c)]; p = SVGPathPen(gs); gs[g].draw(p); L.append((p.getCommands(), x)); x += f['hmtx'][g][0] + gap
-    x -= gap; return [Path_(d, k, cx - x * k / 2 + q * k, cy + h / 2) for d, q in L]
-def Path_(d, k, x, y):
-    from svgelements import Path
-    p = Path(d); p *= f'translate({x:.3f},{y:.3f}) scale({k:.5f},{-k:.5f})'; p.reify(); return p.d(relative=False)
-def sil(ds, w=W, c=OUT, **t): return S(ds, c, c, w, **t)   # the dark silhouette under a group of shapes
-
-ORANGE = lambda y0, y1: Lin((256, y0), (256, y1), (0, '#FFA45C'), (.45, '#FF6A14'), (1, '#E64600'))
-GOLD = lambda y0, y1: Lin((256, y0), (256, y1), (0, '#FFE896'), (.5, '#FFC02E'), (1, '#F28A00'))
-STEEL = lambda y0, y1: Lin((256, y0), (256, y1), (0, '#FFFFFF'), (.55, '#E3E7EF'), (1, '#A9B1C1'))
-RED = lambda y0, y1: Lin((256, y0), (256, y1), (0, '#FF8191'), (.5, '#EE4159'), (1, '#C4233D'))
-DARK = lambda y0, y1: Lin((256, y0), (256, y1), (0, '#5B5B6B'), (1, '#2D2D38'))
-LIP, BRED = '#A83200', '#8B1A2C'
+HERE = os.path.dirname(os.path.abspath(__file__)); W = 46   # the outline: half of the stroke shows
+C = {  # top, bottom, outline
+    'orange': ('#FFB62E', '#FF5200', '#8F2A00'), 'yellow': ('#FFF385', '#FFB90F', '#F07800'), 'red': ('#FF7A45', '#FF1420', '#94000C'), 'crimson': ('#FF7A8C', '#E3123F', '#7A001E'),
+    'blue': ('#A5EBFF', '#2B8FFF', '#0B47B8'), 'green': ('#C2FF66', '#2FC20A', '#0A6E12'), 'violet': ('#B9A6FF', '#6A28E8', '#260A7A'), 'pink': ('#FF9FDA', '#F01F8E', '#85084C'),
+    'teal': ('#7DFFE0', '#0FB39A', '#055A50'), 'white': ('#FFFFFF', '#D3E6FF', '#1B5FD9'), 'steel': ('#FFFFFF', '#B5CBEA', '#23408A')}
+def lg(c, y0, y1): a, b, _ = C[c]; return Lin((256, y0), (256, y1), (0, a), (1, b))
+def ob(d, c, y0, y1, w=W, more=(), **t):
+    """an object: outline under everything, then the fill; more = shapes that share the outline"""
+    ds = d if isinstance(d, list) else [d]; return G(S(ds + list(more), C[c][2], C[c][2], w), S(ds, lg(c, y0, y1)), **t)
+gl = lambda d, w=19, o=95: S(d, st='#FFFFFF', w=w, so=o)   # a glint
+_F = TTFont(HERE + '/montserrat-latin-900-normal.woff2'); _G, _M = _F.getGlyphSet(), _F.getBestCmap()
+def word(t, cx, cy, h, gap=0):
+    k = h / _F['OS/2'].sCapHeight; x = 0; L = []
+    for ch in t: g = _M[ord(ch)]; p = SVGPathPen(_G); _G[g].draw(p); L.append((p.getCommands(), x)); x += _F['hmtx'][g][0] * k + gap
+    x -= gap; out = []
+    for d, q in L: p = Path(d); p *= f'translate({cx - x / 2 + q:.2f},{cy + h / 2:.2f}) scale({k:.5f},{-k:.5f})'; p.reify(); out.append(p.d(relative=False))
+    return out
+def ring(cx, cy, R, r): return ci(cx, cy, R) + cr(cx, cy, r)
+def pop(t, a=112, **k): return K((0, 100), (t, 100, 'out'), (t + 9, a), (t + 20, 95), (t + 30, 100))
 
 def e_logo():
-    tile, lip = rr(34, 24, 444, 424, 122), rr(34, 58, 444, 430, 122)
-    return doc(G(sil([tile, lip]), S(lip, LIP), S(tile, ORANGE(24, 448)), S(rr(50, 40, 412, 392, 106), st='#FFD0A6', w=7, so=55),
-        G(S(logo(258, 246, 352), '#7A2200', fo=55, p=(0, 11)), S(logo(256, 236, 352), STEEL(80, 390)), p=(256, 236), a=(256, 236), s=K((0, 100), (24, 88, 'out'), (42, 114, 'io'), (58, 97), (70, 100)), r=K((0, 0), (24, -9, 'out'), (46, 7, 'io'), (66, 0))),
-        shine(tile, -60, 600, 70, 122, 130, .5, .5, 150), spark(388, 128, 74, 96, 44), spark(120, 352, 46, 116, 36),
-        p=(256, 268), a=(256, 268), s=K((0, 100), (24, 95, 'out'), (42, 103, 'io'), (58, 99), (70, 100))))
+    a0, R, r = 42, 202, 112; P = lambda q, z: (256 + z * math.cos(math.radians(q)), 256 + z * math.sin(math.radians(q)))
+    p1, p2, p3, p4 = P(-a0, R), P(a0, R), P(a0 + 8, r), P(-a0 - 8, r); c = f'M{p1[0]:.1f} {p1[1]:.1f}A{R} {R} 0 1 0 {p2[0]:.1f} {p2[1]:.1f}L{p3[0]:.1f} {p3[1]:.1f}A{r} {r} 0 1 1 {p4[0]:.1f} {p4[1]:.1f}Z'
+    orb = lambda f: 'M20 256A236 60 0 0 %d 492 256' % f; T = dict(p=(256, 256), a=(256, 256), r=-26); turn = lambda k: (K((0, 0), (30, 0, 'soft'), (90, 100)), 100)
+    back, front = S(orb(1), st=C['orange'][2], w=52, cap=2, **T), S(orb(0), st=C['orange'][2], w=52, **T)
+    dot = lambda t0, t1, a0_, a1_: K(*[(t0 + (t1 - t0) * i / 16, (256 + 236 * math.cos(math.radians(a0_ + (a1_ - a0_) * i / 16)), 256 + 60 * math.sin(math.radians(a0_ + (a1_ - a0_) * i / 16))), 'lin') for i in range(17)])
+    pl = lambda t0, t1, a, b: G(S(ci(0, 0, 44), C['orange'][2]), S(ci(0, 0, 25), '#FFFFFF'), p=dot(t0, t1, a, b), o=K((0, 100 if t0 == 0 else 0, 'hold'), (t0, 100, 'hold'), (t1, 0, 'hold')))
+    return doc(back, S(orb(1), st='#FFE27A', w=20, **T), G(pl(90, 180, 180, 360), **T), ob(c, 'orange', 60, 452), gl('M118 206A148 148 0 0 1 196 118'), front, S(orb(0), st='#FFE27A', w=20, **T), G(pl(0, 90, 0, 180), **T))
 
 def e_coin():
-    R, T, cx, cy = 218, 62, 256, 256; keys = {k: [] for k in 'back face ring mid'.split()}; lg = []; t0, t1 = 14, 118
-    def at(t):
-        u = 0 if t <= t0 else 1 if t >= t1 else (t - t0) / (t1 - t0); u = u * u * (3 - 2 * u) if u < .5 else 1 - (1 - u) ** 2 * (1 + 2 * u); return u * 2 * math.pi
-    fr = sorted(set([0] + [t0 + i * 3 for i in range(int((t1 - t0) / 3) + 1)] + [t1, 180])); psi = lambda t: (at(t) + math.pi / 2) % math.pi - math.pi / 2
+    R, TH, cx = 212, 66, 256; ks = {k: [] for k in ('back', 'mid', 'face', 'ring')}; lt = []; t0, t1 = 16, 112
+    def at(t): u = 0 if t <= t0 else 1 if t >= t1 else (t - t0) / (t1 - t0); u = u * u * (3 - 2 * u); return u * 2 * math.pi
+    fr = sorted(set([0] + [t0 + i * 3 for i in range((t1 - t0) // 3 + 1)] + [t1, 180])); psi = lambda t: (at(t) + math.pi / 2) % math.pi - math.pi / 2
     for n, t in enumerate(fr):
-        q = psi(t) if 0 < t < 180 else 0; q2 = psi(fr[n + 1]) if n + 1 < len(fr) else 0; e = 'hold' if abs(q2 - q) > 1.8 else 'lin'
-        dx, rx = T / 2 * math.sin(q), max(2, R * math.cos(q)); keys['back'].append((t, ci(cx - dx, cy, rx, R), e)); keys['face'].append((t, ci(cx + dx, cy, rx, R), e))
-        keys['ring'].append((t, ci(cx + dx, cy, rx * .82, R * .82), e)); x0, x1 = cx - abs(dx), cx + abs(dx)
-        keys['mid'].append((t, pg((x0, cy - R), (x1 + .1, cy - R), (x1 + .1, cy + R), (x0, cy + R)), e)); lg.append((t, dx, max(.6, 100 * math.cos(q)), e))
-    M = lambda k: K(*keys[k]); L = logo(0, 0, 268)
-    return doc(G(S('', OUT, OUT, W, morph=M('back')), S('', OUT, OUT, W, morph=M('mid')), S('', OUT, OUT, W, morph=M('face')),
-        S('', BRED, morph=M('back')), S('', BRED, morph=M('mid')), S('', RED(40, 470), morph=M('face')), S('', st='#B5213A', w=11, morph=M('ring')),
-        G(S(L, '#9C1C33', p=(0, 9)), S(L, STEEL(-110, 130)), p=K(*[(t, (cx + d, cy), e) for t, d, k, e in lg]), s=K(*[(t, (k, 100), e) for t, d, k, e in lg])),
-        shine(ci(cx, cy, R), -60, 600, 122, 166, 120, .5, .55, 150), spark(400, 104, 78, 124, 46), spark(112, 396, 50, 138, 38),
-        p=(256, 256), a=(256, 256), s=K((0, 100), (12, 96), (60, 102), (118, 97, 'out'), (132, 102), (144, 100))))
+        q = psi(t) if t0 < t < t1 else 0; q2 = psi(fr[n + 1]) if n + 1 < len(fr) and t0 < fr[n + 1] < t1 else 0; e = 'hold' if abs(q2 - q) > 1.8 else 'lin'; dx, rx = TH / 2 * math.sin(q), max(2, R * math.cos(q))
+        ks['back'].append((t, ci(cx - dx, 256, rx, R), e)); ks['face'].append((t, ci(cx + dx, 256, rx, R), e)); ks['ring'].append((t, ci(cx + dx, 256, rx * .78, R * .78), e)); a, b = cx - abs(dx), cx + abs(dx)
+        ks['mid'].append((t, pg((a, 256 - R), (b + .1, 256 - R), (b + .1, 256 + R), (a, 256 + R)), e)); lt.append((t, dx, max(.6, 100 * math.cos(q)), e))
+    M = lambda k: K(*ks[k]); o = C['crimson'][2]; A = [S('', o, o, W, morph=M(k)) for k in ('back', 'mid', 'face')]
+    return doc(*A, S('', '#B00A30', morph=M('back')), S('', '#B00A30', morph=M('mid')), S('', lg('crimson', 44, 468), morph=M('face')), S('', st='#A80D32', w=20, morph=M('ring')),
+        S(word('C', 0, 0, 176), '#FFFFFF', p=K(*[(t, (cx + d, 256), e) for t, d, k, e in lt]), s=K(*[(t, (k, 100), e) for t, d, k, e in lt])), S('M92 214A170 170 0 0 1 146 126', st='#FFFFFF', w=19, o=K((0, 100), (t0, 100, 'hold'), (t0 + 4, 0, 'hold'), (t1 - 6, 0), (t1 + 6, 100))))
 
 def e_fire():
-    base = 484; O = 'M256 484C146 484 76 416 76 320C76 246 122 202 150 152C158 194 176 212 198 218C184 138 224 66 300 24C292 90 326 122 366 166C410 212 436 258 436 320C436 416 366 484 256 484Z'
-    MID = 'M256 484C182 484 140 436 140 374C140 320 178 290 196 244C212 274 226 284 242 284C236 234 258 194 294 164C294 212 320 238 342 272C360 300 372 334 372 374C372 436 330 484 256 484Z'
-    IN = 'M256 484C210 484 184 454 184 416C184 372 226 352 244 302C282 334 328 368 328 416C328 454 302 484 256 484Z'
-    from svgelements import Path, Move, CubicBezier
-    def warp(d, amp, ph, k=3, lift=10):
+    O = 'M252 482C144 482 70 414 70 318C70 236 126 196 146 116C186 138 206 172 208 214C236 176 246 98 214 30C318 62 366 140 372 212C388 200 396 184 398 164C432 208 446 262 442 318C436 418 360 482 252 482Z'
+    I = 'M256 446C198 446 158 408 158 354C158 304 196 282 214 226C262 248 290 288 296 330C308 322 314 310 316 296C340 320 352 340 352 366C350 414 314 446 256 446Z'
+    def warp(d, amp, ph):
         ks = []
-        for t in range(0, 181, 6):
-            def f(z):
-                h = max(0, (base - z.y) / 450); q = 2 * math.pi * k * t / 180 - ph - h * 3.6
-                return f'{z.x + amp * h ** 1.5 * math.sin(q):.1f} {z.y - lift * h ** 2 * math.sin(q * 1 + 1.2):.1f}'
+        for t in range(0, 181, 9):
+            def f(z): h = max(0, (482 - z.y) / 452); q = 2 * math.pi * 3 * t / 180 - ph - h * 3.2; return f'{z.x + amp * h ** 1.4 * math.sin(q):.0f} {z.y - 9 * h * h * math.sin(q + 1):.0f}'
             o = ''
             for s in Path(d): o += 'M' + f(s.end) if isinstance(s, Move) else f'C{f(s.control1)} {f(s.control2)} {f(s.end)}' if isinstance(s, CubicBezier) else ''
             ks.append((t, o + 'Z', 'lin'))
         return K(*ks)
-    a, b, c = warp(O, 26, 0), warp(MID, 24, .7), warp(IN, 22, 1.4)
-    def ember(x, y0, y1, t, r, col):
-        o = []
-        for q in (t - 180, t):
-            if q + 80 > 0 and q < 180:
-                f = lambda T: max(0, min(1, (T - q) / 80)); T0, T1 = max(0, q), min(180, q + 80); y = lambda T: y0 + (y1 - y0) * f(T); z = lambda T: 100 * (1 - f(T)); h = [(0, 0, 'hold')] if T0 > 0 else []
-                o.append(S(pg((0, -r), (r * .7, 0), (0, r), (-r * .7, 0)), col, OUT, 14, p=K((T0, (x, y(T0)), 'lin'), (T1, (x + 14, y(T1)))), s=K(*h, (T0, z(T0), 'lin'), (T1, z(T1)))))
-        return o
-    return doc(*ember(96, 190, 40, 20, 26, '#FFC53D'), *ember(420, 170, 30, 90, 24, '#FF8A2B'), *ember(390, 200, 60, 150, 20, '#FFC53D'),
-        S('', '#5A1200', '#5A1200', W, morph=a), S('', Lin((256, 30), (256, 484), (0, '#FF3D14'), (.5, '#FF5A0A'), (1, '#FF7A1F')), morph=a), S('', Lin((256, 170), (256, 484), (0, '#FF9A2E'), (1, '#FFB52E')), morph=b), S('', Lin((256, 300), (256, 484), (0, '#FFE27A'), (1, '#FFF6D0')), morph=c))
+    a, b = warp(O, 22, 0), warp(I, 20, .9)
+    return doc(S('', '#A31000', '#A31000', W, morph=a), S('', Lin((256, 60), (256, 480), (0, '#FF8A3D'), (1, '#FF1E1E')), morph=a), S('', Lin((256, 230), (256, 446), (0, '#FFF27A'), (1, '#FFB01F')), morph=b))
 
 def e_pad():
-    B = 'M152 128C196 118 222 142 256 142C290 142 316 118 360 128C424 138 462 204 486 318C502 396 478 446 434 448C392 450 372 408 344 370C330 352 312 346 290 346L222 346C200 346 182 352 168 370C140 408 120 450 78 448C34 446 10 396 26 318C50 204 88 138 152 128Z'
-    sh = [rr(96, 92, 110, 80, 30), rr(306, 92, 110, 80, 30)]; press = lambda t: K((0, 100), (t, 100, 'out'), (t + 7, 76, 'out'), (t + 20, 112), (t + 30, 100))
-    def btn(x, y, t, c): return G(S(ci(0, 5, 21), '#7A2200'), S(ci(0, 0, 21), '#FFFFFF'), S(ci(0, 0, 21), c, o=K((0, 0, 'hold'), (t, 0, 'out'), (t + 7, 100), (t + 34, 0))), p=(x, y), s=press(t))
-    cross = rp([(-17, -48), (17, -48), (17, -17), (48, -17), (48, 17), (17, 17), (17, 48), (-17, 48), (-17, 17), (-48, 17), (-48, -17), (-17, -17)], 7)
-    stick = lambda x, y, k: G(S(ci(x, y, 40), '#7A2200'), G(S(ci(0, 0, 31), DARK(-30, 30)), S(ci(0, -3, 17), '#6F6F82'), p=K((0, (x, y)), (24, (x + 9 * k, y - 7)), (48, (x - 8, y + 6)), (76, (x + 6, y + 7 * k)), (104, (x, y)))))
-    return doc(G(sil([B] + sh), S(sh, LIP), S(B, ORANGE(120, 450)), S('M110 176C126 154 146 150 166 152', st='#FFD9B8', w=13),
-        S(cross, '#7A2200', p=(150, 236)), S(cross, DARK(-48, 48), p=(150, 230), r=K((0, 0), (30, 7), (50, -7), (70, 0)), s=.86 * 100),
-        btn(362, 188, 20, '#FFC53D'), btn(404, 230, 44, '#35E07A'), btn(362, 272, 92, '#4AA8FF'), btn(320, 230, 68, '#EE4159'), stick(212, 296, 1), stick(300, 296, -1),
-        S(logo(256, 206, 64), '#FFFFFF'), shine(B, -60, 600, 118, 164, 110, .5, .45, 200),
-        p=K((0, (256, 270)), (24, (256, 258)), (50, (256, 274)), (76, (256, 260)), (108, (256, 270))), a=(256, 262), r=K((0, 0), (20, -9), (46, 8), (72, -6), (96, 3), (112, 0))))
+    B = 'M150 124L362 124C432 124 462 186 482 300C496 386 470 420 432 420C392 420 372 380 342 346L170 346C140 380 120 420 80 420C42 420 16 386 30 300C50 186 80 124 150 124Z'; cross = rp([(-20, -56), (20, -56), (20, -20), (56, -20), (56, 20), (20, 20), (20, 56), (-20, 56), (-20, 20), (-56, 20), (-56, -20), (-20, -20)], 9)
+    b = lambda x, y, c, t: S(ci(0, 0, 27), c, p=(x, y), s=K((0, 100), (t, 100, 'out'), (t + 7, 60, 'out'), (t + 18, 118), (t + 28, 100)))
+    return doc(G(ob(B, 'violet', 124, 420), S(cross, '#FFFFFF', p=(160, 232), r=K((0, 0), (70, 0, 'out'), (80, 16), (94, -10), (106, 0))), b(330, 262, '#FFD21F', 24), b(382, 206, '#35F0C0', 40), gl('M92 196C102 172 118 162 140 160'),
+        p=(256, 270), a=(256, 270), r=K((0, 0), (20, 0, 'out'), (34, -8), (54, 7), (74, -6), (94, 4), (110, 0))))
 
 def e_swords():
-    def sword(k):
-        bl = pg((0, -236), (27, -190), (27, 66), (-27, 66), (-27, -190)); gd = rp([(-78, 60), (78, 60), (66, 98), (-66, 98)], 12); gp = rr(-17, 92, 34, 78, 8); pm = ci(0, 184, 26)
-        c1, c2 = ('#FFFFFF', '#B9C1D0') if k > 0 else ('#DDE2EB', '#949DAE')
-        return [sil([bl, gd, gp, pm]), S(pg((0, -236), (-27, -190), (-27, 66), (0, 66)), c1), S(pg((0, -236), (27, -190), (27, 66), (0, 66)), c2), S('M0 -176L0 44', st='#7C8598', w=7), S(gp, '#3A3A46'), S(['M-15 112L15 104', 'M-15 134L15 126', 'M-15 156L15 148'], st='#77778A', w=7), S(gd, Lin((0, 58), (0, 98), (0, '#FF9A4D'), (1, '#E64600'))), S(pm, Lin((0, 158), (0, 210), (0, '#FFB06B'), (1, '#E64600')))]
-    def side(k):
-        c = (256, 268)
-        return G(*sword(k), p=K((0, c), (30, c, 'io'), (62, (c[0] - k * 52, c[1] + 6), 'in'), (74, c, 'out'), (84, (c[0] - k * 14, c[1])), (100, c)), r=K((0, 45 * k), (30, 45 * k, 'io'), (62, 24 * k, 'in'), (74, 49 * k, 'out'), (84, 42 * k), (100, 45 * k)), s=112)
-    hit = [S(star4(0, 0, 150, .24), '#FFC53D', p=(256, 268), s=K((0, 0, 'hold'), (73, 0, 'out'), (82, 100, 'io'), (102, 0)), r=K((73, 0), (102, 40))), S(star4(0, 0, 90, .26), '#FFFFFF', p=(256, 268), s=K((0, 0, 'hold'), (73, 0, 'out'), (81, 100, 'io'), (98, 0)), r=K((73, 45), (102, 20)))]
-    return doc(side(-1), side(1), *rays(256, 268, 60, 206, 10, 74, 26, 15, '#FFB02E', 18), *hit)
+    def one(k):
+        bl = 'M0 -250L34 -196L34 56L-34 56L-34 -196Z'; h = [rp([(-84, 54), (84, 54), (84, 96), (-84, 96)], 14), rr(-20, 90, 40, 92, 10), ci(0, 194, 32)]; s, o = C['steel'], C['orange']; c = (256, 262)
+        g = [S(bl, s[2], s[2], 42), S(h, o[2], o[2], 42), S(bl, Lin((0, -250), (0, 56), (0, s[0]), (1, s[1]))), S('M0 -176L0 30', st='#7C9AD0', w=12), S(h, Lin((0, 54), (0, 226), (0, o[0]), (1, o[1])))]
+        return G(*g, p=K((0, c), (22, c, 'io'), (48, (c[0] - k * 46, c[1] + 10), 'in'), (60, c, 'out'), (68, (c[0] - k * 16, c[1])), (82, c)), r=K((0, 45 * k), (22, 45 * k, 'io'), (48, 20 * k, 'in'), (60, 50 * k, 'out'), (68, 41 * k), (82, 45 * k)))
+    st = pg(*[(math.cos(math.pi * i / 8) * (128 if i % 2 == 0 else 52), math.sin(math.pi * i / 8) * (128 if i % 2 == 0 else 52)) for i in range(16)])
+    return doc(one(-1), one(1), S(st, '#FFF06A', '#FF7A00', 34, p=(256, 262), s=K((0, 0, 'hold'), (59, 0, 'out'), (68, 100, 'io'), (86, 0)), r=K((59, 0), (86, 30))))
 
 def e_target():
-    ring = [ci(256, 256, 168), cr(256, 256, 118)]; tick = lambda a: tf(rr(-22, -238, 44, 128, 12), 1, 256, 256, a); T = [tick(a) for a in (0, 90, 180, 270)]; H = [tf(rr(-9, -226, 18, 104, 8), 1, 256, 256, a) for a in (0, 90, 180, 270)]
-    sc = K((0, 100), (8, 100, 'io'), (52, 86, 'io'), (72, 84, 'out'), (80, 108, 'io'), (100, 97), (114, 100)); rot = K((0, 0), (8, 0, 'io'), (52, 90), (180, 90)); C = dict(p=(256, 256), a=(256, 256), r=rot)
-    grp = G(sil(T, **C), sil(ring), S(ring, ORANGE(88, 424)), S('M124 212A140 140 0 0 1 212 124', st='#FFD9B8', w=13), S(T, '#C3CAD7', **C), S(H, '#FFFFFF', **C), p=(256, 256), a=(256, 256), s=sc)
-    dot = G(sil([ci(0, 0, 46)]), S(ci(0, 0, 46), RED(-46, 46)), S(ci(-13, -14, 11), '#FFD5DA'), p=(256, 256), s=K((0, 100), (52, 100), (70, 74, 'out'), (78, 150, 'io'), (96, 92), (110, 100)))
-    return doc(dot, grp, S(ci(0, 0, 60), st='#FFFFFF', w=K((0, 0, 'hold'), (72, 26, 'out'), (100, 0)), p=(256, 256), s=K((0, 0, 'hold'), (72, 60, 'out'), (100, 190))), *rays(256, 256, 62, 104, 8, 73, 24, 13, '#FFD95E', 22.5))
+    tk = [tf(rr(-25, -236, 50, 122, 14), 1, 256, 256, a) for a in (0, 90, 180, 270)]; rg = ring(256, 256, 176, 122); c = C['red']; sc = K((0, 100), (10, 100, 'io'), (48, 82, 'io'), (62, 82, 'out'), (70, 108), (84, 97), (96, 100)); R = K((0, 0), (10, 0, 'io'), (48, 90), (180, 90)); T = dict(p=(256, 256), a=(256, 256))
+    return doc(G(S(tk, c[2], c[2], W, r=R, **T), S(rg, c[2], c[2], W), S(tk, '#FF3B2E', r=R, **T), S(rg, lg('red', 80, 432)), gl('M112 224A150 150 0 0 1 182 126'), s=sc, **T), G(S(ci(0, 0, 40), c[2], c[2], 40), S(ci(0, 0, 40), '#FFFFFF'), p=(256, 256), s=K((0, 100), (48, 100), (62, 84, 'out'), (69, 150), (84, 92), (96, 100))))
 
 def e_trophy():
-    ns = '{http://www.w3.org/2000/svg}'; k = 5.5; ox, oy = 256 - 50 * k, 268 - 50 * k; items = []; ds = []
-    def walk(e, inh):
-        a = {**inh, **e.attrib}
-        if e.tag == ns + 'path':
-            d = tf(a['d'], k, ox, oy); f = a.get('fill'); f = None if f == 'none' else f; st = a.get('stroke'); w = float(a.get('stroke-width', 1)) * k if st else 0
-            items.append(S(d, f, st, w if not f else w)); ds.append((d, f, w))
-        for c in e: walk(c, {q: v for q, v in a.items() if q != 'd'})
-    walk(ET.parse(HERE + '/../assets/cupf_l.svg').getroot(), {})
-    back = [S(d, '#4A2600' if f else None, '#4A2600', w + 16) for d, f, w in ds[:14] if w > 6]
-    cup = tf('M24 13L76 13L74 19L72 34L62 50L54 58L66 73L72 87L28 87L34 73L46 58L38 50L28 34L26 19Z', k, ox, oy)
-    return doc(G(*back, *items, shine(cup, 60, 460, 60, 104, 110, .5, .75, 200), p=K((0, (256, 486)), (12, (256, 486), 'out'), (32, (256, 464), 'in'), (48, (256, 486))), a=(256, 486),
-        s=K((0, 100), (12, (106, 92), 'out'), (30, (95, 105), 'in'), (48, (106, 93), 'out'), (62, (98, 102)), (76, 100)), r=K((0, 0), (14, 0), (30, -6), (48, 0))), spark(110, 92, 66, 78, 42), spark(410, 74, 82, 92, 46), spark(400, 330, 52, 112, 38))
+    cup = 'M130 44L382 44L382 160C382 254 330 306 256 306C182 306 130 254 130 160Z'; st = 'M226 296L286 296L294 386L218 386Z'; bs = rr(146, 380, 220, 88, 20); hd = ['M130 88L62 88C52 176 88 226 160 232', 'M382 88L450 88C460 176 424 226 352 232']; o = C['yellow'][2]
+    star = rp([(256 + (74 if i % 2 == 0 else 33) * math.sin(math.pi * i / 5), 168 - (74 if i % 2 == 0 else 33) * math.cos(math.pi * i / 5)) for i in range(10)], 6)
+    return doc(G(S(hd, st=o, w=78), S([cup, st, bs], o, o, W), S(hd, st='#FFC928', w=33), S(st, '#FFB000'), S(bs, lg('yellow', 380, 468)), S(cup, lg('yellow', 44, 306)), S(star, '#FF7A00', p=(256, 168), a=(256, 168), s=pop(40, 128), r=K((0, 0), (40, 0, 'soft'), (84, 72))), gl('M160 82L160 156'),
+        p=K((0, (256, 468)), (8, (256, 468), 'out'), (24, (256, 440), 'in'), (38, (256, 468))), a=(256, 468), s=K((0, 100), (8, (107, 92), 'out'), (22, (95, 105), 'in'), (38, (107, 92), 'out'), (52, (98, 102)), (64, 100))))
 
 def e_shield():
-    O = 'M256 22L462 88L462 246C462 372 382 456 256 494C130 456 50 372 50 246L50 88Z'; I = 'M256 68L420 121L420 246C420 346 358 412 256 446C154 412 92 346 92 246L92 121Z'; L_ = 'M256 68L256 446C154 412 92 346 92 246L92 121Z'
-    y = lambda t0, a, t1, b: (t0, a, t1, b)
-    def scan(k):
-        ks = ((0, -40, 'hold'), (16, -40, 'io'), (74, 520, 'hold'), (92, 520, 'io'), (150, -40, 'io')); return K(*[(t, (256, v + k), e) for t, v, e in ks])
-    glow = S(I, Lin(scan(-90), scan(90), (0, '#FFE1B8', 0), (.44, '#FFE1B8', .55), (.47, '#FFFFFF', 1), (.53, '#FFFFFF', 1), (.56, '#FFE1B8', .55), (1, '#FFE1B8', 0)))
-    return doc(G(sil([O]), S(O, STEEL(22, 494)), S(I, ORANGE(68, 446)), S(L_, '#FFFFFF', fo=20), S(I, st='#A83200', w=9), S(logo(256, 238, 250), '#8E2A00', fo=60, p=(0, 9)), S(logo(256, 232, 250), STEEL(130, 330)), glow,
-        p=(256, 256), a=(256, 256), s=K((0, 100), (16, 96), (45, 100), (74, 104), (92, 104), (150, 100))), spark(424, 86, 70, 140, 38))
+    A = 'M256 28C312 66 378 84 446 84L446 236C446 356 372 440 256 486C140 440 66 356 66 236L66 84C134 84 200 66 256 28Z'; H = 'M256 28C312 66 378 84 446 84L446 236C446 356 372 440 256 486Z'
+    return doc(G(ob(A, 'teal', 28, 486), S(H, '#04796B', fo=38), S(word('C', 250, 246, 196), '#FFFFFF', p=(256, 246), a=(256, 246), s=pop(22, 122)), gl('M104 128L104 208'), p=(256, 256), a=(256, 256), s=K((0, 100), (14, 94, 'out'), (24, 106), (38, 98), (50, 100))))
 
 def e_timer():
-    cy = 286; crown = rr(228, 40, 56, 60, 10); cap = rr(200, 14, 112, 48, 18); side = tf(rr(-24, -226, 48, 52, 12), 1, 256, cy, 42); ticks = [tf(rr(-6, -138, 12, 26 if a % 90 == 0 else 14, 5), 1, 256, cy, a) for a in range(0, 360, 30)]
-    pie = S(ci(256, cy, 74), st='#FF9A4D', w=148, cap=1, so=K((0, 0, 'hold'), (14, 95, 'hold'), (134, 95, 'io'), (150, 0)), trim=(0, K((0, 0), (14, 0, 'lin'), (134, 100))))
-    hand = G(S(rr(-10, -118, 20, 146, 10), '#2A1510'), S(ci(0, 0, 24), '#FF5500', '#2A1510', 18), p=(256, cy), r=K((0, 0), (14, 0, 'lin'), (134, 360), (180, 360)))
-    return doc(G(sil([ci(256, cy, 208), crown, cap, side]), S([crown, side], '#8C94A6'), S(cap, ORANGE(14, 62)), S(ci(256, cy, 208), ORANGE(80, 494)), S('M104 230A162 162 0 0 1 200 124', st='#FFD9B8', w=14), S(ci(256, cy, 158), '#A83200'), S(ci(256, cy, 150), STEEL(130, 440)), pie, S(ticks, '#4A3A38'), hand,
-        p=(256, 300), a=(256, 300), r=K((0, 0), (134, 0, 'out'), (139, -9), (146, 9), (153, -7), (160, 5), (167, -2), (174, 0)), s=K((0, 100), (6, (103, 95)), (14, 100), (134, 100, 'out'), (142, 105), (170, 100))))
+    cy = 290; c = C['blue']; hd = [rr(222, 40, 68, 66, 10), rr(186, 22, 140, 54, 20)]; sd = tf(rr(-30, -232, 60, 60, 14), 1, 256, cy, 43); b = ci(256, cy, 194)
+    return doc(G(S([b, sd] + hd, c[2], c[2], W), S([sd, hd[0]], '#2B8FFF'), S(hd[1], '#8FDFFF'), S(b, lg('blue', 96, 484)), S(ci(256, cy, 146), '#FFFFFF'), S([tf(rr(-9, -128, 18, 30, 7), 1, 256, cy, a) for a in (0, 90, 180, 270)], c[2]), G(S('M0 22L0 -98', st='#FF1F2E', w=26), S(ci(0, 0, 25), c[2]), p=(256, cy), r=K((0, 40), (12, 40, 'io'), (102, 400), (180, 400))),
+        p=(256, cy), a=(256, cy), r=K((0, 0), (102, 0, 'out'), (107, -11), (114, 10), (121, -8), (128, 6), (135, -3), (142, 0)), s=K((0, 100), (4, (104, 94)), (12, 100))))
 
 def e_rocket():
-    body = 'M0 -238C74 -172 92 -70 74 76L-74 76C-92 -70 -74 -172 0 -238Z'; from svgelements import Path, CubicBezier
-    def cut(c, y):  # splits the right side of the body at the height y
-        lo, hi = 0, 1
-        for _ in range(40):
-            m = (lo + hi) / 2; (lo, hi) = (m, hi) if c.point(m).y < y else (lo, m)
-        P0, P1, P2, P3 = [(z.x, z.y) for z in (c.start, c.control1, c.control2, c.end)]; L = lambda a, b: (a[0] + (b[0] - a[0]) * lo, a[1] + (b[1] - a[1]) * lo); a, b_, d = L(P0, P1), L(P1, P2), L(P2, P3); e, f = L(a, b_), L(b_, d); return a, e, L(e, f)
-    seg = [s for s in Path(body) if isinstance(s, CubicBezier)][0]; a, b, c = cut(seg, -120); f = lambda p, k=1: f'{k*p[0]:.1f} {p[1]:.1f}'
-    nose = f'M0 -238C{f(a)} {f(b)} {f(c)}Q0 {c[1]+22:.1f} {f(c,-1)}C{f(b,-1)} {f(a,-1)} 0 -238Z'
-    fl, fr_ = 'M-72 -14C-122 24 -142 84 -132 150C-112 124 -92 110 -62 106Z', 'M72 -14C122 24 142 84 132 150C112 124 92 110 62 106Z'; fm, noz = rr(-15, 14, 30, 110, 15), rp([(-46, 74), (46, 74), (38, 108), (-38, 108)], 6)
-    fs = lambda a, b: K(*[(t, (100 - (v - 100) * .4, v), 'io') for t, v in zip(range(0, 181, 9), [a, b, 96, b + 6, a - 6, b, a + 8, 92, b, a, b - 8, a + 4, b, 94, b + 4, a - 4, b, a + 6, 96, b, a])])
-    F1, F2 = 'M-44 104C-70 160 -26 190 0 246C26 190 70 160 44 104Z', 'M-22 104C-36 142 -12 160 0 194C12 160 36 142 22 104Z'
-    ship = G(S(F1, '#FF6A14', OUT, W, a=(0, 104), p=(0, 104), s=fs(100, 82)), S(F1, Lin((0, 104), (0, 246), (0, '#FFB52E'), (1, '#FF5500')), a=(0, 104), p=(0, 104), s=fs(100, 82)), S(F2, '#FFF3C4', a=(0, 104), p=(0, 104), s=fs(96, 78)), sil([body, fl, fr_, noz]),
-        S(fl, Lin((-140, 0), (-60, 0), (0, '#FF8A3C'), (1, '#E64600'))), S(fr_, Lin((60, 0), (140, 0), (0, '#D23C00'), (1, '#9C2C00'))), S(noz, '#4A4A58'), S(body, Lin((-90, 0), (90, 0), (0, '#FFFFFF'), (.5, '#EEF1F6'), (1, '#A9B1C1'))), S(nose, Lin((-80, 0), (80, 0), (0, '#FF8A3C'), (.5, '#FF5500'), (1, '#B83600'))), S(ci(0, -44, 41), '#FF5500'), S(ci(0, -44, 29), Lin((-20, -70), (20, -20), (0, '#7FD0FF'), (1, '#1C4F9C'))), S('M-14 -58A20 20 0 0 1 2 -64', st='#FFFFFF', w=8), S(fm, Lin((0, 14), (0, 124), (0, '#FF8A3C'), (1, '#C23A00'))),
-        p=K((0, (262, 250)), (45, (274, 238)), (90, (262, 250)), (135, (252, 260)), (180, (262, 250))), r=K((0, 45), (22, 43.4), (45, 46), (68, 44), (90, 45), (112, 46.4), (135, 44), (158, 46), (180, 45)), s=113)
-    def line(x, y, t, n=150):
-        o = []
-        for q in (t, t + 60, t + 120):
-            q %= 180; d = 34
-            if q + d <= 180: o.append(S(f'M{x} {y}L{x-n} {y+n}', st='#FFC38A', w=17, trim=(K((q, 0, 'hold'), (q + 8, 0, 'lin'), (q + d, 100)), K((q, 0, 'lin'), (q + d - 8, 100))), o=K((0, 0, 'hold'), (q, 100, 'hold'), (q + d, 0, 'hold'))))
-        return o
-    return doc(*line(190, 40, 6), *line(484, 330, 30), *line(118, 170, 48, 100), *line(400, 440, 18, 70), ship)
+    b = 'M0 -238C84 -166 96 -44 72 92L-72 92C-96 -44 -84 -166 0 -238Z'; nose = 'M0 -238C44 -200 70 -150 81 -98C30 -84 -30 -84 -81 -98C-70 -150 -44 -200 0 -238Z'; fn = ['M-78 -4C-134 34 -150 92 -140 162L-66 112Z', 'M78 -4C134 34 150 92 140 162L66 112Z']; w, r = C['white'], C['red']; o = '#123A9C'
+    fl = 'M-46 100C-74 156 -30 190 0 250C30 190 74 156 46 100Z'; fk = K(*[(i * 9, (100 - (v - 90) * .3, v)) for i, v in enumerate([100, 78, 104, 84, 98, 76, 106, 82, 100, 80, 104, 78, 98, 86, 106, 76, 102, 84, 98, 80, 100])])
+    sh = G(G(S(fl, C['orange'][2], C['orange'][2], 42), S(fl, Lin((0, 100), (0, 250), (0, '#FFF06A'), (1, '#FF7A00'))), p=(0, 100), a=(0, 100), s=fk), S([b] + fn, o, o, W), S(fn, Lin((0, 0), (0, 160), (0, r[0]), (1, r[1]))), S(b, Lin((0, -238), (0, 92), (0, w[0]), (1, w[1]))), S(nose, '#FF2A2A'), S(ci(0, -24, 40), '#4FC3FF', o, 40), gl('M-20 -36A24 24 0 0 1 -4 -46', 13),
+        p=K((0, (262, 250)), (30, (280, 232)), (60, (262, 250)), (90, (252, 260)), (120, (270, 242)), (150, (256, 256)), (180, (262, 250))), r=K((0, 45), (40, 42), (90, 47), (140, 43), (180, 45)))
+    return doc(sh)
 
 def e_warn():
-    T = rp([(256, 26), (486, 446), (26, 446)], 74); IN = rp([(256, 74), (444, 424), (68, 424)], 52); ex = 'M226 168C225 150 238 138 256 138C274 138 287 150 286 168L276 300C275 312 267 318 256 318C245 318 237 312 236 300Z'
-    A = lambda t: [S(T, st='#FFB52E', w=K((0, 0, 'hold'), (t, 26, 'out'), (t + 36, 0)), p=(256, 300), a=(256, 300), s=K((0, 88, 'hold'), (t, 88, 'out'), (t + 36, 104)), so=K((0, 0, 'hold'), (t, 90, 'lin'), (t + 36, 0)))]
-    mark = G(S(ex, '#2E1206'), S(ci(256, 364, 29), '#2E1206'), p=(256, 268), a=(256, 268), s=K((0, 100), (18, 100, 'out'), (27, 122), (44, 98), (54, 100), (78, 100, 'out'), (87, 122), (104, 98), (114, 100)))
-    return doc(*A(24), *A(84), G(sil([T]), S(T, GOLD(26, 446)), S(IN, st='#FFF3C0', w=9, so=75), mark, p=(256, 290), a=(256, 290), s=K((0, 90), (18, 90, 'out'), (28, 95), (50, 90), (78, 90, 'out'), (88, 95), (110, 90)), r=K((0, 0), (18, 0, 'out'), (24, -8), (31, 8), (38, -6), (45, 4), (52, 0), (78, 0, 'out'), (84, -8), (91, 8), (98, -6), (105, 4), (112, 0))))
+    H = rp([(256, 18), (468, 138), (468, 374), (256, 494), (44, 374), (44, 138)], 58); ex = 'M214 116L298 116L284 296L228 296Z'
+    return doc(G(ob(H, 'yellow', 18, 494), S(H, st='#FFFBD0', w=12, so=80, p=(256, 256), a=(256, 256), s=88), G(S(ex, '#17120A'), S(ci(256, 358, 40), '#17120A'), p=(256, 256), a=(256, 256), s=K((0, 100), (14, 100, 'out'), (22, 122), (36, 96), (46, 100))),
+        p=(256, 256), a=(256, 256), r=K((0, 0), (14, 0, 'out'), (20, -9), (28, 9), (36, -7), (44, 5), (52, 0))))
 
 def e_ban():
-    plate, lip = rr(30, 330, 452, 126, 34), rr(30, 350, 452, 130, 34); hit = 52
-    pl = G(sil([plate, lip]), S(lip, BRED), S(plate, RED(330, 456)), S(text('BAN', 252, 393, 88, gap=30), '#FFFFFF', '#FFFFFF', 7), shine(plate, -80, 600, 110, 150, 90, .5, .5, 393), p=(256, 480), a=(256, 480), s=K((0, 100), (hit, 100, 'out'), (hit + 6, (106, 78), 'out'), (hit + 18, (97, 108)), (hit + 30, (101, 98)), (hit + 42, 100)))
-    head, h1, h2, stick = rr(-268, -80, 126, 160, 20), rr(-282, -92, 154, 46, 14), rr(-282, 46, 154, 46, 14), rr(-150, -20, 178, 40, 20)
-    hm = G(sil([head, h1, h2, stick]), S(stick, Lin((0, -20), (0, 20), (0, '#FF8A3C'), (1, '#C23A00'))), S([rr(-34, -20, 14, 40, 3), rr(-8, -20, 14, 40, 3)], '#7A2200'), S(head, Lin((-268, 0), (-142, 0), (0, '#6B6B7E'), (1, '#33333F'))), S([h1, h2], Lin((-282, 0), (-128, 0), (0, '#FFFFFF'), (1, '#A9B1C1'))), S(rr(-226, -30, 42, 60, 10), '#FF5500'),
-        p=(456, 250), s=92, r=K((0, 36), (22, 42, 'io'), (34, 42, 'in'), (hit, 0, 'out'), (hit + 12, 15, 'in'), (hit + 24, 0, 'out'), (hit + 44, 0, 'io'), (hit + 84, 36)))
-    return doc(pl, *rays(256, 326, 96, 214, 7, hit, 26, 15, '#FFC53D', 192, 156), hm)
+    w = [tf(d, 1, 0, 0) for d in word('BAN', 256, 256, 196, -10)]; c = C['red']
+    return doc(G(S(w, c[2], c[2], 58), S(w, lg('red', 170, 342)), p=(256, 256), a=(256, 256), r=K((0, -9), (12, -9, 'out'), (30, -3, 'in'), (42, -9), (180, -9)), s=K((0, 100), (12, 100, 'out'), (30, 109, 'in'), (42, 80, 'out'), (54, 105), (66, 98), (76, 100))))
 
 def e_mega():
-    cone = 'M140 176C210 168 290 128 344 78C356 68 368 74 368 90L368 398C368 414 356 420 344 410C290 360 210 320 140 312Z'; back = rr(48, 172, 116, 144, 46); han = rp([(130, 300), (206, 316), (226, 432), (158, 432)], 22); rim = ci(368, 244, 38, 176); hole = ci(372, 244, 24, 146)
-    wave = lambda r, t: S(f'M{404+r*.40:.0f} {244-r*.72:.0f}A{r} {r} 0 0 1 {404+r*.40:.0f} {244+r*.72:.0f}', st='#FFC53D', w=20, o=K((0, 0, 'hold'), (t, 0, 'out'), (t + 8, 100, 'io'), (t + 24, 0)), p=K((0, (-14, 0), 'hold'), (t, (-14, 0), 'out'), (t + 24, (6, 0))))
-    M = G(sil([cone, back, han, rim]), S(han, DARK(300, 432)), S(back, STEEL(172, 316)), S(cone, ORANGE(76, 410)), S('M140 176C160 174 178 170 196 164L196 324C178 318 160 314 140 312Z', '#FFFFFF', fo=90), S('M236 160C276 144 306 122 330 100', st='#FFD9B8', w=13), S(rim, STEEL(68, 420)), S(hole, '#8E2A00'), S(ci(380, 244, 14, 60), '#FFC53D'),
-        p=(220, 262), a=(220, 262), s=K((0, 97), (14, 92, 'out'), (22, 102), (38, 96), (46, 92, 'out'), (54, 102), (70, 97), (88, 93, 'out'), (96, 102), (112, 96), (124, 92, 'out'), (132, 102), (150, 97)), r=K((0, -12), (16, -9), (22, -16), (28, -9), (34, -15), (42, -12), (48, -9), (54, -16), (60, -9), (66, -15), (76, -12), (90, -9), (96, -16), (102, -9), (108, -14), (116, -12), (126, -9), (132, -16), (138, -9), (144, -14), (152, -12)))
-    return doc(G(M, *[G(wave(60, t), wave(112, t + 7), r=-12, p=(238, 262), a=(238, 262)) for t in (18, 50, 92, 128)]))
+    cone = 'M150 196L352 88L352 396L150 292Z'; bk = rr(52, 180, 116, 128, 34); hn = rp([(126, 296), (206, 330), (226, 434), (150, 434)], 18); rm = rr(338, 62, 58, 360, 28); c = C['pink']; wv = lambda d, t: G(S(d, st='#F07800', w=66), S(d, st='#FFE14A', w=26), o=K((0, 100), (t, 100, 'hold'), (t + 1, 0, 'hold'), (t + 12, 100, 'hold'), (t + 40, 100, 'hold'), (t + 41, 0, 'hold'), (t + 52, 100, 'hold')))
+    return doc(wv('M440 176C468 220 468 264 440 308', 16), G(S([cone, bk, hn, rm], c[2], c[2], W), S(hn, '#B80F6A'), S(bk, '#FFFFFF'), S(cone, lg('pink', 88, 396)), S(rm, Lin((256, 62), (256, 422), (0, '#FFFFFF'), (1, '#FFD0EA'))), gl('M206 196L286 152'),
+        p=(220, 250), a=(220, 250), r=K((0, -8), (12, -8, 'out'), (18, -15), (25, -3), (32, -13), (40, -8), (52, -8, 'out'), (58, -15), (65, -3), (72, -13), (80, -8)), s=K((0, 100), (12, 96, 'out'), (20, 106), (40, 100), (52, 96, 'out'), (60, 106), (80, 100))))
 
 def e_gift():
-    box, lid = rr(72, 226, 368, 254, 30), rr(44, 150, 424, 96, 26); bowL = 'M252 150C214 150 128 146 126 92C124 44 190 34 222 80C238 104 250 128 252 150Z'; bowR = 'M260 150C298 150 384 146 386 92C388 44 322 34 290 80C274 104 262 128 260 150Z'
-    li = G(sil([lid, bowL, bowR]), S(lid, Lin((0, 150), (0, 246), (0, '#FF9A4D'), (1, '#F05000'))), S(rr(212, 150, 88, 96, 4), STEEL(150, 246)), S([bowL, bowR], Lin((0, 40), (0, 150), (0, '#FFF0B0'), (1, '#FFB52E'))), S(['M226 128C200 128 164 120 162 96C162 78 186 74 200 96Z', 'M286 128C312 128 348 120 350 96C350 78 326 74 312 96Z'], '#C26A00'), S(rr(232, 122, 48, 44, 14), '#FFD466', OUT, 16),
-        p=K((0, (256, 246)), (50, (256, 246), 'out'), (68, (262, 124), 'io'), (86, (256, 106), 'io'), (102, (252, 124), 'in'), (120, (256, 246))), a=(256, 246), r=K((0, 0), (50, 0, 'out'), (68, 13), (86, 4, 'io'), (102, -9, 'in'), (120, 0)), s=K((0, 100), (50, 100, 'out'), (66, 78), (104, 78, 'in'), (120, 100)))
-    on = K((0, 0, 'hold'), (52, 0, 'out'), (62, 100), (108, 100, 'out'), (118, 0))
-    beams = [S(pg((256 + x0 - 20, 240), (256 + x0 + 20, 240), (256 + x1 + w, 24), (256 + x1 - w, 24)), Lin((256, 240), (256, 30), (0, '#FFE88F', 1), (.6, '#FFE27A', .9), (1, '#FFD95E', 0)), o=on) for x0, x1, w in ((-110, -190, 34), (-40, -66, 30), (40, 66, 30), (110, 190, 34))]
-    inside = [S(ci(256, 236, 170, 34), '#FFF6C9', o=on), S(ci(256, 236, 170, 34), st='#FFC53D', w=10, o=on)]
-    conf = []
-    for i, (x, y, c, r) in enumerate([(52, 66, '#EE4159', 200), (128, 22, '#4AA8FF', -160), (384, 22, '#35E07A', 220), (460, 70, '#FFC53D', -200), (22, 158, '#FFFFFF', 140), (490, 166, '#FF6A14', -180)]):
-        conf.append(S(rr(-21, -13, 42, 26, 6), c, OUT, 14, p=K((0, (256, 240), 'hold'), (54, (256 + (x - 256) * .3, 226), 'out'), (84, (x, y), 'in'), (126, (x + (256 - x) * .03, y + 110))), r=K((54, 0, 'lin'), (126, r * 2)), s=K((0, 0, 'hold'), (54, 40, 'out'), (68, 100), (108, 100, 'in'), (126, 0))))
-    prize = S(star4(0, 0, 74, .3), '#FFFFFF', p=K((0, (256, 220), 'hold'), (54, (256, 220), 'out'), (78, (256, 176)), (108, (256, 220))), s=K((0, 0, 'hold'), (54, 0, 'out'), (74, 100, 'io'), (92, 82), (110, 0)), r=K((54, -30), (110, 60)))
-    bx = G(sil([box]), S(box, ORANGE(200, 500)), S(rr(212, 226, 88, 254, 4), STEEL(200, 480)), S(rr(72, 226, 368, 34, 4), '#7A2200', fo=45, o=K((0, 100), (50, 100), (56, 0, 'hold'), (112, 0), (120, 100))), shine(box, -60, 600, 130, 168, 100, .5, .5, 350))
-    return doc(G(*beams, bx, *inside, prize, *conf, li, p=(256, 482), a=(256, 482), r=K((0, 0), (10, 0), (18, -5), (26, 5), (34, -5), (42, 4), (50, 0)), s=K((0, 100), (42, 100), (52, (104, 90), 'out'), (64, (97, 103)), (78, 100), (119, 100, 'out'), (126, (103, 93)), (140, 100))))
+    bx, ld = rr(74, 220, 364, 258, 30), rr(40, 132, 432, 106, 26); c, y = C['violet'], C['yellow']; bw = ['M250 128C196 128 116 122 120 72C124 26 206 24 250 128Z', 'M262 128C316 128 396 122 392 72C388 26 306 24 262 128Z']
+    L_ = G(S(bw, y[2], y[2], 44), S(ld, c[2], c[2], W), S(ld, lg('violet', 132, 238)), S(rr(210, 132, 92, 106, 2), '#FFCF24'), S(bw, lg('yellow', 34, 128)), gl('M78 166L150 166'),
+        p=K((0, (256, 238)), (20, (256, 238), 'out'), (38, (256, 186), 'in'), (54, (256, 238))), a=(256, 238), r=K((0, 0), (20, 0, 'out'), (38, -9, 'in'), (54, 0)))
+    return doc(G(S(bx, c[2], c[2], W), S(bx, lg('violet', 200, 478)), S(rr(210, 220, 92, 258, 2), '#FFCF24'), L_, p=(256, 478), a=(256, 478), s=K((0, 100), (12, (106, 92), 'out'), (26, (96, 104)), (54, 100, 'out'), (60, (106, 93)), (74, 100))))
 
 def e_case():
-    body, lid = rr(36, 246, 440, 226, 40), rr(36, 126, 440, 140, 40); hnd = ['M176 126L176 92C176 68 190 54 214 54L298 54C322 54 336 68 336 92L336 126', ]
-    corner = lambda x, y, fx, fy: tf(f'M0 0L{74*fx} 0L{74*fx} {24*fy}L{42*fx} {24*fy}C{32*fx} {24*fy} {24*fx} {32*fy} {24*fx} {42*fy}L{24*fx} {74*fy}L0 {74*fy}Z', 1, x, y)
-    CB = ['M36 398L36 432C36 454 54 472 76 472L112 472L112 446L84 446C70 446 62 438 62 424L62 398Z', 'M476 398L476 432C476 454 458 472 436 472L400 472L400 446L428 446C442 446 450 438 450 424L450 398Z']; CT = ['M36 200L36 166C36 144 54 126 76 126L112 126L112 152L84 152C70 152 62 160 62 174L62 200Z', 'M476 200L476 166C476 144 458 126 436 126L400 126L400 152L428 152C442 152 450 160 450 174L450 200Z']
-    up = K((0, (0, 0)), (56, (0, 0), 'out'), (72, (0, -92), 'io'), (112, (0, -84), 'in'), (126, (0, 0)))
-    L_ = G(S(hnd, st=OUT, w=60), S(hnd, st='#A9B1C1', w=30), sil([lid]), S(lid, DARK(126, 266)), S(CT, STEEL(126, 200)), S(rr(36, 238, 440, 28, 6), '#FF6A14'), S('M96 176L300 176', st='#80809A', w=11), p=up)
-    B_ = G(sil([body]), S(body, DARK(240, 500)), S(CB, STEEL(398, 472)), S(rr(36, 246, 440, 28, 6), '#E64600'), shine(body, -60, 600, 134, 172, 100, .5, .35, 360))
-    glow = [S(pg((56, 270), (456, 270), (456, 140), (56, 140)), '#FFF3B8', o=K((0, 0, 'hold'), (56, 0, 'out'), (68, 100, 'hold'), (118, 100, 'hold'), (126, 0, 'hold')))]
-    lock = G(sil([ci(256, 262, 66)]), S(ci(256, 262, 66), ORANGE(196, 328)), S(logo(256, 262, 98), '#FFFFFF'), p=K((0, (256, 262)), (56, (256, 262), 'out'), (72, (256, 282)), (112, (256, 282), 'in'), (126, (256, 262))), a=(256, 262), s=K((0, 100), (44, 100, 'out'), (54, 116), (70, 100)))
-    ry = [S(pg((256 - 8, 250), (256 + 8, 250), (256 + math.cos(q) * 300 + 34 * math.sin(q), 220 + math.sin(q) * 262 - 34 * math.cos(q)), (256 + math.cos(q) * 300 - 34 * math.sin(q), 220 + math.sin(q) * 262 + 34 * math.cos(q))), Lin((256, 220), (256 + math.cos(q) * 300, 220 + math.sin(q) * 262), (0, '#FFC53D', 1), (.75, '#FFC53D', .9), (1, '#FFC53D', 0)), o=K((0, 0, 'hold'), (58, 0, 'out'), (72, 100), (106, 100, 'io'), (122, 0))) for q in [math.radians(a) for a in (172, 192, 212, 236, 262, 278, 304, 328, 348, 368)]]
-    return doc(G(*ry, *glow, L_, B_, lock, p=(256, 476), a=(256, 472), s=K((0, 100), (44, 100, 'out'), (54, (102, 92), 'out'), (70, 84), (112, 84, 'in'), (126, (103, 95), 'out'), (140, 100)), r=K((0, 0), (8, 0), (14, -4), (21, 4), (28, -5), (35, 5), (42, -5), (50, 0), (180, 0))), spark(256, 176, 84, 76, 36))
+    b, l, hn = rr(32, 232, 448, 230, 38), rr(32, 118, 448, 134, 38), 'M178 118L178 86C178 64 192 50 214 50L298 50C320 50 334 64 334 86L334 118'; c = C['green']; up = K((0, (0, 0)), (24, (0, 0), 'out'), (38, (0, -44)), (72, (0, -44), 'in'), (84, (0, 0)))
+    return doc(G(S(rr(60, 176, 392, 90, 10), '#FFF06A', '#FF9A00', 20, o=K((0, 0, 'hold'), (24, 100, 'hold'), (84, 0, 'hold'))), G(S(hn, st=c[2], w=84), S(hn, st='#D9FFB0', w=38), S(l, c[2], c[2], W), S(l, lg('green', 118, 320)), gl('M76 160L190 160'), p=up), S(b, c[2], c[2], W), S(b, lg('green', 160, 462)),
+        G(S(rr(204, 246, 104, 116, 22), c[2], c[2], 40), S(rr(204, 246, 104, 116, 22), lg('yellow', 246, 362)), S('M256 290L256 320', st='#8A3D00', w=24), p=(256, 304), a=(256, 304), s=pop(12, 116)), p=(256, 462), a=(256, 462), r=K((0, 0), (4, -4), (11, 4), (18, -4), (24, 0)), s=K((0, 100), (24, 100, 'out'), (34, 94), (72, 94, 'in'), (84, (104, 94), 'out'), (98, 100))))
 
-def e_chart():
-    bars = [(34, 352, 0), (156, 300, 7), (278, 240, 14)]; out = []
-    for x, y, d in bars:
-        h = 484 - y; b = rr(x, y, 98, h, 20); out.append(G(sil([b]), S(b, Lin((0, y), (0, 484), (0, '#FFA45C'), (.5, '#FF6A14'), (1, '#D23C00'))), S(rr(x + 14, y + 14, 18, max(20, h - 44), 9), '#FFD9B8', fo=65), p=(x, 484), a=(x, 484), s=K((0, 100), (10 + d, 100, 'io'), (30 + d, (100, 24), 'soft'), (56 + d, (100, 112), 'io'), (68 + d, (100, 97)), (78 + d, 100))))
-    ln = 'M40 246L160 166L236 186L404 74'; trim = (0, K((0, 100, 'hold'), (30, 0, 'hold'), (56, 0, 'soft'), (92, 100))); op = K((0, 100), (12, 100, 'io'), (28, 0, 'hold'), (55, 0, 'hold'), (57, 100))
-    hd = rp([(486, 20), (466, 146), (366, 34)], 14); H = G(sil([hd]), S(hd, '#2FE37C'), p=(420, 66), a=(420, 66), s=K((0, 100), (12, 100, 'io'), (26, 0, 'hold'), (82, 0, 'out'), (94, 124), (106, 94), (116, 100)))
-    bar4 = rr(400, 176, 98, 308, 20)
-    b4 = G(sil([bar4]), S(bar4, Lin((0, 176), (0, 484), (0, '#FFE896'), (.5, '#FFC02E'), (1, '#F28A00'))), S(rr(414, 190, 18, 250, 9), '#FFFFFF', fo=60), p=(400, 484), a=(400, 484), s=K((0, 100), (31, 100, 'io'), (51, (100, 24), 'soft'), (77, (100, 112), 'io'), (89, (100, 97)), (99, 100)))
-    return doc(*out, b4, G(S(ln, st=OUT, w=62, trim=trim, o=op), H, S(ln, st='#2FE37C', w=32, trim=trim, o=op), S(hd, '#2FE37C', p=(420, 66), a=(420, 66), s=K((0, 100), (12, 100, 'io'), (26, 0, 'hold'), (82, 0, 'out'), (94, 124), (106, 94), (116, 100)))), spark(440, 70, 90, 96, 44, '#EFFFF5'))
+def e_elo():
+    w = word('ELO', 256, 388, 176, -8); c = C['green']; ln = 'M56 238L172 140L252 196L420 62'; hd = rp([(476, 22), (458, 136), (364, 40)], 10); T = (0, K((0, 100, 'hold'), (22, 0, 'soft'), (62, 100))); H = K((0, 100), (14, 100, 'io'), (22, 0, 'hold'), (52, 0, 'out'), (62, 126), (74, 94), (82, 100)); hide = K((0, 100), (12, 100, 'io'), (21, 0, 'hold'), (22, 100, 'hold'))
+    A = dict(p=(432, 66), a=(432, 66), s=H)
+    return doc(S(w, c[2], c[2], 54), S(ln, st=c[2], w=80, trim=T, o=hide), S(hd, c[2], c[2], W, **A), S(ln, st='#5CE01E', w=36, trim=T, o=hide), S(hd, '#8CF23A', **A), S(w, lg('green', 300, 476)))
 
 def e_phones():
-    band = 'M86 290C76 126 150 50 256 50C362 50 436 126 426 290'; cl, cr_ = rr(26, 250, 118, 184, 46), rr(368, 250, 118, 184, 46); pl, pr = rr(116, 268, 44, 148, 20), rr(352, 268, 44, 148, 20); mic = 'M92 420C98 462 140 474 196 474'; cap = rr(186, 444, 86, 58, 28)
-    bob = dict(p=K((0, (256, 256)), (22, (256, 266)), (45, (256, 250)), (67, (256, 266)), (90, (256, 256)), (112, (256, 266)), (135, (256, 250)), (157, (256, 266)), (180, (256, 256))), a=(256, 256), r=K((0, 0), (45, -5), (90, 0), (135, 5), (180, 0)), s=96)
-    eq = []
-    for i, (x, h) in enumerate([(196, 60), (236, 118), (276, 88), (316, 48)]):
-        seq = [100, 46, 128, 70, 112, 40, 100]; seq = seq[i % 3:-1] + seq[:i % 3]; seq.append(seq[0]); b = rr(-13, -h / 2, 26, h, 13)
-        ks = K(*[(t, (100, v)) for t, v in zip((0, 30, 60, 90, 120, 150, 180), seq)]); eq += [G(S(b, OUT, OUT, 24), S(b, '#FFC53D' if i % 2 else '#FFFFFF'), p=(x, 312), s=ks)]
-    return doc(G(S(band, st=OUT, w=78), S(mic, st=OUT, w=52), sil([cl, cr_, pl, pr, cap]), S(band, st='#E9ECF3', w=46), S('M104 230C110 128 164 82 246 74', st='#FFFFFF', w=12), S(mic, st='#8C94A6', w=20), S([pl, pr], DARK(268, 416)), S([cl, cr_], ORANGE(250, 434)), S(['M54 292C54 278 62 272 74 272', 'M396 292C396 278 404 272 416 272'], st='#FFD9B8', w=12), S(cap, RED(444, 502)), *eq, **bob))
+    bd = 'M88 300C74 140 146 58 256 58C366 58 438 140 424 300'; L_, R_ = rr(30, 246, 120, 206, 48), rr(362, 246, 120, 206, 48); c = C['blue']; w = lambda x, h, d: S(rr(-15, -h / 2, 30, h, 15), '#FFD21F', p=(x, 350), s=K(*[(t, (100, v)) for t, v in zip((0, 30, 60, 90, 120, 150, 180), (d + d[:1])[:7])]))
+    return doc(G(S(bd, st=c[2], w=98), S([L_, R_], c[2], c[2], W), S(bd, st='#E6F6FF', w=52), S([L_, R_], lg('blue', 246, 452)), gl('M66 306L66 352'), gl('M398 306L398 352'), w(206, 64, [100, 180, 60, 150, 90, 190]), w(256, 128, [100, 50, 130, 70, 125, 60]), w(306, 64, [100, 60, 170, 90, 190, 70]),
+        p=K((0, (256, 256)), (22, (256, 268)), (45, (256, 256)), (67, (256, 268)), (90, (256, 256)), (112, (256, 268)), (135, (256, 256)), (157, (256, 268)), (180, (256, 256))), a=(256, 256), r=K((0, 0), (45, -5), (90, 0), (135, 5), (180, 0))))
 
-def e_bell():
-    B = 'M256 58C350 58 398 122 398 214C398 298 418 326 452 362C468 380 458 406 434 406L78 406C54 406 44 380 60 362C94 326 114 298 114 214C114 122 162 58 256 58Z'; knob = ci(256, 48, 30); cl = ci(256, 414, 50)
-    sw = K((0, 0), (10, 0, 'out'), (20, 13), (34, -14), (48, 13), (62, -10), (76, 6), (90, -3), (102, 0)); cs = K((0, 0), (12, 0, 'out'), (24, -15), (38, 16), (52, -13), (66, 10), (80, -6), (96, 3), (108, 0))
-    clap = G(sil([cl]), S(cl, Lin((0, 370), (0, 464), (0, '#C26A00'), (1, '#8A4300'))), p=(256, 60), a=(256, 60), r=cs)
-    arcs = [S(d, st='#FFB52E', w=20, o=K((0, 0, 'hold'), (t, 0, 'out'), (t + 8, 100, 'io'), (t + 26, 0)), p=K((0, (0, 0), 'hold'), (t, (dx * -14, 0), 'out'), (t + 26, (dx * 8, 0)))) for d, dx in (('M64 110A200 200 0 0 0 30 210', -1), ('M448 110A200 200 0 0 1 482 210', 1)) for t in (16, 46)]
-    one = 'M372 92L402 72L402 154'; badge = G(sil([ci(396, 112, 76)]), S(ci(396, 112, 76), RED(36, 188)), S('M376 96L402 78L402 148', st='#FFFFFF', w=26), p=(396, 112), a=(396, 112), s=K((0, 100), (104, 100, 'out'), (114, 126), (128, 92), (140, 100)))
-    return doc(*arcs, G(clap, sil([B, knob]), S(knob, '#D07A00'), S(B, GOLD(58, 406)), S('M160 230C160 158 186 116 232 104', st='#FFF8DC', w=17), S('M84 362L428 362', st='#D07A00', w=13, so=80), p=(256, 60), a=(256, 60), r=sw, s=93), badge)
+def e_mvp():
+    w = word('MVP', 256, 384, 168, -8); v, y = C['violet'], C['yellow']; cr_ = rp([(130, 246), (104, 74), (188, 146), (256, 28), (324, 146), (408, 74), (382, 246)], [14, 12, 8, 12, 8, 12, 14])
+    return doc(S(w, v[2], v[2], 54), S(w, Lin((256, 300), (256, 468), (0, '#D9A6FF'), (1, '#8A2BFF'))), G(S(cr_, y[2], y[2], W), S(cr_, lg('yellow', 28, 246)), S(ci(256, 186, 26), '#F01F6E'), gl('M150 196L146 164', 17), p=K((0, (256, 246)), (14, (256, 246), 'out'), (32, (256, 196), 'in'), (46, (256, 246), 'out'), (54, (256, 236)), (64, (256, 246))), a=(256, 246), r=K((0, 0), (14, 0, 'out'), (32, -12, 'in'), (46, 0)), s=K((0, 100), (32, 100, 'in'), (46, (108, 88), 'out'), (58, 100))))
 
 def e_down():
-    pts = [(172, 34), (340, 34), (340, 218), (456, 218), (256, 448), (56, 218), (172, 218)]; R = [34, 34, 14, 40, 44, 40, 14]; A = rp(pts, R); LP = rp([(x, y + 34) for x, y in pts], R)
-    mv = K((0, (256, 254), 'io'), (22, (256, 240), 'in'), (38, (256, 266), 'out'), (54, (256, 250)), (68, (256, 254)), (82, (256, 240), 'in'), (98, (256, 266), 'out'), (114, (256, 250)), (128, (256, 254)))
-    sc = K((0, 97), (22, (94, 100), 'in'), (38, (108, 88), 'out'), (54, (95, 99)), (68, 97), (82, (94, 100), 'in'), (98, (108, 88), 'out'), (114, (95, 99)), (128, 97))
-    sh = lambda k: K(*[(t, (256, v + k), e) for t, v, e in ((0, -80, 'hold'), (120, -80, 'io'), (166, 560, 'io'))])
-    return doc(G(sil([A, LP]), S(LP, LIP), S(A, ORANGE(34, 448)), S('M200 200L200 78C200 68 206 62 216 62L270 62', st='#FFE0C6', w=15), S(A, Lin(sh(-60), sh(60), (0, '#FFFFFF', 0), (.4, '#FFFFFF', .65), (.6, '#FFFFFF', .65), (1, '#FFFFFF', 0))), p=mv, a=(256, 256), s=sc),
-        *[S(d, st='#FFC53D', w=17, trim=(K((0, 0, 'hold'), (t + 5, 0, 'out'), (t + 22, 100)), K((0, 0, 'hold'), (t, 0, 'out'), (t + 16, 100))), o=K((0, 0, 'hold'), (t, 100, 'hold'), (t + 22, 0, 'hold'))) for d in ('M150 462L70 476', 'M362 462L442 476', 'M132 426L56 398', 'M380 426L456 398') for t in (37, 97)])
+    A = rp([(178, 32), (334, 32), (334, 232), (462, 232), (256, 480), (50, 232), (178, 232)], [18, 18, 4, 18, 18, 18, 4]); P = (256, 256)
+    return doc(G(S(A, C['orange'][2], C['orange'][2], W), S(A, lg('orange', 32, 480)), gl('M214 74L214 166'), p=K((0, P), (16, (256, 226), 'in'), (30, (256, 274), 'out'), (46, P), (60, P), (76, (256, 226), 'in'), (90, (256, 274), 'out'), (106, P)), a=P, s=K((0, 100), (16, (96, 104), 'in'), (30, (106, 92), 'out'), (46, 100), (60, 100), (76, (96, 104), 'in'), (90, (106, 92), 'out'), (106, 100))))
 
 def e_live():
-    tile, lip = rr(26, 24, 460, 424, 112), rr(26, 58, 460, 430, 112)
-    wv = lambda r, k, d: S(f'M{256+k*r*.72:.0f} {158-r*.7:.0f}A{r} {r} 0 0 {1 if k > 0 else 0} {256+k*r*.72:.0f} {158+r*.7:.0f}', st='#FFFFFF', w=23, o=K((0, 100), (d, 25), (d + 26, 100), (90, 100), (90 + d, 25), (116 + d, 100), (180, 100)))
-    dot = [S(ci(0, 0, 32), '#FFFFFF', p=(256, 158), s=K((0, 100), (12, 76, 'out'), (24, 122), (44, 100), (90, 100), (102, 76, 'out'), (114, 122), (134, 100)))]
-    return doc(G(sil([tile, lip]), S(lip, BRED), S(tile, RED(24, 448)), S(rr(42, 40, 428, 392, 98), st='#FFC4CC', w=7, so=60), *dot, *[wv(r, k, d) for r, d in ((74, 26), (124, 40)) for k in (-1, 1)], S(text('LIVE', 252, 344, 118, gap=26), '#7A1023', '#7A1023', 9, fo=70, so=70, p=(0, 10)), S(text('LIVE', 252, 344, 118, gap=26), '#FFFFFF', '#FFFFFF', 9),
-        p=(256, 268), a=(256, 268), s=K((0, 100), (12, 97, 'out'), (24, 103), (44, 100), (90, 100), (102, 97, 'out'), (114, 103), (134, 100))))
+    w = word('LIVE', 256, 372, 130, -3); c = C['red']; pl = rr(20, 270, 472, 204, 54); a = lambda r, d: G(S(f'M{256 - r * .78:.0f} {190 - r * .62:.0f}A{r} {r} 0 0 0 {256 - r * .78:.0f} {190 + r * .44:.0f}M{256 + r * .78:.0f} {190 - r * .62:.0f}A{r} {r} 0 0 1 {256 + r * .78:.0f} {190 + r * .44:.0f}', st=c[2], w=66), S(f'M{256 - r * .78:.0f} {190 - r * .62:.0f}A{r} {r} 0 0 0 {256 - r * .78:.0f} {190 + r * .44:.0f}M{256 + r * .78:.0f} {190 - r * .62:.0f}A{r} {r} 0 0 1 {256 + r * .78:.0f} {190 + r * .44:.0f}', st='#FF5A3C', w=28), o=K((0, 100), (12, 100, 'hold'), (13, 0, 'hold'), (d, 100, 'hold'), (100, 100, 'hold'), (101, 0, 'hold'), (88 + d, 100, 'hold')))
+    dot = G(S(ci(0, 0, 44), c[2], c[2], W), S(ci(0, 0, 44), Lin((0, -44), (0, 44), (0, '#FF7A45'), (1, '#FF1420'))), p=(256, 146), s=K((0, 100), (12, 80, 'out'), (20, 118), (34, 100), (100, 80, 'out'), (108, 118), (122, 100)))
+    return doc(a(196, 46), a(112, 30), dot, S(pl, c[2], c[2], W), S(pl, lg('red', 270, 474)), S(w, '#FFFFFF'))
 
-PACK = [('logo', '⚡', 'Логотип Clutch', e_logo), ('coin', '🪙', 'Clutch Coin', e_coin), ('fire', '🔥', 'Огонь, серия побед', e_fire), ('gamepad', '🎮', 'Матч, игра', e_pad), ('swords', '⚔️', 'Против, VS', e_swords),
-    ('target', '🎯', 'Прицел', e_target), ('trophy', '🏆', 'Кубок, победа', e_trophy), ('shield', '🛡', 'Античит, правила', e_shield), ('timer', '⏱', 'Таймер', e_timer), ('rocket', '🚀', 'Обновление, старт', e_rocket),
-    ('warn', '⚠️', 'Внимание, варн', e_warn), ('ban', '🔨', 'Бан', e_ban), ('megaphone', '📢', 'Новости', e_mega), ('gift', '🎁', 'Подарок, розыгрыш', e_gift), ('case', '💼', 'Кейс', e_case),
-    ('chart', '📈', 'Рост ELO, топ', e_chart), ('support', '🎧', 'Поддержка, созвон', e_phones), ('bell', '🔔', 'Уведомление', e_bell), ('down', '👇', 'Жми сюда', e_down), ('live', '🔴', 'Стрим, прямой эфир', e_live)]
+PACK = [('logo', '⚡', e_logo), ('coin', '🪙', e_coin), ('fire', '🔥', e_fire), ('gamepad', '🎮', e_pad), ('swords', '⚔️', e_swords), ('target', '🎯', e_target), ('trophy', '🏆', e_trophy), ('shield', '🛡', e_shield), ('timer', '⏱', e_timer), ('rocket', '🚀', e_rocket),
+    ('warn', '⚠️', e_warn), ('ban', '🔨', e_ban), ('megaphone', '📢', e_mega), ('gift', '🎁', e_gift), ('case', '💼', e_case), ('elo', '📈', e_elo), ('support', '🎧', e_phones), ('mvp', '🥇', e_mvp), ('down', '👇', e_down), ('live', '🔴', e_live)]
 if __name__ == '__main__':
     os.makedirs(HERE + '/tgs', exist_ok=True); only = sys.argv[1:]
-    for i, (n, e, t, f) in enumerate(PACK):
+    for i, (n, e, f) in enumerate(PACK):
         if only and n not in only: continue
-        z = save(fit(f()), f'{HERE}/tgs/{i+1:02d}_{n}.tgs'); print(f'{i+1:02d} {n:10s} {z/1024:5.1f} KB', '' if z <= 65536 else 'TOO BIG')
+        z = save(fit(f()), f'{HERE}/tgs/{i+1:02d}_{n}.tgs'); print(f'{n} {z/1024:.1f}', end=' · ' if z <= 65536 else ' TOO BIG · ')

@@ -7,7 +7,7 @@ export const PACK: [key: string, file: string, char: string, also?: string[]][] 
   ['logo', '01_logo', '⚡'], ['coin', '02_coin', '🪙'], ['fire', '03_fire', '🔥'], ['game', '04_gamepad', '🎮'], ['swords', '05_swords', '⚔️'],
   ['target', '06_target', '🎯'], ['trophy', '07_trophy', '🏆'], ['shield', '08_shield', '🛡'], ['timer', '09_timer', '⏱'], ['rocket', '10_rocket', '🚀'],
   ['warn', '11_warn', '⚠️'], ['ban', '12_ban', '🔨'], ['mega', '13_megaphone', '📢', ['📣']], ['gift', '14_gift', '🎁'], ['case', '15_case', '💼', ['📦']],
-  ['chart', '16_chart', '📈', ['📊']], ['support', '17_support', '🎧'], ['bell', '18_bell', '🔔'], ['down', '19_down', '👇'], ['live', '20_live', '🔴'],
+  ['elo', '16_elo', '📈'], ['support', '17_support', '🎧'], ['mvp', '18_mvp', '🥇'], ['down', '19_down', '👇'], ['live', '20_live', '🔴'],
 ];
 const bare = (c: string) => c.replace(/\uFE0F/g, '');
 /** Telegram gives a sticker's emoji back with or without the variation mark: compare without it. */

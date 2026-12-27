@@ -4,7 +4,7 @@ from rlottie_python import LottieAnimation
 from PIL import Image
 H = os.path.dirname(os.path.abspath(__file__)); out, fr = sys.argv[1], [int(x) for x in sys.argv[2].split(',')]; names = sys.argv[3:]
 fs = [f for f in sorted(glob.glob(H + '/tgs/*.tgs')) if not names or any(n in f for n in names)]
-Z = 150 if len(fs) > 6 else 190; W = Image.new('RGB', (len(fr) * Z * 1 + 150, len(fs) * Z), (14, 22, 33))
+Z = 116; W = Image.new('RGB', (len(fr) * Z * 1 + 150, len(fs) * Z), (14, 22, 33))
 for j, f in enumerate(fs):
     a = LottieAnimation.from_tgs(f); im0 = a.render_pillow_frame(frame_num=fr[0]).convert('RGBA')
     for i, n in enumerate(fr):
