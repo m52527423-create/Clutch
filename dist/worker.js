@@ -7101,8 +7101,11 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     const r = this.row(id);
     if (!r) return { ok: false, error: "no_player" };
     const [row] = await this.adminFind(String(id));
+    const m = this.memberOf(id), c = m ? this.clanBrief(m.clan) : null;
     return {
       ok: true,
+      clan: c ? { id: c.id, name: c.name, tag: c.tag, lead: c.leader === id, av: !!c.av } : null,
+      q: { on: qualOn(r), elo: Number(r.q_elo ?? 1e3), played: Number(r.q_played ?? 0), warns: this.activeWarns(id, "qwarn") },
       player: {
         ...row,
         st: this.stOf(r),
@@ -8759,7 +8762,7 @@ async function handleApi(req, env, url, ctx) {
   const user = await checkInitData(req.headers.get("X-Init-Data") || "", env.BOT_TOKEN);
   if (route === "log" && req.method === "POST") {
     const b = await readJson(req);
-    if (b) await hub(env).logError(user?.id ?? null, String(b.msg ?? ""), String(b.build ?? ""), String(b.ua ?? ""));
+    if (b && user) await hub(env).logError(user.id, String(b.msg ?? ""), String(b.build ?? ""), String(b.ua ?? ""));
     return json2({ ok: true });
   }
   if (!user) return json2({ ok: false, error: "auth" }, 401);

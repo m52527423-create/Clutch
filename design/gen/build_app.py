@@ -296,6 +296,7 @@ s = PZ['ACH_PATCH'](s)
 s = PZ['FIX_PATCH'](s)
 # --- fixes of 27.12 (audit_ui.py): history and match pages, whole lists, the chat, taps ---
 s = PZ['AUD_PATCH1'](s)
+s = PZ['AUD_PATCH3'](s)
 
 # --- profile card: «[TAG] nick», ID and device under the banner, not on it (banner 110 → 98, same card height) ---
 _r0 = s.index('padding: 0 12px 16px {{avPL}}; margin-top: -48px;')
@@ -353,6 +354,7 @@ s = PZ['PREMIUM_PATCH'](s)
 s = PZ['NSH_PATCH'](s)
 # --- the Qual League (qual_ui.py): the switch and the standard, leagues in Play, the shop card ---
 s = PZ['QUAL_PATCH'](s)
+s = PZ['AUD_PATCH4'](s)
 # --- the profile card like the try-on card (card_ui.py) ---
 s = PZ['CARD_PATCH'](s)
 s = PZ['MATCH_ROWS'](s)

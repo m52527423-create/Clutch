@@ -2199,12 +2199,15 @@ export class Hub extends DurableObject<Env> {
     });
   }
 
-  async adminPlayer(id: number): Promise<Res<{ player: AdminRow & { st: Statuses;  name: string; device: string; created: number; seen: number; wins: number; kills: number; deaths: number; refBy: number | null; invited: number }; punishments: Punishment[]; hist: MatchHist[] }>> {
+  async adminPlayer(id: number): Promise<Res<{ player: AdminRow & { st: Statuses;  name: string; device: string; created: number; seen: number; wins: number; kills: number; deaths: number; refBy: number | null; invited: number }; punishments: Punishment[]; hist: MatchHist[]; clan: { id: number; name: string; tag: string; lead: boolean; av: boolean } | null; q: { on: boolean; elo: number; played: number; warns: number } }>> {
     const r = this.row(id);
     if (!r) return { ok: false, error: 'no_player' };
     const [row] = await this.adminFind(String(id));
+    const m = this.memberOf(id), c = m ? this.clanBrief(m.clan) : null;
     return {
       ok: true,
+      clan: c ? { id: c.id, name: c.name, tag: c.tag, lead: c.leader === id, av: !!c.av } : null,
+      q: { on: qualOn(r), elo: Number(r.q_elo ?? 1000), played: Number(r.q_played ?? 0), warns: this.activeWarns(id, 'qwarn') },
       player: { ...row, st: this.stOf(r), name: String(r.tg_name ?? ''), device: String(r.device), created: Number(r.created_at), seen: Number(r.seen_at), wins: Number(r.wins), kills: Number(r.kills), deaths: Number(r.deaths),
         refBy: r.ref_by == null ? null : Number(r.ref_by), invited: Number(this.sql.exec('SELECT COUNT(*) AS n FROM players WHERE ref_by = ?', id).one().n) },
       punishments: await this.punishList(id),

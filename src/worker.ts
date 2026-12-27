@@ -90,7 +90,7 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
 
   if (route === 'log' && req.method === 'POST') {
     const b = await readJson(req);
-    if (b) await hub(env).logError(user?.id ?? null, String(b.msg ?? ''), String(b.build ?? ''), String(b.ua ?? ''));
+    if (b && user) await hub(env).logError(user.id, String(b.msg ?? ''), String(b.build ?? ''), String(b.ua ?? ''));
     return json({ ok: true });
   }
   if (!user) return json({ ok: false, error: 'auth' }, 401);

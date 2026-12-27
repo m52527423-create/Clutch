@@ -174,8 +174,8 @@ audVals(s) {
   /* ---------- the vote to cancel: who named what ---------- */
   { const n = [0, 0, 0, 0]; (s.cnR || []).forEach(i => { n[i]++; }); for (let i = 0; i < 4; i++) { v['cnC' + i] = n[i] ? String(n[i]) : ''; v['cnCD' + i] = live && n[i] ? 'inline-flex' : 'none'; } }
   /* ---------- match chat: every message, newest at the bottom ---------- */
-  const TM = this.tagMap_ ? this.tagMap_(s) : {}, NM = this.ncMap_ ? this.ncMap_(s) : {}, SM = this.stMap_ ? this.stMap_(s) : {}, M = s.M || [], hostN = M[s.mHost] ? M[s.mHost][0] : '', me = s.nick || '';
-  const nickP = (n, mine) => { const t = mine && s.myClan ? [s.myClan.tag, s.myClan.color || ''] : TM[n], o = { N: n, Nc: (mine ? (this.ncOn_ && this.ncOn_() ? s.myNc : '') : NM[n]) ? 'nc nc-' + (mine ? s.myNc : NM[n]) : '', T: t ? '[' + t[0] + ']' : '', TD: t ? 'inline' : 'none', TNc: t && t[1] ? 'nc nc-' + t[1] : '' }; this.bdPut_(o, '', mine ? s.mySt : SM[n] || '', 4); return o; };
+  const lazy = (f) => { let x; return () => x || (x = f() || {}); }, TM = lazy(() => this.tagMap_ && this.tagMap_(s)), NM = lazy(() => this.ncMap_ && this.ncMap_(s)), SM = lazy(() => this.stMap_ && this.stMap_(s)), M = s.M || [], hostN = M[s.mHost] ? M[s.mHost][0] : '', me = s.nick || '';
+  const nickP = (n, mine) => { const t = mine && s.myClan ? [s.myClan.tag, s.myClan.color || ''] : TM()[n], o = { N: n, Nc: (mine ? (this.ncOn_ && this.ncOn_() ? s.myNc : '') : NM()[n]) ? 'nc nc-' + (mine ? s.myNc : NM()[n]) : '', T: t ? '[' + t[0] + ']' : '', TD: t ? 'inline' : 'none', TNc: t && t[1] ? 'nc nc-' + t[1] : '' }; this.bdPut_(o, '', mine ? s.mySt : SM()[n] || '', 4); return o; };
   const ch = s.chat || []; v.chL = ch.map(c => Object.assign(nickP(c[0], !!c[2]), { x: c[1], al: c[2] ? 'flex-end' : 'flex-start', bg: c[2] ? 'rgba(255,85,0,0.16)' : 'rgba(255,255,255,0.05)', nc: c[2] ? '#FF9A5C' : c[0] === hostN ? 'rgb(255 197 61)' : 'rgba(255,255,255,0.6)', im: c[3] || '', imD: c[3] ? 'block' : 'none', xD: c[1] ? 'inline' : 'none', go: () => { if (c[3]) { this.click(); this.setState({ ivw: c[3] }); } }, who: () => { if (!c[2] && /^u/.test(String(c[4]))) this.plPfOpen(c[4]); } }));
   v.chE = ch.length ? 'none' : 'flex'; v.chLD = ch.length ? 'flex' : 'none';
   if (ch.length !== this.chN_) { const more = ch.length > (this.chN_ || 0); this.chN_ = ch.length; if (more) setTimeout(() => { const el = document.getElementById('mchat'); if (el && (el.scrollHeight - el.scrollTop - el.clientHeight < 260 || !this.chOp_)) { el.scrollTop = el.scrollHeight; this.chOp_ = true; } }, 40); if (!ch.length) this.chOp_ = false; }
@@ -199,12 +199,12 @@ audVals(s) {
   v.mpThD = don ? 'flex' : 'none';
   const seat = (x) => { const o = { Av: x.av ? '/api/av/' + x.k : '', AvD: x.av ? 'block' : 'none', N: x.nick, Nc: x.nc ? 'nc nc-' + x.nc : '', T: x.tag ? '[' + x.tag + ']' : '', TD: x.tag ? 'inline' : 'none', TNc: x.tc ? 'nc nc-' + x.tc : '', capD: x.cap ? 'inline-flex' : 'none', mvpD: x.mvp ? 'inline' : 'none', bg: x.k && x.k === 'u' + (this.LS ? String(this.LS.me).slice(1) : '') || (x.nick === me && x.k) ? 'rgba(255,85,0,0.10)' : 'transparent',
     sub: [x.host ? 'хост' : '', x.bot ? 'бот' : x.cal ? 'калибровка' : x.elo != null ? f(x.elo) + ' ELO' : x.cap ? 'капитан' : !x.host ? 'игрок' : ''].filter(Boolean).join(' · '), stD: don ? 'flex' : 'none', k: x.kad ? String(x.kad[0]) : '—', a: x.kad ? String(x.kad[1]) : '—', d: x.kad ? String(x.kad[2]) : '—', rt: x.rt != null ? x.rt.toFixed(2) : '—', rtC: x.rt == null ? '#8E8E95' : x.rt >= 1 ? '#2BD46A' : x.rt >= 0.8 ? '#FFFFFF' : '#FF6B72',
-    e: x.delta != null ? (x.delta > 0 ? '+' : x.delta < 0 ? '−' : '') + Math.abs(x.delta) : x.cal ? '?' : '', eC: x.delta == null ? '#8E8E95' : x.delta > 0 ? '#2BD46A' : '#FF5A5A', go: () => { if (/^u/.test(x.k)) this.plPfOpen(x.k); else { this.click(); this.showToast(x.bot ? 'Это тестовый бот' : 'Аккаунта больше нет'); } } }; this.bdPut_(o, '', SM[x.nick] || '', 3); return o; };
+    e: x.delta != null ? (x.delta > 0 ? '+' : x.delta < 0 ? '−' : '') + Math.abs(x.delta) : x.cal ? '?' : '', eC: x.delta == null ? '#8E8E95' : x.delta > 0 ? '#2BD46A' : '#FF5A5A', go: () => { if (/^u/.test(x.k)) this.plPfOpen(x.k); else { this.click(); this.showToast(x.bot ? 'Это тестовый бот' : 'Аккаунта больше нет'); } } }; this.bdPut_(o, '', SM()[x.nick] || '', 3); return o; };
   v.mpA = ok ? (R.ct || []).map(seat) : []; v.mpB = ok ? (R.t || []).map(seat) : []; v.mpAWD = don && R.winner === 'ct' ? 'inline' : 'none'; v.mpBWD = don && R.winner === 't' ? 'inline' : 'none'; v.mpABd = don && R.winner === 'ct' ? 'rgba(43,212,106,0.35)' : 'rgba(255,255,255,0.10)'; v.mpBBd = don && R.winner === 't' ? 'rgba(43,212,106,0.35)' : 'rgba(255,255,255,0.10)';
   v.mpNoteD = don ? 'block' : 'none'; v.mpNote = 'CT и T показаны по первой половине.';
   /* ---------- profile: my matches that wait, «Вся история» ---------- */
   { const mk = (m) => { const o = this.mhItem_({ id: m.id, map: m.map, st: m.why ? 'rej' : 'wait', at: 0 }); o.s = m.why ? 'Нужен новый скрин: ' + m.why : 'Ждёт регистрации'; return o; }, P2 = s.pend || []; v.rejL = P2.filter(m => m.why).map(mk); v.rejD = v.rejL.length && s.phase === 5 ? 'flex' : 'none'; v.pendL = P2.filter(m => !m.why).slice(0, 3).map(mk); v.pendD = v.pendL.length ? 'flex' : 'none'; }
-  v.meHisGo = () => this.mhOpen_('me'); const pf = String(s.pf || ''); v.pfHisGo = () => this.mhOpen_(pf); v.pfHisD = /^u/.test(pf) ? 'flex' : 'none';
+  v.meHisGo = () => this.mhOpen_('me'); v.meHisD = (s.pend || []).length || ((s.meR && s.meR.hist) || []).length || ((s.meR && s.meR.q && s.meR.q.hist) || []).length ? 'flex' : 'none'; const pf = String(s.pf || ''); v.pfHisGo = () => this.mhOpen_(pf); v.pfHisD = /^u/.test(pf) ? 'flex' : 'none';
   for (let j = 0; j < 5; j++) { const own = this.qOf_(s) && s.qp ? (this.qOf_(s).hist || []) : (s.meR && s.meR.hist) || [], a = own[j], G = s.ppg && s.ppg.key === pf ? (s.pfq === pf && s.ppg.q ? s.ppg.q.hist || [] : s.ppg.hist) : [], b = G[j]; v['mm' + j + 'Go'] = () => { if (a) this.mpOpen_(a.id); }; v['pm' + j + 'Go'] = () => { if (b) this.mpOpen_(b.id); }; }
   /* ---------- another player's page: blocked account, blocking ---------- */
   const U = (this.RU || {})[pf] || {}; v.pfBnD = U.bn ? 'flex' : 'none'; v.pfBlD = /^u/.test(pf) && pf !== (this.LS && this.LS.me) ? 'block' : 'none'; v.pfBlk = this.pfBlk; v.pfBlL = s.pfBl ? 'РАЗБЛОКИРОВАТЬ' : s.blCf === pf && pf ? 'ТОЧНО ЗАБЛОКИРОВАТЬ?' : 'Заблокировать игрока'; v.pfBlC = s.blCf === pf && pf ? '#FF5A5A' : 'rgba(255,255,255,0.45)';
@@ -212,7 +212,7 @@ audVals(s) {
   v.blkL = (s.blk || []).map(k => { const x = this.frP_(k); return { N: x.nick, id: 'ID ' + x.id, go: () => { this.click(); this.blkSet_(k, false); } }; }); v.blkD = (s.blk || []).length ? 'flex' : 'none';
   /* ---------- friends, requests, search, invitations, skins: whole lists ---------- */
   const q = (s.frQ || '').trim().toLowerCase().replace(/^#/, ''), open = s.fr || Date.now() - (this.frAt_ || 0) < 900; if (s.fr) this.frAt_ = Date.now();
-  const row = (X, o) => { const t = this.frSt_(X), y = { N: X.nick, Nc: X.nc ? 'nc nc-' + X.nc : '', T: X.tag ? '[' + X.tag + ']' : '', TD: X.tag ? 'inline' : 'none', TNc: X.tagNc || '', S: t[0], STC: t[2] ? t[1] : 'rgba(255,255,255,0.42)', SC: t[1], SD: t[2] ? 'inline-block' : 'none', Id: X.id, Av: X.av || '', AvD: X.av ? 'block' : 'none', Op: () => this.plPfOpen(X.r) }; const U2 = (this.RU || {})[X.r]; this.bdPut_(y, '', (U2 && U2.vs) || SM[X.nick] || '', 4); return Object.assign(y, o); };
+  const row = (X, o) => { const t = this.frSt_(X), y = { N: X.nick, Nc: X.nc ? 'nc nc-' + X.nc : '', T: X.tag ? '[' + X.tag + ']' : '', TD: X.tag ? 'inline' : 'none', TNc: X.tagNc || '', S: t[0], STC: t[2] ? t[1] : 'rgba(255,255,255,0.42)', SC: t[1], SD: t[2] ? 'inline-block' : 'none', Id: X.id, Av: X.av || '', AvD: X.av ? 'block' : 'none', Op: () => this.plPfOpen(X.r) }; const U2 = (this.RU || {})[X.r]; this.bdPut_(y, '', (U2 && U2.vs) || SM()[X.nick] || '', 4); return Object.assign(y, o); };
   const all = open ? s.frL.map(r => this.frP_(r)) : [], rk = (X) => this.frSt_(X)[2] ? 0 : 1, A = all.filter(X => !q || X.nick.toLowerCase().indexOf(q) >= 0 || String(X.id).toLowerCase().indexOf(q) >= 0).sort((a, b) => rk(a) - rk(b)), aN = s.frAll || q ? A.length : 15;
   v.fqaL = A.slice(0, aN).map(X => row(X, { IvD: 'none', IvL: '', IvB: 'transparent', IvF: '#FFF', IvBd: '0', Iv: () => {} })); v.fqaMD = A.length > aN ? 'block' : 'none'; v.fqaMT = 'ПОКАЗАТЬ ВСЕХ · ' + A.length; v.fqaMG = () => { this.click(); this.setState({ frAll: true }); };
   const RQ = open && !q ? (s.rin || []).map(r => this.frP_(r)) : [], rN = s.reqAll ? RQ.length : 6; v.fqrL = RQ.slice(0, rN).map(X => row(X, { Ac: () => this.plFrAcc(X.r), Dc: () => this.plFrDec(X.r) })); v.fqrMD = RQ.length > rN ? 'block' : 'none'; v.fqrMT = 'ПОКАЗАТЬ ВСЕ ЗАЯВКИ · ' + (s.inN > RQ.length ? s.inN : RQ.length); v.fqrMG = () => { this.click(); this.setState({ reqAll: true }); };
@@ -274,7 +274,8 @@ def _abal(s, i):
 def _rules(s):
     """The registration cards carry the rules as JSON: the same text as the page «Правила» (rules.py writes both)."""
     i = s.index('data = [{"n": "1", "title"') + len('data = '); _, e = _aj.JSONDecoder().raw_decode(s[i:])
-    return s[:i] + open('/home/claude/gen/rules.json').read() + s[i + e:]
+    s = s[:i] + open('/home/claude/gen/rules.json').read() + s[i + e:]; assert 'Действуют с 19.12.2026' in s
+    return s.replace('Действуют с 19.12.2026', 'Действуют с 27.12.2026')
 
 def AUD_PATCH1(s):
     s = _rules(s)
@@ -310,7 +311,7 @@ def AUD_PATCH1(s):
     i = s.index('{{meEmD}}'); a = s.rindex('<div style="', 0, i)
     s = s[:a] + '<div style="display: {{pendD}}; flex-direction: column; gap: 8px"><sc-for list="{{pendL}}" as="m">' + MH_ROW + '</sc-for></div>' + s[a:]
     his = lambda go, d: f'<button type="button" onClick="{{{{{go}}}}}" style="display: {d}; align-items: center; justify-content: center; gap: 8px; {BTN2}; height: 48px; width: 100%">ВСЯ ИСТОРИЯ{A_CHEV}</button>'
-    i = s.index('display: {{meMD}};'); a = s.rindex('<div style="', 0, i); e = _abal(s, a); s = s[:e] + his('meHisGo', 'flex') + s[e:]
+    i = s.index('display: {{meMD}};'); a = s.rindex('<div style="', 0, i); e = _abal(s, a); s = s[:e] + his('meHisGo', '{{meHisD}}') + s[e:]
     i = s.index('display: {{pfNoMD}};'); a = s.rindex('<div style="', 0, i); e = _abal(s, a)
     ban = f'<div style="display: {{{{pfBnD}}}}; align-items: center; gap: 12px; padding: 14px; border-radius: 18px; background: rgba(255,59,69,0.10); border: 1px solid rgba(255,59,69,0.4)">{ico(I_LOCK, 24, "#FF5A5A", 2)}<span style="display: flex; flex-direction: column; gap: 2px"><span style="{MF}; font-size: 14.5px; font-weight: 700; color: #FF7A7A">Аккаунт заблокирован</span><span style="font-size: 12.5px; color: rgba(255,255,255,0.6)">Пока действует блокировка, игрока нет в рейтинге</span></span></div>'
     s = s[:e] + his('pfHisGo', '{{pfHisD}}') + f'<button type="button" onClick="{{{{pfBlk}}}}" style="display: {{{{pfBlD}}}}; height: 44px; border: 0; background: transparent; color: {{{{pfBlC}}}}; {MF}; font-size: 13px; font-weight: 700; letter-spacing: 0.5px">{{{{pfBlL}}}}</button>' + s[e:]
@@ -334,6 +335,8 @@ def AUD_PATCH2(s):
     for p in ('mm', 'pm'):
         for j in range(5):
             a = '<div style="display: {{%s%dD}}; position: relative; isolation: isolate;' % (p, j); one(a, '<div role="button" onClick="{{%s%dGo}}" style="cursor: pointer; ' % (p, j) + a[len('<div style="'):])
+    # the menu's own tab closes whatever page stands over it
+    one('|| st.clc || st.clf;', '|| st.clc || st.clf || !!this.topX_();')
     # a match whose screenshot was refused: right under the profile card
     i = s.index('{{myStdD}}'); a = s.rindex('<div', 0, i); s = s[:a] + '<div style="display: {{rejD}}; flex-direction: column; gap: 8px"><sc-for list="{{rejL}}" as="m">' + MH_ROW + '</sc-for></div>\n' + s[a:]
     # swipes between the main screens wait while any page or sheet is open

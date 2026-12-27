@@ -36,7 +36,7 @@ input, textarea { user-select: text; -webkit-user-select: text; }
   z-index: 100;
   transition: opacity .35s ease;
 }
-#boot img { filter: grayscale(1) brightness(2.6) contrast(1.35); animation: bootPulse 1.6s ease-in-out infinite; }
+#boot img { mix-blend-mode: screen; filter: grayscale(1) brightness(2.6) contrast(1.35); animation: bootPulse 1.6s ease-in-out infinite; }
 #boot.gone { opacity: 0; pointer-events: none; }
 #bootMsg {
   max-width: 300px;

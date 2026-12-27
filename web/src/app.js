@@ -547,7 +547,11 @@
               self.regBusy_ = false;
               if (r && r.ok) { BOOT.profile = r.profile; self.setState({ meR: r.profile }); haptic('ok'); origToProfile(); return; }
               haptic('error');
-              self.showToast(ERR_TEXT[r && r.error] || 'Не получилось сохранить');
+              var er = r && r.error, t = ERR_TEXT[er] || 'Не получилось сохранить';
+              // A bad nick or ID: the reason stays under its field until the player changes it.
+              if (/^nick_|^bad_nick$/.test(er)) { self.setState({ rgE: { f: 'nick', v: s.nick.trim(), t: t } }); return; }
+              if (er === 'gid_taken' || er === 'bad_gid') { self.setState({ rgE: { f: 'gid', v: s.gid, t: er === 'gid_taken' ? 'Этот ID уже у другого аккаунта' : t, own: er === 'gid_taken' } }); return; }
+              self.showToast(t);
             });
           };
         }

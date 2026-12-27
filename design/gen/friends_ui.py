@@ -38,7 +38,7 @@ def fu_req(j):
     return f'''<div style="display: {H(p+"D")}; align-items: center; gap: 10px; padding: 10px 10px 10px 12px; border-radius: 18px; background: linear-gradient(135deg, rgba(255,85,0,0.14), rgba(255,85,0,0.03)); border: 1px solid rgba(255,122,51,0.35); animation: frReqIn .5s cubic-bezier(.2,.9,.3,1.25) {j * 0.07:.2f}s both">
 <button type="button" onClick="{H(p+"Op")}" style="flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 12px; border: 0; background: transparent; padding: 0; text-align: left; font-family: inherit"><span style="position: relative; width: 44px; height: 44px; flex-shrink: 0; display: block">{qav(44,12)}<img src="{H(p+"Av")}" alt="" style="display: {H(p+"AvD")}; position: absolute; inset: 0; width: 44px; height: 44px; border-radius: 12px; object-fit: cover"></span>
 <span style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 3px"><span style="{FC}; font-size: 15px; font-weight: 700; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span class="{H(p+"TNc")}" style="display: {H(p+"TD")}; color: {H(p+"TC")}">[{H(p+"T")}] </span>{H(p+"N")}</span>
-<span style="font-size: 12px; color: #FF9A5C; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">хочет в друзья · #{H(p+"Id")}</span></span></button>
+<span style="font-size: 12px; color: #FF9A5C; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">ID {H(p+"Id")}</span></span></button>
 <button type="button" onClick="{H(p+"Ac")}" aria-label="Принять заявку" style="height: 36px; padding: 0 11px; border-radius: 11px; border: 0; background: linear-gradient(180deg, #3BE07A, #22B85A); color: #0B0B0C; {FC}; font-size: 11px; font-weight: 700; letter-spacing: 0.8px; display: flex; align-items: center; gap: 5px; flex-shrink: 0; box-shadow: 0 6px 16px rgba(43,212,106,0.25)">{FU_OK}ПРИНЯТЬ</button>
 <button type="button" onClick="{H(p+"Dc")}" aria-label="Отклонить заявку" style="width: 36px; height: 36px; border-radius: 11px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.04); display: flex; align-items: center; justify-content: center; padding: 0; flex-shrink: 0">{FU_X}</button></div>'''
 
@@ -211,3 +211,4 @@ exec(open('/home/claude/gen/qual_ui.py').read())
 exec(open('/home/claude/gen/card_ui.py').read())
 exec(open('/home/claude/gen/bg_ui.py').read())
 exec(open('/home/claude/gen/audit_ui.py').read())
+exec(open('/home/claude/gen/audit2_ui.py').read())
