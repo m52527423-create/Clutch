@@ -71,12 +71,12 @@ tpItem_(p, sz) { const fi = p.fEq >= 0 && p.fEq < this.FR.length ? p.fEq : -1, b
     L: this.LVURL[this.lvOf_(p.elo) - 1], E: String(p.elo), Kd: p.kd, avg: p.avg, wr: String(p.wr), wc: p.wr >= 50 ? '#2BD46A' : '#FF6B72', meD: p.me ? 'inline' : 'none', bg: p.me ? 'linear-gradient(120deg, rgba(255,85,0,0.16), #0F0F11 60%)' : '#0F0F11', bd: p.me ? 'rgba(255,122,51,0.45)' : 'rgba(255,255,255,0.07)', go: () => this.tpGo_(p) }; }
 /* ---------- complaint ---------- */
 plReport(k) { this.click(); const t = this.state, m = (t.M || [])[k]; if (!m) return; if (t.mT > 0) { this.showToast('Жалобы откроются после таймера'); return; } if (m[15]) { this.showToast('Это тестовый бот'); return; }
-  this.setState({ rpK: m[13] || 'demo' + k, rpNk: m[0], rpR: '', rpT: '', rpB: false }); }
+  this.setState({ rpK: m[13] || 'demo' + k, rpNk: m[0], rpM: 0, rpR: '', rpT: '', rpB: false }); }
 rpX = () => { this.click(); this.setState({ rpK: '' }); };
 rpIn = (e) => this.setState({ rpT: String(e.target.value || '').slice(0, 300) });
 rpGo = () => { const s = this.state; this.click(); if (s.rpB) return; if (!s.rpR) { this.showToast('Выбери причину'); return; } this.setState({ rpB: true });
-  this.srv_('match/report', { k: s.rpK, reason: s.rpR, text: s.rpT }).then(r => { this.setState({ rpB: false }); if (!r || !r.ok) { this.showToast({ already: 'Ты уже жаловался на этого игрока в этом матче', no_room: 'Матч уже закрыт — напиши в поддержку', bot: 'Это тестовый бот', network: 'Нет связи с сервером' }[r && r.error] || 'Не отправилось, попробуй ещё раз'); if (r && r.error === 'already') this.setState({ rpK: '' }); return; }
-    this.setState({ rpK: '' }); this.beep(660, 990, 0.15, 0.05, 'triangle'); this.showToast('Жалоба на ' + s.rpNk + ' отправлена' + (r.id ? ' · обращение #' + r.id : '')); }); };
+  this.srv_('match/report', { k: s.rpK, reason: s.rpR, text: s.rpT, match: s.rpM || 0 }).then(r => { this.setState({ rpB: false }); if (!r || !r.ok) { this.showToast({ already: 'Ты уже жаловался на этого игрока в этом матче', no_room: 'Матч уже закрыт. Открой его в истории матчей и нажми на флажок у игрока', late: 'Жалобу можно отправить в течение 7 дней после матча', no_match: 'Матч не найден', not_yours: 'Жалобу отправляют игроки этого матча', no_player: 'Аккаунта больше нет', bot: 'Это тестовый бот', network: 'Нет связи с сервером' }[r && r.error] || 'Не отправилось, попробуй ещё раз'); if (r && r.error === 'already') { this.setState({ rpK: '' }); if (s.rpM) this.mpRepOk_(s.rpM, s.rpK); } return; }
+    if (s.rpM) this.mpRepOk_(s.rpM, s.rpK); this.setState({ rpK: '' }); this.beep(660, 990, 0.15, 0.05, 'triangle'); this.showToast('Жалоба на ' + s.rpNk + ' отправлена' + (r.id ? ' · обращение #' + r.id : '')); }); };
 /* ---------- pictures in the match chat ---------- */
 plImgF = (e) => { const f = e.target.files && e.target.files[0]; if (!f || this.imgB_) return; if (f.size > 20e6) { this.showToast('Файл слишком большой'); return; } const url = URL.createObjectURL(f); try { e.target.value = ''; } catch (x) {}
   const img = new Image(); img.onerror = () => { URL.revokeObjectURL(url); this.showToast('Картинка не подошла'); };
@@ -132,7 +132,7 @@ fixVals(s) {
   v.tpED = T.length ? 'none' : 'flex'; v.tpET = s.tpS === null ? 'Загружаем…' : s.tpS === false ? 'Нет связи с сервером' : 'В рейтинге пока никого'; v.tpES = s.tpS && !T.length ? 'Сюда попадают игроки, которые прошли калибровку — 10 матчей' : '';
   v.tpAll = this.tpAll; v.tpAllD = T.length > 10 ? 'block' : 'none'; v.tpAllT = s.tpFull ? 'СВЕРНУТЬ' : 'ПОКАЗАТЬ ЕЩЁ';
   /* complaint */
-  const on = !!s.rpK; v.rpPe = on ? 'auto' : 'none'; v.rpOp = on ? 1 : 0; v.rpY = on ? '0%' : '110%'; v.rpX = this.rpX; v.rpIn = this.rpIn; v.rpGo = this.rpGo; v.rpT = s.rpT; v.rpN = s.rpNk + ' · матч #' + s.mId; v.rpL = s.rpB ? 'ОТПРАВЛЯЕМ…' : 'ОТПРАВИТЬ ЖАЛОБУ'; v.rpOk = s.rpR && !s.rpB ? 1 : 0.5;
+  const on = !!s.rpK; v.rpPe = on ? 'auto' : 'none'; v.rpOp = on ? 1 : 0; v.rpY = on ? '0%' : '110%'; v.rpX = this.rpX; v.rpIn = this.rpIn; v.rpGo = this.rpGo; v.rpT = s.rpT; v.rpN = s.rpNk + ' · матч #' + (s.rpM || s.mId); v.rpL = s.rpB ? 'ОТПРАВЛЯЕМ…' : 'ОТПРАВИТЬ ЖАЛОБУ'; v.rpOk = s.rpR && !s.rpB ? 1 : 0.5;
   """ + _xj.dumps([k for k, _ in RP_R]) + r""".forEach(k => { const a = s.rpR === k; v['rpG_' + k] = () => { this.click(); this.setState({ rpR: k }); }; v['rpBd_' + k] = a ? '#FF7A33' : 'rgba(255,255,255,0.12)'; v['rpBg_' + k] = a ? 'rgba(255,85,0,0.22)' : 'rgba(255,255,255,0.04)'; });
   /* chat pictures */
   v.plImgF = this.plImgF; v.ivwX = this.ivwX; v.ivwD = s.ivw ? 'flex' : 'none'; v.ivwU = s.ivw || '';

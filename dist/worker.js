@@ -3665,6 +3665,11 @@ ${SAFE}`,
   }
 }
 __name(callPlayer, "callPlayer");
+async function postCall(env, h, c) {
+  await pubCheck(env, h, "\u{1F6E1} <b>\u0412\u044B\u0437\u043E\u0432 \u043D\u0430 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0443</b>", c, { nick: c.byNick, tg: c.by, user: c.byUser }, `\u{1F4DD} <b>\u041F\u0440\u0438\u0447\u0438\u043D\u0430:</b> ${esc(CHECK_WHY[c.why] || CHECK_WHY.sus)}
+\u23F3 <b>\u041F\u043E\u0438\u0441\u043A \u043C\u0430\u0442\u0447\u0435\u0439:</b> \u0437\u0430\u043A\u0440\u044B\u0442 \u0434\u043E \u043A\u043E\u043D\u0446\u0430 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0438`);
+}
+__name(postCall, "postCall");
 async function startCheck(env, h, p) {
   if (!await acTopic(env, h)) return { ok: false, error: "ck_group" };
   const r = await h.checkNew({ by: p.by.id, byNick: p.byNick, byUser: p.by.username || "", byRole: p.byRole, tg: p.tg, why: p.why, note: (p.note || "").trim(), match: p.match || null });
@@ -3672,7 +3677,10 @@ async function startCheck(env, h, p) {
   const c = r.c;
   await sendCard(env, h, c);
   const cur = await h.checkGet(c.id) || c;
-  if (cur.st === "wait") await callPlayer(env, h, cur);
+  if (cur.st === "wait") {
+    await callPlayer(env, h, cur);
+    await postCall(env, h, cur);
+  }
   const faced = await h.checkFaced(p.by.id, p.tg);
   await logCheck(env, h, "\u{1F6E1} <b>\u0412\u044B\u0437\u043E\u0432 \u043D\u0430 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0443</b>", cur, { nick: p.byNick, tg: p.by.id, user: p.by.username }, `\u{1F4DD} <b>\u041F\u0440\u0438\u0447\u0438\u043D\u0430:</b> ${esc(CHECK_WHY[cur.why])}${cur.note ? " \xB7 " + esc(cur.note) : ""}${faced ? `
 \u26A0\uFE0F \u041F\u0440\u043E\u0432\u0435\u0440\u044F\u044E\u0449\u0438\u0439 \u0438\u0433\u0440\u0430\u043B \u043F\u0440\u043E\u0442\u0438\u0432 \u043D\u0435\u0433\u043E \u0432 \u043C\u0430\u0442\u0447\u0435 #${faced}` : ""}`);
@@ -3768,6 +3776,7 @@ async function clean(env, h, c, by, nick) {
   if (!n) return false;
   await refreshCard(env, h, n);
   await logCheck(env, h, "\u2705 <b>\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u043F\u0440\u043E\u0439\u0434\u0435\u043D\u0430</b>", n, { nick, tg: by.id, user: by.username }, "\u{1F50E} <b>\u0418\u0442\u043E\u0433:</b> \u0447\u0438\u0441\u0442\u043E");
+  await pubCheck(env, h, "\u2705 <b>\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u043F\u0440\u043E\u0439\u0434\u0435\u043D\u0430</b>", n, { nick, tg: by.id, user: by.username }, `\u{1F50E} <b>\u0418\u0442\u043E\u0433:</b> \u0447\u0438\u0441\u0442\u043E, \u043D\u0430\u0440\u0443\u0448\u0435\u043D\u0438\u0439 \u043D\u0435\u0442${c.ban ? "\n\u{1F513} \u0411\u0430\u043D \u0434\u043E \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0438 \u0441\u043D\u044F\u0442" : ""}`);
   await h.notify(n.tg, "role", "\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u043F\u0440\u043E\u0439\u0434\u0435\u043D\u0430", "\u041D\u0430\u0440\u0443\u0448\u0435\u043D\u0438\u0439 \u043D\u0435\u0442, \u043F\u043E\u0438\u0441\u043A \u043C\u0430\u0442\u0447\u0435\u0439 \u0441\u043D\u043E\u0432\u0430 \u043E\u0442\u043A\u0440\u044B\u0442.");
   await dm(env.BOT_TOKEN, await appHost(h), n.tg, q(`${em("yes")} <b>\u041F\u0420\u041E\u0412\u0415\u0420\u041A\u0410 \u041F\u0420\u041E\u0419\u0414\u0415\u041D\u0410</b>`) + `\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 #${n.id} \u0437\u0430\u043A\u0440\u044B\u0442\u0430, \u043D\u0430\u0440\u0443\u0448\u0435\u043D\u0438\u0439 \u043D\u0435\u0442. \u041F\u043E\u0438\u0441\u043A \u043C\u0430\u0442\u0447\u0435\u0439 \u0441\u043D\u043E\u0432\u0430 \u043E\u0442\u043A\u0440\u044B\u0442.
 \u0421\u043F\u0430\u0441\u0438\u0431\u043E, \u0447\u0442\u043E \u0438\u0433\u0440\u0430\u0435\u0448\u044C \u0447\u0435\u0441\u0442\u043D\u043E.`, { text: "\u0418\u0433\u0440\u0430\u0442\u044C", icon: "game" });
@@ -3780,6 +3789,8 @@ async function cancel(env, h, c, by, nick, why) {
   await refreshCard(env, h, n);
   await logCheck(env, h, "\u{1F6AB} <b>\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u0430</b>", n, by ? { nick, tg: by.id, user: by.username } : nick, `\u{1F4DD} ${esc(why)}`);
   if (c.st === "hold") return true;
+  await pubCheck(env, h, "\u{1F6AB} <b>\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u0430</b>", n, by ? { nick, tg: by.id, user: by.username } : nick, `${by ? "" : `\u{1F4DD} <b>\u041F\u0440\u0438\u0447\u0438\u043D\u0430:</b> ${esc(why)}
+`}\u{1F50E} <b>\u0418\u0442\u043E\u0433:</b> \u0431\u0435\u0437 \u043D\u0430\u043A\u0430\u0437\u0430\u043D\u0438\u044F${c.ban ? ", \u0431\u0430\u043D \u0434\u043E \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0438 \u0441\u043D\u044F\u0442" : ""}`);
   await h.notify(n.tg, "role", "\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u0430", "\u041F\u043E\u0438\u0441\u043A \u043C\u0430\u0442\u0447\u0435\u0439 \u0441\u043D\u043E\u0432\u0430 \u043E\u0442\u043A\u0440\u044B\u0442.");
   await dm(env.BOT_TOKEN, await appHost(h), n.tg, q(`${em("yes")} <b>\u041F\u0420\u041E\u0412\u0415\u0420\u041A\u0410 \u041E\u0422\u041C\u0415\u041D\u0415\u041D\u0410</b>`) + `${by ? "\u0410\u043D\u0442\u0438\u0447\u0438\u0442 \u043E\u0442\u043C\u0435\u043D\u0438\u043B" : "\u0410\u043D\u0442\u0438\u0447\u0438\u0442 \u043D\u0435 \u0432\u044B\u0448\u0435\u043B \u043D\u0430 \u0441\u0432\u044F\u0437\u044C, \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u043E\u0442\u043C\u0435\u043D\u044F\u0435\u043C"} \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0443 #${n.id}. \u041F\u043E\u0438\u0441\u043A \u043C\u0430\u0442\u0447\u0435\u0439 \u0441\u043D\u043E\u0432\u0430 \u043E\u0442\u043A\u0440\u044B\u0442.`, { text: "\u0418\u0433\u0440\u0430\u0442\u044C", icon: "game" });
   return true;
@@ -4113,6 +4124,7 @@ async function checkSweep(env, h) {
       if (what === "start") {
         await refreshCard(env, h, c);
         await callPlayer(env, h, c);
+        await postCall(env, h, c);
       } else if (what === "warn") await tell(env, c.tg, `${em("hourglass")} <b>\u041E\u0441\u0442\u0430\u043B\u043E\u0441\u044C 5 \u043C\u0438\u043D\u0443\u0442, \u0447\u0442\u043E\u0431\u044B \u043E\u0442\u0432\u0435\u0442\u0438\u0442\u044C \u043D\u0430 \u0432\u044B\u0437\u043E\u0432.</b>
 \u041D\u0435 \u043E\u0442\u0432\u0435\u0442\u0438\u0448\u044C \u0434\u043E ${hhmm(c.due)} \u041C\u0421\u041A, \u0431\u0443\u0434\u0435\u0442 \u0431\u0430\u043D \u0434\u043E \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0438.`, [[{ text: "\u2705 \u042F \u0433\u043E\u0442\u043E\u0432", callback_data: `cp:ok:${c.id}` }]]);
       else if (what === "miss") await refuse(env, h, c, "System (Bot)", 0, "System (Bot)", "\u041D\u0435 \u043E\u0442\u0432\u0435\u0442\u0438\u043B \u043D\u0430 \u0432\u044B\u0437\u043E\u0432 \u0437\u0430 15 \u043C\u0438\u043D\u0443\u0442");
@@ -4353,12 +4365,20 @@ async function logPunish(env, h, p, by, warns, extra = "", pub = extra) {
 }
 __name(logPunish, "logPunish");
 async function logCheck(env, h, title, c, by, more) {
-  await staffSend(env, h, "logs", head(title) + `<blockquote>\u{1F464} <b>\u0418\u0433\u0440\u043E\u043A:</b> ${who(c.nick, c.tg, c.user)}
-\u{1F194} <b>\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430:</b> #${c.id}${c.match ? ` \xB7 \u043C\u0430\u0442\u0447 #${c.match}` : ""}
-${more}
-\u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${actor(by)}</blockquote>`);
+  await staffSend(env, h, "logs", checkHtml(title, c, by, more));
 }
 __name(logCheck, "logCheck");
+async function pubCheck(env, h, title, c, by, more) {
+  await hubPunish(env, h, checkHtml(title, c, by, more));
+}
+__name(pubCheck, "pubCheck");
+function checkHtml(title, c, by, more) {
+  return head(title) + `<blockquote>\u{1F464} <b>\u0418\u0433\u0440\u043E\u043A:</b> ${who(c.nick, c.tg, c.user)}
+\u{1F194} <b>\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430:</b> #${c.id}${c.match ? ` \xB7 \u043C\u0430\u0442\u0447 #${c.match}` : ""}
+${more}
+\u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${actor(by)}</blockquote>`;
+}
+__name(checkHtml, "checkHtml");
 async function logOwnMatch(env, h, match, by, delta) {
   await staffSend(env, h, "logs", head("\u26A0\uFE0F <b>\u0413\u0435\u0439\u043C-\u0440\u0435\u0433 \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043B \u0441\u0432\u043E\u0439 \u043C\u0430\u0442\u0447</b>") + `<blockquote>\u{1F194} <b>\u041C\u0430\u0442\u0447:</b> #${match}
 \u{1F4CA} <b>\u0415\u0433\u043E ELO:</b> ${delta > 0 ? "+" : ""}${delta}
@@ -5638,6 +5658,7 @@ var SYSTEM_NICK = "System (Bot)";
 var REF_COINS = 2e3;
 var REF_MATCHES = 10;
 var REPORT_REASONS = { cheat: "\u0427\u0438\u0442\u044B (\u043F. 2.3)", ruin: "\u0420\u0443\u0438\u043D \u0438\u0433\u0440\u044B (\u043F. 3.3)", noshow: "\u041D\u0435 \u0437\u0430\u0448\u0451\u043B \u0432 \u043B\u043E\u0431\u0431\u0438 (\u043F. 3.1)", toxic: "\u041E\u0441\u043A\u043E\u0440\u0431\u043B\u0435\u043D\u0438\u044F (\u043F. 5.1)", other: "\u0414\u0440\u0443\u0433\u043E\u0435" };
+var REPORT_DAYS = 7;
 var spOf = /* @__PURE__ */ __name((r) => Math.max(0, Number(r.played ?? 0) - Number(r.base_played ?? 0)), "spOf");
 var winsOf = /* @__PURE__ */ __name((r) => Math.max(0, Number(r.wins ?? 0) - Number(r.base_wins ?? 0)), "winsOf");
 var ncPaid = /* @__PURE__ */ __name((r) => Number(r.nc_until ?? 0) > Date.now(), "ncPaid");
@@ -8755,25 +8776,39 @@ ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u044F\u0435\u0442\u0441\u0
     return r ? String(r.data) : null;
   }
   /** A complaint from the match room: a ticket for the admins, one per player and match. */
-  async matchReport(tg, key, reason, note) {
+  /** match = 0: from the room of the match that goes on now; otherwise from the page of a played match (its players, a week after it). */
+  async matchReport(tg, key, reason, note, match = 0) {
     const why = REPORT_REASONS[reason];
     if (!why) return { ok: false, error: "bad_reason" };
-    const L = this.liveGet(), l = lobbyOf(L, "u" + tg);
-    if (!l || l.st !== "room" || !l.pl.includes(key) || key === "u" + tg) return { ok: false, error: "no_room" };
-    if (isBot(key)) return { ok: false, error: "bot" };
+    let no2 = 0, map = "";
+    if (match) {
+      const x = this.matchRow(match);
+      if (!x) return { ok: false, error: "no_match" };
+      if (!x.R.some((p) => p.tg === tg)) return { ok: false, error: "not_yours" };
+      if (Date.now() - x.at > REPORT_DAYS * DAY) return { ok: false, error: "late" };
+      if (key === "u" + tg || !x.R.some((p) => p.tg && "u" + p.tg === key)) return { ok: false, error: "bot" };
+      no2 = match;
+      map = x.map;
+    } else {
+      const l = lobbyOf(this.liveGet(), "u" + tg);
+      if (!l || l.st !== "room" || !l.pl.includes(key) || key === "u" + tg) return { ok: false, error: "no_room" };
+      if (isBot(key)) return { ok: false, error: "bot" };
+      no2 = l.match;
+      map = MAPS2[l.map] || "";
+    }
     const who2 = Number(key.slice(1)), r = this.row(who2);
     if (!r) return { ok: false, error: "no_player" };
-    if (!await this.once(`rep:${l.match}:${tg}:${who2}`)) return { ok: false, error: "already" };
+    if (!await this.once(`rep:${no2}:${tg}:${who2}`)) return { ok: false, error: "already" };
     if (reason === "cheat") {
-      const n = await this.repAdd(who2, tg, l.match, "cheat", note);
-      if (await this.getSetting("staff_chat")) return { ok: true, id: 0, text: "", rep: { tg: who2, match: l.match, note, ...n } };
+      const n = await this.repAdd(who2, tg, no2, "cheat", note);
+      if (await this.getSetting("staff_chat")) return { ok: true, id: 0, text: "", rep: { tg: who2, match: no2, note, ...n } };
     }
     const text = `\u0416\u0430\u043B\u043E\u0431\u0430 \u043D\u0430 ${String(r.nick)} [${who2}] \xB7 WalkerX ID ${String(r.gid)}
-\u041C\u0430\u0442\u0447 #${l.match} \xB7 ${MAPS2[l.map] || "\u2014"}
+\u041C\u0430\u0442\u0447 #${no2} \xB7 ${map || "\u2014"}
 \u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${why}` + (note ? `
 \u041A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u0439: ${note}` : "");
     const now = Date.now();
-    this.sql.exec("INSERT INTO tickets (tg_id, topic, match_id, status, at, updated, auto) VALUES (?, 'player', ?, 'open', ?, ?, 1)", tg, l.match, now, now);
+    this.sql.exec("INSERT INTO tickets (tg_id, topic, match_id, status, at, updated, auto) VALUES (?, 'player', ?, 'open', ?, ?, 1)", tg, no2, now, now);
     const id = Number(this.sql.exec("SELECT last_insert_rowid() AS id").one().id);
     this.sql.exec("INSERT INTO ticket_msgs (ticket_id, tg_id, staff, text, at) VALUES (?, ?, 0, ?, ?)", id, tg, text, now);
     return { ok: true, id, text };
@@ -8820,6 +8855,11 @@ ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u044F\u0435\u0442\u0441\u0
     });
     return { ok: true, list, more: rows.length > 20, nick: String(r0.nick) };
   }
+  /** Who played a match, whatever became of it. */
+  matchRow(id) {
+    const m = this.sql.exec("SELECT roster, map, created_at AS at FROM matches WHERE id = ?", id).toArray()[0] ?? this.sql.exec("SELECT roster, map, at FROM mlog WHERE id = ?", id).toArray()[0];
+    return m ? { R: JSON.parse(String(m.roster)), map: String(m.map ?? ""), at: Number(m.at) } : null;
+  }
   /** One match: the score, both teams with their numbers, or what it waits for. */
   async matchPage(viewer, id) {
     const m = this.sql.exec("SELECT * FROM matches WHERE id = ?", id).toArray()[0] ?? null, g = this.sql.exec("SELECT * FROM mlog WHERE id = ?", id).toArray()[0] ?? null;
@@ -8829,8 +8869,10 @@ ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u044F\u0435\u0442\u0441\u0
     const log = new Map(this.sql.exec("SELECT * FROM elo_log WHERE match_id = ?", id).toArray().map((x) => [Number(x.tg_id), x]));
     const P = new Map(this.players(R.filter((p) => p.tg).map((p) => p.tg)).map((p) => [p.key, p]));
     const hostTg = g ? JSON.parse(String(g.roster)).find((p) => p.host)?.key : void 0;
+    const at = Number(m?.created_at ?? g?.at ?? 0), can2 = R.some((p) => p.tg === viewer) && Date.now() - at <= REPORT_DAYS * DAY, pre = `rep:${id}:${viewer}:`;
+    const sentReps = can2 ? new Set(this.sql.exec("SELECT k FROM once_keys WHERE k >= ? AND k < ?", pre, pre + ";").toArray().map((x) => String(x.k).slice(pre.length))) : /* @__PURE__ */ new Set();
     const seat = /* @__PURE__ */ __name((p) => {
-      const u = p.tg ? P.get("u" + p.tg) : void 0, l = p.tg ? log.get(p.tg) : void 0, st2 = stats[p.key], cal = !!p.tg && !lg && this.calSet(p.tg).has(id);
+      const u = p.tg ? P.get("u" + p.tg) : void 0, l = p.tg ? log.get(p.tg) : void 0, st2 = stats[p.key], now = !done && !lg && u ? u : null, cal = now ? now.played < 10 : !!p.tg && !lg && this.calSet(p.tg).has(id);
       const kad = st2 && st2.length === 3 ? [st2[0], st2[1], st2[2]] : null;
       return {
         k: u ? u.key : "",
@@ -8844,10 +8886,15 @@ ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u044F\u0435\u0442\u0441\u0
         bot: !p.tg,
         kad,
         rt: kad ? Math.round(ratingOf(kad[0], kad[1], kad[2], s ? s[0] + s[1] : 24) * 100) / 100 : null,
-        elo: l && !cal ? Number(l.after) : p.tg ? null : p.elo ?? null,
+        elo: cal ? null : l ? Number(l.after) : now ? now.elo : p.tg ? null : p.elo ?? null,
         delta: l && !cal ? Number(l.after) - Number(l.before) : null,
         cal,
-        mvp: false
+        mvp: false,
+        fEq: u?.fEq ?? -1,
+        bEq: u?.bEq ?? -1,
+        vs: u?.vs ?? "",
+        bn: !!u?.bn,
+        rep: !can2 || !u || p.tg === viewer ? 0 : sentReps.has(String(p.tg)) ? 2 : 1
       };
     }, "seat");
     const ct = R.filter((p) => p.side === "ct").map(seat), t = R.filter((p) => p.side === "t").map(seat);
@@ -8856,7 +8903,7 @@ ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u044F\u0435\u0442\u0441\u0
     const me = R.find((p) => p.tg === viewer), why = me ? await this.rejOf(id, viewer) : "", st = this.matchSt(m, g, !!why && !done);
     const sent = this.sql.exec("SELECT 1 FROM match_reports WHERE match_id = ? AND tg_id = ?", id, viewer).toArray().length > 0;
     const send = !!me && !sent && (st === "rej" || st === "wait" && !!m || st === "noshot" && !!g && Number(g.at) > Date.now() - DAY);
-    return { ok: true, m: { id, map: String((m ?? g).map ?? ""), lg, st, why: st === "rej" ? why : st === "cancel" ? String(g?.note ?? "") : "", at: Number(m?.created_at ?? g?.at ?? 0), score: s && winner ? winner === "ct" ? s : [s[1], s[0]] : null, winner, mine: me ? me.side : "", ct, t, send } };
+    return { ok: true, m: { id, map: String((m ?? g).map ?? ""), lg, st, why: st === "rej" ? why : st === "cancel" ? String(g?.note ?? "") : "", at, score: s && winner ? winner === "ct" ? s : [s[1], s[0]] : null, winner, mine: me ? me.side : "", ct, t, send, rep: can2 } };
   }
   /* ---------- messages held back by Telegram's limits ---------- */
   /** True while older messages to this chat still wait: a new one gets in line behind them. */
@@ -9935,7 +9982,7 @@ async function handleApi(req, env, url, ctx) {
     case "notify/match":
       return json2({ ok: false, error: "old_app" });
     case "match/report": {
-      const r = await h.matchReport(user.id, String(body.k ?? "").slice(0, 24), String(body.reason ?? ""), String(body.text ?? "").replace(/\s+/g, " ").trim().slice(0, 300));
+      const r = await h.matchReport(user.id, String(body.k ?? "").slice(0, 24), String(body.reason ?? ""), String(body.text ?? "").replace(/\s+/g, " ").trim().slice(0, 300), Math.max(0, Math.floor(Number(body.match)) || 0));
       if (r.ok && r.rep) {
         const rep = r.rep, me = await h.reporter(user);
         ctx.waitUntil(postComplaint(env, h, rep, { nick: me ? me.nick : String(user.id), tg: user.id, user: user.username }).catch((e) => console.error("complaint", String(e))));

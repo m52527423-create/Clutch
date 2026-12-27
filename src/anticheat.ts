@@ -7,7 +7,7 @@ import type { Hub, Punishment } from './hub';
 import { botApi, waitAsked, type TgUser } from './telegram';
 import { appUrl, em, esc, dm } from './botui';
 import { appHost } from './hubposts';
-import { actor, lineUp, logCheck, logPunish, mskFull, personLink, plainHtml, STAFF_TOPICS, staffTopic, type Actor } from './staff';
+import { actor, lineUp, logCheck, logPunish, mskFull, personLink, plainHtml, pubCheck, STAFF_TOPICS, staffTopic, type Actor } from './staff';
 import { can, roleFor } from './admin';
 import type { CbQuery } from './matchreg';
 
@@ -197,6 +197,11 @@ async function callPlayer(env: Env, h: HubStub, c: Check): Promise<void> {
   if (!ok) { const n = await h.checkSet(c.id, [c.st], { nodm: 1 }); if (n) await refreshCard(env, h, n); }
 }
 
+/** The call in the public «Наказание» topic: goes out together with the call itself. */
+async function postCall(env: Env, h: HubStub, c: Check): Promise<void> {
+  await pubCheck(env, h, '🛡 <b>Вызов на проверку</b>', c, { nick: c.byNick, tg: c.by, user: c.byUser }, `📝 <b>Причина:</b> ${esc(CHECK_WHY[c.why] || CHECK_WHY.sus)}\n⏳ <b>Поиск матчей:</b> закрыт до конца проверки`);
+}
+
 /* ---------------- steps ---------------- */
 
 /** Calls a player: from the admin panel, a complaint or /check. */
@@ -207,7 +212,7 @@ export async function startCheck(env: Env, h: HubStub, p: { by: TgUser; byNick: 
   const c = r.c;
   await sendCard(env, h, c);
   const cur = (await h.checkGet(c.id)) || c;
-  if (cur.st === 'wait') await callPlayer(env, h, cur);
+  if (cur.st === 'wait') { await callPlayer(env, h, cur); await postCall(env, h, cur); }
   const faced = await h.checkFaced(p.by.id, p.tg);
   await logCheck(env, h, '🛡 <b>Вызов на проверку</b>', cur, { nick: p.byNick, tg: p.by.id, user: p.by.username }, `📝 <b>Причина:</b> ${esc(CHECK_WHY[cur.why])}${cur.note ? ' · ' + esc(cur.note) : ''}${faced ? `\n⚠️ Проверяющий играл против него в матче #${faced}` : ''}`);
   return { ok: true, c: cur };
@@ -289,6 +294,7 @@ async function clean(env: Env, h: HubStub, c: Check, by: TgUser, nick: string): 
   if (!n) return false;
   await refreshCard(env, h, n);
   await logCheck(env, h, '✅ <b>Проверка пройдена</b>', n, { nick, tg: by.id, user: by.username }, '🔎 <b>Итог:</b> чисто');
+  await pubCheck(env, h, '✅ <b>Проверка пройдена</b>', n, { nick, tg: by.id, user: by.username }, `🔎 <b>Итог:</b> чисто, нарушений нет${c.ban ? '\n🔓 Бан до проверки снят' : ''}`);
   await h.notify(n.tg, 'role', 'Проверка пройдена', 'Нарушений нет, поиск матчей снова открыт.');
   await dm(env.BOT_TOKEN!, await appHost(h), n.tg, q(`${em('yes')} <b>ПРОВЕРКА ПРОЙДЕНА</b>`) + `Проверка #${n.id} закрыта, нарушений нет. Поиск матчей снова открыт.\nСпасибо, что играешь честно.`, { text: 'Играть', icon: 'game' });
   return true;
@@ -301,6 +307,7 @@ async function cancel(env: Env, h: HubStub, c: Check, by: TgUser | null, nick: s
   await refreshCard(env, h, n);
   await logCheck(env, h, '🚫 <b>Проверка отменена</b>', n, by ? { nick, tg: by.id, user: by.username } : nick, `📝 ${esc(why)}`);
   if (c.st === 'hold') return true; // the player never knew
+  await pubCheck(env, h, '🚫 <b>Проверка отменена</b>', n, by ? { nick, tg: by.id, user: by.username } : nick, `${by ? '' : `📝 <b>Причина:</b> ${esc(why)}\n`}🔎 <b>Итог:</b> без наказания${c.ban ? ', бан до проверки снят' : ''}`);
   await h.notify(n.tg, 'role', 'Проверка отменена', 'Поиск матчей снова открыт.');
   await dm(env.BOT_TOKEN!, await appHost(h), n.tg, q(`${em('yes')} <b>ПРОВЕРКА ОТМЕНЕНА</b>`) + `${by ? 'Античит отменил' : 'Античит не вышел на связь, поэтому отменяем'} проверку #${n.id}. Поиск матчей снова открыт.`, { text: 'Играть', icon: 'game' });
   return true;
@@ -519,7 +526,7 @@ export async function checkSweep(env: Env, h: HubStub): Promise<void> {
   if (!env.BOT_TOKEN) return;
   for (const { what, c } of await h.checkJobs()) {
     try {
-      if (what === 'start') { await refreshCard(env, h, c); await callPlayer(env, h, c); }
+      if (what === 'start') { await refreshCard(env, h, c); await callPlayer(env, h, c); await postCall(env, h, c); }
       else if (what === 'warn') await tell(env, c.tg, `${em('hourglass')} <b>Осталось 5 минут, чтобы ответить на вызов.</b>\nНе ответишь до ${hhmm(c.due)} МСК, будет бан до проверки.`, [[{ text: '✅ Я готов', callback_data: `cp:ok:${c.id}` }]]);
       else if (what === 'miss') await refuse(env, h, c, 'System (Bot)', 0, 'System (Bot)', 'Не ответил на вызов за 15 минут');
       else if (what === 'time') {

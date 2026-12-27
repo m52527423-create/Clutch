@@ -100,6 +100,8 @@ export const SYSTEM_NICK = 'System (Bot)';
 /** Coins for an invited friend, paid once when the friend has played this many matches. */
 const REF_COINS = 2000, REF_MATCHES = 10;
 export const REPORT_REASONS: Record<string, string> = { cheat: 'Читы (п. 2.3)', ruin: 'Руин игры (п. 3.3)', noshow: 'Не зашёл в лобби (п. 3.1)', toxic: 'Оскорбления (п. 5.1)', other: 'Другое' };
+/** How long after a match its players can complain about each other from its page. */
+export const REPORT_DAYS = 7;
 
 export interface PublicPlayer {
   key: string;
@@ -2997,23 +2999,35 @@ export class Hub extends DurableObject<Env> {
   }
 
   /** A complaint from the match room: a ticket for the admins, one per player and match. */
-  async matchReport(tg: number, key: string, reason: string, note: string): Promise<Res<{ id: number; text: string; rep?: { tg: number; match: number; note: string; people: number; total: number } }>> {
+  /** match = 0: from the room of the match that goes on now; otherwise from the page of a played match (its players, a week after it). */
+  async matchReport(tg: number, key: string, reason: string, note: string, match = 0): Promise<Res<{ id: number; text: string; rep?: { tg: number; match: number; note: string; people: number; total: number } }>> {
     const why = REPORT_REASONS[reason];
     if (!why) return { ok: false, error: 'bad_reason' };
-    const L = this.liveGet(), l = Lv.lobbyOf(L, 'u' + tg);
-    if (!l || l.st !== 'room' || !l.pl.includes(key) || key === 'u' + tg) return { ok: false, error: 'no_room' };
-    if (Lv.isBot(key)) return { ok: false, error: 'bot' };
+    let no = 0, map = '';
+    if (match) {
+      const x = this.matchRow(match);
+      if (!x) return { ok: false, error: 'no_match' };
+      if (!x.R.some((p) => p.tg === tg)) return { ok: false, error: 'not_yours' };
+      if (Date.now() - x.at > REPORT_DAYS * DAY) return { ok: false, error: 'late' };
+      if (key === 'u' + tg || !x.R.some((p) => p.tg && 'u' + p.tg === key)) return { ok: false, error: 'bot' };
+      no = match; map = x.map;
+    } else {
+      const l = Lv.lobbyOf(this.liveGet(), 'u' + tg);
+      if (!l || l.st !== 'room' || !l.pl.includes(key) || key === 'u' + tg) return { ok: false, error: 'no_room' };
+      if (Lv.isBot(key)) return { ok: false, error: 'bot' };
+      no = l.match; map = Lv.MAPS[l.map] || '';
+    }
     const who = Number(key.slice(1)), r = this.row(who);
     if (!r) return { ok: false, error: 'no_player' };
-    if (!(await this.once(`rep:${l.match}:${tg}:${who}`))) return { ok: false, error: 'already' };
+    if (!(await this.once(`rep:${no}:${tg}:${who}`))) return { ok: false, error: 'already' };
     // cheats go straight to the anti-cheat's topic, everything else (or no staff group yet) is a ticket
     if (reason === 'cheat') {
-      const n = await this.repAdd(who, tg, l.match, 'cheat', note);
-      if (await this.getSetting('staff_chat')) return { ok: true, id: 0, text: '', rep: { tg: who, match: l.match, note, ...n } };
+      const n = await this.repAdd(who, tg, no, 'cheat', note);
+      if (await this.getSetting('staff_chat')) return { ok: true, id: 0, text: '', rep: { tg: who, match: no, note, ...n } };
     }
-    const text = `Жалоба на ${String(r.nick)} [${who}] · WalkerX ID ${String(r.gid)}\nМатч #${l.match} · ${Lv.MAPS[l.map] || '—'}\nПричина: ${why}` + (note ? `\nКомментарий: ${note}` : '');
+    const text = `Жалоба на ${String(r.nick)} [${who}] · WalkerX ID ${String(r.gid)}\nМатч #${no} · ${map || '—'}\nПричина: ${why}` + (note ? `\nКомментарий: ${note}` : '');
     const now = Date.now();
-    this.sql.exec("INSERT INTO tickets (tg_id, topic, match_id, status, at, updated, auto) VALUES (?, 'player', ?, 'open', ?, ?, 1)", tg, l.match, now, now);
+    this.sql.exec("INSERT INTO tickets (tg_id, topic, match_id, status, at, updated, auto) VALUES (?, 'player', ?, 'open', ?, ?, 1)", tg, no, now, now);
     const id = Number(this.sql.exec('SELECT last_insert_rowid() AS id').one().id);
     this.sql.exec('INSERT INTO ticket_msgs (ticket_id, tg_id, staff, text, at) VALUES (?, ?, 0, ?, ?)', id, tg, text, now);
     return { ok: true, id, text };
@@ -3051,6 +3065,12 @@ export class Hub extends DurableObject<Env> {
     return { ok: true, list, more: rows.length > 20, nick: String(r0.nick) };
   }
 
+  /** Who played a match, whatever became of it. */
+  private matchRow(id: number): { R: RosterPlayer[]; map: string; at: number } | null {
+    const m = this.sql.exec('SELECT roster, map, created_at AS at FROM matches WHERE id = ?', id).toArray()[0] ?? this.sql.exec('SELECT roster, map, at FROM mlog WHERE id = ?', id).toArray()[0];
+    return m ? { R: JSON.parse(String(m.roster)) as RosterPlayer[], map: String(m.map ?? ''), at: Number(m.at) } : null;
+  }
+
   /** One match: the score, both teams with their numbers, or what it waits for. */
   async matchPage(viewer: number, id: number): Promise<Res<{ m: MatchPage }>> {
     const m = this.sql.exec('SELECT * FROM matches WHERE id = ?', id).toArray()[0] ?? null, g = this.sql.exec('SELECT * FROM mlog WHERE id = ?', id).toArray()[0] ?? null;
@@ -3060,11 +3080,15 @@ export class Hub extends DurableObject<Env> {
     const log = new Map(this.sql.exec('SELECT * FROM elo_log WHERE match_id = ?', id).toArray().map((x) => [Number(x.tg_id), x]));
     const P = new Map(this.players(R.filter((p) => p.tg).map((p) => p.tg!)).map((p) => [p.key, p]));
     const hostTg = g ? (JSON.parse(String(g.roster)) as RosterPlayer[]).find((p) => p.host)?.key : undefined;
+    // complaints: the players of the match, about each other, once each, for a week
+    const at = Number(m?.created_at ?? g?.at ?? 0), can = R.some((p) => p.tg === viewer) && Date.now() - at <= REPORT_DAYS * DAY, pre = `rep:${id}:${viewer}:`;
+    const sentReps = can ? new Set(this.sql.exec('SELECT k FROM once_keys WHERE k >= ? AND k < ?', pre, pre + ';').toArray().map((x) => String(x.k).slice(pre.length))) : new Set<string>();
     const seat = (p: RosterPlayer): MatchSeat => {
-      const u = p.tg ? P.get('u' + p.tg) : undefined, l = p.tg ? log.get(p.tg) : undefined, st = stats[p.key], cal = !!p.tg && !lg && this.calSet(p.tg).has(id);
+      const u = p.tg ? P.get('u' + p.tg) : undefined, l = p.tg ? log.get(p.tg) : undefined, st = stats[p.key], now = !done && !lg && u ? u : null, cal = now ? now.played < 10 : !!p.tg && !lg && this.calSet(p.tg).has(id); // no result yet: what they have today
       const kad: [number, number, number] | null = st && st.length === 3 ? [st[0], st[1], st[2]] : null;
       return { k: u ? u.key : '', nick: u?.nick ?? p.nick, tag: u?.ct ?? '', tc: u?.cc ?? '', nc: u?.nc ?? '', av: !!u?.av, cap: p.cap, host: hostTg !== undefined && p.key === hostTg, bot: !p.tg, kad,
-        rt: kad ? Math.round(cardRating(kad[0], kad[1], kad[2], s ? s[0] + s[1] : 24) * 100) / 100 : null, elo: l && !cal ? Number(l.after) : p.tg ? null : p.elo ?? null, delta: l && !cal ? Number(l.after) - Number(l.before) : null, cal, mvp: false };
+        rt: kad ? Math.round(cardRating(kad[0], kad[1], kad[2], s ? s[0] + s[1] : 24) * 100) / 100 : null, elo: cal ? null : l ? Number(l.after) : now ? now.elo : p.tg ? null : p.elo ?? null, delta: l && !cal ? Number(l.after) - Number(l.before) : null, cal, mvp: false,
+        fEq: u?.fEq ?? -1, bEq: u?.bEq ?? -1, vs: u?.vs ?? '', bn: !!u?.bn, rep: !can || !u || p.tg === viewer ? 0 : sentReps.has(String(p.tg)) ? 2 : 1 };
     };
     const ct = R.filter((p) => p.side === 'ct').map(seat), t = R.filter((p) => p.side === 't').map(seat);
     const best = (winner === 'ct' ? ct : winner === 't' ? t : []).slice().sort((a, b) => (b.rt ?? 0) - (a.rt ?? 0) || (b.kad?.[0] ?? 0) - (a.kad?.[0] ?? 0))[0];
@@ -3073,7 +3097,7 @@ export class Hub extends DurableObject<Env> {
     const sent = this.sql.exec('SELECT 1 FROM match_reports WHERE match_id = ? AND tg_id = ?', id, viewer).toArray().length > 0;
     // another screenshot: mine was turned down, or nobody has registered the match yet and I have not sent one (a day at most)
     const send = !!me && !sent && (st === 'rej' || (st === 'wait' && !!m) || (st === 'noshot' && !!g && Number(g.at) > Date.now() - DAY));
-    return { ok: true, m: { id, map: String((m ?? g)!.map ?? ''), lg, st, why: st === 'rej' ? why : st === 'cancel' ? String(g?.note ?? '') : '', at: Number(m?.created_at ?? g?.at ?? 0), score: s && winner ? (winner === 'ct' ? s : [s[1], s[0]]) : null, winner, mine: me ? me.side : '', ct, t, send } };
+    return { ok: true, m: { id, map: String((m ?? g)!.map ?? ''), lg, st, why: st === 'rej' ? why : st === 'cancel' ? String(g?.note ?? '') : '', at, score: s && winner ? (winner === 'ct' ? s : [s[1], s[0]]) : null, winner, mine: me ? me.side : '', ct, t, send, rep: can } };
   }
 
   /* ---------- messages held back by Telegram's limits ---------- */
@@ -3720,8 +3744,8 @@ export type MatchStatus = 'new' | 'taken' | 'reg' | 'side' | 'confirm' | 'done';
 export interface MatchRowOut { id: number; map: string; lg: League; st: MatchSt; win: boolean; k: number; a: number; d: number; delta: number | null; cal: boolean; score: [number, number] | null; rt: number | null; at: number }
 /** done: registered; wait: at the registrars; rej: my screenshot was turned down; live: being played; cancel: voted off; void: closed by the staff; noshot: nobody sent a screenshot. */
 export type MatchSt = 'done' | 'wait' | 'rej' | 'live' | 'cancel' | 'void' | 'noshot';
-export interface MatchSeat { k: string; nick: string; tag: string; tc: string; nc: string; av: boolean; cap: boolean; host: boolean; bot: boolean; kad: [number, number, number] | null; rt: number | null; elo: number | null; delta: number | null; cal: boolean; mvp: boolean }
-export interface MatchPage { id: number; map: string; lg: League; st: MatchSt; why: string; at: number; score: [number, number] | null; winner: 'ct' | 't' | ''; mine: 'ct' | 't' | ''; ct: MatchSeat[]; t: MatchSeat[]; send: boolean }
+export interface MatchSeat { k: string; nick: string; tag: string; tc: string; nc: string; av: boolean; cap: boolean; host: boolean; bot: boolean; kad: [number, number, number] | null; rt: number | null; elo: number | null; delta: number | null; cal: boolean; mvp: boolean; fEq: number; bEq: number; vs: string; bn: boolean; rep: 0 | 1 | 2 } // rep: 1 = can complain, 2 = already did
+export interface MatchPage { id: number; map: string; lg: League; st: MatchSt; why: string; at: number; score: [number, number] | null; winner: 'ct' | 't' | ''; mine: 'ct' | 't' | ''; ct: MatchSeat[]; t: MatchSeat[]; send: boolean; rep: boolean }
 
 export interface RosterPlayer {
   key: string; // Telegram id for real players, d1..d9 for demo players

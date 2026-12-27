@@ -215,7 +215,7 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
     case 'match/new': case 'match/start': case 'notify/match':
       return json({ ok: false, error: 'old_app' });
     case 'match/report': {
-      const r = await h.matchReport(user.id, String(body.k ?? '').slice(0, 24), String(body.reason ?? ''), String(body.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 300));
+      const r = await h.matchReport(user.id, String(body.k ?? '').slice(0, 24), String(body.reason ?? ''), String(body.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 300), Math.max(0, Math.floor(Number(body.match)) || 0));
       if (r.ok && r.rep) {
         const rep = r.rep, me = await h.reporter(user);
         ctx.waitUntil(postComplaint(env, h, rep, { nick: me ? me.nick : String(user.id), tg: user.id, user: user.username }).catch((e) => console.error('complaint', String(e))));

@@ -217,7 +217,15 @@ export async function logPunish(env: Env, h: HubStub, p: Punishment, by: Actor, 
 
 /** Anti-cheat: a call for a check, its end without a punishment (punishments go through logPunish). */
 export async function logCheck(env: Env, h: HubStub, title: string, c: Check, by: Actor, more: string): Promise<void> {
-  await staffSend(env, h, 'logs', head(title) + `<blockquote>👤 <b>Игрок:</b> ${who(c.nick, c.tg, c.user)}\n🆔 <b>Проверка:</b> #${c.id}${c.match ? ` · матч #${c.match}` : ''}\n${more}\n🤖 <b>Исполнитель:</b> ${actor(by)}</blockquote>`);
+  await staffSend(env, h, 'logs', checkHtml(title, c, by, more));
+}
+/** The same in the public «Наказание» topic: `more` holds only what everybody may read (no notes of the staff, no links into its group).
+ *  Never for a player who is still in a match: the post would warn him before the call does. */
+export async function pubCheck(env: Env, h: HubStub, title: string, c: Check, by: Actor, more: string): Promise<void> {
+  await hubPunish(env, h, checkHtml(title, c, by, more));
+}
+function checkHtml(title: string, c: Check, by: Actor, more: string): string {
+  return head(title) + `<blockquote>👤 <b>Игрок:</b> ${who(c.nick, c.tg, c.user)}\n🆔 <b>Проверка:</b> #${c.id}${c.match ? ` · матч #${c.match}` : ''}\n${more}\n🤖 <b>Исполнитель:</b> ${actor(by)}</blockquote>`;
 }
 /** A registrar registered a match they played in: allowed, but marked. */
 export async function logOwnMatch(env: Env, h: HubStub, match: number, by: Actor, delta: number): Promise<void> {
