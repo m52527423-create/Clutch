@@ -92,7 +92,7 @@ assert OVERLAYS.count(_old_tabs) == 1
 _i = OVERLAYS.index(_old_tabs); _a = OVERLAYS.rfind('<button', 0, _i)
 OVERLAYS = OVERLAYS[:_a] + atab("sx", "СТАТИСТИКА") + OVERLAYS[_a:]
 _i = OVERLAYS.index('{{adTo_mt}}'); _b = OVERLAYS.index('</button>', _i) + len('</button>')
-OVERLAYS = OVERLAYS[:_b] + atab("pr", "ПРОМОКОДЫ") + OVERLAYS[_b:]
+OVERLAYS = OVERLAYS[:_b] + atab("pr", "ПРОМОКОДЫ") + atab("dr", "АИРДРОП") + OVERLAYS[_b:]
 _i = OVERLAYS.index('{{adTo_bc}}'); _b = OVERLAYS.index('</button>', _i) + len('</button>')
 OVERLAYS = OVERLAYS[:_b] + atab("cf", "НАСТРОЙКИ") + OVERLAYS[_b:]
 
@@ -140,6 +140,26 @@ PRV = f'''<div style="display: {H("adV_pr")}; flex-direction: column; gap: 10px"
 <sc-for list="{H("adPr")}" as="p">{PR_CARD}</sc-for>
 <span style="display: {H("adPrED")}; padding: 24px 0; text-align: center; font-size: 13px; color: rgba(255,255,255,0.45)">{H("adPrE")}</span></div>'''
 
+# airdrops: the post in the group's chat (src/airdrop.ts)
+I_DROP = '<path d="M3.5 10.5a8.5 7.5 0 0 1 17 0c-1.6-1.5-3.6-1.5-5 0-1.7-1.7-5.300-1.7-7 0-1.400-1.500-3.400-1.500-5 0z"></path><path d="M3.500 10.500L9.500 16.500M20.500 10.500L14.500 16.500M8.500 10.500L11 16.500M15.500 10.500L13 16.500"></path><rect x="8.500" y="16.500" width="7" height="5" rx="1"></rect>'
+DR_CARD = f'''<div style="border-radius: 20px; padding: 14px; background: {H("d.bg")}; border: 1px solid {H("d.bd")}; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 10px"><span style="line-height: 0">{ico(I_DROP, 24, "#FF7A33")}</span><span style="flex-grow: 1; min-width: 0; {MS}; font-size: 22px; letter-spacing: 1px; color: #FFFFFF; white-space: nowrap">{H("d.n")}</span><span style="padding: 4px 9px; border-radius: 8px; background: {H("d.stBg")}; color: {H("d.stC")}; {MF}; font-size: 10.5px; font-weight: 700; letter-spacing: 1px; white-space: nowrap">{H("d.stT")}</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{H("d.rw")}" as="r"><span style="display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 9px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); font-size: 12px; color: rgba(255,255,255,0.85); white-space: nowrap">{H("r.t")}</span></sc-for></div>
+<div style="display: flex; flex-direction: column; gap: 5px"><span style="font-size: 12px; color: rgba(255,255,255,0.6)">{H("d.useT")}</span>
+<div style="height: 6px; border-radius: 3px; background: rgba(255,255,255,0.07); overflow: hidden"><div style="width: {H("d.barW")}; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #FF7A33, #FF5500)"></div></div>
+<span style="font-size: 11.5px; color: rgba(255,255,255,0.4)">{H("d.meta")}</span></div>
+<div style="display: flex; gap: 6px">
+<button type="button" onClick="{H("d.post")}" style="{BTN2}; flex: 1 1 0; height: 38px; font-size: 11.5px; display: {H("d.postD")}; align-items: center; justify-content: center; gap: 6px">{ico(I_LINK, 15, "#FFFFFF")}ПОСТ</button>
+<button type="button" onClick="{H("d.uses")}" style="{BTN2}; flex: 1 1 0; height: 38px; font-size: 11.5px">{H("d.usesL")}</button>
+<button type="button" onClick="{H("d.stop")}" style="display: {H("d.stopD")}; flex: 1.25 1 0; height: 38px; border-radius: 14px; border: 1px solid rgba(255,90,90,0.45); background: {H("d.stopBg")}; color: {H("d.stopC")}; {MF}; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; padding: 0">{H("d.stopL")}</button></div>
+<div style="display: {H("d.uD")}; flex-direction: column; gap: 6px"><sc-for list="{H("d.u")}" as="u"><button type="button" onClick="{H("u.open")}" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 10px; border: 0; background: rgba(255,255,255,0.04); font-family: inherit; text-align: left"><span style="{MF}; font-size: 13.5px; font-weight: 700; color: #FFFFFF">{H("u.nick")}</span><span style="font-size: 11.5px; color: rgba(255,255,255,0.45)">{H("u.ago")}</span></button></sc-for><span style="display: {H("d.uED")}; font-size: 12.5px; color: rgba(255,255,255,0.45)">Пока никто не забрал</span></div></div>'''
+DRV = f'''<div style="display: {H("adV_dr")}; flex-direction: column; gap: 10px">
+<div style="border-radius: 16px; padding: 12px 14px; background: rgba(255,85,0,0.08); border: 1px solid rgba(255,122,51,0.3); font-size: 12.5px; line-height: 1.5; color: rgba(255,255,255,0.75)">В чат ClutchHub придёт ролик «АИРДРОП ПРИБЫЛ!» с кнопкой «Получить». Приз получат первые, кто нажмёт, каждый по одному разу.</div>
+<span style="display: {H("drHubD")}; border-radius: 16px; padding: 12px 14px; background: rgba(255,90,90,0.08); border: 1px solid rgba(255,90,90,0.35); font-size: 12.5px; line-height: 1.5; color: #FFB3B3">Группа не подключена. Напиши /hub в ClutchHub, тогда аирдроп можно будет вызвать.</span>
+<button type="button" onClick="{H("dbOpen")}" style="{BTN}; display: flex; align-items: center; justify-content: center; gap: 8px">{ico(I_DROP, 22, "#0B0B0C", 2)}ВЫЗВАТЬ АИРДРОП</button>
+<sc-for list="{H("adDr")}" as="d">{DR_CARD}</sc-for>
+<span style="display: {H("adDrED")}; padding: 24px 0; text-align: center; font-size: 13px; color: rgba(255,255,255,0.45)">{H("adDrE")}</span></div>'''
+
 # project settings
 CF_ROW = f'''<div style="display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 10px; border-radius: 12px; background: rgba(255,255,255,0.03)">
 <span style="display: {H("c.imgD")}; position: relative; width: {H("c.iw")}; height: 36px; border-radius: 8px; overflow: hidden; background: #0B0B0C; flex-shrink: 0"><img src="{H("c.img")}" alt="" style="width: 100%; height: 100%; object-fit: {H("c.fit")}; object-position: {H("c.pos")}"></span>
@@ -168,20 +188,20 @@ CFV = f'''<div style="display: {H("adV_cf")}; flex-direction: column; gap: 10px"
 
 _end = '{{adBcBtn}}</button></div>'
 assert OVERLAYS.count(_end) == 1
-OVERLAYS = OVERLAYS.replace(_end, _end + "\n" + SX + "\n" + PRV + "\n" + CFV, 1)
+OVERLAYS = OVERLAYS.replace(_end, _end + "\n" + SX + "\n" + PRV + "\n" + DRV + "\n" + CFV, 1)
 
 # promo builder (over the admin panel)
-PB = ov("pbX", "pbPe", 60, hdr2("Новый промокод", "pbSub", "pbClose") + f'''
+PB = ov("pbX", "pbPe", 60, hdr2(H("pbTt"), "pbSub", "pbClose") + f'''
 {acard(albl("КОД") + f"""<div style="display: flex; gap: 8px"><input type="text" value="{H("pbCode")}" onChange="{H("pbCodeIn")}" placeholder="НАПРИМЕР CLUTCH2027" aria-label="Код промокода" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="24" style="{INPUT}; flex: 1 1 0; min-width: 0; {MS}; font-size: 20px; letter-spacing: 2px">
 <button type="button" onClick="{H("pbRand")}" aria-label="Случайный код" style="width: 50px; height: 50px; flex-shrink: 0; border-radius: 14px; border: 1px solid rgba(255,122,51,0.45); background: rgba(255,85,0,0.10); display: flex; align-items: center; justify-content: center; padding: 0">{ico(I_DICE, 22, "#FF9A5C")}</button></div>
-<span style="font-size: 12px; color: {H("pbCodeHC")}">{H("pbCodeH")}</span>""")}
-{acard(albl("НАГРАДЫ В КОДЕ") + f"""<sc-for list="{H("pbRw")}" as="w">{rw_row("w")}</sc-for><span style="display: {H("pbRwED")}; font-size: 13px; color: rgba(255,255,255,0.45)">Пока пусто — собери награду ниже. Можно несколько: монеты + кейс + скин…</span>""")}
-{acard(albl("ДОБАВИТЬ НАГРАДУ") + RW_EDITOR + f"""<button type="button" onClick="{H("pbAdd")}" style="{BTN2}; height: 48px; border-color: rgba(255,122,51,0.6); color: #FF9A5C">+ ДОБАВИТЬ В ПРОМОКОД</button>""")}
-{acard(albl("СКОЛЬКО АКТИВАЦИЙ") + f"""<div style="display: flex; flex-wrap: wrap; gap: 6px">{"".join(tchip("pbM", k, t, SMALL) for k, t in [("inf", "БЕЗ ЛИМИТА"), ("1", "1"), ("10", "10"), ("50", "50"), ("100", "100"), ("500", "500")])}</div>
+<span style="font-size: 12px; color: {H("pbCodeHC")}">{H("pbCodeH")}</span>""").replace("display: flex", "display: " + H("pbPD"), 1)}
+{acard(albl(H("pbRwT")) + f"""<sc-for list="{H("pbRw")}" as="w">{rw_row("w")}</sc-for><span style="display: {H("pbRwED")}; font-size: 13px; color: rgba(255,255,255,0.45)">Пока пусто — собери награду ниже. Можно несколько: монеты + кейс + скин…</span>""")}
+{acard(albl("ДОБАВИТЬ НАГРАДУ") + RW_EDITOR + f"""<button type="button" onClick="{H("pbAdd")}" style="{BTN2}; height: 48px; border-color: rgba(255,122,51,0.6); color: #FF9A5C">{H("pbAddL")}</button>""")}
+{acard(albl("СКОЛЬКО АКТИВАЦИЙ") + f"""<div style="display: flex; flex-wrap: wrap; gap: 6px">{tchip("pbM", "inf", "БЕЗ ЛИМИТА", SMALL + "; display: " + H("pbInfD"))}{"".join(tchip("pbM", k, k, SMALL) for k in ("1", "5", "10", "25", "50", "100", "500"))}</div>
 <input type="text" inputmode="numeric" value="{H("pbMax")}" onChange="{H("pbMaxIn")}" placeholder="Или своё число" aria-label="Лимит активаций" style="{INPUT}; height: 44px">""")}
 {acard(albl("СРОК ДЕЙСТВИЯ") + f"""<div style="display: flex; flex-wrap: wrap; gap: 6px">{"".join(tchip("pbD", k, t, SMALL) for k, t in [("none", "БЕССРОЧНО"), ("1d", "24 ЧАСА"), ("3d", "3 ДНЯ"), ("7d", "7 ДНЕЙ"), ("30d", "30 ДНЕЙ")])}</div>
 <input type="datetime-local" value="{H("pbUntil")}" onChange="{H("pbUntilIn")}" aria-label="Действует до" style="{INPUT}; height: 44px; color-scheme: dark">
-<span style="font-size: 12px; color: rgba(255,255,255,0.5)">{H("pbUntilT")}</span>""")}
+<span style="font-size: 12px; color: rgba(255,255,255,0.5)">{H("pbUntilT")}</span>""").replace("display: flex", "display: " + H("pbPD"), 1)}
 <button type="button" onClick="{H("pbCreate")}" style="{BTN}; opacity: {H("pbOp")}">{H("pbBtn")}</button>''')
 
 # player card: economy
@@ -271,7 +291,7 @@ JS_ADD = JS_ADD.replace(_b, _b + "\n    if (r.applied) { this.setState({ shBusy:
 
 # demo answers in the canvas
 _d = "srv_(path, body) {\n"
-JS_ADD = JS_ADD.replace(_d, _d + "  if (/^(promo\\/|admin\\/(stats|promo|econ|cfg))/.test(path)) return this.adm2Demo_(path, body || {});\n", 1)
+JS_ADD = JS_ADD.replace(_d, _d + "  if (/^(promo\\/|admin\\/(stats|promo|drop|econ|cfg))/.test(path)) return this.adm2Demo_(path, body || {});\n", 1)
 
 _pm = '"log", "broadcast"]'
 assert STATE_ADD.count(_pm) == 1
@@ -279,7 +299,7 @@ STATE_ADD = STATE_ADD.replace(_pm, '"log", "broadcast", "stats", "promo", "econo
 STATE_ADD = STATE_ADD + (" prmIn: '', prmBusy: false, prmErr: '', prmRes: null,"
     " rwT: 'coins', rwN: '1000', rwCi: 0, rwI: 0, rwG: '',"
     " pb: false, pbCode: '', pbRw: [], pbMaxK: 'inf', pbMax: '', pbDur: 'none', pbUntil: '', pbBusy: false,"
-    " adPr: [], prF: 'all', prO: 0, prU: [], prDel: 0,"
+    " adPr: [], prF: 'all', prUO: 0, prU: [], prDel: 0, pbK: 'promo', adDr: null, adDrH: true, drO: 0, drU: [], drDel: 0,"
     " adSx: null, sxD: 7, sxAt: 0,"
     " apE: null, apEM: 'give', apEr: '', apTk: 'coins', apTkN: '', apTkC: 0, apEBusy: false,"
     " cfS: null, cfD: null, cfE: null, cfOpen: { cs: true }, cfSure: false, cfBusy: false, cfg: null,")
@@ -339,29 +359,47 @@ prmBag = () => { this.click(); this.setState(Object.assign(this.closeAll(), { ta
 adTab2_(k) {
   if (k === 'sx') this.sxLoad_();
   if (k === 'pr') { this.prLoad_(); if (!this.state.refLink && this.loadRef_) this.loadRef_(); }
+  if (k === 'dr') this.drLoad_();
   if (k === 'cf') this.cfLoad_(); }
 /* statistics */
 sxLoad_() { const d = this.state.sxD || 7; this.srv_('admin/stats?days=' + d).then(r => { if (r && r.ok) this.setState({ adSx: r, sxAt: Date.now() }); }); }
 /* promo codes */
 prLoad_() { this.srv_('admin/promos').then(r => { if (r && r.ok) this.setState({ adPr: r.promos }); }); }
-prUses_(p) { this.click(); if (this.state.prO === p.id) { this.setState({ prO: 0 }); return; } this.setState({ prO: p.id, prU: [] }); this.srv_('admin/promo/uses?id=' + p.id).then(r => { if (r && r.ok) this.setState({ prU: r.uses }); }); }
+prUses_(p) { this.click(); if (this.state.prUO === p.id) { this.setState({ prUO: 0 }); return; } this.setState({ prUO: p.id, prU: [] }); this.srv_('admin/promo/uses?id=' + p.id).then(r => { if (r && r.ok) this.setState({ prU: r.uses }); }); }
 prCopy_(t, what) { this.click(); try { navigator.clipboard.writeText(t); } catch (e) {} this.showToast(what + ' скопирован' + (what === 'Код' ? '' : 'а')); }
 prLink_(p) { const l = this.state.refLink; if (!l) { this.showToast('Ссылка ещё загружается'); if (this.loadRef_) this.loadRef_(); return; } this.prCopy_(l.replace(/start=ref_\d+/, 'start=promo_' + p.code), 'Ссылка'); }
 prSet_(p, action) { if (this.state.adBusy) return; this.click();
   if (action === 'delete' && this.state.prDel !== p.id) { this.setState({ prDel: p.id }); this.later_(() => { if (this.state.prDel === p.id) this.setState({ prDel: 0 }); }, 4000); return; }
   this.setState({ adBusy: true, prDel: 0 }); this.srv_('admin/promo/set', { id: p.id, action }).then(r => { this.setState({ adBusy: false }); if (!r || !r.ok) { this.showToast('Не получилось'); return; } this.showToast({ on: 'Промокод включён', off: 'Промокод выключен', delete: 'Промокод удалён' }[action]); this.prLoad_(); }); }
-pbOpen = () => { this.click(); this.swipe(); this.setState({ pb: true, pbCode: '', pbRw: [], pbMaxK: 'inf', pbMax: '', pbDur: 'none', pbUntil: '', rwT: 'coins', rwN: '1000' }); };
+pbOpen = () => { this.click(); this.swipe(); this.setState({ pb: true, pbK: 'promo', pbCode: '', pbRw: [], pbMaxK: 'inf', pbMax: '', pbDur: 'none', pbUntil: '', rwT: 'coins', rwN: '1000' }); };
+dbOpen = () => { this.click(); this.swipe(); this.setState({ pb: true, pbK: 'drop', pbCode: '', pbRw: [], pbMaxK: '10', pbMax: '', pbDur: 'none', pbUntil: '', rwT: 'coins', rwN: '1000' }); };
+/* airdrops */
+drLoad_() { clearTimeout(this.drT_); this.srv_('admin/drops').then(r => { if (!r || !r.ok) return; this.setState({ adDr: r.drops || [], adDrH: r.hub !== false }); const s = this.state;
+  if ((r.drops || []).some(d => d.st === 'live' || d.st === 'new') && s.more && s.mv === 'adm' && s.adT === 'dr') this.drT_ = setTimeout(() => { const q = this.state; if (q.more && q.mv === 'adm' && q.adT === 'dr') { this.drLoad_(); if (q.drO) this.drUses_(q.drO); } }, 5000); }); }
+drUses_(id) { this.srv_('admin/drop/uses?id=' + id).then(r => { if (r && r.ok && this.state.drO === id) this.setState({ drU: r.uses }); }); }
+drWho_(d) { this.click(); if (this.state.drO === d.id) { this.setState({ drO: 0 }); return; } this.setState({ drO: d.id, drU: [] }); this.drUses_(d.id); }
+drPost_(d) { this.click(); const T = window.Telegram && window.Telegram.WebApp; if (T && T.openTelegramLink) T.openTelegramLink(d.link); else window.open(d.link, '_blank'); }
+drStop_(d) { if (this.state.adBusy) return; if (!this.sure_('drs:' + d.id, 'Остановить аирдроп? Нажми ещё раз')) return; this.click(); this.setState({ adBusy: true });
+  this.srv_('admin/drop/stop', { id: d.id }).then(r => { this.setState({ adBusy: false }); if (!r || !r.ok) this.showToast(r && r.error === 'over' ? 'Он уже закончился' : 'Не получилось'); else this.showToast('Аирдроп #' + d.id + ' остановлен'); this.drLoad_(); }); }
+dbCreate_() { const s = this.state, max = this.pbMaxN_(); if (s.pbBusy) return;
+  if (!(s.pbRw || []).length) { this.showToast('Добавь хотя бы один приз'); return; }
+  if (!max) { this.showToast('Укажи, сколько игроков могут забрать приз'); return; }
+  if (!this.sure_('drop')) return;
+  this.click(); this.setState({ pbBusy: true });
+  this.srv_('admin/drop/create', { rewards: s.pbRw, max }).then(r => { this.setState({ pbBusy: false });
+    if (!r || !r.ok) { this.showToast({ no_hub: 'Группа не подключена: напиши /hub в ClutchHub', bad_rewards: 'Проверь призы', bad_max: 'Активаций: от 1 до 100 000', wait: 'Подожди пару секунд: аирдроп только что вызвали', send: 'Telegram не принял пост' + (r && r.info ? ': ' + r.info : '') }[r && r.error] || 'Не получилось, попробуй ещё раз'); return; }
+    this.beep(660, 990, 0.15, 0.05, 'triangle'); this.showToast('Аирдроп #' + r.id + ' уже в чате'); this.setState({ pb: false, drO: 0 }); this.drLoad_(); }); }
 pbClose = () => { this.swipe(); this.setState({ pb: false }); };
 pbCodeIn = (e) => this.setState({ pbCode: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24) });
 pbRand = () => { this.click(); const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 6; i++) c += A[Math.floor(Math.random() * A.length)]; this.setState({ pbCode: 'CLUTCH-' + c }); };
-pbAdd = () => { const r = this.rwCur_(); if (!r) return; const L = this.state.pbRw || []; if (L.length >= 12) { this.showToast('Максимум 12 наград в одном коде'); return; }
+pbAdd = () => { const r = this.rwCur_(); if (!r) return; const L = this.state.pbRw || []; if (L.length >= 12) { this.showToast(this.state.pbK === 'drop' ? 'Максимум 12 призов в одном ящике' : 'Максимум 12 наград в одном коде'); return; }
   this.click(); this.beep(660, 880, 0.08, 0.04, 'triangle'); this.setState({ pbRw: L.concat([r]) }); this.showToast('Добавлено: ' + this.rwText_(r)); };
 pbMaxIn = (e) => this.setState({ pbMax: e.target.value.replace(/\D/g, '').slice(0, 7), pbMaxK: '' });
 pbUntilIn = (e) => this.setState({ pbUntil: e.target.value, pbDur: 'custom' });
 pbUntilTs_() { const s = this.state, D = 86400e3, m = { '1d': D, '3d': 3 * D, '7d': 7 * D, '30d': 30 * D };
   if (s.pbDur === 'none') return null; if (m[s.pbDur]) return Date.now() + m[s.pbDur]; const t = s.pbUntil ? new Date(s.pbUntil).getTime() : NaN; return isFinite(t) ? t : null; }
 pbMaxN_() { const s = this.state; if (s.pbMaxK === 'inf') return null; const n = Math.floor(Number(s.pbMaxK || s.pbMax)); return n > 0 ? n : null; }
-pbCreate = () => { const s = this.state, code = (s.pbCode || '').trim(); if (s.pbBusy) return;
+pbCreate = () => { const s = this.state, code = (s.pbCode || '').trim(); if (s.pbBusy) return; if (s.pbK === 'drop') { this.dbCreate_(); return; }
   if (!/^[A-Z0-9_-]{3,24}$/.test(code)) { this.showToast('Код: от 3 до 24 символов — латиница, цифры, - и _'); return; }
   if (!(s.pbRw || []).length) { this.showToast('Добавь хотя бы одну награду'); return; }
   if (s.pbDur === 'custom' && !(this.pbUntilTs_() > Date.now())) { this.showToast('Дата окончания уже прошла'); return; }
@@ -413,6 +451,10 @@ adm2Demo_(path, b) {
   if (k === 'admin/promos') return ok({ promos: [{ id: 2, code: 'NEWYEAR2027', rewards: [{ t: 'coins', n: 5000 }, { t: 'case', ci: 6, n: 1 }, { t: 'nc', days: 7, g: 'ice' }], max: 100, used: 37, until: now + 9 * D, active: true, status: 'on', by: 'ke1ze_new', at: now - D }, { id: 1, code: 'CLUTCH', rewards: [{ t: 'coins', n: 1000 }, { t: 'v_nick', n: 1 }], max: 50, used: 50, until: null, active: true, status: 'spent', by: 'ke1ze_new', at: now - 6 * D }] });
   if (k === 'admin/promo/uses') return ok({ uses: [{ tg: 2001, nick: 'Volt', at: now - 3600e3 }, { tg: 2002, nick: 'Toxa', at: now - 5 * 3600e3 }] });
   if (k === 'admin/promo/create' || k === 'admin/promo/set') return ok({ code: b.code || '' });
+  if (k === 'admin/drops') return ok({ hub: true, drops: this.drDemo_ = this.drDemo_ || [{ id: 3, rewards: [{ t: 'coins', n: 2000 }, { t: 'case', ci: 6, n: 1 }], max: 25, used: 9, st: 'live', by: 'ke1ze_new', at: now - 9 * 60e3, done: null, link: 'https://t.me/clutchhubwx' }, { id: 2, rewards: [{ t: 'spins', n: 3 }], max: 10, used: 10, st: 'done', by: 'ke1ze_new', at: now - D, done: now - D + 40e3, link: 'https://t.me/clutchhubwx' }, { id: 1, rewards: [{ t: 'coins', n: 1000 }], max: 50, used: 31, st: 'stop', by: 'ke1ze_new', at: now - 2 * D, done: now - D, link: 'https://t.me/clutchhubwx' }] });
+  if (k === 'admin/drop/uses') return ok({ uses: [{ tg: 2001, nick: 'Volt', at: now - 60e3 }, { tg: 2002, nick: 'Toxa', at: now - 5 * 60e3 }] });
+  if (k === 'admin/drop/create') { const L = this.drDemo_ || [], n = 1 + Math.max(0, ...L.map(d => d.id)); this.drDemo_ = [{ id: n, rewards: b.rewards, max: b.max, used: 0, st: 'live', by: 'ke1ze_new', at: now, done: null, link: 'https://t.me/clutchhubwx' }].concat(L); return ok({ id: n }); }
+  if (k === 'admin/drop/stop') { this.drDemo_ = (this.drDemo_ || []).map(d => d.id === b.id ? Object.assign({}, d, { st: 'stop', done: now }) : d); return ok({}); }
   if (k === 'admin/econ') return ok({ state: { bal: 41200, spins: 2, freeOpen: 0, keys: [0, 0, 0, 0, 0, 0, 1, 0, 0], vouch: { nick: 1, unwarn: 0, reset: 0 }, fOwn: [], bOwn: [], sOwn: [], inv: [], daily: { n: 3, claimed: true } }, items: [{ id: 31, kind: 'skin', idx: 0, src: 'Кейс JACK', at: now - D, status: 'pending' }, { id: 30, kind: 'banner', idx: 4, src: 'Магазин', at: now - 2 * D, status: 'own' }, { id: 29, kind: 'frame', idx: 2, src: 'Промокод NEWYEAR2027', at: now - 3 * D, status: 'own' }], nc: 'ice', ncUntil: now + 6 * D, log: [{ kind: 'case', coins: -22300, detail: 'Кейс Gold → Butterfly «Legacy»', at: now - D }, { kind: 'promo', coins: 5000, detail: 'Промокод NEWYEAR2027: 5 000 Clutch Coins, Кейс Gold', at: now - 3 * D }, { kind: 'daily', coins: 75, detail: 'Награда дня · день 3', at: now - 4 * D }], promos: [{ code: 'NEWYEAR2027', at: now - 3 * D }] });
   if (k === 'admin/econ/give' || k === 'admin/econ/take') return ok({ text: b.reward ? this.rwText_(b.reward) : (b.t === 'item' ? 'предмет' : String(b.n || '') + ' ' + b.t) });
   if (k === 'admin/cfg') { if (b.reset) return ok({ cfg: def, changes: [] }); if (b.cfg) return ok({ cfg: b.cfg, changes: ['…'] }); return ok({ cfg: def, def }); }
@@ -425,7 +467,7 @@ assert JS_ADD.count(_ab) == 1
 JS_ADD = JS_ADD.replace(_ab, _ab + " this.adTab2_(k);", 1)
 _al = "adLoad_() { this.srv_('admin/overview').then(r => { if (r.ok) this.setState({ adOv: r.stats }); }); this.adTab_(this.state.adT || 'pl'); }"
 assert JS_ADD.count(_al) == 1
-JS_ADD = JS_ADD.replace(_al, "adLoad_() { this.srv_('admin/overview').then(r => { if (r.ok) this.setState({ adOv: r.stats }); }); const T = this.state.adT, okT = this.adSeen_ && T && this.has_(({ sx: 'stats', pr: 'promo', cf: 'settings' })[T] || 'view'); this.adSeen_ = true; this.adTab_(okT ? T : (this.has_('stats') ? 'sx' : 'pl')); }", 1)
+JS_ADD = JS_ADD.replace(_al, "adLoad_() { this.srv_('admin/overview').then(r => { if (r.ok) this.setState({ adOv: r.stats }); }); const T = this.state.adT, okT = this.adSeen_ && T && this.has_(({ sx: 'stats', pr: 'promo', dr: 'promo', cf: 'settings' })[T] || 'view'); this.adSeen_ = true; this.adTab_(okT ? T : (this.has_('stats') ? 'sx' : 'pl')); }", 1)
 _ap = "apLoad_(id) { this.srv_('admin/player?id=' + id).then(r => { if (!r.ok) { this.showToast('Игрок не найден'); return; } this.setState({ apP: r, apElo: String(r.player.elo) }); }); }"
 assert JS_ADD.count(_ap) == 1
 JS_ADD = JS_ADD.replace(_ap, "apLoad_(id) { this.setState({ apE: null }); this.srv_('admin/player?id=' + id).then(r => { if (!r.ok) { this.showToast('Игрок не найден'); return; } this.setState({ apP: r, apElo: String(r.player.elo) }); }); this.apEcLoad_(id); }", 1)
@@ -433,10 +475,10 @@ JS_ADD = JS_ADD.replace(_ap, "apLoad_(id) { this.setState({ apE: null }); this.s
 # admin tab permissions
 _tp = "const TP = { pl: 'view', bn: 'punish', tk: 'tickets', mt: 'matches', st: 'roles', lg: 'log', bc: 'broadcast' };"
 assert RENDER_FN.count(_tp) == 1
-RENDER_FN = RENDER_FN.replace(_tp, "const TP = { sx: 'stats', pl: 'view', bn: 'punish', tk: 'tickets', mt: 'matches', pr: 'promo', st: 'roles', lg: 'log', bc: 'broadcast', cf: 'settings' };", 1)
+RENDER_FN = RENDER_FN.replace(_tp, "const TP = { sx: 'stats', pl: 'view', bn: 'punish', tk: 'tickets', mt: 'matches', pr: 'promo', dr: 'promo', st: 'roles', lg: 'log', bc: 'broadcast', cf: 'settings' };", 1)
 _lg = "const ACT = { punish: 'наказал',"
 assert RENDER_FN.count(_lg) == 1
-RENDER_FN = RENDER_FN.replace(_lg, "const ACT = { promo: 'создал промокод', promo_on: 'включил промокод', promo_off: 'выключил промокод', promo_delete: 'удалил промокод', give: 'выдал', take: 'забрал у', cfg: 'изменил настройки', shop: 'купил', punish: 'наказал',", 1)
+RENDER_FN = RENDER_FN.replace(_lg, "const ACT = { promo: 'создал промокод', promo_on: 'включил промокод', promo_off: 'выключил промокод', promo_delete: 'удалил промокод', drop: 'вызвал аирдроп', drop_stop: 'остановил аирдроп', give: 'выдал', take: 'забрал у', cfg: 'изменил настройки', shop: 'купил', punish: 'наказал',", 1)
 
 RENDER_FN = RENDER_FN + r"""
 adm2Vals(s) {
@@ -506,7 +548,7 @@ adm2Vals(s) {
   v.pbOpen = this.pbOpen;
   const ST = { on: ['АКТИВЕН', 'rgba(43,212,106,0.14)', '#2BD46A'], off: ['ВЫКЛЮЧЕН', 'rgba(255,255,255,0.08)', 'rgba(255,255,255,0.55)'], expired: ['ИСТЁК', 'rgba(255,90,90,0.14)', '#FF7A7A'], spent: ['ЗАКОНЧИЛСЯ', 'rgba(255,197,61,0.14)', '#FFC53D'] };
   const PL = (s.adPr || []).filter(p => s.prF === 'on' ? p.status === 'on' : s.prF === 'end' ? p.status !== 'on' : true);
-  v.adPr = PL.map(p => { const st = ST[p.status] || ST.off, liv = p.status === 'on', open = s.prO === p.id, del = s.prDel === p.id;
+  v.adPr = PL.map(p => { const st = ST[p.status] || ST.off, liv = p.status === 'on', open = s.prUO === p.id, del = s.prDel === p.id;
     return { code: p.code, stT: st[0], stBg: st[1], stC: st[2], bg: liv ? 'linear-gradient(150deg, rgba(255,85,0,0.10), rgba(255,255,255,0.02) 55%)' : 'rgba(255,255,255,0.025)', bd: liv ? 'rgba(255,122,51,0.35)' : 'rgba(255,255,255,0.08)',
       rw: p.rewards.map(r => ({ t: this.rwText_(r) })), useT: 'Активаций: ' + p.used + (p.max ? ' из ' + p.max : ''), untilT: p.until ? (p.until > Date.now() ? 'до ' + new Date(p.until).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'срок вышел') : 'бессрочно',
       barD: p.max ? 'block' : 'none', barW: p.max ? Math.min(100, Math.round(p.used / p.max * 100)) + '%' : '0%', meta: 'создал ' + (p.by || '—') + ' · ' + this.ago_(p.at),
@@ -515,18 +557,28 @@ adm2Vals(s) {
       del: () => this.prSet_(p, 'delete'), delL: del ? 'ТОЧНО?' : 'УДАЛИТЬ', delBg: del ? '#E0283A' : 'transparent', delC: del ? '#FFFFFF' : '#FF7A7A',
       uD: open ? 'flex' : 'none', u: open ? (s.prU || []).map(u => ({ nick: u.nick, ago: this.ago_(u.at), open: () => this.apOpen_(u.tg) })) : [], uED: open && !(s.prU || []).length ? 'block' : 'none' }; });
   v.adPrED = PL.length ? 'none' : 'block'; v.adPrE = (s.adPr || []).length ? 'Здесь пусто' : 'Промокодов пока нет — создай первый';
+  /* airdrops */
+  v.dbOpen = this.dbOpen; v.drHubD = s.adDrH === false ? 'block' : 'none';
+  const DST = { new: ['ОТПРАВЛЯЕМ', 'rgba(255,255,255,0.08)', 'rgba(255,255,255,0.55)'], live: ['В ЧАТЕ', 'rgba(43,212,106,0.14)', '#2BD46A'], done: ['РАЗОБРАЛИ', 'rgba(255,197,61,0.14)', '#FFC53D'], stop: ['ОСТАНОВЛЕН', 'rgba(255,255,255,0.08)', 'rgba(255,255,255,0.55)'] };
+  v.adDr = (s.adDr || []).map(d => { const st = DST[d.st] || DST.stop, liv = d.st === 'live' || d.st === 'new', open = s.drO === d.id, sure = s.cf2 === 'drs:' + d.id;
+    return { n: 'АИРДРОП #' + d.id, stT: st[0], stBg: st[1], stC: st[2], bg: liv ? 'linear-gradient(150deg, rgba(255,85,0,0.10), rgba(255,255,255,0.02) 55%)' : 'rgba(255,255,255,0.025)', bd: liv ? 'rgba(255,122,51,0.35)' : 'rgba(255,255,255,0.08)',
+      rw: d.rewards.map(r => ({ t: this.rwText_(r) })), useT: 'Забрали: ' + f(d.used) + ' из ' + f(d.max), barW: Math.min(100, Math.round(d.used / d.max * 100)) + '%', meta: 'вызвал ' + (d.by || '—') + ' · ' + this.ago_(d.at),
+      post: () => this.drPost_(d), postD: d.link ? 'flex' : 'none', uses: () => this.drWho_(d), usesL: open ? 'СКРЫТЬ' : 'КТО (' + d.used + ')', stop: () => this.drStop_(d), stopD: liv ? 'block' : 'none', stopL: sure ? 'ТОЧНО?' : 'ОСТАНОВИТЬ', stopBg: sure ? '#E0283A' : 'transparent', stopC: sure ? '#FFFFFF' : '#FF7A7A',
+      uD: open ? 'flex' : 'none', u: open ? (s.drU || []).map(u => ({ nick: u.nick, ago: this.ago_(u.at), open: () => this.apOpen_(u.tg) })) : [], uED: open && !(s.drU || []).length ? 'block' : 'none' }; });
+  v.adDrED = (s.adDr || []).length ? 'none' : 'block'; v.adDrE = s.adDr ? 'Аирдропов ещё не было' : 'Загружаем…';
   /* promo builder */
-  v.pbX = s.pb ? '0%' : '105%'; v.pbPe = pe(s.pb); v.pbClose = this.pbClose; v.pbSub = 'Награда, лимит, срок';
+  v.pbX = s.pb ? '0%' : '105%'; v.pbPe = pe(s.pb); v.pbClose = this.pbClose; const drp = s.pbK === 'drop'; v.pbTt = drp ? 'Новый аирдроп' : 'Новый промокод'; v.pbSub = drp ? 'Приз и сколько игроков его заберут' : 'Награда, лимит, срок'; v.pbPD = drp ? 'none' : 'flex'; v.pbInfD = drp ? 'none' : 'block'; v.pbRwT = drp ? 'ПРИЗ В ЯЩИКЕ' : 'НАГРАДЫ В КОДЕ'; v.pbAddL = drp ? '+ ДОБАВИТЬ В ЯЩИК' : '+ ДОБАВИТЬ В ПРОМОКОД';
   v.pbCode = s.pbCode || ''; v.pbCodeIn = this.pbCodeIn; v.pbRand = this.pbRand; v.pbAdd = this.pbAdd; v.pbCreate = this.pbCreate;
   const codeOk = /^[A-Z0-9_-]{3,24}$/.test(s.pbCode || ''); v.pbCodeH = s.pbCode && !codeOk ? 'Минимум 3 символа' : 'Латиница, цифры, - и _ · игрок вводит без учёта регистра'; v.pbCodeHC = s.pbCode && !codeOk ? '#FF9A5C' : 'rgba(255,255,255,0.45)';
   v.pbRw = (s.pbRw || []).map((r, i) => this.rwView_(r, () => { this.click(); this.setState({ pbRw: s.pbRw.filter((x, j) => j !== i) }); })); v.pbRwED = (s.pbRw || []).length ? 'none' : 'block';
-  [['inf'], ['1'], ['10'], ['50'], ['100'], ['500']].forEach(([k]) => setChip('pbM', k, s.pbMaxK === k, () => { this.click(); this.setState({ pbMaxK: k, pbMax: '' }); }));
+  [['inf'], ['1'], ['5'], ['10'], ['25'], ['50'], ['100'], ['500']].forEach(([k]) => setChip('pbM', k, s.pbMaxK === k, () => { this.click(); this.setState({ pbMaxK: k, pbMax: '' }); }));
   v.pbMax = s.pbMax || ''; v.pbMaxIn = this.pbMaxIn;
   [['none'], ['1d'], ['3d'], ['7d'], ['30d']].forEach(([k]) => setChip('pbD', k, s.pbDur === k, () => { this.click(); this.setState({ pbDur: k, pbUntil: '' }); }));
   v.pbUntil = s.pbUntil || ''; v.pbUntilIn = this.pbUntilIn; const ut = this.pbUntilTs_();
   v.pbUntilT = s.pbDur === 'none' ? 'Работает, пока не выключишь' : ut ? 'Действует до ' + new Date(ut).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Выбери дату и время';
   const mx = this.pbMaxN_(), ready = codeOk && (s.pbRw || []).length;
   v.pbBtn = s.pbBusy ? 'СОЗДАЁМ…' : 'СОЗДАТЬ · ' + (s.pbRw || []).length + ' ' + this.plural_((s.pbRw || []).length, 'НАГРАДА', 'НАГРАДЫ', 'НАГРАД') + ' · ' + (mx ? mx + ' АКТ.' : '∞'); v.pbOp = ready ? 1 : 0.55;
+  if (drp) { const nR = (s.pbRw || []).length; v.pbBtn = s.pbBusy ? 'ОТПРАВЛЯЕМ В ЧАТ…' : s.cf2 === 'drop' ? 'УЙДЁТ В ЧАТ. ТОЧНО?' : 'ВЫЗВАТЬ · ' + nR + ' ' + this.plural_(nR, 'ПРИЗ', 'ПРИЗА', 'ПРИЗОВ') + ' · ' + (mx ? mx + ' АКТ.' : '?'); v.pbOp = nR && mx ? 1 : 0.55; }
   /* player card: economy */
   const A = s.apP, E = s.apE, ES = E ? E.state : null;
   v.apEcD = this.has_('economy') && A ? 'flex' : 'none'; v.apEcUpd = E ? 'обновлено ' + this.ago_(E.at) : 'загружаем…';

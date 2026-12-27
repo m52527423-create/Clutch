@@ -11,6 +11,7 @@ import { appHost, buildWin, hubCommand, tagNick } from './hubposts';
 import { handleAdmin, perms, roleFor } from './admin';
 import { onPaid, onPreCheckout, prices, shopBuy, sweepOrders, type Paid, type PreCheckout } from './shop';
 import { onCron, postRegistration, staffCommand, staffSend, mskFull, personLink, logPromoUse, logOwnPay, logGidClaim } from './staff';
+import { onDropButton } from './airdrop';
 import { askLater, joinCheck, onCheckButton, onCheckText, onPlayerButton, postComplaint, readyCheck, relayFromPlayer, seenCheck, type AcMessage } from './anticheat';
 import { C as ECON, RARITY_RU, type Drop, type EconCfg } from './econ';
 
@@ -536,6 +537,10 @@ async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionCon
   const cb = upd?.callback_query;
   if (cb && String(cb.data || '').startsWith('po:')) {
     try { await payoutAction(env, hub(env), cb as CbQuery); } catch (e) { console.error('payout failed', e); }
+    return new Response('ok');
+  }
+  if (cb && String(cb.data || '').startsWith('ad:')) {
+    try { await onDropButton(env, hub(env), url.host, cb as CbQuery); } catch (e) { console.error('airdrop button failed', cb.data, String(e)); }
     return new Response('ok');
   }
   if (cb && /^c[kp]:/.test(String(cb.data || ''))) {

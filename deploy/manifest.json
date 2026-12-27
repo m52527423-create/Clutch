@@ -1,6 +1,6 @@
 {
  "worker": "dist/worker.js",
- "worker_sha": "87e935dafb7abc19",
+ "worker_sha": "49d861b3f50a7a73",
  "headers": "public/_headers",
  "files": [
   {
@@ -14,7 +14,7 @@
   {
    "path": "/index.html",
    "src": "public/index.html",
-   "hash": "60a8646b1d0eb0afe58a2f306f6e9576",
+   "hash": "81d4d52ffcba6e756595ccf1902f76cb",
    "size": 1458,
    "type": "text/html",
    "binary": false
@@ -28,10 +28,10 @@
    "binary": false
   },
   {
-   "path": "/screen-c76c24dab2.html",
-   "src": "public/screen-c76c24dab2.html",
-   "hash": "05e103078b50994a76b92f7171a38678",
-   "size": 2595787,
+   "path": "/screen-8013c865a7.html",
+   "src": "public/screen-8013c865a7.html",
+   "hash": "db54d9f6f450db0fa68d02f58c00ad71",
+   "size": 2610129,
    "type": "text/html",
    "binary": false
   },
@@ -46,7 +46,7 @@
   {
    "path": "/version.json",
    "src": "public/version.json",
-   "hash": "5283daea93611beb8b8cdfd915b3ef7c",
+   "hash": "0c0783a41c2143116d1ca22f40ae2870",
    "size": 24,
    "type": "application/json",
    "binary": false
@@ -1458,6 +1458,22 @@
    "size": 1032,
    "type": "application/octet-stream",
    "binary": false
+  },
+  {
+   "path": "/card/drop/airdrop.mp4",
+   "src": "public/card/drop/airdrop.mp4",
+   "hash": "761a0a00dcc95a74c1a1dd24ad6cfe61",
+   "size": 1437210,
+   "type": "video/mp4",
+   "binary": false
+  },
+  {
+   "path": "/card/drop/thumb.jpg",
+   "src": "public/card/drop/thumb.jpg",
+   "hash": "978e4d303337bd0f3bd9dc7002e064aa",
+   "size": 14842,
+   "type": "image/jpeg",
+   "binary": true
   },
   {
    "path": "/card/fonts/chakra-petch-latin-600-normal.woff2",

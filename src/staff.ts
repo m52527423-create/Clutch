@@ -308,6 +308,18 @@ export async function logPromoUse(env: Env, h: HubStub, tg: number, code: string
     `<blockquote>👤 <b>Игрок:</b> ${who(b.nick, tg, b.user)}\n🔑 <b>Код:</b> <code>${esc(code)}</code>\n🎁 <b>Получил:</b>\n${lines.map((l) => '• ' + esc(l)).join('\n')}\n👥 <b>Активаций:</b> ${used}${max ? ' из ' + max : ''}\n📲 <b>Через:</b> ${esc(via)}</blockquote>`);
 }
 
+export async function logDrop(env: Env, h: HubStub, action: 'create' | 'stop', d: { id: number; max: number; used: number }, by: Actor, lines: string[], link: string): Promise<void> {
+  const post = link ? `\n🔗 <a href="${link}">Пост в чате</a>` : '';
+  await staffSend(env, h, 'logs', head(action === 'create' ? '🪂 <b>Аирдроп вызван</b>' : '🪂 <b>Аирдроп остановлен</b>') +
+    `<blockquote>📦 <b>Аирдроп:</b> #${d.id}\n🎁 <b>Приз:</b>\n${lines.map((l) => '• ' + esc(l)).join('\n')}\n👥 <b>${action === 'create' ? 'Активаций' : 'Забрали'}:</b> ${action === 'create' ? d.max : `${d.used} из ${d.max}`}${post}\n🤖 <b>Исполнитель:</b> ${actor(by)}</blockquote>`);
+}
+
+export async function logDropUse(env: Env, h: HubStub, tg: number, id: number, lines: string[], used: number, max: number): Promise<void> {
+  const b = await briefOf(h, tg);
+  await staffSend(env, h, 'logs', head('🪂 <b>Аирдроп активирован</b>') +
+    `<blockquote>👤 <b>Игрок:</b> ${who(b.nick, tg, b.user)}\n📦 <b>Аирдроп:</b> #${id}\n🎁 <b>Получил:</b>\n${lines.map((l) => '• ' + esc(l)).join('\n')}\n👥 <b>Активаций:</b> ${used} из ${max}${used >= max ? ' · ящик пуст' : ''}</blockquote>`);
+}
+
 export async function logEcon(env: Env, h: HubStub, target: number, give: boolean, what: string, reason: string, by: Actor): Promise<void> {
   const b = await briefOf(h, target);
   await staffSend(env, h, 'logs', head(give ? '🎁 <b>Выдача администрацией</b>' : '➖ <b>Списание администрацией</b>') +

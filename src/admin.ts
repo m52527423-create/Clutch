@@ -3,7 +3,7 @@ import type { Env } from './worker';
 import type { Hub } from './hub';
 import { botApi, type TgUser } from './telegram';
 import { dm, em, esc, PUNISH_NAME, termText } from './botui';
-import { type Actor, logBroadcast, logCfg, logClan, logDelete, logEcon, logEdit, logElo, logPromo, logPunish, logRefund, logRole, logStatus, logUnpunish } from './staff';
+import { type Actor, logBroadcast, logCfg, logClan, logDelete, logDrop, logEcon, logEdit, logElo, logPromo, logPunish, logRefund, logRole, logStatus, logUnpunish } from './staff';
 import { rewardText, type EconCfg, type Reward } from './econ';
 import { ncById } from './nickcolor';
 import { msk } from './botui';
@@ -11,6 +11,8 @@ import { EDIT_NAME, STATUS_NAME, SYSTEM_NICK } from './hub';
 import { closeMatch, freeMatch } from './matchreg';
 import { refundStars } from './shop';
 import { CHECK_ERR, CHECK_WHY, startCheck, cancelCheck } from './anticheat';
+import { postDrop, type Airdrop } from './airdrop';
+import { tgLink } from './hubposts';
 
 type HubStub = DurableObjectStub<Hub>;
 
@@ -329,6 +331,31 @@ export async function handleAdmin(req: Request, env: Env, url: URL, ctx: Executi
       if (!['on', 'off', 'delete'].includes(action)) return json({ ok: false, error: 'bad_action' });
       const r = await h.promoSet(user.id, myNick, id(body.id), action as 'on');
       if (r.ok) ctx.waitUntil(logPromo(env, h, action as 'on', r.code, meAct));
+      return json(r);
+    }
+    /* ---------- airdrops ---------- */
+    case 'admin/drops':
+      if (!can(role, 'promo')) return deny();
+      return json({ ok: true, drops: await h.dropList(), hub: !!(await h.getSetting('hub_chat')) });
+    case 'admin/drop/uses':
+      if (!can(role, 'promo')) return deny();
+      return json({ ok: true, uses: await h.dropUses(id(url.searchParams.get('id'))) });
+    case 'admin/drop/create': {
+      if (!can(role, 'promo') || !body) return deny();
+      const r = await h.dropCreate(user.id, myNick, body);
+      if (!r.ok) return json(r);
+      const d = r.drop as Airdrop;
+      let sent: Awaited<ReturnType<typeof postDrop>>;
+      try { sent = await postDrop(env, h, url.origin, d); } catch (e) { console.error('airdrop post failed', String(e)); sent = { ok: false, error: 'send', info: 'ролик не загрузился' }; }
+      if (!sent.ok) { await h.dropFail(d.id); return json(sent); }
+      await h.dropPosted(user.id, myNick, d.id, sent.chat, sent.msg);
+      ctx.waitUntil(logDrop(env, h, 'create', d, meAct, d.rewards.map((x) => rewardText(x, ncText)), tgLink(sent.chat, sent.msg)));
+      return json({ ok: true, id: d.id });
+    }
+    case 'admin/drop/stop': {
+      if (!can(role, 'promo') || !body) return deny();
+      const r = await h.dropStop(user.id, myNick, id(body.id));
+      if (r.ok) { const d = r.drop as Airdrop; ctx.waitUntil(logDrop(env, h, 'stop', d, meAct, d.rewards.map((x) => rewardText(x, ncText)), d.msg ? tgLink(d.chat, d.msg) : '')); }
       return json(r);
     }
     /* ---------- player economy ---------- */

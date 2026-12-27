@@ -224,8 +224,8 @@ function msk(ts) {
   return `${p(d.getUTCDate())}.${p(d.getUTCMonth() + 1)} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())} \u041C\u0421\u041A`;
 }
 __name(msk, "msk");
-async function dm(token, host, chatId, html, button) {
-  const kb = /* @__PURE__ */ __name((withIcon) => button ? { inline_keyboard: [[{ text: button.text, web_app: { url: appUrl(host) }, ...withIcon && button.icon && emId(button.icon) ? { icon_custom_emoji_id: emId(button.icon) } : {} }]] } : void 0, "kb");
+async function dm(token, host, chatId, html, button2) {
+  const kb = /* @__PURE__ */ __name((withIcon) => button2 ? { inline_keyboard: [[{ text: button2.text, web_app: { url: appUrl(host) }, ...withIcon && button2.icon && emId(button2.icon) ? { icon_custom_emoji_id: emId(button2.icon) } : {} }]] } : void 0, "kb");
   const body = { chat_id: chatId, text: html, parse_mode: "HTML", link_preview_options: { is_disabled: true }, reply_markup: kb(true) };
   let r = await botApi(token, "sendMessage", body);
   const wait = waitAsked(r);
@@ -239,8 +239,8 @@ async function dm(token, host, chatId, html, button) {
   return !!r2.ok;
 }
 __name(dm, "dm");
-async function dmPhoto(token, host, chatId, photo, html, button) {
-  const kb = /* @__PURE__ */ __name((withIcon) => button ? JSON.stringify({ inline_keyboard: [[{ text: button.text, web_app: { url: appUrl(host) }, ...withIcon && button.icon && emId(button.icon) ? { icon_custom_emoji_id: emId(button.icon) } : {} }]] }) : "", "kb");
+async function dmPhoto(token, host, chatId, photo, html, button2) {
+  const kb = /* @__PURE__ */ __name((withIcon) => button2 ? JSON.stringify({ inline_keyboard: [[{ text: button2.text, web_app: { url: appUrl(host) }, ...withIcon && button2.icon && emId(button2.icon) ? { icon_custom_emoji_id: emId(button2.icon) } : {} }]] }) : "", "kb");
   const send = /* @__PURE__ */ __name((caption, withIcon) => {
     const fields = { chat_id: String(chatId), caption, parse_mode: "HTML" };
     const k = kb(withIcon);
@@ -3177,6 +3177,120 @@ async function staffAction(env, h, cb, act, m, answer) {
 }
 __name(staffAction, "staffAction");
 
+// src/airdrop.ts
+var PAINT_GAP = 4e3;
+var FILM = "1";
+var plain3 = /* @__PURE__ */ __name((html) => html.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, "$1"), "plain");
+var took = /* @__PURE__ */ __name((n) => `\u041F\u0440\u0438\u0437 ${n % 10 === 1 && n % 100 !== 11 ? "\u043F\u043E\u043B\u0443\u0447\u0438\u043B" : "\u043F\u043E\u043B\u0443\u0447\u0438\u043B\u0438"} <b>${n}</b> ${ppl(n)}.`, "took");
+var ppl = /* @__PURE__ */ __name((n) => n % 10 === 1 && n % 100 !== 11 ? "\u0438\u0433\u0440\u043E\u043A" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "\u0438\u0433\u0440\u043E\u043A\u0430" : "\u0438\u0433\u0440\u043E\u043A\u043E\u0432", "ppl");
+function dropCaption(d, names = []) {
+  if (d.st === "new" || d.st === "live")
+    return `<blockquote>\u{1FA82} <b>\u0410\u0418\u0420\u0414\u0420\u041E\u041F \u041F\u0420\u0418\u0411\u042B\u041B!</b></blockquote>
+\u042F\u0449\u0438\u043A Clutch \u0443\u043F\u0430\u043B \u043D\u0430 Sandstone. \u0412\u043D\u0443\u0442\u0440\u0438 \u043F\u0440\u0438\u0437-\u0441\u044E\u0440\u043F\u0440\u0438\u0437, \u0438 \u043E\u043D \u0443\u0436\u0435 \u0436\u0434\u0451\u0442 \u0442\u0435\u0431\u044F.
+
+${em("case")} \u041E\u0441\u0442\u0430\u043B\u043E\u0441\u044C: <b>${Math.max(0, d.max - d.used)} \u0438\u0437 ${d.max}</b>
+${em("timer")} \u041A\u0442\u043E \u0443\u0441\u043F\u0435\u043B, \u0442\u043E\u0442 \u0438 \u0437\u0430\u0431\u0440\u0430\u043B. \u0416\u043C\u0438 \xAB\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C\xBB ${em("down")}`;
+  const more = d.used - names.length;
+  const who2 = names.length ? `
+
+${em("user")} \u0417\u0430\u0431\u0440\u0430\u043B\u0438: ${names.map((n) => `<b>${esc(n)}</b>`).join(", ")}${more > 0 ? ` \u0438 \u0435\u0449\u0451 ${more}` : ""}` : "";
+  return (d.st === "done" ? `<blockquote>\u{1FA82} <b>\u0410\u0418\u0420\u0414\u0420\u041E\u041F \u0420\u0410\u0417\u041E\u0411\u0420\u0410\u041B\u0418</b></blockquote>
+\u042F\u0449\u0438\u043A \u043F\u0443\u0441\u0442. ${took(d.used)}${who2}` : `<blockquote>\u{1FA82} <b>\u0410\u0418\u0420\u0414\u0420\u041E\u041F \u0417\u0410\u0412\u0415\u0420\u0428\u0401\u041D</b></blockquote>
+${d.used ? took(d.used) : "\u042F\u0449\u0438\u043A \u043D\u0438\u043A\u0442\u043E \u043D\u0435 \u0437\u0430\u0431\u0440\u0430\u043B."}${who2}`) + `
+
+\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439 \u043C\u043E\u0436\u0435\u0442 \u0443\u043F\u0430\u0441\u0442\u044C \u0432 \u043B\u044E\u0431\u043E\u0439 \u043C\u043E\u043C\u0435\u043D\u0442, \u0441\u043B\u0435\u0434\u0438 \u0437\u0430 \u0447\u0430\u0442\u043E\u043C.`;
+}
+__name(dropCaption, "dropCaption");
+var button = /* @__PURE__ */ __name((id, own2 = true) => ({ inline_keyboard: [[own2 && emId("gift") ? { text: "\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C", callback_data: `ad:${id}`, icon_custom_emoji_id: emId("gift") } : { text: "\u{1F381} \u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C", callback_data: `ad:${id}` }]] }), "button");
+async function postDrop(env, h, origin, d) {
+  const token = env.BOT_TOKEN, chat2 = await h.getSetting("hub_chat");
+  if (!token || !chat2) return { ok: false, error: "no_hub" };
+  const key = "dropfilm:" + FILM, cap = dropCaption(d);
+  const byId = /* @__PURE__ */ __name((fileId, caption, own2) => botApi(token, "sendAnimation", { chat_id: chat2, animation: fileId, caption, parse_mode: "HTML", reply_markup: button(d.id, own2) }), "byId");
+  const upload = /* @__PURE__ */ __name(async (caption, own2) => {
+    const get = /* @__PURE__ */ __name(async (f) => {
+      const r2 = await env.ASSETS.fetch(new Request(`${origin}/card/drop/${f}`));
+      if (!r2.ok) throw new Error("no file " + f);
+      return new Uint8Array(await r2.arrayBuffer());
+    }, "get");
+    const [film, thumb] = await Promise.all([get("airdrop.mp4"), get("thumb.jpg")]);
+    return botApiFiles(
+      token,
+      "sendAnimation",
+      { chat_id: chat2, caption, parse_mode: "HTML", width: "1280", height: "720", duration: "7", reply_markup: JSON.stringify(button(d.id, own2)) },
+      { animation: { name: "airdrop.mp4", type: "video/mp4", data: film }, thumbnail: { name: "thumb.jpg", type: "image/jpeg", data: thumb } }
+    );
+  }, "upload");
+  const kept = await h.getSetting(key);
+  const send = /* @__PURE__ */ __name(async (caption, own2) => {
+    if (kept) {
+      const r2 = await byId(kept, caption, own2);
+      if (r2.ok || !/file|animation/i.test(r2.description || "")) return r2;
+    }
+    return upload(caption, own2);
+  }, "send");
+  let r = await send(dress(cap), true);
+  const wait = waitAsked(r);
+  if (wait && wait <= 15) {
+    await pause(wait * 1e3 + 300);
+    r = await send(dress(cap), true);
+  }
+  if (!r.ok && r.error_code === 400 && !/chat not found|not enough rights|topic/i.test(r.description || "")) r = await send(plain3(cap), false);
+  if (!r.ok) return { ok: false, error: "send", info: String(r.description || "").slice(0, 160) };
+  const file = r.result.animation || r.result.video || r.result.document;
+  if (file && file.file_id !== kept) await h.setSetting(key, file.file_id);
+  return { ok: true, chat: chat2, msg: r.result.message_id };
+}
+__name(postDrop, "postDrop");
+async function paintDrop(env, d, names, bot) {
+  const on = d.st === "new" || d.st === "live", cap = dropCaption(d, names);
+  const body = /* @__PURE__ */ __name((caption, own2) => ({ chat_id: d.chat, message_id: d.msg, caption, parse_mode: "HTML", reply_markup: on ? button(d.id, own2) : { inline_keyboard: bot ? [[{ text: "\u26A1 \u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", url: "https://t.me/" + bot }]] : [] } }), "body");
+  let r = await botApi(env.BOT_TOKEN, "editMessageCaption", body(cap, true));
+  if (r.ok || /not modified/i.test(r.description || "")) return 0;
+  const wait = waitAsked(r);
+  if (wait) return wait;
+  if (r.error_code === 400 && !/not found|can't be edited/i.test(r.description || "")) r = await botApi(env.BOT_TOKEN, "editMessageCaption", body(plain3(cap), false));
+  if (r.ok) return 0;
+  console.warn("airdrop caption", d.id, r.description);
+  return /^network|HTTP 5/.test(r.description || "") ? -1 : 0;
+}
+__name(paintDrop, "paintDrop");
+var DROP_ERR = {
+  not_registered: "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u0443\u0439\u0441\u044F: \u043E\u0442\u043A\u0440\u043E\u0439 \u0431\u043E\u0442\u0430 Clutch Faceit, \u043D\u0430\u0436\u043C\u0438 \xAB\u0421\u0442\u0430\u0440\u0442\xBB \u0438 \u043F\u0440\u043E\u0439\u0434\u0438 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E. \u041F\u043E\u0442\u043E\u043C \u0432\u0435\u0440\u043D\u0438\u0441\u044C \u0438 \u0436\u043C\u0438 \xAB\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C\xBB \u0435\u0449\u0451 \u0440\u0430\u0437.",
+  banned: "\u0410\u043A\u043A\u0430\u0443\u043D\u0442 \u0437\u0430\u0431\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u0430\u043D, \u0430\u0438\u0440\u0434\u0440\u043E\u043F \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u043D\u0435\u043B\u044C\u0437\u044F.",
+  used: "\u0422\u044B \u0443\u0436\u0435 \u0437\u0430\u0431\u0440\u0430\u043B \u044D\u0442\u043E\u0442 \u0430\u0438\u0440\u0434\u0440\u043E\u043F. \u0416\u0434\u0438 \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439!",
+  spent: "\u041D\u0435 \u0443\u0441\u043F\u0435\u043B: \u044F\u0449\u0438\u043A \u0443\u0436\u0435 \u0440\u0430\u0437\u043E\u0431\u0440\u0430\u043B\u0438. \u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439 \u043C\u043E\u0436\u0435\u0442 \u0443\u043F\u0430\u0441\u0442\u044C \u0432 \u043B\u044E\u0431\u043E\u0439 \u043C\u043E\u043C\u0435\u043D\u0442.",
+  over: "\u042D\u0442\u043E\u0442 \u0430\u0438\u0440\u0434\u0440\u043E\u043F \u0443\u0436\u0435 \u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043D."
+};
+async function onDropButton(env, h, host, cb) {
+  const token = env.BOT_TOKEN, id = Math.floor(Number(String(cb.data).slice(3))), tg = cb.from.id;
+  const say2 = /* @__PURE__ */ __name((text) => botApi(token, "answerCallbackQuery", { callback_query_id: cb.id, text: text.slice(0, 200), show_alert: true }), "say");
+  if (!Number.isSafeInteger(id) || id < 1) {
+    await say2(DROP_ERR.over);
+    return;
+  }
+  const r = (await h.activePunish(tg)).ban ? { ok: false, error: "banned" } : await h.dropClaim(id, tg);
+  if (!r.ok) {
+    await say2(DROP_ERR[r.error] || "\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C, \u043F\u043E\u043F\u0440\u043E\u0431\u0443\u0439 \u0435\u0449\u0451 \u0440\u0430\u0437.");
+    return;
+  }
+  const lines = r.text;
+  let show = lines.length, win = "";
+  do {
+    win = "\u{1F381} \u0422\u044B \u0437\u0430\u0431\u0440\u0430\u043B \u0430\u0438\u0440\u0434\u0440\u043E\u043F!\n\n" + lines.slice(0, show).map((t) => "\u2022 " + t).join("\n") + (show < lines.length ? `
+\u2026\u0438 \u0435\u0449\u0451 ${lines.length - show}` : "") + "\n\n\u0412\u0441\u0451 \u0443\u0436\u0435 \u043D\u0430 \u0442\u0432\u043E\u0451\u043C \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0435.";
+  } while (win.length > 200 && --show > 0);
+  await say2(win);
+  await dm(token, host, tg, `<blockquote>\u{1FA82} <b>\u0410\u0418\u0420\u0414\u0420\u041E\u041F \u0422\u0412\u041E\u0419</b></blockquote>
+\u0422\u044B \u0443\u0441\u043F\u0435\u043B \u0437\u0430\u0431\u0440\u0430\u0442\u044C \u044F\u0449\u0438\u043A. \u0412\u043D\u0443\u0442\u0440\u0438:
+
+${lines.map((t) => em("gift") + " " + esc(t)).join("\n")}
+
+${em("right")} \u0412\u0441\u0451 \u0443\u0436\u0435 \u043D\u0430 \u0442\u0432\u043E\u0451\u043C \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0435.`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", icon: "game" });
+  await logDropUse(env, h, tg, id, lines, r.used, r.max);
+}
+__name(onDropButton, "onDropButton");
+
 // src/admin.ts
 var ROLE_NAME = {
   owner: "\u0412\u043B\u0430\u0434\u0435\u043B\u0435\u0446",
@@ -3463,14 +3577,14 @@ ${esc(text)}`,
       if (o.status === "refunded") return json({ ok: false, error: "refunded" });
       const back = await refundStars(env, o.tg, o.charge);
       if (!back.ok) return json({ ok: false, error: "tg_refund", text: "Telegram \u043D\u0435 \u0432\u0435\u0440\u043D\u0443\u043B \u0437\u0432\u0451\u0437\u0434\u044B: " + (back.error || "?") });
-      const took = await h.orderReturned(user.id, myNick, o.id);
+      const took2 = await h.orderReturned(user.id, myNick, o.id);
       await h.notify(o.tg, "shop", `\u0412\u0435\u0440\u043D\u0443\u043B\u0438 ${o.stars} \u2B50`, `${o.title}
-\u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${reason}${took ? "\n\u0417\u0430\u0431\u0440\u0430\u043B\u0438: " + took : ""}`);
-      ctx.waitUntil(logRefund(env, h, o.tg, o.title, o.stars, o.id, took, reason, meAct));
+\u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${reason}${took2 ? "\n\u0417\u0430\u0431\u0440\u0430\u043B\u0438: " + took2 : ""}`);
+      ctx.waitUntil(logRefund(env, h, o.tg, o.title, o.stars, o.id, took2, reason, meAct));
       ctx.waitUntil(dm(env.BOT_TOKEN, url.host, o.tg, `\u21A9\uFE0F <b>\u0412\u0435\u0440\u043D\u0443\u043B\u0438 ${o.stars} \u2B50</b> \u0437\u0430 \xAB${esc(o.title)}\xBB
-\u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${esc(reason)}${took ? `
-\u0417\u0430\u0431\u0440\u0430\u043B\u0438: ${esc(took)}` : ""}`));
-      return json({ ok: true, took });
+\u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${esc(reason)}${took2 ? `
+\u0417\u0430\u0431\u0440\u0430\u043B\u0438: ${esc(took2)}` : ""}`));
+      return json({ ok: true, took: took2 });
     }
     case "admin/delete": {
       if (!can(role, "danger") || !body) return deny();
@@ -3521,6 +3635,42 @@ ${esc(text)}`,
       if (!["on", "off", "delete"].includes(action)) return json({ ok: false, error: "bad_action" });
       const r = await h.promoSet(user.id, myNick, id(body.id), action);
       if (r.ok) ctx.waitUntil(logPromo(env, h, action, r.code, meAct));
+      return json(r);
+    }
+    /* ---------- airdrops ---------- */
+    case "admin/drops":
+      if (!can(role, "promo")) return deny();
+      return json({ ok: true, drops: await h.dropList(), hub: !!await h.getSetting("hub_chat") });
+    case "admin/drop/uses":
+      if (!can(role, "promo")) return deny();
+      return json({ ok: true, uses: await h.dropUses(id(url.searchParams.get("id"))) });
+    case "admin/drop/create": {
+      if (!can(role, "promo") || !body) return deny();
+      const r = await h.dropCreate(user.id, myNick, body);
+      if (!r.ok) return json(r);
+      const d = r.drop;
+      let sent;
+      try {
+        sent = await postDrop(env, h, url.origin, d);
+      } catch (e) {
+        console.error("airdrop post failed", String(e));
+        sent = { ok: false, error: "send", info: "\u0440\u043E\u043B\u0438\u043A \u043D\u0435 \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u043B\u0441\u044F" };
+      }
+      if (!sent.ok) {
+        await h.dropFail(d.id);
+        return json(sent);
+      }
+      await h.dropPosted(user.id, myNick, d.id, sent.chat, sent.msg);
+      ctx.waitUntil(logDrop(env, h, "create", d, meAct, d.rewards.map((x) => rewardText(x, ncText)), tgLink(sent.chat, sent.msg)));
+      return json({ ok: true, id: d.id });
+    }
+    case "admin/drop/stop": {
+      if (!can(role, "promo") || !body) return deny();
+      const r = await h.dropStop(user.id, myNick, id(body.id));
+      if (r.ok) {
+        const d = r.drop;
+        ctx.waitUntil(logDrop(env, h, "stop", d, meAct, d.rewards.map((x) => rewardText(x, ncText)), d.msg ? tgLink(d.chat, d.msg) : ""));
+      }
       return json(r);
     }
     /* ---------- player economy ---------- */
@@ -4277,7 +4427,7 @@ var STAFF_TOPICS = [
 ];
 var LINE = "\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501";
 var plainHtml = /* @__PURE__ */ __name((html) => html.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, "$1"), "plainHtml");
-var plain3 = plainHtml;
+var plain4 = plainHtml;
 var KEYCAP = ["", "1\uFE0F\u20E3", "2\uFE0F\u20E3", "3\uFE0F\u20E3", "4\uFE0F\u20E3", "5\uFE0F\u20E3", "6\uFE0F\u20E3", "7\uFE0F\u20E3", "8\uFE0F\u20E3", "9\uFE0F\u20E3", "\u{1F51F}"];
 function lvlBadge(elo2, played) {
   if (played !== null && played < CALIB_MATCHES) return "\u{1F512}";
@@ -4333,7 +4483,7 @@ async function staffSend(env, h, kind, html, markup, after = "") {
   if (!t || !env.BOT_TOKEN) return null;
   const body = { chat_id: t.chat, message_thread_id: t.topic, text: html, parse_mode: "HTML", link_preview_options: { is_disabled: true }, reply_markup: markup };
   let r = await lineUp(env, h, t.chat, "sendMessage", body, after);
-  if (!r.ok) r = await lineUp(env, h, t.chat, "sendMessage", { ...body, text: plain3(html) }, after);
+  if (!r.ok) r = await lineUp(env, h, t.chat, "sendMessage", { ...body, text: plain4(html) }, after);
   if (!r.ok) {
     console.warn("staff send failed", kind, r.description);
     return null;
@@ -4346,7 +4496,7 @@ async function staffPhoto(env, h, kind, fileId, html, markup, after = "") {
   if (!t || !env.BOT_TOKEN) return null;
   const body = { chat_id: t.chat, message_thread_id: t.topic, photo: fileId, caption: html, parse_mode: "HTML", reply_markup: markup };
   let r = await lineUp(env, h, t.chat, "sendPhoto", body, after);
-  if (!r.ok) r = await lineUp(env, h, t.chat, "sendPhoto", { ...body, caption: plain3(html) }, after);
+  if (!r.ok) r = await lineUp(env, h, t.chat, "sendPhoto", { ...body, caption: plain4(html) }, after);
   if (!r.ok) {
     console.warn("staff photo failed", kind, r.description);
     return staffSend(env, h, kind, html, markup, after);
@@ -4461,7 +4611,7 @@ async function hubPunish(env, h, html) {
   if (!chat2 || !topic || !env.BOT_TOKEN) return;
   const body = { chat_id: chat2, message_thread_id: Number(topic), text: html, parse_mode: "HTML", link_preview_options: { is_disabled: true } };
   const r = await lineUp(env, h, chat2, "sendMessage", body);
-  if (!r.ok) await lineUp(env, h, chat2, "sendMessage", { ...body, text: plain3(html) });
+  if (!r.ok) await lineUp(env, h, chat2, "sendMessage", { ...body, text: plain4(html) });
 }
 __name(hubPunish, "hubPunish");
 async function logPunish(env, h, p, by, warns, extra = "", pub = extra) {
@@ -4514,12 +4664,12 @@ async function logDelete(env, h, target, nick, reason, by) {
 \u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${actor(by)}</blockquote>`);
 }
 __name(logDelete, "logDelete");
-async function logRefund(env, h, target, title, stars, order, took, reason, by) {
+async function logRefund(env, h, target, title, stars, order, took2, reason, by) {
   const b = await briefOf(h, target);
   await staffSend(env, h, "logs", head("\u21A9\uFE0F <b>\u0412\u043E\u0437\u0432\u0440\u0430\u0442 \u0437\u0432\u0451\u0437\u0434</b>") + `<blockquote>\u{1F464} <b>\u0418\u0433\u0440\u043E\u043A:</b> ${who(b.nick, target, b.user)}
 \u{1F6D2} <b>\u0417\u0430\u043A\u0430\u0437 #${order}:</b> ${esc(title)}
-\u{1F4B0} <b>\u0412\u0435\u0440\u043D\u0443\u043B\u0438:</b> ${stars} \u2B50${took ? `
-\u2796 <b>\u0417\u0430\u0431\u0440\u0430\u043D\u043E:</b> ${esc(took)}` : ""}
+\u{1F4B0} <b>\u0412\u0435\u0440\u043D\u0443\u043B\u0438:</b> ${stars} \u2B50${took2 ? `
+\u2796 <b>\u0417\u0430\u0431\u0440\u0430\u043D\u043E:</b> ${esc(took2)}` : ""}
 \u{1F4DD} <b>\u041F\u0440\u0438\u0447\u0438\u043D\u0430:</b> ${esc(reason)}
 \u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${actor(by)}</blockquote>`);
 }
@@ -4607,6 +4757,25 @@ ${lines.map((l) => "\u2022 " + esc(l)).join("\n")}
 \u{1F4F2} <b>\u0427\u0435\u0440\u0435\u0437:</b> ${esc(via)}</blockquote>`);
 }
 __name(logPromoUse, "logPromoUse");
+async function logDrop(env, h, action, d, by, lines, link) {
+  const post = link ? `
+\u{1F517} <a href="${link}">\u041F\u043E\u0441\u0442 \u0432 \u0447\u0430\u0442\u0435</a>` : "";
+  await staffSend(env, h, "logs", head(action === "create" ? "\u{1FA82} <b>\u0410\u0438\u0440\u0434\u0440\u043E\u043F \u0432\u044B\u0437\u0432\u0430\u043D</b>" : "\u{1FA82} <b>\u0410\u0438\u0440\u0434\u0440\u043E\u043F \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D</b>") + `<blockquote>\u{1F4E6} <b>\u0410\u0438\u0440\u0434\u0440\u043E\u043F:</b> #${d.id}
+\u{1F381} <b>\u041F\u0440\u0438\u0437:</b>
+${lines.map((l) => "\u2022 " + esc(l)).join("\n")}
+\u{1F465} <b>${action === "create" ? "\u0410\u043A\u0442\u0438\u0432\u0430\u0446\u0438\u0439" : "\u0417\u0430\u0431\u0440\u0430\u043B\u0438"}:</b> ${action === "create" ? d.max : `${d.used} \u0438\u0437 ${d.max}`}${post}
+\u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${actor(by)}</blockquote>`);
+}
+__name(logDrop, "logDrop");
+async function logDropUse(env, h, tg, id, lines, used, max) {
+  const b = await briefOf(h, tg);
+  await staffSend(env, h, "logs", head("\u{1FA82} <b>\u0410\u0438\u0440\u0434\u0440\u043E\u043F \u0430\u043A\u0442\u0438\u0432\u0438\u0440\u043E\u0432\u0430\u043D</b>") + `<blockquote>\u{1F464} <b>\u0418\u0433\u0440\u043E\u043A:</b> ${who(b.nick, tg, b.user)}
+\u{1F4E6} <b>\u0410\u0438\u0440\u0434\u0440\u043E\u043F:</b> #${id}
+\u{1F381} <b>\u041F\u043E\u043B\u0443\u0447\u0438\u043B:</b>
+${lines.map((l) => "\u2022 " + esc(l)).join("\n")}
+\u{1F465} <b>\u0410\u043A\u0442\u0438\u0432\u0430\u0446\u0438\u0439:</b> ${used} \u0438\u0437 ${max}${used >= max ? " \xB7 \u044F\u0449\u0438\u043A \u043F\u0443\u0441\u0442" : ""}</blockquote>`);
+}
+__name(logDropUse, "logDropUse");
 async function logEcon(env, h, target, give, what, reason, by) {
   const b = await briefOf(h, target);
   await staffSend(env, h, "logs", head(give ? "\u{1F381} <b>\u0412\u044B\u0434\u0430\u0447\u0430 \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u0435\u0439</b>" : "\u2796 <b>\u0421\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u0435\u0439</b>") + `<blockquote>\u{1F464} <b>\u0418\u0433\u0440\u043E\u043A:</b> ${who(b.nick, target, b.user)}
@@ -5964,6 +6133,10 @@ var Hub = class extends DurableObject {
       until INTEGER, active INTEGER NOT NULL DEFAULT 1, by INTEGER, by_nick TEXT, at INTEGER NOT NULL)`);
     this.sql.exec("CREATE TABLE IF NOT EXISTS promo_uses (promo_id INTEGER NOT NULL, tg_id INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (promo_id, tg_id))");
     this.sql.exec("CREATE TABLE IF NOT EXISTS promo_fails (tg_id INTEGER NOT NULL, at INTEGER NOT NULL)");
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS airdrops (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, rewards TEXT NOT NULL, max_uses INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, st TEXT NOT NULL DEFAULT 'new',
+      chat TEXT, msg INTEGER, by INTEGER, by_nick TEXT, at INTEGER NOT NULL, done_at INTEGER, paint INTEGER, painted INTEGER NOT NULL DEFAULT 0)`);
+    this.sql.exec("CREATE TABLE IF NOT EXISTS airdrop_uses (drop_id INTEGER NOT NULL, tg_id INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (drop_id, tg_id))");
     this.sql.exec("CREATE TABLE IF NOT EXISTS econ_log (id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER NOT NULL, kind TEXT NOT NULL, coins INTEGER NOT NULL DEFAULT 0, detail TEXT, at INTEGER NOT NULL)");
     this.sql.exec("CREATE INDEX IF NOT EXISTS econ_log_tg ON econ_log (tg_id, id)");
     this.sql.exec("CREATE INDEX IF NOT EXISTS econ_log_at ON econ_log (at)");
@@ -6668,6 +6841,7 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     if (this.checkDue() <= Date.now() + 100) this.beside("check", () => checkSweep(this.env, this));
     if (this.tgDue() <= Date.now() + 100) this.beside("tg", () => this.tgStep());
     if (this.bcastDue() <= Date.now() + 100) this.beside("bcast", () => this.bcastStep());
+    if (this.dropDue() <= Date.now() + 100) this.beside("drop", () => this.dropStep());
     if (Date.now() + 300 >= Number(await this.getSetting("post_next") || 0)) this.beside("post", () => this.postStep());
     await this.armAlarm();
   }
@@ -6683,7 +6857,7 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
   /** One alarm for every clock: lobby timers, QUAL terms, matches left by a registrar, held-back messages, broadcasts, group cards (one every POST_GAP_MS). */
   async armAlarm() {
     const w = /* @__PURE__ */ __name((what, due) => this.busyWith.has(what) ? Infinity : due(), "w");
-    let t = Math.min(nextDue(this.liveGet()), this.qualDue(), w("reg", () => this.regDue()), w("check", () => this.checkDue()), w("tg", () => this.tgDue()), w("bcast", () => this.bcastDue()));
+    let t = Math.min(nextDue(this.liveGet()), this.qualDue(), w("reg", () => this.regDue()), w("check", () => this.checkDue()), w("tg", () => this.tgDue()), w("bcast", () => this.bcastDue()), w("drop", () => this.dropDue()));
     if (!this.busyWith.has("post") && this.sql.exec("SELECT 1 FROM post_queue LIMIT 1").toArray().length) {
       const next = Number(await this.getSetting("post_next") || 0) || Number(await this.getSetting("post_last") || 0) + POST_GAP_MS;
       t = Math.min(t, Math.max(Date.now() + 200, next));
@@ -6929,31 +7103,31 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     const o = this.order(id);
     if (!o || o.status === "refunded") return "";
     const tg = Number(o.tg_id), item = String(o.item), r = this.row(tg), now = Date.now();
-    let took = "";
+    let took2 = "";
     this.ctx.storage.transactionSync(() => {
       if (r && o.status === "done") {
         if (item.startsWith("pack")) {
           const n = Math.min(Number(o.arg) || 0, Number(r.bal));
           this.sql.exec("UPDATE players SET bal = bal - ? WHERE tg_id = ?", n, tg);
           this.elog(tg, "admin", -n, `\u0412\u043E\u0437\u0432\u0440\u0430\u0442 \u0437\u0432\u0451\u0437\u0434, \u0437\u0430\u043A\u0430\u0437 #${id}`);
-          took = `${n} Clutch Coins`;
+          took2 = `${n} Clutch Coins`;
         } else if (item.startsWith("pr")) {
           this.sql.exec("UPDATE players SET st_pr = MAX(0, st_pr - ?) WHERE tg_id = ?", ITEMS[item].days * DAY, tg);
-          took = `${ITEMS[item].days} \u0434\u043D. Premium`;
+          took2 = `${ITEMS[item].days} \u0434\u043D. Premium`;
         } else if (item === "nc30" || item === "nc90") {
           this.sql.exec("UPDATE players SET nc_until = MAX(0, nc_until - ?) WHERE tg_id = ?", ITEMS[item].days * DAY, tg);
-          took = `${ITEMS[item].days} \u0434\u043D. \u0446\u0432\u0435\u0442\u043D\u043E\u0433\u043E \u043D\u0438\u043A\u0430`;
+          took2 = `${ITEMS[item].days} \u0434\u043D. \u0446\u0432\u0435\u0442\u043D\u043E\u0433\u043E \u043D\u0438\u043A\u0430`;
         } else if (item === "ql30") {
           const until = Math.max(0, Number(r.st_ql ?? 0) - QUAL.days * DAY), on = until > now;
           this.sql.exec("UPDATE players SET st_ql = ?, ql_from = ?, ql_end = ?, ql_warn = 0 WHERE tg_id = ?", on ? until : 0, on ? Number(r.ql_from) : 0, on ? until : 0, tg);
-          took = "QUAL \u041B\u0438\u0433\u0430";
+          took2 = "QUAL \u041B\u0438\u0433\u0430";
         }
       }
       this.sql.exec("UPDATE orders SET status = 'refunded', note = ? WHERE id = ?", `\u0412\u043E\u0437\u0432\u0440\u0430\u0442: ${byNick}`.slice(0, 200), id);
-      this.logAction(by, byNick, "refund", tg, `\u0417\u0430\u043A\u0430\u0437 #${id} \xB7 ${o.stars}\u2B50${took ? " \xB7 \u0437\u0430\u0431\u0440\u0430\u043D\u043E: " + took : ""}`);
+      this.logAction(by, byNick, "refund", tg, `\u0417\u0430\u043A\u0430\u0437 #${id} \xB7 ${o.stars}\u2B50${took2 ? " \xB7 \u0437\u0430\u0431\u0440\u0430\u043D\u043E: " + took2 : ""}`);
     });
     this.liveBroadcast();
-    return took;
+    return took2;
   }
   /** Applies a paid or free («купон») service. Runs inside a transaction; the caller has checked orderProblem. */
   applyService(tg, item, arg, paid) {
@@ -7644,7 +7818,7 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
         out.push({ r });
       }
     }
-    this.elog(tg, src.startsWith("\u041F\u0440\u043E\u043C\u043E\u043A\u043E\u0434") ? "promo" : "admin", coins, `${src}: ${rewards.map((x) => rewardText(x, ncName)).join(", ")}`);
+    this.elog(tg, src.startsWith("\u041F\u0440\u043E\u043C\u043E\u043A\u043E\u0434") ? "promo" : src.startsWith("\u0410\u0438\u0440\u0434\u0440\u043E\u043F") ? "drop" : "admin", coins, `${src}: ${rewards.map((x) => rewardText(x, ncName)).join(", ")}`);
     return out;
   }
   /* ---------- promo codes ---------- */
@@ -7720,6 +7894,105 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     });
     return { ok: true, code: p.code, got, text: p.rewards.map((x) => rewardText(x, ncName)), used: p.used + 1, max: p.max, state: this.econState(tg) };
   }
+  /* ---------- airdrops (airdrop.ts): one post in the group's chat, the first N players take the prize ---------- */
+  dropRow(r) {
+    let rewards = [];
+    try {
+      rewards = JSON.parse(String(r.rewards));
+    } catch {
+      rewards = [];
+    }
+    return { id: Number(r.id), rewards, max: Number(r.max_uses), used: Number(r.used), st: String(r.st), by: String(r.by_nick ?? ""), at: Number(r.at), done: r.done_at == null ? null : Number(r.done_at), chat: String(r.chat ?? ""), msg: Number(r.msg ?? 0) };
+  }
+  dropGet(id) {
+    return this.sql.exec("SELECT * FROM airdrops WHERE id = ?", id).toArray()[0];
+  }
+  /** The row first, the post after it (admin.ts): a failed post takes the row away again. */
+  async dropCreate(by, byNick, body) {
+    const list = Array.isArray(body.rewards) ? body.rewards : [];
+    const rewards = list.map((x) => cleanReward(x, (id) => !!ncById(id)));
+    if (!rewards.length || rewards.length > 12 || rewards.some((x) => !x)) return { ok: false, error: "bad_rewards" };
+    const max = Math.floor(Number(body.max)), now = Date.now();
+    if (!(max >= 1 && max <= 1e5)) return { ok: false, error: "bad_max" };
+    if (!await this.getSetting("hub_chat")) return { ok: false, error: "no_hub" };
+    if (this.sql.exec("SELECT 1 FROM airdrops WHERE at > ?", now - 5e3).toArray().length) return { ok: false, error: "wait" };
+    this.sql.exec("INSERT INTO airdrops (rewards, max_uses, by, by_nick, at) VALUES (?, ?, ?, ?, ?)", JSON.stringify(rewards), max, by, byNick, now);
+    return { ok: true, drop: this.dropRow(this.sql.exec("SELECT * FROM airdrops ORDER BY id DESC LIMIT 1").one()) };
+  }
+  async dropPosted(by, byNick, id, chat2, msg) {
+    this.sql.exec("UPDATE airdrops SET chat = ?, msg = ?, st = CASE st WHEN 'new' THEN 'live' ELSE st END, painted = ? WHERE id = ?", chat2, msg, Date.now(), id);
+    const r = this.dropGet(id);
+    if (!r) return;
+    const d = this.dropRow(r);
+    this.logAction(by, byNick, "drop", null, `#${id}: ${d.rewards.map((x) => rewardText(x, ncName)).join(", ")} \xB7 \u0430\u043A\u0442\u0438\u0432\u0430\u0446\u0438\u0439 ${d.max}`);
+    if (d.used) this.dropPaint(id);
+    await this.armAlarm();
+  }
+  async dropFail(id) {
+    this.sql.exec("DELETE FROM airdrops WHERE id = ? AND used = 0 AND msg IS NULL", id);
+  }
+  async dropList() {
+    return this.sql.exec("SELECT * FROM airdrops ORDER BY id DESC LIMIT 60").toArray().map((r) => {
+      const d = this.dropRow(r);
+      return { ...d, link: d.chat && d.msg ? tgLink(d.chat, d.msg) : "" };
+    });
+  }
+  async dropUses(id) {
+    return this.sql.exec("SELECT u.tg_id, u.at, p.nick FROM airdrop_uses u LEFT JOIN players p ON p.tg_id = u.tg_id WHERE u.drop_id = ? ORDER BY u.at DESC LIMIT 200", id).toArray().map((x) => ({ tg: Number(x.tg_id), nick: String(x.nick ?? "\u2014"), at: Number(x.at) }));
+  }
+  async dropStop(by, byNick, id) {
+    const r = this.dropGet(id);
+    if (!r) return { ok: false, error: "no_drop" };
+    if (String(r.st) !== "live" && String(r.st) !== "new") return { ok: false, error: "over" };
+    this.sql.exec("UPDATE airdrops SET st = 'stop', done_at = ? WHERE id = ?", Date.now(), id);
+    this.logAction(by, byNick, "drop_stop", null, `#${id}: \u0437\u0430\u0431\u0440\u0430\u043B\u0438 ${Number(r.used)} \u0438\u0437 ${Number(r.max_uses)}`);
+    this.dropPaint(id, true);
+    await this.armAlarm();
+    return { ok: true, drop: this.dropRow(this.dropGet(id)) };
+  }
+  /** «Получить»: once per player, no more than max. The whole claim is one transaction. */
+  async dropClaim(id, tg) {
+    const row = this.dropGet(id);
+    if (!row) return { ok: false, error: "over" };
+    const d = this.dropRow(row), now = Date.now();
+    if (this.sql.exec("SELECT 1 FROM airdrop_uses WHERE drop_id = ? AND tg_id = ?", id, tg).toArray().length) return { ok: false, error: "used" };
+    if (d.st === "done" || d.used >= d.max) return { ok: false, error: "spent" };
+    if (d.st === "stop") return { ok: false, error: "over" };
+    if (!this.row(tg)) return { ok: false, error: "not_registered" };
+    const used = d.used + 1, last = used >= d.max, dupCoins = this.econCfg().dupCoins;
+    let text = [];
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec("INSERT INTO airdrop_uses (drop_id, tg_id, at) VALUES (?, ?, ?)", id, tg, now);
+      this.sql.exec("UPDATE airdrops SET used = ?, st = CASE WHEN ? THEN 'done' ELSE st END, done_at = CASE WHEN ? THEN ? ELSE done_at END WHERE id = ?", used, last ? 1 : 0, last ? 1 : 0, now, id);
+      text = this.grantRewards(tg, d.rewards, `\u0410\u0438\u0440\u0434\u0440\u043E\u043F #${id}`).map((g) => rewardText(g.r, ncName) + (g.dup ? ` (\u0443\u0436\u0435 \u0435\u0441\u0442\u044C, \u0432\u043C\u0435\u0441\u0442\u043E \u043D\u0435\u0433\u043E ${dupCoins} \u043C\u043E\u043D\u0435\u0442)` : ""));
+      this.sql.exec("INSERT INTO notifs (tg_id, kind, title, body, at) VALUES (?, ?, ?, ?, ?)", tg, "shop", "\u0410\u0438\u0440\u0434\u0440\u043E\u043F \u043F\u043E\u043B\u0443\u0447\u0435\u043D", text.join("\n"), now);
+    });
+    this.dropPaint(id, last);
+    this.liveTell(tg);
+    await this.armAlarm();
+    return { ok: true, text, used, max: d.max };
+  }
+  dropPaint(id, now = false) {
+    this.sql.exec("UPDATE airdrops SET paint = MAX(?, painted + ?) WHERE id = ?", Date.now(), now ? 0 : PAINT_GAP, id);
+  }
+  dropDue() {
+    const r = this.sql.exec("SELECT MIN(paint) AS t FROM airdrops WHERE paint IS NOT NULL AND msg IS NOT NULL").one();
+    return r.t == null ? Infinity : Number(r.t);
+  }
+  async dropStep() {
+    const r = this.sql.exec("SELECT * FROM airdrops WHERE paint IS NOT NULL AND msg IS NOT NULL ORDER BY paint LIMIT 1").toArray()[0];
+    if (!r || !this.env.BOT_TOKEN) return;
+    const d = this.dropRow(r), over = d.st === "done" || d.st === "stop";
+    this.sql.exec("UPDATE airdrops SET paint = NULL, painted = ? WHERE id = ?", Date.now(), d.id);
+    const names = over ? this.sql.exec("SELECT p.nick FROM airdrop_uses u JOIN players p ON p.tg_id = u.tg_id WHERE u.drop_id = ? ORDER BY u.at, u.rowid LIMIT 10", d.id).toArray().map((x) => String(x.nick)) : [];
+    if (over && !this.botUser) {
+      const me = await botApi(this.env.BOT_TOKEN, "getMe", {});
+      if (me.ok) this.botUser = me.result.username;
+    }
+    const w = await paintDrop(this.env, d, names, this.botUser);
+    if (w) this.sql.exec("UPDATE airdrops SET paint = ? WHERE id = ? AND paint IS NULL", Date.now() + (w > 0 ? w * 1e3 + 300 : 5e3), d.id);
+  }
+  botUser = "";
   /* ---------- player economy in the admin panel ---------- */
   async adminEcon(tg) {
     const st = this.econState(tg);
@@ -10456,9 +10729,9 @@ ${roster.filter((p) => p.side === "t").map(line).join("\n")}
   return { ok: true };
 }
 __name(sendMatchResult, "sendMatchResult");
-async function friendNotice(env, url, h, tgId, title, html, button) {
+async function friendNotice(env, url, h, tgId, title, html, button2) {
   await h.notify(tgId, "friend", title, "");
-  if ((await h.prefsOf(tgId)).ntfFriends) await dm(env.BOT_TOKEN, url.host, tgId, html, { text: button, icon: "user" });
+  if ((await h.prefsOf(tgId)).ntfFriends) await dm(env.BOT_TOKEN, url.host, tgId, html, { text: button2, icon: "user" });
 }
 __name(friendNotice, "friendNotice");
 var botUser = "";
@@ -10511,14 +10784,14 @@ async function sendWelcome(env, url, chatId, from) {
   const me = await hub(env).me(from);
   const profile = me.ok && "profile" in me ? me.profile : null;
   const name = from.first_name || from.username || "\u0438\u0433\u0440\u043E\u043A";
-  const { text, button, icon } = welcomeText(name, profile);
-  const reply_markup = { inline_keyboard: [[{ text: button, web_app: { url: appUrl2(url) }, icon_custom_emoji_id: icon }]] };
+  const { text, button: button2, icon } = welcomeText(name, profile);
+  const reply_markup = { inline_keyboard: [[{ text: button2, web_app: { url: appUrl2(url) }, icon_custom_emoji_id: icon }]] };
   const body = { chat_id: chatId, text, parse_mode: "HTML", reply_markup, link_preview_options: { is_disabled: true } };
   const r = await botApi(token, "sendMessage", body);
   if (!r.ok) {
     console.warn("welcome with animated emoji refused", r.description);
-    const plain4 = text.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, "$1");
-    await botApi(token, "sendMessage", { ...body, text: plain4, reply_markup: { inline_keyboard: [[{ text: button, web_app: { url: appUrl2(url) } }]] } });
+    const plain5 = text.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, "$1");
+    await botApi(token, "sendMessage", { ...body, text: plain5, reply_markup: { inline_keyboard: [[{ text: button2, web_app: { url: appUrl2(url) } }]] } });
   }
 }
 __name(sendWelcome, "sendWelcome");
@@ -10551,6 +10824,14 @@ async function handleWebhook(req, env, url, ctx) {
       await payoutAction(env, hub(env), cb);
     } catch (e) {
       console.error("payout failed", e);
+    }
+    return new Response("ok");
+  }
+  if (cb && String(cb.data || "").startsWith("ad:")) {
+    try {
+      await onDropButton(env, hub(env), url.host, cb);
+    } catch (e) {
+      console.error("airdrop button failed", cb.data, String(e));
     }
     return new Response("ok");
   }

@@ -20,6 +20,7 @@ import { ratingOf as cardRating } from './cards';
 import { levelOf, CALIB_MATCHES, START_ELO } from './elo';
 import { cleanNick, nickKey, nickProblem, skeleton } from './names';
 import { regSweep } from './matchreg';
+import { PAINT_GAP, paintDrop, type Airdrop } from './airdrop';
 import { CHECK_WHY, CK, checkBanText, checkStep, checkSweep, postSignal, type Check, type CheckCard, type CheckJob, type CheckMe, type CheckPatch, type CheckSt, type CheckVerdict } from './anticheat';
 import { QUAL, DAY, stdFrom, stdOk, type League, type QualProfile, type QualStd } from './qual';
 import { C as CAT, SPIN_FREE_MS, THEMES, rollCase, rollWheel, dailyReward, mergeCfg, validateCfg, defaultCfg, cleanReward, rewardText, itemName, goneFrame, VOUCHERS, type Drop, type EconCfg, type Reward, PREM, premCfg } from './econ';
@@ -325,6 +326,11 @@ export class Hub extends DurableObject<Env> {
       until INTEGER, active INTEGER NOT NULL DEFAULT 1, by INTEGER, by_nick TEXT, at INTEGER NOT NULL)`);
     this.sql.exec('CREATE TABLE IF NOT EXISTS promo_uses (promo_id INTEGER NOT NULL, tg_id INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (promo_id, tg_id))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS promo_fails (tg_id INTEGER NOT NULL, at INTEGER NOT NULL)');
+    // Airdrops in the group's chat (airdrop.ts): paint = when the caption has to be redrawn, painted = when it was.
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS airdrops (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, rewards TEXT NOT NULL, max_uses INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, st TEXT NOT NULL DEFAULT 'new',
+      chat TEXT, msg INTEGER, by INTEGER, by_nick TEXT, at INTEGER NOT NULL, done_at INTEGER, paint INTEGER, painted INTEGER NOT NULL DEFAULT 0)`);
+    this.sql.exec('CREATE TABLE IF NOT EXISTS airdrop_uses (drop_id INTEGER NOT NULL, tg_id INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (drop_id, tg_id))');
     // Every change of coins and items (player history in the admin panel, statistics).
     this.sql.exec('CREATE TABLE IF NOT EXISTS econ_log (id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER NOT NULL, kind TEXT NOT NULL, coins INTEGER NOT NULL DEFAULT 0, detail TEXT, at INTEGER NOT NULL)');
     this.sql.exec('CREATE INDEX IF NOT EXISTS econ_log_tg ON econ_log (tg_id, id)');
@@ -997,6 +1003,7 @@ export class Hub extends DurableObject<Env> {
     if (this.checkDue() <= Date.now() + 100) this.beside('check', () => checkSweep(this.env, this as unknown as DurableObjectStub<Hub>));
     if (this.tgDue() <= Date.now() + 100) this.beside('tg', () => this.tgStep());
     if (this.bcastDue() <= Date.now() + 100) this.beside('bcast', () => this.bcastStep());
+    if (this.dropDue() <= Date.now() + 100) this.beside('drop', () => this.dropStep());
     if (Date.now() + 300 >= Number((await this.getSetting('post_next')) || 0)) this.beside('post', () => this.postStep());
     await this.armAlarm();
   }
@@ -1010,7 +1017,7 @@ export class Hub extends DurableObject<Env> {
   /** One alarm for every clock: lobby timers, QUAL terms, matches left by a registrar, held-back messages, broadcasts, group cards (one every POST_GAP_MS). */
   private async armAlarm(): Promise<void> {
     const w = (what: string, due: () => number) => (this.busyWith.has(what) ? Infinity : due());
-    let t = Math.min(Lv.nextDue(this.liveGet()), this.qualDue(), w('reg', () => this.regDue()), w('check', () => this.checkDue()), w('tg', () => this.tgDue()), w('bcast', () => this.bcastDue()));
+    let t = Math.min(Lv.nextDue(this.liveGet()), this.qualDue(), w('reg', () => this.regDue()), w('check', () => this.checkDue()), w('tg', () => this.tgDue()), w('bcast', () => this.bcastDue()), w('drop', () => this.dropDue()));
     if (!this.busyWith.has('post') && this.sql.exec('SELECT 1 FROM post_queue LIMIT 1').toArray().length) {
       const next = Number((await this.getSetting('post_next')) || 0) || Number((await this.getSetting('post_last')) || 0) + POST_GAP_MS;
       t = Math.min(t, Math.max(Date.now() + 200, next));
@@ -1897,7 +1904,7 @@ export class Hub extends DurableObject<Env> {
         out.push({ r });
       }
     }
-    this.elog(tg, src.startsWith('Промокод') ? 'promo' : 'admin', coins, `${src}: ${rewards.map((x) => rewardText(x, ncName)).join(', ')}`);
+    this.elog(tg, src.startsWith('Промокод') ? 'promo' : src.startsWith('Аирдроп') ? 'drop' : 'admin', coins, `${src}: ${rewards.map((x) => rewardText(x, ncName)).join(', ')}`);
     return out;
   }
 
@@ -1974,6 +1981,94 @@ export class Hub extends DurableObject<Env> {
     });
     return { ok: true, code: p.code, got, text: p.rewards.map((x) => rewardText(x, ncName)), used: p.used + 1, max: p.max, state: this.econState(tg)! };
   }
+
+  /* ---------- airdrops (airdrop.ts): one post in the group's chat, the first N players take the prize ---------- */
+
+  private dropRow(r: Record<string, SqlStorageValue>): Airdrop {
+    let rewards: Reward[] = [];
+    try { rewards = JSON.parse(String(r.rewards)); } catch { rewards = []; }
+    return { id: Number(r.id), rewards, max: Number(r.max_uses), used: Number(r.used), st: String(r.st) as Airdrop['st'], by: String(r.by_nick ?? ''), at: Number(r.at), done: r.done_at == null ? null : Number(r.done_at), chat: String(r.chat ?? ''), msg: Number(r.msg ?? 0) };
+  }
+  private dropGet(id: number): Record<string, SqlStorageValue> | undefined { return this.sql.exec('SELECT * FROM airdrops WHERE id = ?', id).toArray()[0]; }
+
+  /** The row first, the post after it (admin.ts): a failed post takes the row away again. */
+  async dropCreate(by: number, byNick: string, body: Record<string, unknown>): Promise<Res<{ drop: Airdrop }>> {
+    const list = Array.isArray(body.rewards) ? body.rewards : [];
+    const rewards = list.map((x) => cleanReward(x, (id) => !!ncById(id)));
+    if (!rewards.length || rewards.length > 12 || rewards.some((x) => !x)) return { ok: false, error: 'bad_rewards' };
+    const max = Math.floor(Number(body.max)), now = Date.now();
+    if (!(max >= 1 && max <= 100_000)) return { ok: false, error: 'bad_max' };
+    if (!(await this.getSetting('hub_chat'))) return { ok: false, error: 'no_hub' };
+    if (this.sql.exec('SELECT 1 FROM airdrops WHERE at > ?', now - 5000).toArray().length) return { ok: false, error: 'wait' }; // a double tap, two admins at once
+    this.sql.exec('INSERT INTO airdrops (rewards, max_uses, by, by_nick, at) VALUES (?, ?, ?, ?, ?)', JSON.stringify(rewards), max, by, byNick, now);
+    return { ok: true, drop: this.dropRow(this.sql.exec('SELECT * FROM airdrops ORDER BY id DESC LIMIT 1').one()) };
+  }
+  async dropPosted(by: number, byNick: string, id: number, chat: string, msg: number): Promise<void> {
+    this.sql.exec("UPDATE airdrops SET chat = ?, msg = ?, st = CASE st WHEN 'new' THEN 'live' ELSE st END, painted = ? WHERE id = ?", chat, msg, Date.now(), id);
+    const r = this.dropGet(id);
+    if (!r) return;
+    const d = this.dropRow(r);
+    this.logAction(by, byNick, 'drop', null, `#${id}: ${d.rewards.map((x) => rewardText(x, ncName)).join(', ')} · активаций ${d.max}`);
+    if (d.used) this.dropPaint(id); // somebody was faster than this line
+    await this.armAlarm();
+  }
+  async dropFail(id: number): Promise<void> { this.sql.exec("DELETE FROM airdrops WHERE id = ? AND used = 0 AND msg IS NULL", id); }
+
+  async dropList(): Promise<(Airdrop & { link: string })[]> {
+    return this.sql.exec('SELECT * FROM airdrops ORDER BY id DESC LIMIT 60').toArray().map((r) => { const d = this.dropRow(r); return { ...d, link: d.chat && d.msg ? tgLink(d.chat, d.msg) : '' }; });
+  }
+  async dropUses(id: number): Promise<{ tg: number; nick: string; at: number }[]> {
+    return this.sql.exec('SELECT u.tg_id, u.at, p.nick FROM airdrop_uses u LEFT JOIN players p ON p.tg_id = u.tg_id WHERE u.drop_id = ? ORDER BY u.at DESC LIMIT 200', id).toArray()
+      .map((x) => ({ tg: Number(x.tg_id), nick: String(x.nick ?? '—'), at: Number(x.at) }));
+  }
+  async dropStop(by: number, byNick: string, id: number): Promise<Res<{ drop: Airdrop }>> {
+    const r = this.dropGet(id);
+    if (!r) return { ok: false, error: 'no_drop' };
+    if (String(r.st) !== 'live' && String(r.st) !== 'new') return { ok: false, error: 'over' };
+    this.sql.exec("UPDATE airdrops SET st = 'stop', done_at = ? WHERE id = ?", Date.now(), id);
+    this.logAction(by, byNick, 'drop_stop', null, `#${id}: забрали ${Number(r.used)} из ${Number(r.max_uses)}`);
+    this.dropPaint(id, true);
+    await this.armAlarm();
+    return { ok: true, drop: this.dropRow(this.dropGet(id)!) };
+  }
+
+  /** «Получить»: once per player, no more than max. The whole claim is one transaction. */
+  async dropClaim(id: number, tg: number): Promise<Res<{ text: string[]; used: number; max: number }>> {
+    const row = this.dropGet(id);
+    if (!row) return { ok: false, error: 'over' };
+    const d = this.dropRow(row), now = Date.now();
+    if (this.sql.exec('SELECT 1 FROM airdrop_uses WHERE drop_id = ? AND tg_id = ?', id, tg).toArray().length) return { ok: false, error: 'used' };
+    if (d.st === 'done' || d.used >= d.max) return { ok: false, error: 'spent' };
+    if (d.st === 'stop') return { ok: false, error: 'over' };
+    if (!this.row(tg)) return { ok: false, error: 'not_registered' };
+    const used = d.used + 1, last = used >= d.max, dupCoins = this.econCfg().dupCoins;
+    let text: string[] = [];
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec('INSERT INTO airdrop_uses (drop_id, tg_id, at) VALUES (?, ?, ?)', id, tg, now);
+      this.sql.exec('UPDATE airdrops SET used = ?, st = CASE WHEN ? THEN \'done\' ELSE st END, done_at = CASE WHEN ? THEN ? ELSE done_at END WHERE id = ?', used, last ? 1 : 0, last ? 1 : 0, now, id);
+      text = this.grantRewards(tg, d.rewards, `Аирдроп #${id}`).map((g) => rewardText(g.r, ncName) + (g.dup ? ` (уже есть, вместо него ${dupCoins} монет)` : ''));
+      this.sql.exec('INSERT INTO notifs (tg_id, kind, title, body, at) VALUES (?, ?, ?, ?, ?)', tg, 'shop', 'Аирдроп получен', text.join('\n'), now);
+    });
+    this.dropPaint(id, last);
+    this.liveTell(tg); // an open app asks for the new balance
+    await this.armAlarm();
+    return { ok: true, text, used, max: d.max };
+  }
+
+  private dropPaint(id: number, now = false): void { this.sql.exec('UPDATE airdrops SET paint = MAX(?, painted + ?) WHERE id = ?', Date.now(), now ? 0 : PAINT_GAP, id); }
+  private dropDue(): number { const r = this.sql.exec('SELECT MIN(paint) AS t FROM airdrops WHERE paint IS NOT NULL AND msg IS NOT NULL').one(); return r.t == null ? Infinity : Number(r.t); }
+  private async dropStep(): Promise<void> {
+    const r = this.sql.exec('SELECT * FROM airdrops WHERE paint IS NOT NULL AND msg IS NOT NULL ORDER BY paint LIMIT 1').toArray()[0];
+    if (!r || !this.env.BOT_TOKEN) return;
+    const d = this.dropRow(r), over = d.st === 'done' || d.st === 'stop';
+    // the mark goes first: a claim that comes while Telegram answers sets a new one
+    this.sql.exec('UPDATE airdrops SET paint = NULL, painted = ? WHERE id = ?', Date.now(), d.id);
+    const names = over ? this.sql.exec('SELECT p.nick FROM airdrop_uses u JOIN players p ON p.tg_id = u.tg_id WHERE u.drop_id = ? ORDER BY u.at, u.rowid LIMIT 10', d.id).toArray().map((x) => String(x.nick)) : [];
+    if (over && !this.botUser) { const me = await botApi<{ username: string }>(this.env.BOT_TOKEN, 'getMe', {}); if (me.ok) this.botUser = me.result!.username; }
+    const w = await paintDrop(this.env, d, names, this.botUser);
+    if (w) this.sql.exec('UPDATE airdrops SET paint = ? WHERE id = ? AND paint IS NULL', Date.now() + (w > 0 ? w * 1000 + 300 : 5000), d.id);
+  }
+  private botUser = '';
 
   /* ---------- player economy in the admin panel ---------- */
 
