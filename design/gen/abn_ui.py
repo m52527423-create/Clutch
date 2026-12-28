@@ -50,6 +50,9 @@ _aw("v.peBan = bq ? this.BN[s.bEq][0] : '';", "v.peBan = bq ? this.bnA_(s.bEq) :
 _i = JS_ADD.index("tpItem_(p, sz) {"); _b = "Bn: bi >= 0 ? this.BN[bi][0] : ''"; _k = JS_ADD.index(_b, _i); assert _k - _i < 1200  # the rating: the podium and the rows
 JS_ADD = JS_ADD[:_k] + "Bn: bi >= 0 ? (sz > 50 ? this.bnA_(bi) : this.bnM_(bi)) : ''" + JS_ADD[_k + len(_b):]
 _aw("v['pcBan' + k] = this.BN[bn >= 0 ? bn : 0][0];", "v['pcBan' + k] = this.bnA_(bn >= 0 ? bn : 0);")
+# the page of a match: every player's plate
+_i = RENDER_FN.index("const face = (x, sz, side, room) =>"); _k = RENDER_FN.index(_b, _i); assert _k - _i < 1500
+RENDER_FN = RENDER_FN[:_k] + "Bn: bi >= 0 ? this.bnA_(bi) : ''" + RENDER_FN[_k + len(_b):]
 # admin: the player's animated banner
 _a = f'<button type="button" onClick="{H("apAvX")}" style="display: {H("apAvXD")}; {BTN2}">УБРАТЬ АВАТАРКУ</button>'
 assert AP2.count(_a) == 1  # AUD_PATCH3 puts AP2 on the page
