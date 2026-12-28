@@ -319,7 +319,7 @@ const plain = (html: string) => html.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\
 /* ---------------- posting (runs in the Hub's alarm) ---------------- */
 
 /** Browser Run draws a page. null = no browser here, or the day's budget is spent (Browser Run Free: 10 minutes a day). */
-async function draw(env: Env, h: HubLike, page: () => { html: string; size: CardSize }): Promise<Uint8Array | null> {
+export async function draw(env: Env, h: HubLike, page: () => { html: string; size: CardSize }): Promise<Uint8Array | null> {
   const day = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10), used = (await h.getSetting('render_day')) === day ? Number((await h.getSetting('render_n')) || 0) : 0;
   if (!env.BROWSER || used >= DAILY_RENDERS) return null;
   const { html, size } = page();

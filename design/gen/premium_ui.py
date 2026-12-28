@@ -6,6 +6,7 @@ import re as _pre, json as _pj
 _PB = _pj.load(open('/home/claude/clutch/design/assets/blobs.json')); _PF = {v: k for k, v in _PB.items()}
 BDG = {c: '/_blob/' + _PF['bd_' + f + '.webp'] for c, f in (('s', 'staff'), ('v', 'verif'), ('y', 'yt'), ('t', 'tt'), ('yt', 'y_t'),
        *[(x, x) for x in ('sv', 'sy', 'st', 'vy', 'vt', 'svy', 'svt', 'syt', 'vyt', 'svyt')])}
+WKB = {c: '/_blob/' + _PF['bd_week_' + n + '.webp'] for c, n in (('w', 'player'), ('u', 'party'))}  # the week's badges (28.12): 'w' = «Игрок недели», 'u' = «Пати недели»; a hole of their own <k>Vk / <k>VkD after the crown
 BDN = (('s', 'Staff'), ('v', 'Verification'), ('y', 'YouTube'), ('t', 'TikTok'))
 
 # ---------- the sheet ----------
@@ -65,7 +66,7 @@ def _psw(a, b):
     """One replacement in the methods or in the render code, wherever the text is."""
     global JS_ADD, RENDER_FN
     assert (JS_ADD + RENDER_FN).count(a) == 1, (a[:90], JS_ADD.count(a), RENDER_FN.count(a)); JS_ADD = JS_ADD.replace(a, b); RENDER_FN = RENDER_FN.replace(a, b)
-_psw("const v = ['fq', '', 'q', 'p', '', 'qp', ''][i % 7]", "const v = ['fqs', 'v', 'qy', 'p', 't', 'qpvt', ''][i % 7]")
+_psw("const v = ['fq', '', 'q', 'p', '', 'qp', ''][i % 7]", "const v = ['fqs', 'vw', 'qy', 'pu', 't', 'qpvt', ''][i % 7]")
 STATE_ADD = STATE_ADD.replace("mySt: 'fqp'", "mySt: 'fqpsy'")
 _psw("Kd: p.kd, avg: p.avg, wr: String(p.wr),", "...(() => { const o = {}; this.bdPut_(o, '', p.vs, 4); return o; })(), Kd: p.kd, avg: p.avg, wr: String(p.wr),")
 # giving a badge uses the same call as the statuses, with the channel link
@@ -92,16 +93,16 @@ _psw("t === 'frame' ? this.FR.map((x, i) => ({ img: x[0], n: x[1], r: x[2], i })
 _psw("row(['frames', i], x[1], { img: x[0], imgD: 'block' })) : [];", "row(['frames', i], x[1], { img: x[0], imgD: 'block' })).filter((x, i) => i !== this.FRPM && !this.FRG.includes(i)) : [];")
 # settings: Premium prices, coins for a match
 _psw("P.st = ['nick', 'nc30', 'nc90', 'unwarn', 'reset'].map(", "P.st = ['nick', 'nc30', 'nc90', 'unwarn', 'reset', 'pr30', 'pr90', 'pr180'].map(")
-_psw("P.ms = [['startBal'], ['dupCoins']]", "P.ms = [['startBal'], ['dupCoins'], ['matchCoins'], ['killCoins']]")
-_psw("startBal: 1000, stars: Object.assign({ nick: 29,", "startBal: 1000, matchCoins: 20, killCoins: 1, stars: Object.assign({ pr30: 100, pr90: 250, pr180: 450, nick: 29,")
+_psw("P.ms = [['startBal'], ['dupCoins']]", "P.ms = [['startBal'], ['dupCoins'], ['matchCoins'], ['killCoins']]; P.wk = [['weekP'], ['weekT']]")
+_psw("startBal: 1000, stars: Object.assign({ nick: 29,", "startBal: 1000, matchCoins: 20, killCoins: 1, weekP: 5000, weekT: 3000, stars: Object.assign({ pr30: 100, pr90: 250, pr180: 450, nick: 29,")
 _psw("reset: 'Сброс статистики' };", "reset: 'Сброс статистики', pr30: 'Premium · 30 дн.', pr90: 'Premium · 90 дн.', pr180: 'Premium · 180 дн.' };")
 _psw("row(['dupCoins'], 'Монет за повтор предмета')", "row(['dupCoins'], 'Монет за повтор предмета'), row(['matchCoins'], 'Монет за матч'), row(['killCoins'], 'Монет за килл')")
 
-JS_ADD = JS_ADD + "\nFRPM = " + str(FRAME_PREM) + ";\nBDI = " + _pj.dumps(BDG) + ";\n" + r"""
+JS_ADD = JS_ADD + "\nFRPM = " + str(FRAME_PREM) + ";\nBDI = " + _pj.dumps(BDG) + ";\nWKB = " + _pj.dumps(WKB) + ";\n" + r"""
 /* badges by a nick: one picture per combination (s staff, v verified, y YouTube, t TikTok), at most mx of them */
-bdPut_(v, k, vs, mx) { vs = vs || ''; const p = vs.indexOf('p') >= 0, c = ['s', 'v', 'y', 't'].filter(x => vs.indexOf(x) >= 0).slice(0, p ? mx - 1 : mx).join(''); v[k + 'Vb'] = c ? this.BDI[c] : 'data:image/gif;base64,R0lGODlhAQABAAAAACw='; v[k + 'VbD'] = c ? 'block' : 'none'; v[k + 'VpD'] = p ? 'block' : 'none'; v[k + 'VwD'] = p || c ? 'inline-flex' : 'none'; }
+bdPut_(v, k, vs, mx) { vs = vs || ''; const p = vs.indexOf('p') >= 0, w = vs.indexOf('w') >= 0 ? 'w' : vs.indexOf('u') >= 0 ? 'u' : '', c = ['s', 'v', 'y', 't'].filter(x => vs.indexOf(x) >= 0).slice(0, Math.max(0, mx - (p ? 1 : 0) - (w ? 1 : 0))).join(''); v[k + 'Vk'] = w ? this.WKB[w] : 'data:image/gif;base64,R0lGODlhAQABAAAAACw='; v[k + 'VkD'] = w ? 'block' : 'none'; v[k + 'Vb'] = c ? this.BDI[c] : 'data:image/gif;base64,R0lGODlhAQABAAAAACw='; v[k + 'VbD'] = c ? 'block' : 'none'; v[k + 'VpD'] = p ? 'block' : 'none'; v[k + 'VwD'] = p || c || w ? 'inline-flex' : 'none'; }
 bdTap_(c, url) { if (c === 'p' && url === 'me') { this.prOpen(); return; } this.click(); if (url && (c === 'y' || c === 't')) { if (this.openLink_) this.openLink_(url); else this.showToast(url.replace('https://', '')); return; }
-  this.showToast({ s: 'Staff: команда Clutch Faceit', v: 'Verification: проверенный игрок', y: 'Автор на YouTube', t: 'Автор в TikTok', p: 'Premium' }[c]); }
+  this.showToast({ s: 'Staff: команда Clutch Faceit', v: 'Verification: проверенный игрок', y: 'Автор на YouTube', t: 'Автор в TikTok', p: 'Premium', w: 'Игрок недели: больше всех ELO за прошлую неделю', u: 'Пати недели: лучшая пати прошлой недели' }[c]); }
 prOpen = () => { if (this.state.phase !== 5) return; this.click(); const s = this.state; this.setState({ prO: true, prS: s.myPrNc || s.prS || s.myNcSel || 'gold' }); };
 prX = () => { this.click(); this.setState({ prO: false }); };
 prBuy = () => { const s = this.state; this.buy_('pr' + s.prD, { nc: s.prS || 'gold' }); };
@@ -128,10 +129,10 @@ premVals(s) { const v = {}, on = (s.myPr || 0) > Date.now(), P = s.shPr || {}, f
   const i = this.FRPM; if (!s.fOwn[i]) { v['fTP' + i] = 'PREMIUM'; v['fTC' + i] = 'rgb(255 214 107)'; if (s.fSel === i) { v.fsAct = 'С PREMIUM'; v.fsActBg = 'linear-gradient(180deg, rgb(255 214 107), rgb(224 162 26))'; v.fsActFg = 'rgb(42 26 0)'; v.fsCoinD = 'none'; } } else if (s.fEq !== i) v['fTP' + i] = 'ДОСТУПНО';
   // my badges and the ones on another player's page; a tap explains the badge or opens the channel
   const my = s.phase === 5 ? s.mySt || '' : '', r = String(s.pf || ''), R = r ? this.frP_(r) : null, U = (r && ((this.RU || {})[r] || ((this.LS && this.LS.people) || {})[r])) || {}, ps = R ? this.stMap_(s)[R.nick] || '' : '';
-  ['s', 'v', 'y', 't', 'p'].forEach(c => { v['myB' + c] = my.indexOf(c) >= 0 ? 'block' : 'none'; v['pfB' + c] = ps.indexOf(c) >= 0 ? 'block' : 'none'; v['myBg' + c] = () => this.bdTap_(c, c === 'y' ? s.myYt : c === 't' ? s.myTt : 'me'); v['pfBg' + c] = () => this.bdTap_(c, c === 'y' ? U.yt : c === 't' ? U.tt : ''); });
+  ['s', 'v', 'y', 't', 'p', 'w', 'u'].forEach(c => { v['myB' + c] = my.indexOf(c) >= 0 ? 'block' : 'none'; v['pfB' + c] = ps.indexOf(c) >= 0 ? 'block' : 'none'; v['myBg' + c] = () => this.bdTap_(c, c === 'y' ? s.myYt : c === 't' ? s.myTt : 'me'); v['pfBg' + c] = () => this.bdTap_(c, c === 'y' ? U.yt : c === 't' ? U.tt : ''); });
   // beside the nick when it keeps at least 70 px, else on a line of their own (the blocks below move down by it)
-  const fit = (p, bs, fr, tag) => { const n = ['s', 'v', 'y', 't'].filter(c => bs.indexOf(c) >= 0).length, w = n * 22 + (bs.indexOf('p') >= 0 ? 32 : 0), u = w > 0 && w > (fr ? 45 : 56) - (tag ? 45 : 0); v[p + 'BiD'] = w && !u ? 'flex' : 'none'; v[p + 'BuD'] = u ? 'flex' : 'none'; return u; };
-  const ch = /[fq]/, u1 = fit('my', my, s.fEq >= 0, s.myClan), u2 = fit('pf', ps, R && R.fr >= 0, R && R.tag); v.stTop = (256 + (ch.test(my) ? 24 : 0) + (u1 ? 20 : 0)) + 'px'; v.pfCMt = (-48 + (ch.test(ps) ? 16 : 0) + (u2 ? 20 : 0)) + 'px';
+  const fit = (p, bs, fr, tag) => { const n = ['s', 'v', 'y', 't', 'w', 'u'].filter(c => bs.indexOf(c) >= 0).length, w = n * 22 + (bs.indexOf('p') >= 0 ? 32 : 0), u = w > 0 && w > (fr ? 45 : 56) - (tag ? 45 : 0); v[p + 'BiD'] = w && !u ? 'flex' : 'none'; v[p + 'BuD'] = u ? 'flex' : 'none'; return u; };
+  const ch = /[fqwu]/, u1 = fit('my', my, s.fEq >= 0, s.myClan), u2 = fit('pf', ps, R && R.fr >= 0, R && R.tag); v.stTop = (256 + (ch.test(my) ? 24 : 0) + (u1 ? 20 : 0)) + 'px'; v.pfCMt = (-48 + (ch.test(ps) ? 16 : 0) + (u2 ? 20 : 0)) + 'px';
   // admin block
   const A = s.apP ? s.apP.player : null, st = (A && A.st) || {}, id = A ? A.id : 0, sh = u => String(u).replace(/^https:\/\/(www\.)?/, '');
   [['v', !!st.v, 'выдан'], ['y', !!st.y, sh(st.y || '')], ['t', !!st.t, sh(st.t || '')]].forEach(([c, h, t]) => { v['asT_' + c] = h ? t : 'нет'; v['asC_' + c] = h ? '#2BD46A' : '#8E8E95'; v['asGD_' + c] = h ? 'none' : 'flex'; v['asXD_' + c] = h ? 'block' : 'none';
@@ -191,6 +192,7 @@ def PREMIUM_PATCH(s):
             k = nk[:-1] if suf else nk; r = _pre.compile(r'<span class="\{\{[\w.]+Nc\}\}">\{\{' + _pre.escape(nk) + r'\}\}</span>')
             img = f'<img src="{{{{{k}Vb}}}}" alt="" aria-hidden="true" style="display: {{{{{k}VbD}}}}; height: {px}px; width: auto; flex-shrink: 0{"; margin-bottom: 1px" if low.match(nk) else ""}">'
             img += f'<img src="{CROWN_IMG}" alt="Premium" style="display: {{{{{k}VpD}}}}; height: {px - 1}px; width: auto; flex-shrink: 0{"; margin-bottom: 1px" if low.match(nk) else ""}">'
+            img += f'<img src="{{{{{k}Vk}}}}" alt="" aria-hidden="true" style="display: {{{{{k}VkD}}}}; height: {px + 1}px; width: auto; flex-shrink: 0{"; margin-bottom: 1px" if low.match(nk) else ""}">'
             if top.match(nk):
                 t = f'<span style="display: {{{{{k}VwD}}}}; align-items: center; gap: 3px; position: absolute; %s">' + img + '</span>'
                 if nk.startswith('lv'):
@@ -207,12 +209,12 @@ def PREMIUM_PATCH(s):
             if k != 'c.' and not nk.startswith('tp'): keys.append([k, nk, mx])
     # draft cards: on the ELO line, always whole
     for m in sorted(set(_pre.findall(r'\{\{((?:pc\d+|pb\d+r\d+)E)\}\}</span></div>', h))):
-        k = m[:-1]; one('{{' + m + '}}</span></div>', '{{' + m + '}}' + f'<img src="{{{{{k}Vb}}}}" alt="" aria-hidden="true" style="display: {{{{{k}VbD}}}}; height: 14px; width: auto; flex-shrink: 0; margin-left: 2px"><img src="{CROWN_IMG}" alt="Premium" style="display: {{{{{k}VpD}}}}; height: 13px; width: auto; flex-shrink: 0"></span></div>'); keys.append([k, k + 'N', 2])
+        k = m[:-1]; one('{{' + m + '}}</span></div>', '{{' + m + '}}' + f'<img src="{{{{{k}Vb}}}}" alt="" aria-hidden="true" style="display: {{{{{k}VbD}}}}; height: 14px; width: auto; flex-shrink: 0; margin-left: 2px"><img src="{CROWN_IMG}" alt="Premium" style="display: {{{{{k}VpD}}}}; height: 13px; width: auto; flex-shrink: 0"><img src="{{{{{k}Vk}}}}" alt="" aria-hidden="true" style="display: {{{{{k}VkD}}}}; height: 14px; width: auto; flex-shrink: 0"></span></div>'); keys.append([k, k + 'N', 2])
     a = 'display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%"><div style="position: relative; display: {{lc'
     assert h.count(a) >= 1; h = h.replace(a, a.replace('gap: 8px', 'gap: 11px 8px'))
     # profiles: every badge apart, a tap explains it or opens the channel
     def tap(p, z): return f'<span style="display: {{{{{p}BiD}}}}; align-items: center; gap: 4px; flex-shrink: 0">' + taps(p, z) + '</span>'
-    def taps(p, z): return ''.join(f'<img src="{BDG[c]}" alt="{n}" onClick="{{{{{p}Bg{c}}}}}" style="display: {{{{{p}B{c}}}}}; width: {z}px; height: {z}px; flex-shrink: 0">' for c, n in BDN) + f'<img src="{CROWN_IMG}" alt="Premium" onClick="{{{{{p}Bgp}}}}" style="display: {{{{{p}Bp}}}}; height: {z - 1}px; width: auto; flex-shrink: 0">'
+    def taps(p, z): return ''.join(f'<img src="{BDG[c]}" alt="{n}" onClick="{{{{{p}Bg{c}}}}}" style="display: {{{{{p}B{c}}}}}; width: {z}px; height: {z}px; flex-shrink: 0">' for c, n in BDN) + f'<img src="{CROWN_IMG}" alt="Premium" onClick="{{{{{p}Bgp}}}}" style="display: {{{{{p}Bp}}}}; height: {z - 1}px; width: auto; flex-shrink: 0">' + ''.join(f'<img src="{WKB[c]}" alt="{n}" onClick="{{{{{p}Bg{c}}}}}" style="display: {{{{{p}B{c}}}}}; width: {z + 1}px; height: {z + 1}px; flex-shrink: 0">' for c, n in (('w', 'Игрок недели'), ('u', 'Пати недели')))
     for hole, p in (('nickT', 'my'), ('pfN', 'pf')):
         q = '<span class="{{%sNc}}">{{%s}}</span>' % (hole, hole); wrap(h.index(q), tap(p, 18)); e = close(parent(parent(h.index(q)).start())).end()
         h = h[:e] + '<div style="display: {{%sBuD}}; align-items: center; gap: 5px; height: 18px">' % p + taps(p, 17) + '</div>' + h[e:]

@@ -15,7 +15,7 @@ ptSeat_(v, s) { const F = this.PLF || [], pt = s.party || [], LS = this.LS, me =
   for (let k = 0; k < 3; k++) v['pcET' + k] = this.lv_() && !s.lvLead ? 'ЗОВЁТ\nЛИДЕР' : 'ПОЗВАТЬ\nДРУГА';
   if (other) { const w = 1 + pt.findIndex(i => F[i] && F[i][7] === lead); if (w > 0) { const from = [w, 0, 3 - w];
     v.pcRole0 = 'ТЫ'; v.pcRoleC0 = '#FFFFFF';
-    const K = this.PCK_ || (this.PCK_ = Object.keys(v).map(x => /^(pc[A-Z][A-Za-z]*)0((?:Nc|Vb|VbD|VpD|VwD)?)$/.exec(x)).filter(Boolean).map(m => [m[1], m[2]]).filter(m => m[0] !== 'pcKickD'));
+    const K = this.PCK_ || (this.PCK_ = Object.keys(v).map(x => /^(pc[A-Z][A-Za-z]*)0((?:Nc|Vb|VbD|VpD|VwD|Vk|VkD)?)$/.exec(x)).filter(Boolean).map(m => [m[1], m[2]]).filter(m => m[0] !== 'pcKickD'));
     K.forEach(([a, b]) => { const o = from.map(i => v[a + i + b]); for (let i = 0; i < 3; i++) v[a + i + b] = o[i]; }); } }
   for (let k = 0; k < 3; k++) v['pcBd' + k] = v['pcED' + k] === 'flex' ? 'rgba(255,255,255,0.08)' : k === 0 ? 'rgba(255,85,0,0.55)' : 'rgba(43,212,106,0.45)';
   if (n && v.pcRole0 !== 'БОТ') v.pcRole0 = '★ ЛИДЕР';

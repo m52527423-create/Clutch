@@ -5,10 +5,11 @@ import re as _sre, json as _sj
 CROWN_IMG = '/_blob/33a3d60a379588ae6fa6d0162385bee3'
 CHIPS = _sj.load(open('/home/claude/gen/chips.json'))
 
+_WCH = "height: 18px; padding: 0 7px; border-radius: 5px; background: linear-gradient(180deg, #FF8A3D, #FF4A00); font-family: 'Chakra Petch', sans-serif; font-size: 10px; line-height: 18px; font-weight: 700; letter-spacing: 0.6px; color: #FFFFFF; white-space: nowrap; flex-shrink: 0"  # the week's winners (weekly.ts)
 def _st_row(k, st=''):
     """The chips with their names: <k>Rf, <k>Rq."""
     return (f'<div style="display: {{{{{k}RD}}}}; align-items: center; gap: 3px; {st}">'
-            + ''.join(f'<img src="{CHIPS[c]["src"]}" alt="{n}" style="display: {{{{{k}R{c}}}}}; height: 18px; width: auto; flex-shrink: 0">' for c, n in (('f', 'FPL'), ('q', 'QUAL'))) + '</div>')
+            + ''.join(f'<img src="{CHIPS[c]["src"]}" alt="{n}" style="display: {{{{{k}R{c}}}}}; height: 18px; width: auto; flex-shrink: 0">' for c, n in (('f', 'FPL'), ('q', 'QUAL'))) + f'<span style="display: {{{{{k}Rw}}}}; {_WCH}">ИГРОК НЕДЕЛИ</span><span style="display: {{{{{k}Ru}}}}; {_WCH}">ПАТИ НЕДЕЛИ</span>' + '</div>')
 
 _SB = f'height: 42px; padding: 0 13px; border-radius: 12px; {FC}; font-size: 12.5px; font-weight: 700; letter-spacing: 0.5px; white-space: nowrap'
 def _st_adm(c, name, terms):
@@ -26,7 +27,7 @@ stMap_(s) { const M = {}, add = u => { if (u && u.nick && u.vs) M[u.nick] = u.vs
   if (!this.lv_() && !this.stDemoOff_()) (this.PLP || []).forEach((p, i) => { const v = ['fq', '', 'q', 'p', '', 'qp', ''][i % 7]; if (v) M[p[0]] = v; });
   const RU = this.RU || {}; for (const k in RU) add(RU[k]); const P = (this.LS && this.LS.people) || {}; for (const k in P) add(P[k]); if (s.nick) M[s.nick] = s.mySt || ''; return M; }
 stDemoOff_() { return typeof window !== 'undefined' && !!window.__clutch; }
-stRow_(v, k, vs) { vs = String(vs || '').replace(/[^fq]/g, ''); v[k + 'RD'] = vs ? 'flex' : 'none'; ['f', 'q'].forEach(c => { v[k + 'R' + c] = vs.indexOf(c) >= 0 ? 'block' : 'none'; }); }
+stRow_(v, k, vs) { vs = String(vs || '').replace(/[^fqwu]/g, ''); v[k + 'RD'] = vs ? 'flex' : 'none'; ['f', 'q', 'w', 'u'].forEach(c => { v[k + 'R' + c] = vs.indexOf(c) >= 0 ? 'block' : 'none'; }); }
 asSet_(st, days) { const s = this.state, P = s.apP; if (!P || s.asB) return; this.click(); this.setState({ asB: true });
   this.srv_('admin/status', { id: P.player.id, st, days }).then(r => { this.setState({ asB: false }); if (!r || !r.ok) { this.showToast({ forbidden: 'Нет прав на статусы', network: 'Нет связи с сервером' }[r && r.error] || 'Не получилось'); return; }
     const A = this.state.apP; if (A && A.player.id === P.player.id) this.setState({ apP: Object.assign({}, A, { player: Object.assign({}, A.player, { st: r.st }) }) }); this.showToast(({ f: 'FPL', q: 'QUAL', p: 'Premium' })[st] + (days ? ' выдан' : ' снят')); if (this.shRefresh_) this.shRefresh_(); }); }
@@ -37,7 +38,7 @@ JS_ADD = JS_ADD.replace(_d, _d + r"""  if (path === 'admin/status') { const A = 
 """, 1)
 RENDER_FN = RENDER_FN + r"""
 stVals(s) { const v = {}, A = s.apP, P = A ? A.player : null, st = (P && P.st) || { fpl: false, ql: 0, pr: 0 }, d = t => 'до ' + new Date(t).toLocaleDateString('ru-RU');
-  this.stRow_(v, 'my', s.phase === 5 ? s.mySt : ''); v.stTop = s.phase === 5 && /[fq]/.test(s.mySt || '') ? '280px' : '256px';
+  this.stRow_(v, 'my', s.phase === 5 ? s.mySt : ''); v.stTop = s.phase === 5 && /[fqwu]/.test(s.mySt || '') ? '280px' : '256px';
   const r = String(s.pf || ''), R = r ? this.frP_(r) : null; this.stRow_(v, 'pf', R ? this.stMap_(s)[R.nick] : '');
   v.pfCMt = v.pfRD === 'flex' ? '-32px' : '-48px'; v.pfCPb = v.pfRD === 'flex' ? '13px' : '16px';
   v.asD = P && this.has_('roles') ? 'flex' : 'none';

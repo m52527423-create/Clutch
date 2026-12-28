@@ -1555,6 +1555,481 @@ var MSK = 3 * 36e5;
 var mskDayNo = /* @__PURE__ */ __name((t) => Math.floor((t + MSK) / 864e5), "mskDayNo");
 var mskHour = /* @__PURE__ */ __name((t) => new Date(t + MSK).getUTCHours(), "mskHour");
 
+// src/cards.ts
+var bannerPic = /* @__PURE__ */ __name((base, i) => i >= 1e3 ? `${base}api/bn/${i - 1e3}s` : `${base}img/banner${i}.webp`, "bannerPic");
+var esc2 = /* @__PURE__ */ __name((s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]), "esc");
+var MAPS = { sandstone: "Sandstone", rust: "Rust", province: "Province", zone7: "Zone 7", dune: "Dune", breeze: "Breeze", sakura: "Sakura" };
+var mapSlug = /* @__PURE__ */ __name((name2) => {
+  const k = String(name2 || "").toLowerCase().replace(/\s+/g, "");
+  return MAPS[k] ? k : "";
+}, "mapSlug");
+var LVL_FROM = [0, 501, 751, 901, 1051, 1201, 1351, 1531, 1751, 2001];
+var levelOf2 = /* @__PURE__ */ __name((elo2) => LVL_FROM.reduce((lv, from, i) => elo2 >= from ? i + 1 : lv, 1), "levelOf");
+function fonts(base) {
+  const f = /* @__PURE__ */ __name((fam, file, w, style) => `@font-face{font-family:'${fam}';src:url(${base}card/fonts/${file}.woff2) format('woff2');font-weight:${w};font-style:${style};font-display:block}`, "f");
+  const exo = ["500-normal", "600-normal", "700-normal", "700-italic", "800-italic", "900-italic"].map((x) => {
+    const [w, st] = x.split("-");
+    return f("ExoL", `exo-2-latin-${x}`, Number(w), st) + f("ExoC", `exo-2-cyrillic-${x}`, Number(w), st);
+  }).join("");
+  return exo + f("Chakra", "chakra-petch-latin-600-normal", 600, "normal") + f("Chakra", "chakra-petch-latin-700-normal", 700, "normal") + f("Chakra", "chakra-petch-latin-700-italic", 700, "italic");
+}
+__name(fonts, "fonts");
+var ORANGE = "#FF7A33";
+var ORANGE2 = "#FF5500";
+var CT = "#6FA2FF";
+var TT = "#FF9A4A";
+function page(base, size, css, body) {
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${fonts(base)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:${size.width}px;height:${size.height}px;overflow:hidden;background:#09090B}
+body{font-family:'ExoL','ExoC',sans-serif;color:#fff;-webkit-font-smoothing:antialiased;position:relative}
+.bg{position:absolute;inset:0;background:radial-gradient(ellipse 55% 70% at 100% 0%,rgba(255,85,0,.30),rgba(255,85,0,0) 70%),radial-gradient(ellipse 40% 50% at 0% 100%,rgba(255,85,0,.08),rgba(255,85,0,0) 70%),linear-gradient(160deg,#121216 0%,#0A0A0C 55%,#08080A 100%)}
+.bg:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(135deg,rgba(255,255,255,.012) 0 2px,rgba(255,255,255,0) 2px 9px)}
+.wrap{position:absolute;inset:0;display:flex;flex-direction:column}
+.lab{font-family:'Chakra','ExoL','ExoC',sans-serif;font-weight:600;text-transform:uppercase;letter-spacing:.22em}
+.nick{font-weight:800;font-style:italic;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.panel{background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.08);border-radius:14px}
+.brand{text-align:right;line-height:1}
+.brand b{display:block;font-family:'Chakra',sans-serif;font-weight:700;font-style:italic;font-size:22px;letter-spacing:.04em}
+.brand i{display:block;font-family:'Chakra',sans-serif;font-style:normal;font-weight:700;font-size:10px;letter-spacing:.42em;color:${ORANGE};margin-top:5px}
+.foot{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:rgba(255,255,255,.38);letter-spacing:.04em}
+.foot b{font-family:'Chakra',sans-serif;font-weight:700;font-style:italic;color:rgba(255,255,255,.75);letter-spacing:.06em}
+${css}</style></head><body><div class="bg"></div><div class="wrap">${body}</div></body></html>`;
+}
+__name(page, "page");
+var BRAND = `<div class="brand"><b>CLUTCH</b><i>FACEIT</i></div>`;
+var FOOT_BRAND = `<b>PLAY FAIR / CLUTCH FACEIT</b>`;
+function lvlImg(base, elo2, calib, size, league = "Default") {
+  const f = calib ? "lvl-cal" : (league === "Default" ? "lvl" : "qlvl") + levelOf2(elo2);
+  return `<img src="${base}card/${f}.png" style="width:${size}px;height:${size}px;flex-shrink:0;margin:-${Math.round(size * 0.12)}px" alt="">`;
+}
+__name(lvlImg, "lvlImg");
+function avatar(base, url, size) {
+  const r = Math.round(size * 0.22);
+  if (url) return `<img src="${esc2(url)}" style="width:${size}px;height:${size}px;border-radius:${r}px;object-fit:cover;flex-shrink:0;border:1.5px solid rgba(255,122,51,.7)" alt="">`;
+  return `<div style="position:relative;width:${size}px;height:${size}px;border-radius:${r}px;background:#0B0B0C;flex-shrink:0;display:flex;align-items:center;justify-content:center;overflow:hidden;border:1.5px solid rgba(255,122,51,.7)"><img src="${base}card/logo-w.png" style="position:absolute;width:84%;height:84%;opacity:.35" alt=""><span style="position:relative;font-family:'Chakra',sans-serif;font-weight:700;font-size:${Math.round(size * 0.5)}px;color:#8E8E95">?</span></div>`;
+}
+__name(avatar, "avatar");
+var ICON = {
+  swords: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l11 11M15 19l4-4M17 17l3 3M20 4L9 15M5 15l4 4M7 17l-3 3"/></svg>',
+  clock: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>'
+};
+function nickHtml(nick, nc, tag2, tc) {
+  let pre = "";
+  if (tag2) {
+    const tg = tc ? ncGradient(tc) : null;
+    pre = (tg ? `<span style="background-image:${tg};-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;padding-right:.08em">[${esc2(tag2)}]</span>` : `<span style="color:#FFFFFF">[${esc2(tag2)}]</span>`) + " ";
+  }
+  return pre + nickOnly(nick, nc);
+}
+__name(nickHtml, "nickHtml");
+function nickOnly(nick, nc) {
+  const g = nc ? ncGradient(nc) : null;
+  return g ? `<span style="background-image:${g};-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;padding-right:.08em">${esc2(nick)}</span>` : esc2(nick);
+}
+__name(nickOnly, "nickOnly");
+var RANKED_SIZE = { width: 1110, height: 844, scale: 1.8 };
+function rankedCard(base, d) {
+  const avg = /* @__PURE__ */ __name((l) => l.length ? Math.round(l.reduce((n, p) => n + p.elo, 0) / l.length) : 0, "avg");
+  const aCt = avg(d.ct), aT = avg(d.t);
+  const slug = mapSlug(d.map);
+  const team = /* @__PURE__ */ __name((side, list, wr, av) => {
+    const col = side === "ct" ? CT : TT;
+    const rows = list.map((p) => `
+      <div class="pc">
+        ${p.banner ? `<div class="pban" style="background-image:url(${esc2(p.banner)});background-position:${Math.round(p.bpos ?? 70)}% center"></div>` : ""}
+        <div class="pt">${lvlImg(base, p.elo, p.calib, 54, d.league)}<div class="pnw"><div class="nick pn">${nickHtml(p.nick, p.nc, p.tag, p.tc)}</div>${p.cap ? `<span class="cap" style="color:${col};border-color:${col}66">\u041A\u0410\u041F\u0418\u0422\u0410\u041D</span>` : ""}</div>
+          <span class="pe"><small class="lab">ELO</small>${p.calib ? '<em class="cal">\u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430</em>' : `<em>${p.elo}</em>`}</span></div>
+        <div class="ps"><div><small class="lab">\u041C\u0430\u0442\u0447\u0438</small><b>${p.played}</b></div><div><small class="lab">K/D</small><b>${esc2(p.kd)}</b></div><div><small class="lab">AVG</small><b>${esc2(p.avg)}</b></div></div>
+      </div>`).join("");
+    return `<div class="team panel">
+      <div class="th"><div><div class="tn"><span class="chip" style="color:${col};border-color:${col}66">${side.toUpperCase()}</span><span style="color:${col}">${side === "ct" ? "Counter-Terrorists" : "Terrorists"}</span></div>
+        <div class="tw">${wr}% \u043F\u043E\u0431\u0435\u0434 \u0432 \u043C\u0430\u0442\u0447\u0430\u0445</div></div>
+        <div class="ta"><small class="lab">\u0421\u0440\u0435\u0434\u043D\u0438\u0439 ELO</small><em>${av}</em></div></div>
+      ${rows}</div>`;
+  }, "team");
+  const sum = aCt + aT || 1;
+  const css = `
+.head{display:flex;justify-content:space-between;align-items:flex-start;padding:22px 24px 0}
+.kick{font-size:12px;color:${ORANGE};letter-spacing:.3em}
+.title{font-weight:900;font-style:italic;font-size:46px;line-height:1.05;margin-top:4px;letter-spacing:-.01em}
+.title span{color:rgba(255,255,255,.35)}
+.brand b{font-size:26px}.brand i{font-size:11px}
+.grid{flex:1;display:grid;grid-template-columns:1fr 1.06fr 1fr;gap:12px;padding:14px 20px 0;min-height:0}
+.team{padding:10px;display:flex;flex-direction:column;gap:7px;min-height:0}
+.th{display:flex;justify-content:space-between;align-items:flex-start;padding:2px 4px 2px}
+.tn{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700}
+.chip{font-family:'Chakra',sans-serif;font-weight:700;font-size:11px;border:1px solid;border-radius:6px;padding:2px 6px;letter-spacing:.06em}
+.tw{font-size:11.5px;color:rgba(255,255,255,.5);margin-top:4px}
+.ta{text-align:right}.ta small{display:block;font-size:9.5px;color:rgba(255,255,255,.55);letter-spacing:.1em}
+.ta em{font-weight:900;font-style:italic;font-size:30px;line-height:1.05}
+.pc{position:relative;flex:1;min-height:0;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);overflow:hidden;display:flex;flex-direction:column}
+.pban{position:absolute;right:0;top:0;width:72%;height:56%;background-size:cover;background-position:center;opacity:.72;-webkit-mask-image:linear-gradient(90deg,transparent,#000 42%,#000 58%,rgba(0,0,0,.18) 82%);mask-image:linear-gradient(90deg,transparent,#000 42%,#000 58%,rgba(0,0,0,.18) 82%)}
+.pt{position:relative;display:flex;align-items:center;gap:8px;padding:2px 12px 0 12px;flex:1.25;min-height:0}
+.pnw{flex:1;min-width:0}
+.pn{font-size:20px;line-height:1.1}
+.cap{display:inline-block;font-family:'ExoL','ExoC',sans-serif;font-weight:700;font-size:9px;border:1px solid;border-radius:5px;padding:1px 5px;letter-spacing:.08em;margin-top:2px}
+.pe{text-align:right;line-height:1}.pe small{display:block;font-size:9px;color:rgba(255,255,255,.5);letter-spacing:.1em;margin-bottom:3px}
+.pe em{font-weight:900;font-style:italic;font-size:21px;color:${ORANGE}}.pe em.cal{font-size:12.5px}
+.ps{position:relative;display:grid;grid-template-columns:1fr 1fr 1fr;flex:1;min-height:0;background:rgba(0,0,0,.3);border-top:1px solid rgba(255,255,255,.06)}
+.ps div{display:flex;flex-direction:column;justify-content:center;gap:1px;padding:0 10px;border-left:1px solid rgba(255,255,255,.07);line-height:1.15}.ps div:first-child{border-left:0}
+.ps small{display:block;font-size:9px;color:rgba(255,255,255,.45);letter-spacing:.1em}.ps b{font-weight:700;font-size:16px}
+.mid{display:flex;flex-direction:column;gap:10px;min-height:0}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ch{display:flex;align-items:center;gap:10px;padding:10px 12px}
+.ch small{display:block;font-size:10.5px;color:rgba(255,255,255,.5)}.ch b{font-weight:700;font-size:16px}
+.ch svg{width:22px;height:22px}
+.mthumb{width:28px;height:28px;border-radius:6px;object-fit:cover}
+.host{display:flex;align-items:center;gap:12px;padding:10px 14px}
+.host small{display:block;font-size:11px;color:rgba(255,255,255,.5)}.host .nick{font-size:22px}
+.host .hn{flex:1;min-width:0}.host .hr{font-size:11px;color:rgba(255,255,255,.5);text-align:right;line-height:1.35}
+.elo{padding:10px 14px 9px}
+.er{display:flex;justify-content:space-between;align-items:baseline;font-size:18px;font-weight:800;font-style:italic}
+.er span{font-size:13px;letter-spacing:.06em;color:rgba(255,255,255,.75)}
+.eb{display:flex;height:8px;border-radius:4px;overflow:hidden;margin-top:8px;background:rgba(255,255,255,.06)}
+.ec{font-size:10.5px;color:rgba(255,255,255,.45);text-align:center;margin-top:6px}
+.map{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;min-height:0;position:relative;overflow:hidden}
+.map .lab{font-size:11px;color:rgba(255,255,255,.55);letter-spacing:.3em}
+.mimg{width:88%;flex:1;min-height:0;margin:10px 0 8px;border-radius:12px;background-size:cover;background-position:center;border:1px solid rgba(255,255,255,.12);box-shadow:0 12px 30px rgba(0,0,0,.55)}
+.mname{font-weight:900;font-style:italic;font-size:34px;line-height:1}
+.msub{font-size:12.5px;color:rgba(255,255,255,.5);margin-top:6px}
+.foot{padding:12px 24px 14px;font-size:11.5px}`;
+  const body = `
+<div class="head"><div><div class="lab kick">Ranked match</div><div class="title">${esc2(d.league)} <span>#${d.id}</span></div></div>${BRAND}</div>
+<div class="grid">
+  ${team("ct", d.ct, d.ctWr, aCt)}
+  <div class="mid">
+    <div class="chips">
+      <div class="ch panel">${ICON.swords}<div><small>\u0424\u043E\u0440\u043C\u0430\u0442</small><b>5 \xD7 5 \xB7 BO1</b></div></div>
+      <div class="ch panel">${slug ? `<img class="mthumb" src="${base}maps/${slug}-s.webp" alt="">` : ""}<div><small>\u041A\u0430\u0440\u0442\u0430</small><b>${esc2(d.map || "\u2014")}</b></div></div>
+      <div class="ch panel"><img src="${base}card/league-${d.league === "Default" ? "default" : "qual"}.png" style="width:30px;height:30px;margin:-4px" alt=""><div><small>\u041B\u0438\u0433\u0430</small><b>${esc2(d.league)}</b></div></div>
+      <div class="ch panel">${ICON.clock}<div><small>\u041D\u0430 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435</small><b>5 \u043C\u0438\u043D\u0443\u0442</b></div></div>
+    </div>
+    <div class="host panel">${avatar(base, d.host.avatar, 52)}<div class="hn"><small>\u0425\u043E\u0441\u0442 \u043C\u0430\u0442\u0447\u0430</small><div class="nick"${d.host.tag ? ' style="font-size:18px"' : ""}>${nickHtml(d.host.nick, d.host.nc, d.host.tag, d.host.tc)}</div></div><div class="hr">\u0425\u043E\u0441\u0442 \u0441\u043E\u0437\u0434\u0430\u0451\u0442<br>\u043B\u043E\u0431\u0431\u0438 \u0432 \u0438\u0433\u0440\u0435</div></div>
+    <div class="elo panel"><div class="er"><b style="color:${CT}">${aCt}</b><span>TEAM ELO</span><b style="color:${TT}">${aT}</b></div>
+      <div class="eb"><div style="width:${aCt / sum * 100}%;background:linear-gradient(90deg,#3F6FE0,${CT})"></div><div style="width:2px;background:#09090B"></div><div style="flex:1;background:linear-gradient(90deg,${TT},${ORANGE2})"></div></div>
+      <div class="ec">\u0421\u0440\u0435\u0434\u043D\u0438\u0439 \u0440\u0435\u0439\u0442\u0438\u043D\u0433 \u043A\u043E\u043C\u0430\u043D\u0434</div></div>
+    <div class="map panel"><div class="lab">Selected map</div>
+      ${slug ? `<div class="mimg" style="background-image:url(${base}maps/${slug}.webp)"></div>` : '<div style="flex:1"></div>'}
+      <div class="mname">${esc2(d.map || "\u2014")}</div><div class="msub">\u0418\u0433\u0440\u0430 \u0434\u043E 13 \u0440\u0430\u0443\u043D\u0434\u043E\u0432 \xB7 BO1</div></div>
+  </div>
+  ${team("t", d.t, d.tWr, aT)}
+</div>
+<div class="foot"><span>\u0421\u0442\u0430\u0440\u0442\u043E\u0432\u044B\u0435 \u0441\u0442\u043E\u0440\u043E\u043D\u044B \xB7 \u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0430\u0439\u0442\u0435\u0441\u044C \u043A \u043B\u043E\u0431\u0431\u0438 \u0445\u043E\u0441\u0442\u0430</span>${FOOT_BRAND}</div>`;
+  return page(base, RANKED_SIZE, css, body);
+}
+__name(rankedCard, "rankedCard");
+var RESULT_SIZE = { width: 1110, height: 844, scale: 1.8 };
+function ratingOf(k, a, d, rounds) {
+  const r = Math.max(1, rounds);
+  const v = k / r / 0.68 * 0.6 + a / r / 0.2 * 0.1 + Math.max(0, r - d) / r / 0.32 * 0.3;
+  return Math.round(v * 100) / 100;
+}
+__name(ratingOf, "ratingOf");
+function resultCard(base, d) {
+  const half2 = /* @__PURE__ */ __name((p) => p.side === "ct" ? "t" : "ct", "half2");
+  const winH2 = d.winner === "ct" ? "t" : "ct";
+  const sc = d.score;
+  const ctScore = sc ? winH2 === "ct" ? sc[0] : sc[1] : null;
+  const tScore = sc ? winH2 === "t" ? sc[0] : sc[1] : null;
+  const mvp = d.players.find((p) => p.mvp);
+  const slug = mapSlug(d.map);
+  const hidden = /* @__PURE__ */ __name((p) => p.calib, "hidden");
+  const sub = /* @__PURE__ */ __name((p) => p.delta == null ? '<span class="dm">\u0414\u0435\u043C\u043E-\u0438\u0433\u0440\u043E\u043A</span>' : p.calib ? '<span class="dm">\u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430</span>' : `<span style="color:${p.delta >= 0 ? "#3BD27A" : "#FF5A6A"}">${p.delta >= 0 ? "+" : "\u2212"}${Math.abs(p.delta)} ELO</span>`, "sub");
+  const table = /* @__PURE__ */ __name((h2) => {
+    const list = d.players.filter((p) => half2(p) === h2).sort((x, y) => y.rating - x.rating || y.k - x.k || x.d - y.d);
+    const tint = h2 === "ct" ? "rgba(111,162,255,.10)" : "rgba(255,154,74,.09)";
+    return `<div class="tb"><div class="tr hd"><div class="pl">\u0418\u0433\u0440\u043E\u043A</div><div>K</div><div>A</div><div>D</div><div>K/D</div><div>RTG</div></div>
+      ${list.map((p) => `<div class="tr row${p.mvp ? " mv" : ""}">${p.banner != null && p.banner >= 0 ? `<div class="rban" style="background-image:url(${bannerPic(base, p.banner)});background-position:${Math.round(p.bpos ?? 70)}% center"></div>` : ""}<div class="pl">${lvlImg(base, p.elo, hidden(p), 52, d.league)}<div class="pn"><div class="nick">${nickHtml(p.nick, p.nc, p.tag, p.tc)}${p.mvp ? ' <i class="st">\u2605</i>' : ""}</div><div class="ps">${sub(p)}</div></div></div>
+        <div class="nums" style="background:${tint}"><div style="color:#9DBBFF${p.k > 99 ? ";font-size:15px" : ""}">${p.k}</div><div>${p.a}</div><div style="color:#FF7F8E">${p.d}</div><div${p.k / Math.max(1, p.d) >= 10 ? ' style="font-size:15px"' : ""}>${(p.k / Math.max(1, p.d)).toFixed(2)}</div><div class="rt"${p.rating >= 10 ? ' style="font-size:15px"' : ""}>${p.rating.toFixed(2)}</div></div></div>`).join("")}</div>`;
+  }, "table");
+  const css = `
+.head{display:flex;justify-content:space-between;align-items:flex-start;padding:22px 24px 0;gap:14px}
+.kick{font-size:12px;color:${ORANGE};letter-spacing:.3em}
+.title{font-weight:900;font-style:italic;font-size:46px;line-height:1.05;margin-top:4px;white-space:nowrap}
+.title span{color:rgba(255,255,255,.35)}
+.brand b{font-size:26px}.brand i{font-size:11px}
+.chips{display:flex;gap:8px;margin-top:6px}
+.ch{display:flex;align-items:center;gap:8px;padding:8px 12px 8px 10px}
+.ch small{display:block;font-size:10px;color:rgba(255,255,255,.5)}.ch b{font-weight:700;font-size:15px;white-space:nowrap}
+.ch svg{width:20px;height:20px}
+.mthumb{width:26px;height:26px;border-radius:6px;object-fit:cover}
+.score{margin:16px 20px 0;height:84px;border-radius:14px;display:grid;grid-template-columns:1fr 190px 1fr;overflow:hidden;border:1px solid rgba(255,255,255,.09);background:linear-gradient(90deg,rgba(111,162,255,.24),rgba(111,162,255,.05) 46%,rgba(255,154,74,.05) 54%,rgba(255,154,74,.24))}
+.sc{display:flex;align-items:center;gap:12px;padding:0 18px}
+.sc.r{justify-content:flex-end;text-align:right}
+.chip{font-family:'Chakra',sans-serif;font-weight:700;font-size:13px;border:1px solid rgba(255,255,255,.25);border-radius:7px;padding:4px 8px;letter-spacing:.06em;background:rgba(0,0,0,.25)}
+.tn{font-weight:900;font-style:italic;font-size:23px;letter-spacing:.01em;white-space:nowrap}
+.ts{font-family:'ExoL','ExoC',sans-serif;font-weight:700;font-size:12px;letter-spacing:.12em;margin-top:4px;white-space:nowrap}
+.mid{display:flex;flex-direction:column;align-items:center;justify-content:center}
+.mid small{font-size:10px;color:rgba(255,255,255,.55);letter-spacing:.24em}
+.mid b{font-weight:900;font-style:italic;font-size:50px;line-height:1;margin-top:3px}
+.mid b i{font-style:italic;color:rgba(255,255,255,.4);margin:0 2px}
+.tabs{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:12px 20px 0}
+.tb{display:flex;flex-direction:column;gap:7px;min-height:0}
+.tr{display:grid;grid-template-columns:1fr 225px;align-items:center}
+.tr.hd{grid-template-columns:1fr repeat(5,45px);font-size:10.5px;font-weight:700;color:rgba(255,255,255,.55);padding:0 0 0 12px;text-transform:uppercase;letter-spacing:.06em}
+.tr.hd>div:not(.pl){text-align:center}
+.row{flex:1;min-height:0;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);overflow:hidden;position:relative}
+.rban{position:absolute;left:0;top:0;bottom:0;width:calc(100% - 225px);background-size:cover;opacity:.6;-webkit-mask-image:linear-gradient(90deg,transparent 15%,#000 75%);mask-image:linear-gradient(90deg,transparent 15%,#000 75%)}
+.row .pl,.row .nums{position:relative}
+.row.mv{border-color:rgba(255,122,51,.6);box-shadow:inset 0 0 0 1px rgba(255,122,51,.18)}
+.pl{display:flex;align-items:center;gap:9px;padding-left:12px;min-width:0}
+.pn{min-width:0}.pn .nick{font-size:19px;line-height:1.1}.st{color:#FFC53D;font-style:normal;font-size:15px}
+.ps{font-size:12px;margin-top:2px;font-weight:700}.dm{color:rgba(255,255,255,.5);font-weight:600}
+.nums{display:grid;grid-template-columns:repeat(5,45px);height:100%;align-items:center;text-align:center;font-weight:700;font-size:18px}
+.nums .rt{color:#FFD27A}
+.bot{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:12px 20px 0}
+.bp{height:104px;display:flex;align-items:center;padding:0 16px;gap:14px;position:relative;overflow:hidden}
+.bp .mi{width:120px;height:70px;border-radius:10px;background-size:cover;background-position:center;border:1px solid rgba(255,255,255,.12);flex-shrink:0}
+.bp small{font-size:10.5px;color:rgba(255,255,255,.55);letter-spacing:.2em}
+.bp .big{font-weight:900;font-style:italic;font-size:30px;line-height:1.05}
+.bp .rt2{margin-left:auto;text-align:right;font-size:13px;color:rgba(255,255,255,.6);line-height:1.5}
+.mvs{margin-left:auto;display:flex}
+.mvs div{padding:0 10px;border-left:1px solid rgba(255,255,255,.09);text-align:center}.mvs div:first-child{border-left:0}
+.mvs small{display:block;font-size:9.5px;letter-spacing:.12em}.mvs b{font-weight:900;font-style:italic;font-size:24px}
+.foot{padding:12px 24px 14px;font-size:11.5px}`;
+  const sideLine = /* @__PURE__ */ __name((h2) => {
+    const won = winH2 === h2;
+    const start = h2 === "ct" ? "T" : "CT";
+    return `<div class="ts" style="color:${h2 === "ct" ? CT : TT}">${won ? "\u041F\u041E\u0411\u0415\u0414\u0410" : "\u041F\u041E\u0420\u0410\u0416\u0415\u041D\u0418\u0415"} \xB7 \u0421\u0422\u0410\u0420\u0422 ${start}</div>`;
+  }, "sideLine");
+  const body = `
+<div class="head"><div><div class="lab kick">Match results</div><div class="title">${esc2(d.league)} <span>#${d.id}</span></div></div>
+  <div class="chips"><div class="ch panel">${ICON.swords}<div><small>\u0424\u043E\u0440\u043C\u0430\u0442</small><b>5 \xD7 5</b></div></div>
+    <div class="ch panel">${slug ? `<img class="mthumb" src="${base}maps/${slug}-s.webp" alt="">` : ""}<div><small>\u041A\u0430\u0440\u0442\u0430</small><b>${esc2(d.map || "\u2014")}</b></div></div>
+    <div class="ch panel"><img src="${base}card/league-${d.league === "Default" ? "default" : "qual"}.png" style="width:28px;height:28px;margin:-4px" alt=""><div><small>\u041B\u0438\u0433\u0430</small><b>${esc2(d.league)}</b></div></div></div>
+  ${BRAND}</div>
+<div class="score">
+  <div class="sc l"><span class="chip">CT</span><div><div class="tn">COUNTER-TERRORISTS</div>${sideLine("ct")}</div></div>
+  <div class="mid"><small>\u0421\u0427\u0401\u0422 \xB7 CT : T</small><b>${ctScore ?? "\u2014"}<i>:</i>${tScore ?? "\u2014"}</b></div>
+  <div class="sc r"><div><div class="tn">TERRORISTS</div>${sideLine("t")}</div><span class="chip">T</span></div>
+</div>
+<div class="tabs">${table("ct")}${table("t")}</div>
+<div class="bot">
+  <div class="bp panel">${slug ? `<div class="mi" style="background-image:url(${base}maps/${slug}.webp)"></div>` : ""}<div><small class="lab">\u041A\u0430\u0440\u0442\u0430</small><div class="big">${esc2(d.map || "\u2014")}</div></div><div class="rt2">${esc2(d.league)}<br>5 \xD7 5 \xB7 BO1</div></div>
+  <div class="bp panel">${mvp ? `${lvlImg(base, mvp.elo, hidden(mvp), 74, d.league)}<div style="min-width:0"><small class="lab" style="color:#FFC53D">\u2605 MVP \u043C\u0430\u0442\u0447\u0430${mvp.tag ? `<br>${nickHtml("", void 0, mvp.tag, mvp.tc).trim()}` : ""}</small><div class="big nick" style="max-width:215px;font-size:${mvp.nick.length > 14 ? 19 : mvp.nick.length > 10 ? 23 : 28}px">${nickOnly(mvp.nick, mvp.nc)}</div></div>
+    <div class="mvs"><div><small class="lab">RTG</small><b>${mvp.rating.toFixed(2)}</b></div><div><small class="lab">K/D</small><b>${(mvp.k / Math.max(1, mvp.d)).toFixed(2)}</b></div><div><small class="lab">K/A/D</small><b>${mvp.k}/${mvp.a}/${mvp.d}</b></div></div>` : ""}</div>
+</div>
+<div class="foot"><span>\u0421\u0442\u043E\u0440\u043E\u043D\u044B \u0432\u0442\u043E\u0440\u043E\u0439 \u043F\u043E\u043B\u043E\u0432\u0438\u043D\u044B \xB7 K / A / D \xB7 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0435 ELO</span>${FOOT_BRAND}</div>`;
+  return page(base, RESULT_SIZE, css, body);
+}
+__name(resultCard, "resultCard");
+var WIN_SIZE = { width: 900, height: 750, scale: 4 / 3 };
+var RARITY = {
+  common: ["\u041E\u0411\u042B\u0427\u041D\u0410\u042F", "#A8B0C0"],
+  rare: ["\u0420\u0415\u0414\u041A\u0410\u042F", "#4A8CFF"],
+  epic: ["\u042D\u041F\u0418\u0427\u0415\u0421\u041A\u0410\u042F", "#A35CFF"],
+  legend: ["\u041B\u0415\u0413\u0415\u041D\u0414\u0410\u0420\u041D\u0410\u042F", "#FFB020"]
+};
+function winCard(base, d) {
+  const [rn, rc] = RARITY[d.rarity] || RARITY.common;
+  const imgCss = d.kind === "banner" ? `width:400px;height:150px;border-radius:14px;object-fit:cover;object-position:${Math.round(d.pos ?? 70)}% center;border:1px solid rgba(255,255,255,.14);box-shadow:0 16px 40px rgba(0,0,0,.6)` : d.kind === "frame" ? "width:170px;height:170px;object-fit:contain" : d.kind === "skin" ? "width:330px;height:170px;object-fit:contain;filter:drop-shadow(0 14px 26px rgba(0,0,0,.6))" : "width:236px;height:196px;object-fit:contain";
+  const css = `
+.head{display:flex;justify-content:space-between;align-items:flex-start;padding:40px 42px 0}
+.kick{font-size:11px;color:${ORANGE};letter-spacing:.32em;opacity:.85}
+.title{font-weight:900;font-style:italic;font-size:46px;line-height:1.05;margin-top:10px}
+.line{height:1px;background:rgba(255,255,255,.07);margin:22px 42px 0}
+.card{margin:22px 42px 0;height:400px;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;overflow:hidden;
+  background:radial-gradient(ellipse 60% 55% at 50% 38%,${rc}26,rgba(0,0,0,0) 70%),linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.015));border:1px solid rgba(255,255,255,.16)}
+.card:before{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,transparent,${rc},transparent);opacity:.9}
+.rar{font-size:11px;letter-spacing:.34em;color:${rc};font-family:'Chakra','ExoL','ExoC',sans-serif;font-weight:700}
+.im{height:200px;display:flex;align-items:center;justify-content:center;margin:14px 0 10px}
+.nm{font-weight:800;font-style:italic;font-size:32px;text-align:center;padding:0 30px}
+.sb{font-size:14px;color:rgba(255,255,255,.55);margin-top:14px}
+.fw{padding:0 42px 34px;margin-top:auto}.fw .foot{font-size:12px}
+.fw .hr{height:1px;background:rgba(255,255,255,.07);margin-bottom:16px}`;
+  const body = `
+<div class="head"><div><div class="lab kick">Play \xB7 Earn \xB7 Collect</div><div class="title">\u0422\u0412\u041E\u042F \u041D\u0410\u0413\u0420\u0410\u0414\u0410</div></div>${BRAND}</div>
+<div class="line"></div>
+<div class="card"><div class="rar">${rn}</div><div class="im"><img src="${esc2(d.img)}" style="${imgCss}" alt=""></div><div class="nm">${esc2(d.title)}</div><div class="sb">${esc2(d.sub)}</div></div>
+<div class="fw"><div class="hr"></div><div class="foot"><span>\u041D\u0430\u0433\u0440\u0430\u0434\u044B \u0430\u043A\u0442\u0438\u0432\u0438\u0440\u0443\u044E\u0442\u0441\u044F \u0447\u0435\u0440\u0435\u0437 \u0438\u043D\u0432\u0435\u043D\u0442\u0430\u0440\u044C</span>${FOOT_BRAND}</div></div>`;
+  return page(base, WIN_SIZE, css, body);
+}
+__name(winCard, "winCard");
+
+// src/weekcard.ts
+var WEEK_SIZE = { width: 1080, height: 1920, scale: 1 };
+var WEEK_WIDE = { width: 1600, height: 1200, scale: 1 };
+var GR = "#3BE07E";
+var RD = "#FF6B72";
+var OR = "#FF7A33";
+var POS = { zone7: "46.5%", sakura: "46%", dune: "66%", province: "66%", breeze: "78%", rust: "42%", sandstone: "30%" };
+var DAYS = ["\u041F\u041D", "\u0412\u0422", "\u0421\u0420", "\u0427\u0422", "\u041F\u0422", "\u0421\u0411", "\u0412\u0421"];
+var signed = /* @__PURE__ */ __name((n) => (n > 0 ? "+" : n < 0 ? "\u2212" : "") + Math.abs(n), "signed");
+function face(base, f, size, border = 5) {
+  const r = Math.round(size * 0.18), st = `width:${size}px;height:${size}px;border-radius:${r}px;border:${border}px solid #fff;box-shadow:0 ${size / 12}px ${size / 5}px rgba(0,0,0,.6);flex-shrink:0;`;
+  if (f.avatar) return `<img src="${esc2(f.avatar)}" style="${st}object-fit:cover;display:block" alt="">`;
+  return `<div style="${st}position:relative;background:#0B0B0C;display:flex;align-items:center;justify-content:center;overflow:hidden"><img src="${base}card/logo-w.png" style="position:absolute;width:84%;height:84%;opacity:.35" alt=""><span class="c" style="position:relative;font-size:${Math.round(size * 0.5)}px;color:#8E8E95">?</span></div>`;
+}
+__name(face, "face");
+var lvl = /* @__PURE__ */ __name((base, f, s) => `<img src="${base}card/${f.cal ? "lvl-cal" : "lvl" + levelOf2(f.elo)}.png" style="width:${s}px;height:${s}px;margin:${-Math.round(s * 0.12)}px;flex-shrink:0" alt="">`, "lvl");
+var fit = /* @__PURE__ */ __name((f, max, size, tag2 = true) => Math.min(size, Math.floor(max / (0.6 * (f.nick.length + (tag2 && f.tag ? f.tag.length + 2.4 : 0))))), "fit");
+var name = /* @__PURE__ */ __name((f, max, size, tag2 = true) => `<div class="i" style="font-size:${fit(f, max, size, tag2)}px;line-height:1.12;letter-spacing:-.015em;white-space:nowrap">${nickHtml(f.nick, f.nc, tag2 ? f.tag : "", f.tc)}</div>`, "name");
+var WIDE_SHADE = "linear-gradient(180deg,rgba(9,9,11,.86) 0,rgba(9,9,11,.30) 210px,rgba(9,9,11,.34) 480px,rgba(9,9,11,.86) 830px,#09090B 1010px),linear-gradient(90deg,rgba(9,9,11,.62),rgba(9,9,11,.10) 48%,rgba(9,9,11,.55))";
+function page2(base, map, title, dates, body, wide = false) {
+  const [W, H, pad, top] = wide ? [1600, 1200, 64, 54] : [1080, 1920, 70, 112];
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${fonts(base)}
+*{box-sizing:border-box;margin:0;padding:0}html,body{width:${W}px;height:${H}px;overflow:hidden;background:#09090B}body{font-family:'ExoL','ExoC',sans-serif;color:#fff;position:relative;-webkit-font-smoothing:antialiased}
+.a{position:absolute}.c{font-family:'Chakra','ExoL','ExoC',sans-serif;font-weight:700}.i{font-weight:900;font-style:italic}
+.num{white-space:nowrap;line-height:.8;letter-spacing:-.065em;padding:30px 60px 40px 20px;background:linear-gradient(180deg,#fff 8%,#FFD9C2 42%,#FF7A33 66%,#FF4A00 92%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 18px 40px rgba(0,0,0,.75))}
+.tag{background:#FF5500;padding:6px 26px 8px;transform:skewX(-10deg);letter-spacing:.04em}.l{font-size:25px;letter-spacing:.1em;color:rgba(255,255,255,.62)}</style></head><body>
+<div class="a" style="left:0;right:0;top:0;height:${wide ? 1010 : 1240}px;${map ? `background:url(${base}maps/${map}.webp) ${wide ? "50% 40%/cover" : (POS[map] ?? "50%") + " 50%/auto 1240px"};` : ""}filter:contrast(1.08)"></div>
+<div class="a" style="inset:0;background:${wide ? WIDE_SHADE : "linear-gradient(180deg,rgba(9,9,11,.90) 0,rgba(9,9,11,.62) 170px,rgba(9,9,11,.20) 380px,rgba(9,9,11,.30) 620px,rgba(9,9,11,.80) 960px,#09090B 1220px)"}"></div>
+<div class="a" style="inset:0;background:radial-gradient(ellipse ${wide ? "60% 46% at 30% 62%" : "90% 30% at 50% 53%"},rgba(255,85,0,.30),transparent 70%)"></div><div class="a" style="inset:0;background:repeating-linear-gradient(115deg,rgba(255,255,255,.018) 0 3px,transparent 3px 16px)"></div>
+<div class="a" style="left:${pad}px;right:${pad}px;top:${top}px;display:flex;justify-content:space-between;align-items:center"><div style="display:flex;align-items:center;gap:16px"><img src="${base}card/logo-w.png" style="width:74px" alt=""><div><div class="c" style="font-style:italic;font-size:38px;line-height:1;letter-spacing:.04em">CLUTCH</div><div class="c" style="font-size:17px;line-height:1;letter-spacing:.42em;color:#FF8A4A;margin-top:8px;text-shadow:0 1px 8px rgba(0,0,0,.8)">FACEIT</div></div></div><div style="text-align:right"><div class="i" style="font-size:52px;line-height:1">${title}</div><div class="c" style="font-size:27px;color:rgba(255,255,255,.8);margin-top:10px;letter-spacing:.04em">${esc2(dates)}</div></div></div>
+${body}</body></html>`;
+}
+__name(page2, "page");
+function chart(days, y0, h, x0 = 70, step = 129.5) {
+  let e = 0;
+  const P = [0, ...days.map((x) => e += x ?? 0)], mn = Math.min(...P), mx = Math.max(...P), X = /* @__PURE__ */ __name((i) => x0 + i * step, "X"), Y = /* @__PURE__ */ __name((v) => y0 + h - (v - mn) / (mx - mn || 1) * h, "Y");
+  const L = P.map((v, i) => `${i ? "L" : "M"}${X(i)} ${Y(v).toFixed(1)}`).join("");
+  return `<svg class="a" style="left:0;top:0" width="1600" height="1920"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF5500" stop-opacity=".40"/><stop offset="1" stop-color="#FF5500" stop-opacity="0"/></linearGradient></defs><path d="${L}L${X(7)} ${y0 + h + 50}L${X(0)} ${y0 + h + 50}Z" fill="url(#g)"/><path d="${L}" fill="none" stroke="${OR}" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>${P.map((v, i) => i ? `<circle cx="${X(i)}" cy="${Y(v).toFixed(1)}" r="${i === 7 ? 15 : 9}" fill="${i === 7 ? "#fff" : "#09090B"}" stroke="${OR}" stroke-width="6"/>` : "").join("")}</svg>` + days.map((x, i) => `<div class="a c" style="left:${X(i + 1) - 60}px;width:120px;top:${y0 + h + 62}px;text-align:center;font-size:25px;color:rgba(255,255,255,.6)">${DAYS[i]}<div style="font-size:27px;margin-top:4px;color:${x == null ? "rgba(255,255,255,.3)" : x > 0 ? GR : x < 0 ? RD : "#fff"}">${x == null ? "\u2014" : signed(x)}</div></div>`).join("");
+}
+__name(chart, "chart");
+var soon = /* @__PURE__ */ __name((t, y) => `<div class="a" style="left:70px;right:70px;top:${y}px;border-top:2px solid rgba(255,255,255,.14);padding-top:26px"><div class="c l">\u0421\u041B\u0415\u0414\u0423\u042E\u0429\u0418\u0415 \u0418\u0422\u041E\u0413\u0418</div><div class="i" style="font-size:52px;margin-top:14px">${esc2(t)}</div></div>`, "soon");
+var heroSize = /* @__PURE__ */ __name((t) => [0, 0, 640, 560, 480, 400, 330][Math.min(6, t.length)] || 480, "heroSize");
+function weekPlayerCard(base, d) {
+  const t = signed(d.d), hs = heroSize(t), st = /* @__PURE__ */ __name((v, l) => `<div style="flex:1"><div class="i" style="font-size:92px;line-height:1;letter-spacing:-.03em">${v}</div><div class="c l" style="margin-top:10px">${l}</div></div>`, "st");
+  return page2(base, d.map, "\u0418\u0413\u0420\u041E\u041A \u041D\u0415\u0414\u0415\u041B\u0418", d.dates, `
+<div class="a" style="left:70px;right:60px;top:276px;display:flex;align-items:center;gap:36px">${face(base, d.p, 270, 6)}<div style="min-width:0;filter:drop-shadow(0 4px 14px rgba(0,0,0,.7))">${name(d.p, 610, 92)}<div style="display:flex;align-items:center;gap:22px;margin-top:18px">${lvl(base, d.p, 128)}<div><div class="i" style="font-size:60px;line-height:1">${d.p.elo}</div><div class="c l" style="color:rgba(255,255,255,.8);margin-top:6px">ELO \u0421\u0415\u0419\u0427\u0410\u0421</div></div></div></div></div>
+<div class="a i num" style="left:26px;top:${642 + (480 - hs) * 0.36}px;font-size:${hs}px">${t}</div><div class="a c tag" style="right:70px;top:606px;font-size:58px">ELO</div>
+${chart(d.days, 1078, 130)}
+<div class="a" style="left:70px;right:70px;top:1372px;display:flex;gap:18px;border-top:2px solid rgba(255,255,255,.14);padding-top:32px">${st(String(d.n), "\u041C\u0410\u0422\u0427\u0415\u0419")}${st(Math.round(d.w / Math.max(1, d.n) * 100) + "%", "\u041F\u041E\u0411\u0415\u0414")}${st(d.kd, "K/D")}${st(d.avg, "AVG")}</div>
+${d.next.length ? `<div class="a" style="left:70px;right:70px;top:1590px;border-top:2px solid rgba(255,255,255,.14);padding-top:26px"><div class="c l">\u0421\u041B\u0415\u0414\u041E\u041C \u0417\u0410 \u041D\u0418\u041C</div><div style="display:flex;gap:28px;margin-top:20px">${d.next.slice(0, 2).map((x, i) => `<div style="flex:1;min-width:0;display:flex;align-items:center;gap:20px"><div class="i" style="font-size:64px;line-height:1;color:rgba(255,255,255,.4)">${i + 2}</div>${face(base, x.p, 104, 3)}<div style="min-width:0">${name(x.p, 236, 42, false)}<div class="c" style="font-size:32px;line-height:1.1;color:${GR}">${signed(x.d)}</div></div></div>`).join("")}</div></div>` : soon(d.soon, 1600)}`);
+}
+__name(weekPlayerCard, "weekPlayerCard");
+function weekPartyCard(base, d) {
+  const n = d.m.length, t = `${d.w}\u2013${d.l}`, hs = t.length > 4 ? 400 : t.length > 3 ? 460 : 520, w = n > 2 ? 300 : 400, s = n > 2 ? 250 : 280;
+  const cell = /* @__PURE__ */ __name((v, l, c = "#fff") => `<div style="flex:1 1 auto;border-left:5px solid #FF5500;padding:2px 0 2px 22px"><div class="i" style="font-size:72px;line-height:1;letter-spacing:-.02em;white-space:nowrap;color:${c}">${v}</div><div class="c l" style="font-size:24px;letter-spacing:.07em;margin-top:10px">${l}</div></div>`, "cell");
+  return page2(base, d.map, "\u041F\u0410\u0422\u0418 \u041D\u0415\u0414\u0415\u041B\u0418", d.dates, `
+<div class="a" style="left:40px;right:40px;top:270px;display:flex;justify-content:center;gap:${n > 2 ? 24 : 50}px">${d.m.map((x) => `<div style="width:${w}px;display:flex;flex-direction:column;align-items:center;text-align:center;filter:drop-shadow(0 4px 14px rgba(0,0,0,.6))">${face(base, x.p, s, 6)}<div style="margin-top:20px">${name(x.p, w - 6, n > 2 ? 50 : 62, false)}</div></div>`).join("")}</div>
+<div class="a i num" style="left:36px;top:${660 + (460 - hs) * 0.3}px;font-size:${hs}px">${t}</div><div class="a c tag" style="right:70px;top:640px;font-size:54px">\u0412\u041C\u0415\u0421\u0422\u0415</div>
+<div class="a" style="left:70px;right:70px;top:1122px;display:flex;gap:26px">${cell(signed(d.each), "ELO \u041D\u0410 \u041A\u0410\u0416\u0414\u041E\u0413\u041E", GR)}${cell(Math.round(d.w / Math.max(1, d.w + d.l) * 100) + "%", "\u041F\u041E\u0411\u0415\u0414")}${cell(String(d.w + d.l), "\u041C\u0410\u0422\u0427\u0415\u0419")}</div>
+<div class="a" style="left:70px;right:70px;top:1290px;border-top:2px solid rgba(255,255,255,.14);padding-top:22px"><div class="c l" style="display:grid;grid-template-columns:1fr 150px 150px 170px;text-align:right"><span style="text-align:left">\u0421\u041E\u0421\u0422\u0410\u0412</span><span>K/D</span><span>AVG</span><span>ELO</span></div>${d.m.map((x) => `<div style="display:grid;grid-template-columns:1fr 150px 150px 170px;align-items:center;text-align:right;height:${n > 2 ? 78 : 104}px;font-weight:700;font-size:42px"><div style="display:flex;align-items:center;gap:18px;text-align:left;min-width:0">${lvl(base, x.p, n > 2 ? 82 : 100)}${name(x.p, 360, 46)}</div><span>${x.kd}</span><span>${x.avg}</span><span style="color:${x.d >= 0 ? GR : RD}">${signed(x.d)}</span></div>`).join("")}</div>
+${d.next.length ? `<div class="a" style="left:70px;right:70px;top:1622px;border-top:2px solid rgba(255,255,255,.14);padding-top:24px"><div class="c l">\u0412\u0422\u041E\u0420\u042B\u0415</div><div style="display:flex;align-items:center;gap:24px;margin-top:18px"><div style="display:flex">${d.next[0].p.map((x, i) => `<div style="margin-left:${i ? -22 : 0}px">${face(base, x, 96, 3)}</div>`).join("")}</div><div style="flex:1;min-width:0"><div class="i" style="font-size:${Math.min(42, Math.floor(480 / (0.58 * d.next[0].p.map((x) => x.nick).join(" + ").length)))}px;white-space:nowrap">${d.next[0].p.map((x) => nickHtml(x.nick, x.nc)).join(" + ")}</div></div><div class="i" style="font-size:52px">${d.next[0].w}\u2013${d.next[0].l}</div><div class="c" style="font-size:36px;color:${GR}">${signed(d.next[0].each)}</div></div></div>` : soon(d.soon, 1640)}`);
+}
+__name(weekPartyCard, "weekPartyCard");
+var stat = /* @__PURE__ */ __name((v, l, size = 84, c = "#fff") => `<div style="flex:1"><div class="i" style="font-size:${size}px;line-height:1;letter-spacing:-.03em;white-space:nowrap;color:${c}">${v}</div><div class="c l" style="font-size:24px;margin-top:8px">${l}</div></div>`, "stat");
+var line = /* @__PURE__ */ __name((y, body) => `<div class="a" style="left:64px;right:64px;top:${y}px;border-top:2px solid rgba(255,255,255,.14);padding-top:26px;display:flex;align-items:center;gap:26px">${body}</div>`, "line");
+var soonW = /* @__PURE__ */ __name((t) => line(1040, `<span class="c l">\u0421\u041B\u0415\u0414\u0423\u042E\u0429\u0418\u0415 \u0418\u0422\u041E\u0413\u0418</span><span class="i" style="font-size:46px;line-height:96px">${esc2(t)}</span>`), "soonW");
+function weekPlayerWide(base, d) {
+  const t = signed(d.d), hs = [0, 0, 500, 460, 430, 350, 290][Math.min(6, t.length)] || 430;
+  return page2(base, d.map, "\u0418\u0413\u0420\u041E\u041A \u041D\u0415\u0414\u0415\u041B\u0418", d.dates, `
+<div class="a" style="left:64px;top:190px;display:flex;align-items:center;gap:34px">${face(base, d.p, 236, 6)}<div style="filter:drop-shadow(0 4px 14px rgba(0,0,0,.7))">${name(d.p, 1e3, 104)}<div style="display:flex;align-items:center;gap:20px;margin-top:14px">${lvl(base, d.p, 116)}<div><div class="i" style="font-size:54px;line-height:1">${d.p.elo}</div><div class="c l" style="font-size:22px;color:rgba(255,255,255,.8);margin-top:6px">ELO \u0421\u0415\u0419\u0427\u0410\u0421</div></div></div></div></div>
+<div class="a i num" style="left:26px;top:${466 + (430 - hs) * 0.36}px;font-size:${hs}px">${t}</div><div class="a c tag" style="left:${t.length > 3 ? 772 : 700}px;top:446px;font-size:50px">ELO</div>
+${chart(d.days, 560, 150, 930, 82)}
+<div class="a" style="left:64px;right:64px;top:868px;display:flex;gap:18px;border-top:2px solid rgba(255,255,255,.14);padding-top:26px">${stat(String(d.n), "\u041C\u0410\u0422\u0427\u0415\u0419")}${stat(Math.round(d.w / Math.max(1, d.n) * 100) + "%", "\u041F\u041E\u0411\u0415\u0414")}${stat(d.kd, "K/D")}${stat(d.avg, "AVG")}</div>
+${d.next.length ? line(1040, `<span class="c l" style="width:200px">\u0421\u041B\u0415\u0414\u041E\u041C<br>\u0417\u0410 \u041D\u0418\u041C</span>` + d.next.slice(0, 2).map((x, i) => `<div style="flex:1;min-width:0;display:flex;align-items:center;gap:20px"><div class="i" style="font-size:60px;line-height:1;color:rgba(255,255,255,.4)">${i + 2}</div>${face(base, x.p, 96, 3)}<div style="min-width:0;flex:1">${name(x.p, 330, 46, false)}</div><div class="i" style="font-size:46px;color:${GR};margin-right:24px">${signed(x.d)}</div></div>`).join("")) : soonW(d.soon)}`, true);
+}
+__name(weekPlayerWide, "weekPlayerWide");
+function weekPartyWide(base, d) {
+  const n = d.m.length, t = `${d.w}\u2013${d.l}`, hs = t.length > 4 ? 330 : t.length > 3 ? 400 : 440, s = n > 2 ? 210 : 230, rowH = n > 2 ? 92 : 112;
+  return page2(base, d.map, "\u041F\u0410\u0422\u0418 \u041D\u0415\u0414\u0415\u041B\u0418", d.dates, `
+<div class="a" style="left:64px;right:64px;top:184px;display:flex;gap:${n > 2 ? 34 : 60}px">${d.m.map((x) => `<div style="flex:1;min-width:0;display:flex;align-items:center;gap:${n > 2 ? 20 : 28}px;filter:drop-shadow(0 4px 14px rgba(0,0,0,.6))">${face(base, x.p, s, 6)}<div style="min-width:0">${name(x.p, n > 2 ? 230 : 440, n > 2 ? 50 : 74, false)}<div style="display:flex;align-items:center;gap:12px;margin-top:10px">${lvl(base, x.p, 84)}<span class="i" style="font-size:42px">${x.p.elo}</span></div></div></div>`).join("")}</div>
+<div class="a i num" style="left:30px;top:${462 + (430 - hs) * 0.36}px;font-size:${hs}px">${t}</div><div class="a c tag" style="left:${t.length > 3 ? 610 : 560}px;top:446px;font-size:46px">\u0412\u041C\u0415\u0421\u0422\u0415</div>
+<div class="a" style="left:880px;right:64px;top:${n > 2 ? 500 : 530}px"><div class="c l" style="display:grid;grid-template-columns:1fr 104px 104px 124px;text-align:right;font-size:22px;padding-bottom:10px;border-bottom:2px solid rgba(255,255,255,.16)"><span style="text-align:left">\u0421\u041E\u0421\u0422\u0410\u0412</span><span>K/D</span><span>AVG</span><span>ELO</span></div>${d.m.map((x) => `<div style="display:grid;grid-template-columns:1fr 104px 104px 124px;align-items:center;text-align:right;height:${rowH}px;font-weight:700;font-size:38px;border-bottom:2px solid rgba(255,255,255,.08)"><div style="text-align:left;min-width:0">${name(x.p, 310, 40)}</div><span>${x.kd}</span><span>${x.avg}</span><span style="color:${x.d >= 0 ? GR : RD}">${signed(x.d)}</span></div>`).join("")}</div>
+<div class="a" style="left:64px;right:64px;top:868px;display:flex;gap:18px;border-top:2px solid rgba(255,255,255,.14);padding-top:26px">${stat(signed(d.each), "ELO \u041D\u0410 \u041A\u0410\u0416\u0414\u041E\u0413\u041E", 84, GR)}${stat(Math.round(d.w / Math.max(1, d.w + d.l) * 100) + "%", "\u041F\u041E\u0411\u0415\u0414")}${stat(String(d.w + d.l), "\u041C\u0410\u0422\u0427\u0415\u0419 \u0412\u041C\u0415\u0421\u0422\u0415")}</div>
+${d.next.length ? line(1040, `<span class="c l" style="width:160px">\u0412\u0422\u041E\u0420\u042B\u0415</span><div style="display:flex">${d.next[0].p.map((x, i) => `<div style="margin-left:${i ? -22 : 0}px">${face(base, x, 96, 3)}</div>`).join("")}</div><div class="i" style="flex:1;font-size:${Math.min(48, Math.floor(760 / (0.58 * d.next[0].p.map((x) => x.nick).join(" + ").length)))}px;white-space:nowrap">${d.next[0].p.map((x) => nickHtml(x.nick, x.nc)).join(" + ")}</div><div class="i" style="font-size:52px">${d.next[0].w}\u2013${d.next[0].l}</div><div class="i" style="font-size:46px;color:${GR}">${signed(d.next[0].each)}</div>`) : soonW(d.soon)}`, true);
+}
+__name(weekPartyWide, "weekPartyWide");
+
+// src/weekly.ts
+var WEEK = { minMatches: 5, minParty: 3 };
+var HOUR = 36e5;
+var DAY2 = 24 * HOUR;
+var MSK2 = 3 * HOUR;
+var MONTHS = ["\u044F\u043D\u0432\u0430\u0440\u044F", "\u0444\u0435\u0432\u0440\u0430\u043B\u044F", "\u043C\u0430\u0440\u0442\u0430", "\u0430\u043F\u0440\u0435\u043B\u044F", "\u043C\u0430\u044F", "\u0438\u044E\u043D\u044F", "\u0438\u044E\u043B\u044F", "\u0430\u0432\u0433\u0443\u0441\u0442\u0430", "\u0441\u0435\u043D\u0442\u044F\u0431\u0440\u044F", "\u043E\u043A\u0442\u044F\u0431\u0440\u044F", "\u043D\u043E\u044F\u0431\u0440\u044F", "\u0434\u0435\u043A\u0430\u0431\u0440\u044F"];
+var weekStart = /* @__PURE__ */ __name((ts) => Math.floor((ts + MSK2 - 4 * DAY2) / (7 * DAY2)) * 7 * DAY2 + 4 * DAY2 - MSK2, "weekStart");
+var weekOut = /* @__PURE__ */ __name((from) => from + 7 * DAY2 + 18 * HOUR, "weekOut");
+var weekKey = /* @__PURE__ */ __name((from) => new Date(from + MSK2).toISOString().slice(0, 10), "weekKey");
+var dayOf = /* @__PURE__ */ __name((from, ts) => Math.min(6, Math.max(0, Math.floor((ts - from) / DAY2))), "dayOf");
+var dm_ = /* @__PURE__ */ __name((ts) => {
+  const d = new Date(ts + MSK2);
+  return [d.getUTCDate(), MONTHS[d.getUTCMonth()]];
+}, "dm_");
+function weekDates(from) {
+  const [a, am] = dm_(from), [b, bm] = dm_(from + 6 * DAY2);
+  return am === bm ? `${a}\u2013${b} ${bm}` : `${a} ${am} \u2013 ${b} ${bm}`;
+}
+__name(weekDates, "weekDates");
+function weekSoon(from) {
+  const [d, m] = dm_(weekOut(from + 7 * DAY2));
+  return `${d} ${m}, 18:00 \u041C\u0421\u041A`;
+}
+__name(weekSoon, "weekSoon");
+var WEEK_STEPS = 5;
+function weekPage(base, d, step) {
+  if (step === 0) return d.player && { html: weekPlayerWide(base, d.player), size: WEEK_WIDE };
+  if (step === 1) return d.party && { html: weekPartyWide(base, d.party), size: WEEK_WIDE };
+  if (step === 3) return d.player && { html: weekPlayerCard(base, d.player), size: WEEK_SIZE };
+  if (step === 4) return d.party && { html: weekPartyCard(base, d.party), size: WEEK_SIZE };
+  return null;
+}
+__name(weekPage, "weekPage");
+var person = /* @__PURE__ */ __name((tg, f) => `<a href="tg://user?id=${tg}">${esc(tagNick(f.nick, f.tag))}</a>`, "person");
+var num = /* @__PURE__ */ __name((n) => String(n).replace(/\B(?=(\d{3})+$)/g, " "), "num");
+var plain2 = /* @__PURE__ */ __name((html) => html.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, "$1"), "plain");
+function weekCaption(d) {
+  const P = d.player, T = d.party, L = [];
+  if (P) L.push(`${em("mvp")} <b>\u0418\u0433\u0440\u043E\u043A \u043D\u0435\u0434\u0435\u043B\u0438:</b> ${person(P.tg, P.p)}
+${signed(P.d)} ELO, \u043F\u043E\u0431\u0435\u0434 ${P.w} \u0438\u0437 ${P.n}`);
+  if (T) L.push(`${em("swords")} <b>\u041F\u0430\u0442\u0438 \u043D\u0435\u0434\u0435\u043B\u0438:</b> ${T.m.map((x, i) => person(T.tgs[i], x.p)).join(" + ")}
+${T.w}\u2013${T.l} \u0432\u043C\u0435\u0441\u0442\u0435, ${signed(T.each)} ELO \u043D\u0430 \u043A\u0430\u0436\u0434\u043E\u0433\u043E`);
+  const g = [];
+  if (P && d.coins.p) g.push(`\u0438\u0433\u0440\u043E\u043A\u0443 ${num(d.coins.p)}`);
+  if (T && d.coins.t) g.push(`\u043A\u0430\u0436\u0434\u043E\u043C\u0443 \u0438\u0437 \u043F\u0430\u0442\u0438 \u043F\u043E ${num(d.coins.t)}`);
+  L.push(`${em("coin")} ${g.length ? `<b>\u041D\u0430\u0433\u0440\u0430\u0434\u0430:</b> ${g.join(", ")} Clutch Coins \u0438 \u0437\u043D\u0430\u0447\u043E\u043A` : "<b>\u041D\u0430\u0433\u0440\u0430\u0434\u0430:</b> \u0437\u043D\u0430\u0447\u043E\u043A"} \u0443 \u043D\u0438\u043A\u0430 \u0434\u043E \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0445 \u0438\u0442\u043E\u0433\u043E\u0432`);
+  L.push(`${em("timer")} \u041D\u043E\u0432\u0430\u044F \u043D\u0435\u0434\u0435\u043B\u044F \u0443\u0436\u0435 \u0438\u0434\u0451\u0442, \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0435 \u0438\u0442\u043E\u0433\u0438 ${weekSoon(d.from)}`);
+  return `<blockquote>${em("trophy")} <b>\u0418\u0422\u041E\u0413\u0418 \u041D\u0415\u0414\u0415\u041B\u0418</b> \xB7 ${weekDates(d.from)}</blockquote>
+${L.join("\n\n")}`;
+}
+__name(weekCaption, "weekCaption");
+async function postWeek(env, chat2, d, pics) {
+  const token = env.BOT_TOKEN, cap = (d.to ? "\u{1F441} <b>\u041F\u0440\u0438\u043C\u0435\u0440.</b> \u0422\u0430\u043A \u043F\u043E\u0441\u0442 \u0432\u044B\u0433\u043B\u044F\u0434\u0435\u043B \u0431\u044B \u0441\u0435\u0439\u0447\u0430\u0441, \u043C\u043E\u043D\u0435\u0442\u044B \u043D\u0438\u043A\u043E\u043C\u0443 \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u0435\u043D\u044B.\n\n" : "") + weekCaption(d);
+  const send = /* @__PURE__ */ __name(async (caption) => {
+    if (!pics.length) return botApi(token, "sendMessage", { chat_id: chat2, text: caption, parse_mode: "HTML", link_preview_options: { is_disabled: true } });
+    const files = Object.fromEntries(pics.map((data, i) => ["p" + i, { name: `week${i}.jpg`, type: "image/jpeg", data }]));
+    if (pics.length === 1) return botApiFiles(token, "sendPhoto", { chat_id: String(chat2), photo: "attach://p0", caption, parse_mode: "HTML" }, files);
+    return botApiFiles(token, "sendMediaGroup", { chat_id: String(chat2), media: JSON.stringify(pics.map((_, i) => ({ type: "photo", media: "attach://p" + i, ...i ? {} : { caption, parse_mode: "HTML" } }))) }, files);
+  }, "send");
+  let r = await send(cap);
+  const wait = waitAsked(r);
+  if (wait && wait <= 15) {
+    await pause(wait * 1e3 + 300);
+    r = await send(cap);
+  }
+  if (!r.ok && /emoji|entit/i.test(r.description || "")) r = await send(plain2(cap));
+  if (!r.ok) throw new Error("week post: " + r.description);
+  const m = Array.isArray(r.result) ? r.result[0] : r.result;
+  return { chat: String(chat2), msg: m.message_id, text: !pics.length };
+}
+__name(postWeek, "postWeek");
+async function weekDm(env, host, d, step, pic) {
+  const P = d.player, T = d.party, token = env.BOT_TOKEN, btn = { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", icon: "game" };
+  const tail = /* @__PURE__ */ __name((n) => (n ? `
+
+${em("coin")} <b>+${num(n)}</b> Clutch Coins \u0443\u0436\u0435 \u043D\u0430 \u0431\u0430\u043B\u0430\u043D\u0441\u0435, \u0430 \u0443 \u043D\u0438\u043A\u0430 \u043F\u043E\u044F\u0432\u0438\u043B\u0441\u044F \u0437\u043D\u0430\u0447\u043E\u043A \u0434\u043E \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0445 \u0438\u0442\u043E\u0433\u043E\u0432.` : `
+
+\u0423 \u043D\u0438\u043A\u0430 \u043F\u043E\u044F\u0432\u0438\u043B\u0441\u044F \u0437\u043D\u0430\u0447\u043E\u043A \u0434\u043E \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0445 \u0438\u0442\u043E\u0433\u043E\u0432.`) + (pic ? "\n\u041A\u0430\u0440\u0442\u0438\u043D\u043A\u0443 \u043C\u043E\u0436\u043D\u043E \u0432\u044B\u043B\u043E\u0436\u0438\u0442\u044C \u0432 \u0441\u0442\u043E\u0440\u0438\u0441." : ""), "tail");
+  const jobs = step === 3 && P ? [[P.tg, `<blockquote>${em("mvp")} <b>\u0422\u042B \u0418\u0413\u0420\u041E\u041A \u041D\u0415\u0414\u0415\u041B\u0418</b></blockquote>
+${signed(P.d)} ELO \u0437\u0430 \u043D\u0435\u0434\u0435\u043B\u044E, \u0431\u043E\u043B\u044C\u0448\u0435 \u0432\u0441\u0435\u0445 \u043D\u0430 Clutch.${tail(d.coins.p)}`]] : step === 4 && T ? T.tgs.map((tg) => [tg, `<blockquote>${em("swords")} <b>\u0412\u042B \u041F\u0410\u0422\u0418 \u041D\u0415\u0414\u0415\u041B\u0418</b></blockquote>
+${T.w}\u2013${T.l} \u0432\u043C\u0435\u0441\u0442\u0435, ${signed(T.each)} ELO \u043D\u0430 \u043A\u0430\u0436\u0434\u043E\u0433\u043E.${tail(d.coins.t)}`]) : [];
+  let file = "";
+  for (const [tg, text] of d.to ? [] : jobs) {
+    if (pic) {
+      const r = await dmPhoto(token, host, tg, file || pic, text, btn);
+      if (r.ok) {
+        file = file || r.fileId || "";
+        continue;
+      }
+    }
+    await dm(token, host, tg, text, btn);
+  }
+  if (d.to && pic) await dmPhoto(token, host, d.to, pic, step === 3 ? "\u{1F441} \u041F\u0440\u0438\u043C\u0435\u0440: \u044D\u0442\u0443 \u043A\u0430\u0440\u0442\u0438\u043D\u043A\u0443 \u043F\u043E\u043B\u0443\u0447\u0438\u0442 \u0438\u0433\u0440\u043E\u043A \u043D\u0435\u0434\u0435\u043B\u0438." : "\u{1F441} \u041F\u0440\u0438\u043C\u0435\u0440: \u044D\u0442\u0443 \u043A\u0430\u0440\u0442\u0438\u043D\u043A\u0443 \u043F\u043E\u043B\u0443\u0447\u0438\u0442 \u043A\u0430\u0436\u0434\u044B\u0439 \u0438\u0437 \u043F\u0430\u0442\u0438 \u043D\u0435\u0434\u0435\u043B\u0438.");
+}
+__name(weekDm, "weekDm");
+
 // src/econ.ts
 var C = catalog_default;
 var goneFrame = /* @__PURE__ */ __name((i) => (C.gone && C.gone.frames || []).includes(Number(i)), "goneFrame");
@@ -1587,6 +2062,8 @@ function defaultCfg() {
     startBal: C.startBal,
     matchCoins: 20,
     killCoins: 1,
+    weekP: 5e3,
+    weekT: 3e3,
     stars: { nick: 29, nc30: 29, nc90: 69, unwarn: 35, reset: 99, pr30: 100, pr90: 250, pr180: 450, ql30: 300 },
     packs: C.packs.map((p) => [p[0], p[1]])
   };
@@ -1647,7 +2124,7 @@ function validateCfg(raw, lenient = false) {
       if ((c === null || s === null) && !lenient) throw "packs";
       return [c ?? def[0], s ?? def[1]];
     });
-    return { ok: true, cfg: { frames, banners, cases, themes, weights, daily, dupCoins: one("dupCoins", 0, 1e6), startBal: one("startBal", 0, 1e6), matchCoins: one("matchCoins", 0, 1e5), killCoins: one("killCoins", 0, 1e4), stars, packs } };
+    return { ok: true, cfg: { frames, banners, cases, themes, weights, daily, dupCoins: one("dupCoins", 0, 1e6), startBal: one("startBal", 0, 1e6), matchCoins: one("matchCoins", 0, 1e5), killCoins: one("killCoins", 0, 1e4), weekP: one("weekP", 0, 1e6), weekT: one("weekT", 0, 1e6), stars, packs } };
   } catch (e) {
     return { ok: false, error: "bad_" + String(e) };
   }
@@ -1755,7 +2232,7 @@ function rewardText(r, ncName2 = (x) => x) {
 __name(rewardText, "rewardText");
 
 // src/matchreg.ts
-var esc2 = /* @__PURE__ */ __name((s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]), "esc");
+var esc3 = /* @__PURE__ */ __name((s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]), "esc");
 var OCR_MODEL = "@cf/qwen/qwen3.8-27b";
 function nameOf(u) {
   return u.username ? "@" + u.username : [u.first_name, u.last_name].filter(Boolean).join(" ") || String(u.id);
@@ -1765,15 +2242,15 @@ function captionOf(m) {
   let tail = "";
   if (m.status === "done") tail = `
 
-\u2705 \u0417\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043B: <b>${esc2(m.takerName)}</b>`;
+\u2705 \u0417\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043B: <b>${esc3(m.takerName)}</b>`;
   else if (m.closed) tail = "\n\n\u{1F6AB} \u0417\u0430\u043A\u0440\u044B\u0442 \u0431\u0435\u0437 ELO";
   else if (m.wait) tail = `${m.takerName ? `
 
-\u{1F64B} \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u0443\u0435\u0442: <b>${esc2(m.takerName)}</b>` : ""}
+\u{1F64B} \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u0443\u0435\u0442: <b>${esc3(m.takerName)}</b>` : ""}
 \u274C \u0421\u043A\u0440\u0438\u043D \u043D\u0435 \u043F\u043E\u0434\u043E\u0448\u0451\u043B, \u0436\u0434\u0451\u043C \u043D\u043E\u0432\u044B\u0439`;
   else if (m.status !== "new") tail = `
 
-\u{1F64B} \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u0443\u0435\u0442: <b>${esc2(m.takerName)}</b>`;
+\u{1F64B} \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u0443\u0435\u0442: <b>${esc3(m.takerName)}</b>`;
   return m.caption + tail;
 }
 __name(captionOf, "captionOf");
@@ -1882,7 +2359,7 @@ async function onCallback(env, h, cb) {
     }
     await answer(m.taker === cb.from.id ? "\u0422\u044B \u043E\u0442\u043A\u0430\u0437\u0430\u043B\u0441\u044F \u043E\u0442 \u0438\u0433\u0440\u044B" : "\u041C\u0430\u0442\u0447 \u0441\u043D\u043E\u0432\u0430 \u0441\u0432\u043E\u0431\u043E\u0434\u0435\u043D");
     await refreshPhoto(token, t);
-    if (m.taker !== cb.from.id) await say(token, t, `\u{1F513} <b>${esc2(nameOf(cb.from))}</b> \u043E\u0441\u0432\u043E\u0431\u043E\u0434\u0438\u043B \u043C\u0430\u0442\u0447, \u0435\u0433\u043E \u043C\u043E\u0436\u043D\u043E \u0432\u0437\u044F\u0442\u044C \u043A\u043D\u043E\u043F\u043A\u043E\u0439 \xAB\u0411\u0435\u0440\u0443\xBB.`);
+    if (m.taker !== cb.from.id) await say(token, t, `\u{1F513} <b>${esc3(nameOf(cb.from))}</b> \u043E\u0441\u0432\u043E\u0431\u043E\u0434\u0438\u043B \u043C\u0430\u0442\u0447, \u0435\u0433\u043E \u043C\u043E\u0436\u043D\u043E \u0432\u0437\u044F\u0442\u044C \u043A\u043D\u043E\u043F\u043A\u043E\u0439 \xAB\u0411\u0435\u0440\u0443\xBB.`);
     return;
   }
   if (act === "rej" || act === "rjb" || act === "rjx") {
@@ -1916,11 +2393,11 @@ async function onCallback(env, h, cb) {
     await answer("\u0418\u0433\u0440\u043E\u043A \u043F\u043E\u043B\u0443\u0447\u0438\u0442 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0438 \u043F\u0440\u0438\u0448\u043B\u0451\u0442 \u043D\u043E\u0432\u044B\u0439 \u0441\u043A\u0440\u0438\u043D");
     if (n) await markup({ inline_keyboard: [[{ text: `\u274C \u041D\u0435 \u043F\u043E\u0434\u043E\u0448\u0451\u043B: ${why[0].toLowerCase()}`, callback_data: "noop" }]] });
     if (!n || r.m.wait) await refreshPhoto(token, r.m);
-    await say(token, r.m, `\u274C \u0421\u043A\u0440\u0438\u043D \u043E\u0442 <b>${esc2(r.nick)}</b> [<code>${r.tg}</code>] \u043D\u0435 \u043F\u043E\u0434\u043E\u0448\u0451\u043B: ${esc2(why[1])}.
+    await say(token, r.m, `\u274C \u0421\u043A\u0440\u0438\u043D \u043E\u0442 <b>${esc3(r.nick)}</b> [<code>${r.tg}</code>] \u043D\u0435 \u043F\u043E\u0434\u043E\u0448\u0451\u043B: ${esc3(why[1])}.
 \u0411\u043E\u0442 \u043F\u043E\u043F\u0440\u043E\u0441\u0438\u043B \u043F\u0440\u0438\u0441\u043B\u0430\u0442\u044C \u043D\u043E\u0432\u044B\u0439, \u043E\u043D \u043F\u0440\u0438\u0434\u0451\u0442 \u0432 \u044D\u0442\u0443 \u0432\u0435\u0442\u043A\u0443.`);
     await h.notify(r.tg, "match", `\u041C\u0430\u0442\u0447 #${id}: \u043F\u0440\u0438\u0448\u043B\u0438 \u043D\u043E\u0432\u044B\u0439 \u0441\u043A\u0440\u0438\u043D`, `\u0421\u043A\u0440\u0438\u043D \u043D\u0435 \u043F\u043E\u0434\u043E\u0448\u0451\u043B: ${why[1]}. \u041E\u0442\u043A\u0440\u043E\u0439 \u043C\u0430\u0442\u0447 \u0432 \u0438\u0441\u0442\u043E\u0440\u0438\u0438 \u0438 \u043E\u0442\u043F\u0440\u0430\u0432\u044C \u0434\u0440\u0443\u0433\u043E\u0439.`);
     await dm(token, await appHost(h), r.tg, `\u{1F4F8} <b>\u041F\u0440\u0438\u0448\u043B\u0438 \u043D\u043E\u0432\u044B\u0439 \u0441\u043A\u0440\u0438\u043D \u043C\u0430\u0442\u0447\u0430 #${id}</b>
-\u041F\u0440\u043E\u0448\u043B\u044B\u0439 \u043D\u0435 \u043F\u043E\u0434\u043E\u0448\u0451\u043B: <b>${esc2(why[1])}</b>.
+\u041F\u0440\u043E\u0448\u043B\u044B\u0439 \u043D\u0435 \u043F\u043E\u0434\u043E\u0448\u0451\u043B: <b>${esc3(why[1])}</b>.
 
 \u0411\u0435\u0437 \u0441\u043A\u0440\u0438\u043D\u0430 \u043C\u0430\u0442\u0447 \u043D\u0435 \u0437\u0430\u0441\u0447\u0438\u0442\u0430\u044E\u0442. \u041E\u0442\u043A\u0440\u043E\u0439 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435, \u0442\u0430\u043C \u0443\u0436\u0435 \u0435\u0441\u0442\u044C \u043A\u043D\u043E\u043F\u043A\u0430 \u0434\u043B\u044F \u043D\u043E\u0432\u043E\u0433\u043E \u0441\u043A\u0440\u0438\u043D\u0430.`, { text: "\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u043D\u043E\u0432\u044B\u0439 \u0441\u043A\u0440\u0438\u043D", icon: "game" });
     return;
@@ -2070,7 +2547,7 @@ async function onCallback(env, h, cb) {
     const t = await h.matchGet(id);
     await refreshPhoto(token, t);
     await botApi(token, "editForumTopic", { chat_id: m.chat, message_thread_id: m.topic, name: `\u041C\u0430\u0442\u0447 #${id} \xB7 ${leagueName(m.lg)}` });
-    await say(token, t, `\u21A9\uFE0F <b>${esc2(nameOf(cb.from))}</b> \u043E\u0442\u043C\u0435\u043D\u0438\u043B \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E. ELO \u0438\u0433\u0440\u043E\u043A\u0430\u043C \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0451\u043D, \u043C\u043E\u0436\u043D\u043E \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0437\u0430\u043D\u043E\u0432\u043E.`);
+    await say(token, t, `\u21A9\uFE0F <b>${esc3(nameOf(cb.from))}</b> \u043E\u0442\u043C\u0435\u043D\u0438\u043B \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E. ELO \u0438\u0433\u0440\u043E\u043A\u0430\u043C \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0451\u043D, \u043C\u043E\u0436\u043D\u043E \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0437\u0430\u043D\u043E\u0432\u043E.`);
     await tellUndo(h, token, id, back);
     return;
   }
@@ -2083,7 +2560,7 @@ async function tellUndo(h, token, id, back) {
     if (b.coins) lines.push(`\u041C\u043E\u043D\u0435\u0442\u044B \u0437\u0430 \u043C\u0430\u0442\u0447 (${b.coins}) \u0441\u043F\u0438\u0441\u0430\u043D\u044B.`);
     if (b.took.length) lines.push(`\u0411\u043E\u043B\u044C\u0448\u0435 \u043D\u0435 \u0432\u044B\u043F\u043E\u043B\u043D\u0435\u043D\u043E: ${b.took.map((t) => `\xAB${t}\xBB`).join(", ")}. \u041D\u0430\u0433\u0440\u0430\u0434\u0430 \u0441\u043F\u0438\u0441\u0430\u043D\u0430, \u0435\u0451 \u043C\u043E\u0436\u043D\u043E \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u0441\u043D\u043E\u0432\u0430.`);
     await h.notify(b.tg, "match", `\u041C\u0430\u0442\u0447 #${id}: \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u0430`, lines.join("\n"));
-    await botApi(token, "sendMessage", { chat_id: b.tg, parse_mode: "HTML", text: `\u21A9\uFE0F \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u043C\u0430\u0442\u0447\u0430 <b>#${id}</b> \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u0430 \u043C\u043E\u0434\u0435\u0440\u0430\u0442\u043E\u0440\u043E\u043C. ${esc2(lines.join("\n"))}` });
+    await botApi(token, "sendMessage", { chat_id: b.tg, parse_mode: "HTML", text: `\u21A9\uFE0F \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u043C\u0430\u0442\u0447\u0430 <b>#${id}</b> \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u0430 \u043C\u043E\u0434\u0435\u0440\u0430\u0442\u043E\u0440\u043E\u043C. ${esc3(lines.join("\n"))}` });
   }
 }
 __name(tellUndo, "tellUndo");
@@ -2158,10 +2635,10 @@ ${SIDE_HEAD.ct}
 ${lines("ct")}
 ${SIDE_HEAD.t}
 ${lines("t")}`;
-  const text = `\u{1F4DD} <b>\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u043C\u0430\u0442\u0447\u0430 #${m.id}</b>${m.map ? " \xB7 " + esc2(m.map) : ""}
+  const text = `\u{1F4DD} <b>\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F \u043C\u0430\u0442\u0447\u0430 #${m.id}</b>${m.map ? " \xB7 " + esc3(m.map) : ""}
 ${note}
 
-<pre>${esc2(tmpl)}</pre>
+<pre>${esc3(tmpl)}</pre>
 
 \u0421\u043A\u043E\u043F\u0438\u0440\u0443\u0439 \u0448\u0430\u0431\u043B\u043E\u043D (\u043D\u0430\u0436\u043C\u0438 \u043D\u0430 \u043D\u0435\u0433\u043E), \u043F\u043E\u043F\u0440\u0430\u0432\u044C \u0446\u0438\u0444\u0440\u044B \u0432 \u0444\u043E\u0440\u043C\u0430\u0442\u0435 <b>K A D</b> \u2014 \u0443\u0431\u0438\u0439\u0441\u0442\u0432\u0430, \u043F\u043E\u043C\u043E\u0449\u0438, \u0441\u043C\u0435\u0440\u0442\u0438 \u2014 \u0438 \u043E\u0442\u043F\u0440\u0430\u0432\u044C \u0441\u044E\u0434\u0430 \u043E\u0442\u0432\u0435\u0442\u043E\u043C.
 <b>\u0421\u0447\u0451\u0442</b> \u2014 \u0441\u043D\u0430\u0447\u0430\u043B\u0430 \u0440\u0430\u0443\u043D\u0434\u044B \u043F\u043E\u0431\u0435\u0434\u0438\u0442\u0435\u043B\u0435\u0439, \u043F\u043E\u0442\u043E\u043C \u043F\u0440\u043E\u0438\u0433\u0440\u0430\u0432\u0448\u0438\u0445 (\u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 <code>\u0421\u0447\u0451\u0442: 13 11</code>).`;
@@ -2200,13 +2677,13 @@ async function ocrScoreboard(env, fileId) {
   }
   const players = raw?.players;
   if (!Array.isArray(players)) throw new Error("no players in answer");
-  const num = /* @__PURE__ */ __name((v) => {
+  const num2 = /* @__PURE__ */ __name((v) => {
     const n = Math.round(Number(v));
     return Number.isFinite(n) && n >= 0 && n < 200 ? n : -1;
   }, "num");
-  const rows = players.map((p) => p).map((p) => ({ name: String(p.name ?? ""), k: num(p.k), a: num(p.a), d: num(p.d) })).filter((p) => p.name && p.k >= 0 && p.a >= 0 && p.d >= 0);
+  const rows = players.map((p) => p).map((p) => ({ name: String(p.name ?? ""), k: num2(p.k), a: num2(p.a), d: num2(p.d) })).filter((p) => p.name && p.k >= 0 && p.a >= 0 && p.d >= 0);
   const sc = raw?.score;
-  const score = Array.isArray(sc) && sc.length === 2 ? sc.map((v) => num(v)) : null;
+  const score = Array.isArray(sc) && sc.length === 2 ? sc.map((v) => num2(v)) : null;
   return { rows, score: score && score.every((n) => n >= 0 && n <= 40) ? [Math.max(score[0], score[1]), Math.min(score[0], score[1])] : null };
 }
 __name(ocrScoreboard, "ocrScoreboard");
@@ -2239,14 +2716,14 @@ __name(matchRows, "matchRows");
 function parseStats(text, roster) {
   const stats = {};
   let score = null;
-  for (const line of text.split("\n")) {
-    const sc = /^\s*сч[её]т\D*?(\d{1,2})\D+(\d{1,2})\s*$/i.exec(line);
+  for (const line2 of text.split("\n")) {
+    const sc = /^\s*сч[её]т\D*?(\d{1,2})\D+(\d{1,2})\s*$/i.exec(line2);
     if (sc) {
       const a = Number(sc[1]), b = Number(sc[2]);
       score = [Math.max(a, b), Math.min(a, b)];
       continue;
     }
-    const r = /\[([^\]\s]+)\]\s*(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})\s*$/.exec(line.trim());
+    const r = /\[([^\]\s]+)\]\s*(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})\s*$/.exec(line2.trim());
     if (r) stats[r[1]] = [Number(r[2]), Number(r[3]), Number(r[4])];
   }
   const missing = roster.filter((p) => !stats[p.key]).map((p) => p.nick);
@@ -2261,10 +2738,10 @@ function checkStats(roster, stats, score) {
   const rounds = score[0] + score[1], sum = { ct: [0, 0], t: [0, 0] };
   for (const p of roster) {
     const [k, a, d] = stats[p.key] || [0, 0, 0];
-    if (d > rounds) bad.push(`<b>${esc2(p.nick)}</b>: ${d} \u0441\u043C\u0435\u0440\u0442\u0435\u0439, \u0430 \u0440\u0430\u0443\u043D\u0434\u043E\u0432 \u0431\u044B\u043B\u043E ${rounds}.`);
-    if (k > rounds * 5) bad.push(`<b>${esc2(p.nick)}</b>: ${k} \u0443\u0431\u0438\u0439\u0441\u0442\u0432 \u0437\u0430 ${rounds} \u0440\u0430\u0443\u043D\u0434\u043E\u0432 \u043D\u0435 \u0431\u044B\u0432\u0430\u0435\u0442.`);
-    else if (k > 60) doubt.push(`${esc2(p.nick)}: ${k} \u0443\u0431\u0438\u0439\u0441\u0442\u0432`);
-    if (a > rounds * 5) bad.push(`<b>${esc2(p.nick)}</b>: ${a} \u043F\u043E\u043C\u043E\u0449\u0435\u0439 \u0437\u0430 ${rounds} \u0440\u0430\u0443\u043D\u0434\u043E\u0432 \u043D\u0435 \u0431\u044B\u0432\u0430\u0435\u0442.`);
+    if (d > rounds) bad.push(`<b>${esc3(p.nick)}</b>: ${d} \u0441\u043C\u0435\u0440\u0442\u0435\u0439, \u0430 \u0440\u0430\u0443\u043D\u0434\u043E\u0432 \u0431\u044B\u043B\u043E ${rounds}.`);
+    if (k > rounds * 5) bad.push(`<b>${esc3(p.nick)}</b>: ${k} \u0443\u0431\u0438\u0439\u0441\u0442\u0432 \u0437\u0430 ${rounds} \u0440\u0430\u0443\u043D\u0434\u043E\u0432 \u043D\u0435 \u0431\u044B\u0432\u0430\u0435\u0442.`);
+    else if (k > 60) doubt.push(`${esc3(p.nick)}: ${k} \u0443\u0431\u0438\u0439\u0441\u0442\u0432`);
+    if (a > rounds * 5) bad.push(`<b>${esc3(p.nick)}</b>: ${a} \u043F\u043E\u043C\u043E\u0449\u0435\u0439 \u0437\u0430 ${rounds} \u0440\u0430\u0443\u043D\u0434\u043E\u0432 \u043D\u0435 \u0431\u044B\u0432\u0430\u0435\u0442.`);
     sum[p.side][0] += k;
     sum[p.side][1] += d;
   }
@@ -2288,7 +2765,7 @@ async function onGroupText(env, h, msg) {
   }), "reply");
   const { stats, missing, score } = parseStats(msg.text, m.roster);
   if (missing.length) {
-    await reply(`\u26A0\uFE0F \u041D\u0435 \u0432\u0438\u0436\u0443 \u0446\u0438\u0444\u0440 \u0443: <b>${missing.map(esc2).join(", ")}</b>.
+    await reply(`\u26A0\uFE0F \u041D\u0435 \u0432\u0438\u0436\u0443 \u0446\u0438\u0444\u0440 \u0443: <b>${missing.map(esc3).join(", ")}</b>.
 \u0423 \u043A\u0430\u0436\u0434\u043E\u0433\u043E \u0438\u0433\u0440\u043E\u043A\u0430 \u0432 \u043A\u043E\u043D\u0446\u0435 \u0441\u0442\u0440\u043E\u043A\u0438 \u0434\u043E\u043B\u0436\u043D\u043E \u0431\u044B\u0442\u044C \u0442\u0440\u0438 \u0447\u0438\u0441\u043B\u0430: <b>K A D</b>, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 <code>[123456] 12 3 8</code>.`);
     return true;
   }
@@ -2331,7 +2808,7 @@ function changeLines(m, changes) {
   const block = /* @__PURE__ */ __name((side) => m.roster.filter((p) => p.side === side).map((p) => {
     const c = byKey.get(p.key), s = stats[p.key] || [0, 0, 0];
     const tail = c ? `${c.before} \u2192 <b>${c.after}</b> (${sign(c.delta)})${c.calib ? " \xB7 \u043A\u0430\u043B\u0438\u0431\u0440." : ""}` : "\u0431\u0435\u0437 ELO (\u0434\u0435\u043C\u043E)";
-    return `${esc2(p.nick)} \xB7 ${s.join("/")} \xB7 ${tail}`;
+    return `${esc3(p.nick)} \xB7 ${s.join("/")} \xB7 ${tail}`;
   }).join("\n"), "block");
   const won = m.winner;
   return `${SIDE_HEAD.ct} ${won === "ct" ? "\u{1F3C6} \u041F\u041E\u0411\u0415\u0414\u0410" : "\u043F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0435"}
@@ -2351,7 +2828,7 @@ ${changeLines(m, changes)}
 }
 __name(previewText, "previewText");
 function doneText(m, changes) {
-  return `\u2705 <b>\u041C\u0430\u0442\u0447 #${m.id} \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043D</b> \xB7 ${esc2(m.takerName)}
+  return `\u2705 <b>\u041C\u0430\u0442\u0447 #${m.id} \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043E\u0432\u0430\u043D</b> \xB7 ${esc3(m.takerName)}
 
 ${changeLines(m, changes)}`;
 }
@@ -2380,7 +2857,7 @@ async function notifyPlayers(h, m, changes) {
     if (!(await h.prefsOf(Number(c.key))).ntfResult) continue;
     dms.push({
       tg: Number(c.key),
-      text: `${c.win ? "\u{1F3C6} <b>\u041F\u043E\u0431\u0435\u0434\u0430</b>" : "\u{1F480} <b>\u041F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0435</b>"} \xB7 \u043C\u0430\u0442\u0447 #${m.id}${m.map ? " \xB7 " + esc2(m.map) : ""}
+      text: `${c.win ? "\u{1F3C6} <b>\u041F\u043E\u0431\u0435\u0434\u0430</b>" : "\u{1F480} <b>\u041F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0435</b>"} \xB7 \u043C\u0430\u0442\u0447 #${m.id}${m.map ? " \xB7 " + esc3(m.map) : ""}
 K/A/D: <b>${s.join("/")}</b>
 ` + (coins[Number(c.key)]?.n ? `\u{1FA99} +<b>${coins[Number(c.key)].n}</b> Clutch Coins${coins[Number(c.key)].prem ? " (Premium \xD72)" : ""}
 ` : "") + (c.calib ? "" : `ELO${m.lg === "q" ? " QUAL" : ""}: ${c.before} \u2192 <b>${c.after}</b> (${sign(c.delta)})
@@ -2611,7 +3088,7 @@ __name(onPaid, "onPaid");
 // src/airdrop.ts
 var PAINT_GAP = 4e3;
 var FILM = "1";
-var plain2 = /* @__PURE__ */ __name((html) => html.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, "$1"), "plain");
+var plain3 = /* @__PURE__ */ __name((html) => html.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, "$1"), "plain");
 var took = /* @__PURE__ */ __name((n) => `\u041F\u0440\u0438\u0437 ${n % 10 === 1 && n % 100 !== 11 ? "\u043F\u043E\u043B\u0443\u0447\u0438\u043B" : "\u043F\u043E\u043B\u0443\u0447\u0438\u043B\u0438"} <b>${n}</b> ${ppl(n)}.`, "took");
 var ppl = /* @__PURE__ */ __name((n) => n % 10 === 1 && n % 100 !== 11 ? "\u0438\u0433\u0440\u043E\u043A" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "\u0438\u0433\u0440\u043E\u043A\u0430" : "\u0438\u0433\u0440\u043E\u043A\u043E\u0432", "ppl");
 function dropCaption(d, names = []) {
@@ -2666,7 +3143,7 @@ async function postDrop(env, h, origin, d) {
     await pause(wait * 1e3 + 300);
     r = await send(dress(cap), true);
   }
-  if (!r.ok && r.error_code === 400 && !/chat not found|not enough rights|topic/i.test(r.description || "")) r = await send(plain2(cap), false);
+  if (!r.ok && r.error_code === 400 && !/chat not found|not enough rights|topic/i.test(r.description || "")) r = await send(plain3(cap), false);
   if (!r.ok) return { ok: false, error: "send", info: String(r.description || "").slice(0, 160) };
   const file = r.result.animation || r.result.video || r.result.document;
   if (file && file.file_id !== kept) await h.setSetting(key, file.file_id);
@@ -2680,7 +3157,7 @@ async function paintDrop(env, d, names, bot) {
   if (r.ok || /not modified/i.test(r.description || "")) return 0;
   const wait = waitAsked(r);
   if (wait) return wait;
-  if (r.error_code === 400 && !/not found|can't be edited/i.test(r.description || "")) r = await botApi(env.BOT_TOKEN, "editMessageCaption", body(plain2(cap), false));
+  if (r.error_code === 400 && !/not found|can't be edited/i.test(r.description || "")) r = await botApi(env.BOT_TOKEN, "editMessageCaption", body(plain3(cap), false));
   if (r.ok) return 0;
   console.warn("airdrop caption", d.id, r.description);
   return /^network|HTTP 5/.test(r.description || "") ? -1 : 0;
@@ -2792,16 +3269,16 @@ function channelUrl(st, raw) {
 __name(channelUrl, "channelUrl");
 var DUR = { "2h": 2 * 36e5, "1h": 36e5, "1d": 864e5, "3d": 3 * 864e5, "7d": 7 * 864e5, "30d": 30 * 864e5, "forever": null };
 async function punishNotice(env, h, host, tg, type, until, reason) {
-  const name = PUNISH_NAME[type] || type;
+  const name2 = PUNISH_NAME[type] || type;
   const term = termText(until, type);
-  await h.notify(tg, "punish", name, `\u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${reason}
+  await h.notify(tg, "punish", name2, `\u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${reason}
 \u0421\u0440\u043E\u043A: ${term}`);
   const extra = type === "mm" ? "\u041F\u043E\u043A\u0430 \u043C\u0443\u0442 \u0434\u0435\u0439\u0441\u0442\u0432\u0443\u0435\u0442, \u0438\u0433\u0440\u0430\u0442\u044C \u043C\u0430\u0442\u0447\u0438 \u043D\u0435\u043B\u044C\u0437\u044F. \u041E\u0441\u0442\u0430\u043B\u044C\u043D\u043E\u0435 \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442." : type === "ban" ? "\u041F\u043E\u043A\u0430 \u0431\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u043A\u0430 \u0434\u0435\u0439\u0441\u0442\u0432\u0443\u0435\u0442, \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u0437\u0430\u043A\u0440\u044B\u0442\u043E." : type === "qwarn" ? "\u042D\u0442\u043E \u043F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u0435 \u043B\u0438\u0433\u0438 QUAL. \u041D\u0430 3/3 \u043B\u0438\u0433\u0430 \u0437\u0430\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F, \u0434\u0430\u0436\u0435 \u0435\u0441\u043B\u0438 \u043E\u043D\u0430 \u043E\u043F\u043B\u0430\u0447\u0435\u043D\u0430." : "\u041F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0436\u0434\u0435\u043D\u0438\u044F \u043A\u043E\u043F\u044F\u0442\u0441\u044F: \u043D\u0430 3/3 \u0431\u0443\u0434\u0435\u0442 \u043C\u0443\u0442 \u043D\u0430 2 \u0447\u0430\u0441\u0430, \u0437\u0430 \u0442\u044F\u0436\u0451\u043B\u044B\u0435 \u043D\u0430\u0440\u0443\u0448\u0435\u043D\u0438\u044F \u0431\u0430\u043D.";
   await dm(
     env.BOT_TOKEN,
     host,
     tg,
-    `<blockquote>${em(type === "ban" ? "ban" : "warn")} <b>${esc(name.toUpperCase())}</b></blockquote>
+    `<blockquote>${em(type === "ban" ? "ban" : "warn")} <b>${esc(name2.toUpperCase())}</b></blockquote>
 ${em("no")} \u041F\u0440\u0438\u0447\u0438\u043D\u0430: <b>${esc(reason)}</b>
 ${em("hourglass")} \u0421\u0440\u043E\u043A: <b>${esc(term)}</b>
 
@@ -2926,11 +3403,11 @@ ${em("right")} \u0410\u0434\u043C\u0438\u043D-\u043F\u0430\u043D\u0435\u043B\u04
       if (days && (st === "y" || st === "t") && !link) return json({ ok: false, error: "bad_url" });
       const r = await h.setStatus(user.id, myNick, target, st, days, days ? link : "");
       if (r.ok && !r.same) {
-        const name = STATUS_NAME[st], till = r.until ? "\u0434\u043E " + msk(r.until) : "\u043D\u0430\u0432\u0441\u0435\u0433\u0434\u0430";
-        const title = days ? `\u0422\u0435\u0431\u0435 \u0432\u044B\u0434\u0430\u043D \u0441\u0442\u0430\u0442\u0443\u0441 ${name}` : `\u0421\u0442\u0430\u0442\u0443\u0441 ${name} \u0441\u043D\u044F\u0442`, more = days ? badge ? st === "v" ? "\u0421\u0438\u043D\u044F\u044F \u0433\u0430\u043B\u043E\u0447\u043A\u0430: \u0442\u0432\u043E\u0439 \u0430\u043A\u043A\u0430\u0443\u043D\u0442 \u043F\u0440\u043E\u0432\u0435\u0440\u0435\u043D." : "\u0417\u043D\u0430\u0447\u043E\u043A \u0432\u0435\u0434\u0451\u0442 \u043D\u0430 \u0442\u0432\u043E\u0439 \u043A\u0430\u043D\u0430\u043B." : st === "f" ? "\u041D\u0430\u0432\u0441\u0435\u0433\u0434\u0430. \u0412\u043C\u0435\u0441\u0442\u0435 \u0441 \u043D\u0438\u043C \u043E\u0442\u043A\u0440\u044B\u0442\u0430 QUAL." : "\u0414\u0435\u0439\u0441\u0442\u0432\u0443\u0435\u0442 " + till + "." : "";
+        const name2 = STATUS_NAME[st], till = r.until ? "\u0434\u043E " + msk(r.until) : "\u043D\u0430\u0432\u0441\u0435\u0433\u0434\u0430";
+        const title = days ? `\u0422\u0435\u0431\u0435 \u0432\u044B\u0434\u0430\u043D \u0441\u0442\u0430\u0442\u0443\u0441 ${name2}` : `\u0421\u0442\u0430\u0442\u0443\u0441 ${name2} \u0441\u043D\u044F\u0442`, more = days ? badge ? st === "v" ? "\u0421\u0438\u043D\u044F\u044F \u0433\u0430\u043B\u043E\u0447\u043A\u0430: \u0442\u0432\u043E\u0439 \u0430\u043A\u043A\u0430\u0443\u043D\u0442 \u043F\u0440\u043E\u0432\u0435\u0440\u0435\u043D." : "\u0417\u043D\u0430\u0447\u043E\u043A \u0432\u0435\u0434\u0451\u0442 \u043D\u0430 \u0442\u0432\u043E\u0439 \u043A\u0430\u043D\u0430\u043B." : st === "f" ? "\u041D\u0430\u0432\u0441\u0435\u0433\u0434\u0430. \u0412\u043C\u0435\u0441\u0442\u0435 \u0441 \u043D\u0438\u043C \u043E\u0442\u043A\u0440\u044B\u0442\u0430 QUAL." : "\u0414\u0435\u0439\u0441\u0442\u0432\u0443\u0435\u0442 " + till + "." : "";
         await h.notify(target, "role", title, more);
-        ctx.waitUntil(logStatus(env, h, target, name, !!days, till, meAct));
-        if (env.BOT_TOKEN) ctx.waitUntil(dm(env.BOT_TOKEN, url.host, target, days ? `<blockquote>${em("trophy")} <b>\u041D\u041E\u0412\u042B\u0419 \u0421\u0422\u0410\u0422\u0423\u0421: ${name.toUpperCase()}</b></blockquote>
+        ctx.waitUntil(logStatus(env, h, target, name2, !!days, till, meAct));
+        if (env.BOT_TOKEN) ctx.waitUntil(dm(env.BOT_TOKEN, url.host, target, days ? `<blockquote>${em("trophy")} <b>\u041D\u041E\u0412\u042B\u0419 \u0421\u0422\u0410\u0422\u0423\u0421: ${name2.toUpperCase()}</b></blockquote>
 ${esc(more)} ${badge ? "\u0417\u043D\u0430\u0447\u043E\u043A \u0443\u0436\u0435 \u0441\u0442\u043E\u0438\u0442 \u0440\u044F\u0434\u043E\u043C \u0441 \u0442\u0432\u043E\u0438\u043C \u043D\u0438\u043A\u043E\u043C." : st === "p" ? "\u041A\u043E\u0440\u043E\u043D\u0430 \u0443\u0436\u0435 \u0441\u0442\u043E\u0438\u0442 \u0440\u044F\u0434\u043E\u043C \u0441 \u0442\u0432\u043E\u0438\u043C \u043D\u0438\u043A\u043E\u043C." : "\u041F\u043B\u0430\u0448\u043A\u0430 \u0443\u0436\u0435 \u0441\u0442\u043E\u0438\u0442 \u0432 \u0442\u0432\u043E\u0451\u043C \u043F\u0440\u043E\u0444\u0438\u043B\u0435."}` : `${em("shield")} <b>${esc(title)}</b>`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u043F\u0440\u043E\u0444\u0438\u043B\u044C", icon: "game" }));
       }
       return json(r);
@@ -3154,6 +3631,9 @@ ${em("right")} \u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${esc(reason)}`, { te
         if (r.ok) ctx.waitUntil(logCfg(env, h, r.changes, meAct, reset));
         return json(r.ok ? { ok: true, cfg: r.cfg, changes: r.changes } : r);
       }
+    case "admin/week/test":
+      if (!can(role, "settings") || !body) return deny();
+      return json(await h.weekTest(user.id));
     case "admin/broadcast": {
       if (!can(role, "broadcast")) return deny();
       if (!body) return json({ ok: true, last: await h.bcastLast() });
@@ -3866,22 +4346,22 @@ var STAFF_TOPICS = [
 ];
 var LINE = "\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501";
 var plainHtml = /* @__PURE__ */ __name((html) => html.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, "$1"), "plainHtml");
-var plain3 = plainHtml;
+var plain4 = plainHtml;
 var KEYCAP = ["", "1\uFE0F\u20E3", "2\uFE0F\u20E3", "3\uFE0F\u20E3", "4\uFE0F\u20E3", "5\uFE0F\u20E3", "6\uFE0F\u20E3", "7\uFE0F\u20E3", "8\uFE0F\u20E3", "9\uFE0F\u20E3", "\u{1F51F}"];
 function lvlBadge(elo2, played) {
   if (played !== null && played < CALIB_MATCHES) return "\u{1F512}";
   return KEYCAP[levelOf(elo2)] || "\u25AB\uFE0F";
 }
 __name(lvlBadge, "lvlBadge");
-function personLink(name, tg, user) {
-  const n = esc(name || "\u2014");
+function personLink(name2, tg, user) {
+  const n = esc(name2 || "\u2014");
   if (user) return `<a href="https://t.me/${esc(user)}">${n}</a>`;
   return tg ? `<a href="tg://user?id=${tg}">${n}</a>` : n;
 }
 __name(personLink, "personLink");
 function who(nick, tg, user) {
-  const name = personLink(nick, tg, user);
-  return tg ? `${name} (<code>${tg}</code>)` : `${name} (\u0434\u0435\u043C\u043E)`;
+  const name2 = personLink(nick, tg, user);
+  return tg ? `${name2} (<code>${tg}</code>)` : `${name2} (\u0434\u0435\u043C\u043E)`;
 }
 __name(who, "who");
 function actor(by) {
@@ -3922,7 +4402,7 @@ async function staffSend(env, h, kind, html, markup, after = "") {
   if (!t || !env.BOT_TOKEN) return null;
   const body = { chat_id: t.chat, message_thread_id: t.topic, text: html, parse_mode: "HTML", link_preview_options: { is_disabled: true }, reply_markup: markup };
   let r = await lineUp(env, h, t.chat, "sendMessage", body, after);
-  if (!r.ok) r = await lineUp(env, h, t.chat, "sendMessage", { ...body, text: plain3(html) }, after);
+  if (!r.ok) r = await lineUp(env, h, t.chat, "sendMessage", { ...body, text: plain4(html) }, after);
   if (!r.ok) {
     console.warn("staff send failed", kind, r.description);
     return null;
@@ -3935,7 +4415,7 @@ async function staffPhoto(env, h, kind, fileId, html, markup, after = "") {
   if (!t || !env.BOT_TOKEN) return null;
   const body = { chat_id: t.chat, message_thread_id: t.topic, photo: fileId, caption: html, parse_mode: "HTML", reply_markup: markup };
   let r = await lineUp(env, h, t.chat, "sendPhoto", body, after);
-  if (!r.ok) r = await lineUp(env, h, t.chat, "sendPhoto", { ...body, caption: plain3(html) }, after);
+  if (!r.ok) r = await lineUp(env, h, t.chat, "sendPhoto", { ...body, caption: plain4(html) }, after);
   if (!r.ok) {
     console.warn("staff photo failed", kind, r.description);
     return staffSend(env, h, kind, html, markup, after);
@@ -4050,7 +4530,7 @@ async function hubPunish(env, h, html) {
   if (!chat2 || !topic || !env.BOT_TOKEN) return;
   const body = { chat_id: chat2, message_thread_id: Number(topic), text: html, parse_mode: "HTML", link_preview_options: { is_disabled: true } };
   const r = await lineUp(env, h, chat2, "sendMessage", body);
-  if (!r.ok) await lineUp(env, h, chat2, "sendMessage", { ...body, text: plain3(html) });
+  if (!r.ok) await lineUp(env, h, chat2, "sendMessage", { ...body, text: plain4(html) });
 }
 __name(hubPunish, "hubPunish");
 async function logPunish(env, h, p, by, warns, extra = "", pub = extra) {
@@ -4121,9 +4601,9 @@ async function logClan(env, h, clan, text, reason, by) {
 }
 __name(logClan, "logClan");
 async function logGidClaim(env, h, user, gid, owner) {
-  const b = await briefOf(h, owner), name = [user.first_name, user.last_name].filter(Boolean).join(" ") || String(user.id);
+  const b = await briefOf(h, owner), name2 = [user.first_name, user.last_name].filter(Boolean).join(" ") || String(user.id);
   return !!await staffSend(env, h, "logs", head("\u{1F194} <b>\u0421\u043F\u043E\u0440 \u0437\u0430 WalkerX ID</b>") + `<blockquote>\u{1F3AE} <b>WalkerX ID:</b> <code>${esc(gid)}</code>
-\u{1F64B} <b>\u0413\u043E\u0432\u043E\u0440\u0438\u0442, \u0447\u0442\u043E \u0435\u0433\u043E:</b> ${who(name, user.id, user.username)}
+\u{1F64B} <b>\u0413\u043E\u0432\u043E\u0440\u0438\u0442, \u0447\u0442\u043E \u0435\u0433\u043E:</b> ${who(name2, user.id, user.username)}
 \u{1F464} <b>\u0421\u0435\u0439\u0447\u0430\u0441 \u0443:</b> ${who(b.nick, owner, b.user)}
 
 \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0441\u043A\u0440\u0438\u043D \u043F\u0440\u043E\u0444\u0438\u043B\u044F \u0432 \u0438\u0433\u0440\u0435. \u0415\u0441\u043B\u0438 \u043F\u0440\u0430\u0432 \u043D\u043E\u0432\u044B\u0439 \u0438\u0433\u0440\u043E\u043A, \u0441\u043C\u0435\u043D\u0438 ID \u0441\u0442\u0430\u0440\u043E\u043C\u0443 \u0432 \u0430\u0434\u043C\u0438\u043D\u043A\u0435: \u0438\u0433\u0440\u043E\u043A \u2192 \xAB\u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C\xBB \u2192 WalkerX ID.</blockquote>`);
@@ -4151,10 +4631,10 @@ async function logRole(env, h, target, roleName, by) {
 \u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${actor(by)}</blockquote>`);
 }
 __name(logRole, "logRole");
-async function logStatus(env, h, target, name, given, till, by) {
+async function logStatus(env, h, target, name2, given, till, by) {
   const b = await briefOf(h, target);
   await staffSend(env, h, "logs", head(given ? "\u{1F396} <b>\u0412\u044B\u0434\u0430\u0447\u0430 \u0441\u0442\u0430\u0442\u0443\u0441\u0430</b>" : "\u{1F396} <b>\u0421\u043D\u044F\u0442\u0438\u0435 \u0441\u0442\u0430\u0442\u0443\u0441\u0430</b>") + `<blockquote>\u{1F464} <b>\u0418\u0433\u0440\u043E\u043A:</b> ${who(b.nick, target, b.user)}
-\u{1F396} <b>\u0421\u0442\u0430\u0442\u0443\u0441:</b> ${esc(name)}${given ? `
+\u{1F396} <b>\u0421\u0442\u0430\u0442\u0443\u0441:</b> ${esc(name2)}${given ? `
 \u23F3 <b>\u0421\u0440\u043E\u043A:</b> ${esc(till)}` : ""}
 \u{1F916} <b>\u0418\u0441\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C:</b> ${actor(by)}</blockquote>`);
 }
@@ -4215,6 +4695,14 @@ ${lines.map((l) => "\u2022 " + esc(l)).join("\n")}
 \u{1F465} <b>\u0410\u043A\u0442\u0438\u0432\u0430\u0446\u0438\u0439:</b> ${used} \u0438\u0437 ${max}${used >= max ? " \xB7 \u044F\u0449\u0438\u043A \u043F\u0443\u0441\u0442" : ""}</blockquote>`);
 }
 __name(logDropUse, "logDropUse");
+async function logWeek(env, h, d) {
+  const P = d.player, T = d.party;
+  await staffSend(env, h, "logs", head("\u{1F3C6} <b>\u0418\u0442\u043E\u0433\u0438 \u043D\u0435\u0434\u0435\u043B\u0438</b>") + `<blockquote>\u{1F5D3} <b>\u041D\u0435\u0434\u0435\u043B\u044F:</b> ${weekDates(d.from)}
+` + (P ? `\u{1F464} <b>\u0418\u0433\u0440\u043E\u043A:</b> ${who(P.p.nick, P.tg)}
+\u{1F4C8} ${P.d > 0 ? "+" : ""}${P.d} ELO, \u043F\u043E\u0431\u0435\u0434 ${P.w} \u0438\u0437 ${P.n}, \u043C\u043E\u043D\u0435\u0442 ${d.coins.p}` : "\u{1F464} <b>\u0418\u0433\u0440\u043E\u043A:</b> \u043D\u0438\u043A\u0442\u043E \u043D\u0435 \u0441\u044B\u0433\u0440\u0430\u043B 5 \u043C\u0430\u0442\u0447\u0435\u0439 \u0432 \u043F\u043B\u044E\u0441") + "\n" + (T ? `\u{1F465} <b>\u041F\u0430\u0442\u0438:</b> ${T.m.map((x, i) => who(x.p.nick, T.tgs[i])).join(", ")}
+\u2694\uFE0F ${T.w}\u2013${T.l} \u0432\u043C\u0435\u0441\u0442\u0435, \u043C\u043E\u043D\u0435\u0442 \u043F\u043E ${d.coins.t}` : "\u{1F465} <b>\u041F\u0430\u0442\u0438:</b> \u043D\u0438\u043A\u0442\u043E \u043D\u0435 \u0441\u044B\u0433\u0440\u0430\u043B \u0432\u043C\u0435\u0441\u0442\u0435 3 \u043C\u0430\u0442\u0447\u0430 \u0432 \u043F\u043B\u044E\u0441") + "</blockquote>");
+}
+__name(logWeek, "logWeek");
 async function logEcon(env, h, target, give, what, reason, by) {
   const b = await briefOf(h, target);
   await staffSend(env, h, "logs", head(give ? "\u{1F381} <b>\u0412\u044B\u0434\u0430\u0447\u0430 \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u0435\u0439</b>" : "\u2796 <b>\u0421\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u0435\u0439</b>") + `<blockquote>\u{1F464} <b>\u0418\u0433\u0440\u043E\u043A:</b> ${who(b.nick, target, b.user)}
@@ -4238,14 +4726,14 @@ async function logBroadcast(env, h, by, count, text) {
 }
 __name(logBroadcast, "logBroadcast");
 async function postRegistration(env, h, user, p) {
-  const name = [user.first_name, user.last_name].filter(Boolean).join(" ") || "\u2014";
+  const name2 = [user.first_name, user.last_name].filter(Boolean).join(" ") || "\u2014";
   await staffSend(
     env,
     h,
     "regs",
     `${em("yes")} <b>\u041D\u041E\u0412\u0410\u042F \u0420\u0415\u0413\u0418\u0421\u0422\u0420\u0410\u0426\u0418\u042F</b>
 ${LINE}
-\u{1F464} <b>\u0418\u043C\u044F \u0432 TG:</b> ${esc(name)}
+\u{1F464} <b>\u0418\u043C\u044F \u0432 TG:</b> ${esc(name2)}
 \u{1F517} <b>Username:</b> ${user.username ? "@" + esc(user.username) : "\u2014"}
 \u{1F194} <b>Telegram ID:</b> <code>${user.id}</code>
 ${LINE}
@@ -4481,8 +4969,8 @@ async function onBannerButton(env, h, host, cb, allowed, by) {
     return;
   }
   const id = Math.floor(Number(String(cb.data).slice(3))), r = await h.abOff(id, by.nick, by.tg, "");
-  const done = /* @__PURE__ */ __name(async (line) => {
-    if (cb.message) await botApi(token, cb.message.photo ? "editMessageCaption" : "editMessageText", { chat_id: cb.message.chat.id, message_id: cb.message.message_id, [cb.message.photo ? "caption" : "text"]: head("\u{1F3AC} <b>\u0410\u043D\u0438\u043C\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u044B\u0439 \u0431\u0430\u043D\u043D\u0435\u0440</b>") + `<blockquote>${line}</blockquote>`, parse_mode: "HTML", link_preview_options: { is_disabled: true } });
+  const done = /* @__PURE__ */ __name(async (line2) => {
+    if (cb.message) await botApi(token, cb.message.photo ? "editMessageCaption" : "editMessageText", { chat_id: cb.message.chat.id, message_id: cb.message.message_id, [cb.message.photo ? "caption" : "text"]: head("\u{1F3AC} <b>\u0410\u043D\u0438\u043C\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u044B\u0439 \u0431\u0430\u043D\u043D\u0435\u0440</b>") + `<blockquote>${line2}</blockquote>`, parse_mode: "HTML", link_preview_options: { is_disabled: true } });
   }, "done");
   if (!r.ok) {
     await say2("\u042D\u0442\u043E\u0433\u043E \u0431\u0430\u043D\u043D\u0435\u0440\u0430 \u0443\u0436\u0435 \u043D\u0435\u0442: \u0435\u0433\u043E \u0441\u043D\u044F\u043B\u0438 \u0438\u043B\u0438 \u0438\u0433\u0440\u043E\u043A \u043F\u043E\u0441\u0442\u0430\u0432\u0438\u043B \u0434\u0440\u0443\u0433\u043E\u0439.", true);
@@ -4502,298 +4990,6 @@ ${reason ? `\u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${esc(reason)}` : "\u041
 \u041D\u043E\u0432\u044B\u0439 \u043C\u043E\u0436\u043D\u043E \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044C \u0447\u0435\u0440\u0435\u0437 24 \u0447\u0430\u0441\u0430.`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", icon: "game" });
 }
 __name(tellOff, "tellOff");
-
-// src/cards.ts
-var bannerPic = /* @__PURE__ */ __name((base, i) => i >= 1e3 ? `${base}api/bn/${i - 1e3}s` : `${base}img/banner${i}.webp`, "bannerPic");
-var esc3 = /* @__PURE__ */ __name((s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]), "esc");
-var MAPS = { sandstone: "Sandstone", rust: "Rust", province: "Province", zone7: "Zone 7", dune: "Dune", breeze: "Breeze", sakura: "Sakura" };
-var mapSlug = /* @__PURE__ */ __name((name) => {
-  const k = String(name || "").toLowerCase().replace(/\s+/g, "");
-  return MAPS[k] ? k : "";
-}, "mapSlug");
-var LVL_FROM = [0, 501, 751, 901, 1051, 1201, 1351, 1531, 1751, 2001];
-var levelOf2 = /* @__PURE__ */ __name((elo2) => LVL_FROM.reduce((lv, from, i) => elo2 >= from ? i + 1 : lv, 1), "levelOf");
-function fonts(base) {
-  const f = /* @__PURE__ */ __name((fam, file, w, style) => `@font-face{font-family:'${fam}';src:url(${base}card/fonts/${file}.woff2) format('woff2');font-weight:${w};font-style:${style};font-display:block}`, "f");
-  const exo = ["500-normal", "600-normal", "700-normal", "700-italic", "800-italic", "900-italic"].map((x) => {
-    const [w, st] = x.split("-");
-    return f("ExoL", `exo-2-latin-${x}`, Number(w), st) + f("ExoC", `exo-2-cyrillic-${x}`, Number(w), st);
-  }).join("");
-  return exo + f("Chakra", "chakra-petch-latin-600-normal", 600, "normal") + f("Chakra", "chakra-petch-latin-700-normal", 700, "normal") + f("Chakra", "chakra-petch-latin-700-italic", 700, "italic");
-}
-__name(fonts, "fonts");
-var ORANGE = "#FF7A33";
-var ORANGE2 = "#FF5500";
-var CT = "#6FA2FF";
-var TT = "#FF9A4A";
-function page(base, size, css, body) {
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${fonts(base)}
-*{box-sizing:border-box;margin:0;padding:0}
-html,body{width:${size.width}px;height:${size.height}px;overflow:hidden;background:#09090B}
-body{font-family:'ExoL','ExoC',sans-serif;color:#fff;-webkit-font-smoothing:antialiased;position:relative}
-.bg{position:absolute;inset:0;background:radial-gradient(ellipse 55% 70% at 100% 0%,rgba(255,85,0,.30),rgba(255,85,0,0) 70%),radial-gradient(ellipse 40% 50% at 0% 100%,rgba(255,85,0,.08),rgba(255,85,0,0) 70%),linear-gradient(160deg,#121216 0%,#0A0A0C 55%,#08080A 100%)}
-.bg:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(135deg,rgba(255,255,255,.012) 0 2px,rgba(255,255,255,0) 2px 9px)}
-.wrap{position:absolute;inset:0;display:flex;flex-direction:column}
-.lab{font-family:'Chakra','ExoL','ExoC',sans-serif;font-weight:600;text-transform:uppercase;letter-spacing:.22em}
-.nick{font-weight:800;font-style:italic;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.panel{background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.08);border-radius:14px}
-.brand{text-align:right;line-height:1}
-.brand b{display:block;font-family:'Chakra',sans-serif;font-weight:700;font-style:italic;font-size:22px;letter-spacing:.04em}
-.brand i{display:block;font-family:'Chakra',sans-serif;font-style:normal;font-weight:700;font-size:10px;letter-spacing:.42em;color:${ORANGE};margin-top:5px}
-.foot{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:rgba(255,255,255,.38);letter-spacing:.04em}
-.foot b{font-family:'Chakra',sans-serif;font-weight:700;font-style:italic;color:rgba(255,255,255,.75);letter-spacing:.06em}
-${css}</style></head><body><div class="bg"></div><div class="wrap">${body}</div></body></html>`;
-}
-__name(page, "page");
-var BRAND = `<div class="brand"><b>CLUTCH</b><i>FACEIT</i></div>`;
-var FOOT_BRAND = `<b>PLAY FAIR / CLUTCH FACEIT</b>`;
-function lvlImg(base, elo2, calib, size, league = "Default") {
-  const f = calib ? "lvl-cal" : (league === "Default" ? "lvl" : "qlvl") + levelOf2(elo2);
-  return `<img src="${base}card/${f}.png" style="width:${size}px;height:${size}px;flex-shrink:0;margin:-${Math.round(size * 0.12)}px" alt="">`;
-}
-__name(lvlImg, "lvlImg");
-function avatar(base, url, size) {
-  const r = Math.round(size * 0.22);
-  if (url) return `<img src="${esc3(url)}" style="width:${size}px;height:${size}px;border-radius:${r}px;object-fit:cover;flex-shrink:0;border:1.5px solid rgba(255,122,51,.7)" alt="">`;
-  return `<div style="position:relative;width:${size}px;height:${size}px;border-radius:${r}px;background:#0B0B0C;flex-shrink:0;display:flex;align-items:center;justify-content:center;overflow:hidden;border:1.5px solid rgba(255,122,51,.7)"><img src="${base}card/logo-w.png" style="position:absolute;width:84%;height:84%;opacity:.35" alt=""><span style="position:relative;font-family:'Chakra',sans-serif;font-weight:700;font-size:${Math.round(size * 0.5)}px;color:#8E8E95">?</span></div>`;
-}
-__name(avatar, "avatar");
-var ICON = {
-  swords: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l11 11M15 19l4-4M17 17l3 3M20 4L9 15M5 15l4 4M7 17l-3 3"/></svg>',
-  clock: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>'
-};
-function nickHtml(nick, nc, tag2, tc) {
-  let pre = "";
-  if (tag2) {
-    const tg = tc ? ncGradient(tc) : null;
-    pre = (tg ? `<span style="background-image:${tg};-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;padding-right:.08em">[${esc3(tag2)}]</span>` : `<span style="color:#FFFFFF">[${esc3(tag2)}]</span>`) + " ";
-  }
-  return pre + nickOnly(nick, nc);
-}
-__name(nickHtml, "nickHtml");
-function nickOnly(nick, nc) {
-  const g = nc ? ncGradient(nc) : null;
-  return g ? `<span style="background-image:${g};-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;padding-right:.08em">${esc3(nick)}</span>` : esc3(nick);
-}
-__name(nickOnly, "nickOnly");
-var RANKED_SIZE = { width: 1110, height: 844, scale: 1.8 };
-function rankedCard(base, d) {
-  const avg = /* @__PURE__ */ __name((l) => l.length ? Math.round(l.reduce((n, p) => n + p.elo, 0) / l.length) : 0, "avg");
-  const aCt = avg(d.ct), aT = avg(d.t);
-  const slug = mapSlug(d.map);
-  const team = /* @__PURE__ */ __name((side, list, wr, av) => {
-    const col = side === "ct" ? CT : TT;
-    const rows = list.map((p) => `
-      <div class="pc">
-        ${p.banner ? `<div class="pban" style="background-image:url(${esc3(p.banner)});background-position:${Math.round(p.bpos ?? 70)}% center"></div>` : ""}
-        <div class="pt">${lvlImg(base, p.elo, p.calib, 54, d.league)}<div class="pnw"><div class="nick pn">${nickHtml(p.nick, p.nc, p.tag, p.tc)}</div>${p.cap ? `<span class="cap" style="color:${col};border-color:${col}66">\u041A\u0410\u041F\u0418\u0422\u0410\u041D</span>` : ""}</div>
-          <span class="pe"><small class="lab">ELO</small>${p.calib ? '<em class="cal">\u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430</em>' : `<em>${p.elo}</em>`}</span></div>
-        <div class="ps"><div><small class="lab">\u041C\u0430\u0442\u0447\u0438</small><b>${p.played}</b></div><div><small class="lab">K/D</small><b>${esc3(p.kd)}</b></div><div><small class="lab">AVG</small><b>${esc3(p.avg)}</b></div></div>
-      </div>`).join("");
-    return `<div class="team panel">
-      <div class="th"><div><div class="tn"><span class="chip" style="color:${col};border-color:${col}66">${side.toUpperCase()}</span><span style="color:${col}">${side === "ct" ? "Counter-Terrorists" : "Terrorists"}</span></div>
-        <div class="tw">${wr}% \u043F\u043E\u0431\u0435\u0434 \u0432 \u043C\u0430\u0442\u0447\u0430\u0445</div></div>
-        <div class="ta"><small class="lab">\u0421\u0440\u0435\u0434\u043D\u0438\u0439 ELO</small><em>${av}</em></div></div>
-      ${rows}</div>`;
-  }, "team");
-  const sum = aCt + aT || 1;
-  const css = `
-.head{display:flex;justify-content:space-between;align-items:flex-start;padding:22px 24px 0}
-.kick{font-size:12px;color:${ORANGE};letter-spacing:.3em}
-.title{font-weight:900;font-style:italic;font-size:46px;line-height:1.05;margin-top:4px;letter-spacing:-.01em}
-.title span{color:rgba(255,255,255,.35)}
-.brand b{font-size:26px}.brand i{font-size:11px}
-.grid{flex:1;display:grid;grid-template-columns:1fr 1.06fr 1fr;gap:12px;padding:14px 20px 0;min-height:0}
-.team{padding:10px;display:flex;flex-direction:column;gap:7px;min-height:0}
-.th{display:flex;justify-content:space-between;align-items:flex-start;padding:2px 4px 2px}
-.tn{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700}
-.chip{font-family:'Chakra',sans-serif;font-weight:700;font-size:11px;border:1px solid;border-radius:6px;padding:2px 6px;letter-spacing:.06em}
-.tw{font-size:11.5px;color:rgba(255,255,255,.5);margin-top:4px}
-.ta{text-align:right}.ta small{display:block;font-size:9.5px;color:rgba(255,255,255,.55);letter-spacing:.1em}
-.ta em{font-weight:900;font-style:italic;font-size:30px;line-height:1.05}
-.pc{position:relative;flex:1;min-height:0;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);overflow:hidden;display:flex;flex-direction:column}
-.pban{position:absolute;right:0;top:0;width:72%;height:56%;background-size:cover;background-position:center;opacity:.72;-webkit-mask-image:linear-gradient(90deg,transparent,#000 42%,#000 58%,rgba(0,0,0,.18) 82%);mask-image:linear-gradient(90deg,transparent,#000 42%,#000 58%,rgba(0,0,0,.18) 82%)}
-.pt{position:relative;display:flex;align-items:center;gap:8px;padding:2px 12px 0 12px;flex:1.25;min-height:0}
-.pnw{flex:1;min-width:0}
-.pn{font-size:20px;line-height:1.1}
-.cap{display:inline-block;font-family:'ExoL','ExoC',sans-serif;font-weight:700;font-size:9px;border:1px solid;border-radius:5px;padding:1px 5px;letter-spacing:.08em;margin-top:2px}
-.pe{text-align:right;line-height:1}.pe small{display:block;font-size:9px;color:rgba(255,255,255,.5);letter-spacing:.1em;margin-bottom:3px}
-.pe em{font-weight:900;font-style:italic;font-size:21px;color:${ORANGE}}.pe em.cal{font-size:12.5px}
-.ps{position:relative;display:grid;grid-template-columns:1fr 1fr 1fr;flex:1;min-height:0;background:rgba(0,0,0,.3);border-top:1px solid rgba(255,255,255,.06)}
-.ps div{display:flex;flex-direction:column;justify-content:center;gap:1px;padding:0 10px;border-left:1px solid rgba(255,255,255,.07);line-height:1.15}.ps div:first-child{border-left:0}
-.ps small{display:block;font-size:9px;color:rgba(255,255,255,.45);letter-spacing:.1em}.ps b{font-weight:700;font-size:16px}
-.mid{display:flex;flex-direction:column;gap:10px;min-height:0}
-.chips{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.ch{display:flex;align-items:center;gap:10px;padding:10px 12px}
-.ch small{display:block;font-size:10.5px;color:rgba(255,255,255,.5)}.ch b{font-weight:700;font-size:16px}
-.ch svg{width:22px;height:22px}
-.mthumb{width:28px;height:28px;border-radius:6px;object-fit:cover}
-.host{display:flex;align-items:center;gap:12px;padding:10px 14px}
-.host small{display:block;font-size:11px;color:rgba(255,255,255,.5)}.host .nick{font-size:22px}
-.host .hn{flex:1;min-width:0}.host .hr{font-size:11px;color:rgba(255,255,255,.5);text-align:right;line-height:1.35}
-.elo{padding:10px 14px 9px}
-.er{display:flex;justify-content:space-between;align-items:baseline;font-size:18px;font-weight:800;font-style:italic}
-.er span{font-size:13px;letter-spacing:.06em;color:rgba(255,255,255,.75)}
-.eb{display:flex;height:8px;border-radius:4px;overflow:hidden;margin-top:8px;background:rgba(255,255,255,.06)}
-.ec{font-size:10.5px;color:rgba(255,255,255,.45);text-align:center;margin-top:6px}
-.map{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;min-height:0;position:relative;overflow:hidden}
-.map .lab{font-size:11px;color:rgba(255,255,255,.55);letter-spacing:.3em}
-.mimg{width:88%;flex:1;min-height:0;margin:10px 0 8px;border-radius:12px;background-size:cover;background-position:center;border:1px solid rgba(255,255,255,.12);box-shadow:0 12px 30px rgba(0,0,0,.55)}
-.mname{font-weight:900;font-style:italic;font-size:34px;line-height:1}
-.msub{font-size:12.5px;color:rgba(255,255,255,.5);margin-top:6px}
-.foot{padding:12px 24px 14px;font-size:11.5px}`;
-  const body = `
-<div class="head"><div><div class="lab kick">Ranked match</div><div class="title">${esc3(d.league)} <span>#${d.id}</span></div></div>${BRAND}</div>
-<div class="grid">
-  ${team("ct", d.ct, d.ctWr, aCt)}
-  <div class="mid">
-    <div class="chips">
-      <div class="ch panel">${ICON.swords}<div><small>\u0424\u043E\u0440\u043C\u0430\u0442</small><b>5 \xD7 5 \xB7 BO1</b></div></div>
-      <div class="ch panel">${slug ? `<img class="mthumb" src="${base}maps/${slug}-s.webp" alt="">` : ""}<div><small>\u041A\u0430\u0440\u0442\u0430</small><b>${esc3(d.map || "\u2014")}</b></div></div>
-      <div class="ch panel"><img src="${base}card/league-${d.league === "Default" ? "default" : "qual"}.png" style="width:30px;height:30px;margin:-4px" alt=""><div><small>\u041B\u0438\u0433\u0430</small><b>${esc3(d.league)}</b></div></div>
-      <div class="ch panel">${ICON.clock}<div><small>\u041D\u0430 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435</small><b>5 \u043C\u0438\u043D\u0443\u0442</b></div></div>
-    </div>
-    <div class="host panel">${avatar(base, d.host.avatar, 52)}<div class="hn"><small>\u0425\u043E\u0441\u0442 \u043C\u0430\u0442\u0447\u0430</small><div class="nick"${d.host.tag ? ' style="font-size:18px"' : ""}>${nickHtml(d.host.nick, d.host.nc, d.host.tag, d.host.tc)}</div></div><div class="hr">\u0425\u043E\u0441\u0442 \u0441\u043E\u0437\u0434\u0430\u0451\u0442<br>\u043B\u043E\u0431\u0431\u0438 \u0432 \u0438\u0433\u0440\u0435</div></div>
-    <div class="elo panel"><div class="er"><b style="color:${CT}">${aCt}</b><span>TEAM ELO</span><b style="color:${TT}">${aT}</b></div>
-      <div class="eb"><div style="width:${aCt / sum * 100}%;background:linear-gradient(90deg,#3F6FE0,${CT})"></div><div style="width:2px;background:#09090B"></div><div style="flex:1;background:linear-gradient(90deg,${TT},${ORANGE2})"></div></div>
-      <div class="ec">\u0421\u0440\u0435\u0434\u043D\u0438\u0439 \u0440\u0435\u0439\u0442\u0438\u043D\u0433 \u043A\u043E\u043C\u0430\u043D\u0434</div></div>
-    <div class="map panel"><div class="lab">Selected map</div>
-      ${slug ? `<div class="mimg" style="background-image:url(${base}maps/${slug}.webp)"></div>` : '<div style="flex:1"></div>'}
-      <div class="mname">${esc3(d.map || "\u2014")}</div><div class="msub">\u0418\u0433\u0440\u0430 \u0434\u043E 13 \u0440\u0430\u0443\u043D\u0434\u043E\u0432 \xB7 BO1</div></div>
-  </div>
-  ${team("t", d.t, d.tWr, aT)}
-</div>
-<div class="foot"><span>\u0421\u0442\u0430\u0440\u0442\u043E\u0432\u044B\u0435 \u0441\u0442\u043E\u0440\u043E\u043D\u044B \xB7 \u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0430\u0439\u0442\u0435\u0441\u044C \u043A \u043B\u043E\u0431\u0431\u0438 \u0445\u043E\u0441\u0442\u0430</span>${FOOT_BRAND}</div>`;
-  return page(base, RANKED_SIZE, css, body);
-}
-__name(rankedCard, "rankedCard");
-var RESULT_SIZE = { width: 1110, height: 844, scale: 1.8 };
-function ratingOf(k, a, d, rounds) {
-  const r = Math.max(1, rounds);
-  const v = k / r / 0.68 * 0.6 + a / r / 0.2 * 0.1 + Math.max(0, r - d) / r / 0.32 * 0.3;
-  return Math.round(v * 100) / 100;
-}
-__name(ratingOf, "ratingOf");
-function resultCard(base, d) {
-  const half2 = /* @__PURE__ */ __name((p) => p.side === "ct" ? "t" : "ct", "half2");
-  const winH2 = d.winner === "ct" ? "t" : "ct";
-  const sc = d.score;
-  const ctScore = sc ? winH2 === "ct" ? sc[0] : sc[1] : null;
-  const tScore = sc ? winH2 === "t" ? sc[0] : sc[1] : null;
-  const mvp = d.players.find((p) => p.mvp);
-  const slug = mapSlug(d.map);
-  const hidden = /* @__PURE__ */ __name((p) => p.calib, "hidden");
-  const sub = /* @__PURE__ */ __name((p) => p.delta == null ? '<span class="dm">\u0414\u0435\u043C\u043E-\u0438\u0433\u0440\u043E\u043A</span>' : p.calib ? '<span class="dm">\u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430</span>' : `<span style="color:${p.delta >= 0 ? "#3BD27A" : "#FF5A6A"}">${p.delta >= 0 ? "+" : "\u2212"}${Math.abs(p.delta)} ELO</span>`, "sub");
-  const table = /* @__PURE__ */ __name((h2) => {
-    const list = d.players.filter((p) => half2(p) === h2).sort((x, y) => y.rating - x.rating || y.k - x.k || x.d - y.d);
-    const tint = h2 === "ct" ? "rgba(111,162,255,.10)" : "rgba(255,154,74,.09)";
-    return `<div class="tb"><div class="tr hd"><div class="pl">\u0418\u0433\u0440\u043E\u043A</div><div>K</div><div>A</div><div>D</div><div>K/D</div><div>RTG</div></div>
-      ${list.map((p) => `<div class="tr row${p.mvp ? " mv" : ""}">${p.banner != null && p.banner >= 0 ? `<div class="rban" style="background-image:url(${bannerPic(base, p.banner)});background-position:${Math.round(p.bpos ?? 70)}% center"></div>` : ""}<div class="pl">${lvlImg(base, p.elo, hidden(p), 52, d.league)}<div class="pn"><div class="nick">${nickHtml(p.nick, p.nc, p.tag, p.tc)}${p.mvp ? ' <i class="st">\u2605</i>' : ""}</div><div class="ps">${sub(p)}</div></div></div>
-        <div class="nums" style="background:${tint}"><div style="color:#9DBBFF${p.k > 99 ? ";font-size:15px" : ""}">${p.k}</div><div>${p.a}</div><div style="color:#FF7F8E">${p.d}</div><div${p.k / Math.max(1, p.d) >= 10 ? ' style="font-size:15px"' : ""}>${(p.k / Math.max(1, p.d)).toFixed(2)}</div><div class="rt"${p.rating >= 10 ? ' style="font-size:15px"' : ""}>${p.rating.toFixed(2)}</div></div></div>`).join("")}</div>`;
-  }, "table");
-  const css = `
-.head{display:flex;justify-content:space-between;align-items:flex-start;padding:22px 24px 0;gap:14px}
-.kick{font-size:12px;color:${ORANGE};letter-spacing:.3em}
-.title{font-weight:900;font-style:italic;font-size:46px;line-height:1.05;margin-top:4px;white-space:nowrap}
-.title span{color:rgba(255,255,255,.35)}
-.brand b{font-size:26px}.brand i{font-size:11px}
-.chips{display:flex;gap:8px;margin-top:6px}
-.ch{display:flex;align-items:center;gap:8px;padding:8px 12px 8px 10px}
-.ch small{display:block;font-size:10px;color:rgba(255,255,255,.5)}.ch b{font-weight:700;font-size:15px;white-space:nowrap}
-.ch svg{width:20px;height:20px}
-.mthumb{width:26px;height:26px;border-radius:6px;object-fit:cover}
-.score{margin:16px 20px 0;height:84px;border-radius:14px;display:grid;grid-template-columns:1fr 190px 1fr;overflow:hidden;border:1px solid rgba(255,255,255,.09);background:linear-gradient(90deg,rgba(111,162,255,.24),rgba(111,162,255,.05) 46%,rgba(255,154,74,.05) 54%,rgba(255,154,74,.24))}
-.sc{display:flex;align-items:center;gap:12px;padding:0 18px}
-.sc.r{justify-content:flex-end;text-align:right}
-.chip{font-family:'Chakra',sans-serif;font-weight:700;font-size:13px;border:1px solid rgba(255,255,255,.25);border-radius:7px;padding:4px 8px;letter-spacing:.06em;background:rgba(0,0,0,.25)}
-.tn{font-weight:900;font-style:italic;font-size:23px;letter-spacing:.01em;white-space:nowrap}
-.ts{font-family:'ExoL','ExoC',sans-serif;font-weight:700;font-size:12px;letter-spacing:.12em;margin-top:4px;white-space:nowrap}
-.mid{display:flex;flex-direction:column;align-items:center;justify-content:center}
-.mid small{font-size:10px;color:rgba(255,255,255,.55);letter-spacing:.24em}
-.mid b{font-weight:900;font-style:italic;font-size:50px;line-height:1;margin-top:3px}
-.mid b i{font-style:italic;color:rgba(255,255,255,.4);margin:0 2px}
-.tabs{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:12px 20px 0}
-.tb{display:flex;flex-direction:column;gap:7px;min-height:0}
-.tr{display:grid;grid-template-columns:1fr 225px;align-items:center}
-.tr.hd{grid-template-columns:1fr repeat(5,45px);font-size:10.5px;font-weight:700;color:rgba(255,255,255,.55);padding:0 0 0 12px;text-transform:uppercase;letter-spacing:.06em}
-.tr.hd>div:not(.pl){text-align:center}
-.row{flex:1;min-height:0;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);overflow:hidden;position:relative}
-.rban{position:absolute;left:0;top:0;bottom:0;width:calc(100% - 225px);background-size:cover;opacity:.6;-webkit-mask-image:linear-gradient(90deg,transparent 15%,#000 75%);mask-image:linear-gradient(90deg,transparent 15%,#000 75%)}
-.row .pl,.row .nums{position:relative}
-.row.mv{border-color:rgba(255,122,51,.6);box-shadow:inset 0 0 0 1px rgba(255,122,51,.18)}
-.pl{display:flex;align-items:center;gap:9px;padding-left:12px;min-width:0}
-.pn{min-width:0}.pn .nick{font-size:19px;line-height:1.1}.st{color:#FFC53D;font-style:normal;font-size:15px}
-.ps{font-size:12px;margin-top:2px;font-weight:700}.dm{color:rgba(255,255,255,.5);font-weight:600}
-.nums{display:grid;grid-template-columns:repeat(5,45px);height:100%;align-items:center;text-align:center;font-weight:700;font-size:18px}
-.nums .rt{color:#FFD27A}
-.bot{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:12px 20px 0}
-.bp{height:104px;display:flex;align-items:center;padding:0 16px;gap:14px;position:relative;overflow:hidden}
-.bp .mi{width:120px;height:70px;border-radius:10px;background-size:cover;background-position:center;border:1px solid rgba(255,255,255,.12);flex-shrink:0}
-.bp small{font-size:10.5px;color:rgba(255,255,255,.55);letter-spacing:.2em}
-.bp .big{font-weight:900;font-style:italic;font-size:30px;line-height:1.05}
-.bp .rt2{margin-left:auto;text-align:right;font-size:13px;color:rgba(255,255,255,.6);line-height:1.5}
-.mvs{margin-left:auto;display:flex}
-.mvs div{padding:0 10px;border-left:1px solid rgba(255,255,255,.09);text-align:center}.mvs div:first-child{border-left:0}
-.mvs small{display:block;font-size:9.5px;letter-spacing:.12em}.mvs b{font-weight:900;font-style:italic;font-size:24px}
-.foot{padding:12px 24px 14px;font-size:11.5px}`;
-  const sideLine = /* @__PURE__ */ __name((h2) => {
-    const won = winH2 === h2;
-    const start = h2 === "ct" ? "T" : "CT";
-    return `<div class="ts" style="color:${h2 === "ct" ? CT : TT}">${won ? "\u041F\u041E\u0411\u0415\u0414\u0410" : "\u041F\u041E\u0420\u0410\u0416\u0415\u041D\u0418\u0415"} \xB7 \u0421\u0422\u0410\u0420\u0422 ${start}</div>`;
-  }, "sideLine");
-  const body = `
-<div class="head"><div><div class="lab kick">Match results</div><div class="title">${esc3(d.league)} <span>#${d.id}</span></div></div>
-  <div class="chips"><div class="ch panel">${ICON.swords}<div><small>\u0424\u043E\u0440\u043C\u0430\u0442</small><b>5 \xD7 5</b></div></div>
-    <div class="ch panel">${slug ? `<img class="mthumb" src="${base}maps/${slug}-s.webp" alt="">` : ""}<div><small>\u041A\u0430\u0440\u0442\u0430</small><b>${esc3(d.map || "\u2014")}</b></div></div>
-    <div class="ch panel"><img src="${base}card/league-${d.league === "Default" ? "default" : "qual"}.png" style="width:28px;height:28px;margin:-4px" alt=""><div><small>\u041B\u0438\u0433\u0430</small><b>${esc3(d.league)}</b></div></div></div>
-  ${BRAND}</div>
-<div class="score">
-  <div class="sc l"><span class="chip">CT</span><div><div class="tn">COUNTER-TERRORISTS</div>${sideLine("ct")}</div></div>
-  <div class="mid"><small>\u0421\u0427\u0401\u0422 \xB7 CT : T</small><b>${ctScore ?? "\u2014"}<i>:</i>${tScore ?? "\u2014"}</b></div>
-  <div class="sc r"><div><div class="tn">TERRORISTS</div>${sideLine("t")}</div><span class="chip">T</span></div>
-</div>
-<div class="tabs">${table("ct")}${table("t")}</div>
-<div class="bot">
-  <div class="bp panel">${slug ? `<div class="mi" style="background-image:url(${base}maps/${slug}.webp)"></div>` : ""}<div><small class="lab">\u041A\u0430\u0440\u0442\u0430</small><div class="big">${esc3(d.map || "\u2014")}</div></div><div class="rt2">${esc3(d.league)}<br>5 \xD7 5 \xB7 BO1</div></div>
-  <div class="bp panel">${mvp ? `${lvlImg(base, mvp.elo, hidden(mvp), 74, d.league)}<div style="min-width:0"><small class="lab" style="color:#FFC53D">\u2605 MVP \u043C\u0430\u0442\u0447\u0430${mvp.tag ? `<br>${nickHtml("", void 0, mvp.tag, mvp.tc).trim()}` : ""}</small><div class="big nick" style="max-width:215px;font-size:${mvp.nick.length > 14 ? 19 : mvp.nick.length > 10 ? 23 : 28}px">${nickOnly(mvp.nick, mvp.nc)}</div></div>
-    <div class="mvs"><div><small class="lab">RTG</small><b>${mvp.rating.toFixed(2)}</b></div><div><small class="lab">K/D</small><b>${(mvp.k / Math.max(1, mvp.d)).toFixed(2)}</b></div><div><small class="lab">K/A/D</small><b>${mvp.k}/${mvp.a}/${mvp.d}</b></div></div>` : ""}</div>
-</div>
-<div class="foot"><span>\u0421\u0442\u043E\u0440\u043E\u043D\u044B \u0432\u0442\u043E\u0440\u043E\u0439 \u043F\u043E\u043B\u043E\u0432\u0438\u043D\u044B \xB7 K / A / D \xB7 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0435 ELO</span>${FOOT_BRAND}</div>`;
-  return page(base, RESULT_SIZE, css, body);
-}
-__name(resultCard, "resultCard");
-var WIN_SIZE = { width: 900, height: 750, scale: 4 / 3 };
-var RARITY = {
-  common: ["\u041E\u0411\u042B\u0427\u041D\u0410\u042F", "#A8B0C0"],
-  rare: ["\u0420\u0415\u0414\u041A\u0410\u042F", "#4A8CFF"],
-  epic: ["\u042D\u041F\u0418\u0427\u0415\u0421\u041A\u0410\u042F", "#A35CFF"],
-  legend: ["\u041B\u0415\u0413\u0415\u041D\u0414\u0410\u0420\u041D\u0410\u042F", "#FFB020"]
-};
-function winCard(base, d) {
-  const [rn, rc] = RARITY[d.rarity] || RARITY.common;
-  const imgCss = d.kind === "banner" ? `width:400px;height:150px;border-radius:14px;object-fit:cover;object-position:${Math.round(d.pos ?? 70)}% center;border:1px solid rgba(255,255,255,.14);box-shadow:0 16px 40px rgba(0,0,0,.6)` : d.kind === "frame" ? "width:170px;height:170px;object-fit:contain" : d.kind === "skin" ? "width:330px;height:170px;object-fit:contain;filter:drop-shadow(0 14px 26px rgba(0,0,0,.6))" : "width:236px;height:196px;object-fit:contain";
-  const css = `
-.head{display:flex;justify-content:space-between;align-items:flex-start;padding:40px 42px 0}
-.kick{font-size:11px;color:${ORANGE};letter-spacing:.32em;opacity:.85}
-.title{font-weight:900;font-style:italic;font-size:46px;line-height:1.05;margin-top:10px}
-.line{height:1px;background:rgba(255,255,255,.07);margin:22px 42px 0}
-.card{margin:22px 42px 0;height:400px;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;overflow:hidden;
-  background:radial-gradient(ellipse 60% 55% at 50% 38%,${rc}26,rgba(0,0,0,0) 70%),linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.015));border:1px solid rgba(255,255,255,.16)}
-.card:before{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,transparent,${rc},transparent);opacity:.9}
-.rar{font-size:11px;letter-spacing:.34em;color:${rc};font-family:'Chakra','ExoL','ExoC',sans-serif;font-weight:700}
-.im{height:200px;display:flex;align-items:center;justify-content:center;margin:14px 0 10px}
-.nm{font-weight:800;font-style:italic;font-size:32px;text-align:center;padding:0 30px}
-.sb{font-size:14px;color:rgba(255,255,255,.55);margin-top:14px}
-.fw{padding:0 42px 34px;margin-top:auto}.fw .foot{font-size:12px}
-.fw .hr{height:1px;background:rgba(255,255,255,.07);margin-bottom:16px}`;
-  const body = `
-<div class="head"><div><div class="lab kick">Play \xB7 Earn \xB7 Collect</div><div class="title">\u0422\u0412\u041E\u042F \u041D\u0410\u0413\u0420\u0410\u0414\u0410</div></div>${BRAND}</div>
-<div class="line"></div>
-<div class="card"><div class="rar">${rn}</div><div class="im"><img src="${esc3(d.img)}" style="${imgCss}" alt=""></div><div class="nm">${esc3(d.title)}</div><div class="sb">${esc3(d.sub)}</div></div>
-<div class="fw"><div class="hr"></div><div class="foot"><span>\u041D\u0430\u0433\u0440\u0430\u0434\u044B \u0430\u043A\u0442\u0438\u0432\u0438\u0440\u0443\u044E\u0442\u0441\u044F \u0447\u0435\u0440\u0435\u0437 \u0438\u043D\u0432\u0435\u043D\u0442\u0430\u0440\u044C</span>${FOOT_BRAND}</div></div>`;
-  return page(base, WIN_SIZE, css, body);
-}
-__name(winCard, "winCard");
 
 // src/hubposts.ts
 var TOPICS = [
@@ -4819,8 +5015,8 @@ var MAP_EMOJI = {
   dune: "5857094244979712532"
 };
 var WIN_EMOJI = { drop: "5461151367559141950", box: "5445221832074483553" };
-function mapEm(name) {
-  const id = MAP_EMOJI[mapSlug(name)];
+function mapEm(name2) {
+  const id = MAP_EMOJI[mapSlug(name2)];
   return id ? `<tg-emoji emoji-id="${id}">\u{1F5FA}</tg-emoji>` : "\u{1F5FA}";
 }
 __name(mapEm, "mapEm");
@@ -4871,8 +5067,8 @@ ${em("right")} \u0416\u043C\u0438 \xAB\u041F\u0440\u0438\u043D\u044F\u0442\u044C
 }
 __name(foundText, "foundText");
 var tgLink = /* @__PURE__ */ __name((chat2, id) => `https://t.me/c/${String(chat2).replace(/^-100/, "")}/${id}`, "tgLink");
-function kindByName(name) {
-  const n = name.toLowerCase();
+function kindByName(name2) {
+  const n = name2.toLowerCase();
   if (n.includes("ranked") || n.includes("\u0440\u0430\u043D\u043A\u0435\u0434")) return "ranked";
   if (n.includes("\u0438\u0441\u0442\u043E\u0440\u0438") || n.includes("history")) return "history";
   if (n.includes("\u0432\u044B\u0438\u0433\u0440") || n.includes("win")) return "wins";
@@ -5142,11 +5338,11 @@ function cardOf(kind, base, d) {
   return { html: winCard(base, { ...w, img: base + w.img }), size: WIN_SIZE };
 }
 __name(cardOf, "cardOf");
-var plain4 = /* @__PURE__ */ __name((html) => html.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, "$1"), "plain");
-async function draw(env, h, page3) {
+var plain5 = /* @__PURE__ */ __name((html) => html.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, "$1"), "plain");
+async function draw(env, h, page4) {
   const day2 = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10), used = await h.getSetting("render_day") === day2 ? Number(await h.getSetting("render_n") || 0) : 0;
   if (!env.BROWSER || used >= DAILY_RENDERS) return null;
-  const { html, size } = page3();
+  const { html, size } = page4();
   await h.setSetting("render_day", day2);
   await h.setSetting("render_n", String(used + 1));
   const res = await env.BROWSER.quickAction("screenshot", {
@@ -5187,14 +5383,14 @@ async function runPost(env, h, kind, raw, textOnly = false) {
         { field: "photo", name: kind + ".jpg", type: "image/jpeg", data: img }
       ), "send");
       let r = await send(caption);
-      if (!r.ok && /emoji|entit/i.test(r.description || "")) r = await send(plain4(caption));
+      if (!r.ok && /emoji|entit/i.test(r.description || "")) r = await send(plain5(caption));
       if (!r.ok) throw new Error("sendPhoto: " + r.description);
       posted = { chat: chat2, msg: r.result.message_id };
       const big = (r.result.photo || []).reduce((x, p) => !x || p.width > x.width ? p : x, null);
       fileId = big ? big.file_id : null;
     } else {
       let r = await botApi(token, "sendMessage", { ...where, text: caption });
-      if (!r.ok) r = await botApi(token, "sendMessage", { ...where, text: plain4(caption) });
+      if (!r.ok) r = await botApi(token, "sendMessage", { ...where, text: plain5(caption) });
       if (!r.ok) throw new Error("sendMessage: " + r.description);
       posted = { chat: chat2, msg: r.result.message_id, text: true };
     }
@@ -6074,6 +6270,8 @@ function cfgDiff(a, b) {
   if (a.startBal !== b.startBal) out.push(`\u0421\u0442\u0430\u0440\u0442\u043E\u0432\u044B\u0439 \u0431\u0430\u043B\u0430\u043D\u0441: ${a.startBal} \u2192 ${b.startBal}`);
   if (a.matchCoins !== b.matchCoins) out.push(`\u041C\u043E\u043D\u0435\u0442 \u0437\u0430 \u043C\u0430\u0442\u0447: ${a.matchCoins} \u2192 ${b.matchCoins}`);
   if (a.killCoins !== b.killCoins) out.push(`\u041C\u043E\u043D\u0435\u0442 \u0437\u0430 \u043A\u0438\u043B\u043B: ${a.killCoins} \u2192 ${b.killCoins}`);
+  if (a.weekP !== b.weekP) out.push(`\u0418\u0433\u0440\u043E\u043A\u0443 \u043D\u0435\u0434\u0435\u043B\u0438: ${a.weekP} \u2192 ${b.weekP}`);
+  if (a.weekT !== b.weekT) out.push(`\u041A\u0430\u0436\u0434\u043E\u043C\u0443 \u0438\u0437 \u043F\u0430\u0442\u0438 \u043D\u0435\u0434\u0435\u043B\u0438: ${a.weekT} \u2192 ${b.weekT}`);
   return out;
 }
 __name(cfgDiff, "cfgDiff");
@@ -6139,7 +6337,10 @@ var Hub = class extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
-    ctx.blockConcurrencyWhile(async () => this.migrate());
+    ctx.blockConcurrencyWhile(async () => {
+      this.migrate();
+      await this.armAlarm();
+    });
   }
   migrate() {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS players (
@@ -6267,7 +6468,8 @@ var Hub = class extends DurableObject {
       ["st_yt", "TEXT"],
       ["st_tt", "TEXT"],
       ["pr_nc", "TEXT"],
-      ["pr_day", "TEXT"]
+      ["pr_day", "TEXT"],
+      ["wk", "TEXT NOT NULL DEFAULT ''"]
     ])
       if (!pcols.has(c)) this.sql.exec(`ALTER TABLE players ADD COLUMN ${c} ${def}`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS orders (
@@ -6294,6 +6496,8 @@ var Hub = class extends DurableObject {
       id INTEGER PRIMARY KEY AUTOINCREMENT, rewards TEXT NOT NULL, max_uses INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, st TEXT NOT NULL DEFAULT 'new',
       chat TEXT, msg INTEGER, by INTEGER, by_nick TEXT, at INTEGER NOT NULL, done_at INTEGER, paint INTEGER, painted INTEGER NOT NULL DEFAULT 0)`);
     this.sql.exec("CREATE TABLE IF NOT EXISTS airdrop_uses (drop_id INTEGER NOT NULL, tg_id INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (drop_id, tg_id))");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS weeks (key TEXT PRIMARY KEY, data TEXT NOT NULL, at INTEGER NOT NULL, img0 BLOB, img1 BLOB, chat TEXT, msg INTEGER)");
+    if (!this.sql.exec("SELECT 1 FROM settings WHERE k = 'week_next'").toArray().length) this.sql.exec("INSERT INTO settings (k, v) VALUES ('week_next', ?)", String(weekStart(Date.now())));
     this.sql.exec("CREATE TABLE IF NOT EXISTS econ_log (id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER NOT NULL, kind TEXT NOT NULL, coins INTEGER NOT NULL DEFAULT 0, detail TEXT, at INTEGER NOT NULL)");
     this.sql.exec("CREATE INDEX IF NOT EXISTS econ_log_tg ON econ_log (tg_id, id)");
     this.sql.exec("CREATE INDEX IF NOT EXISTS econ_log_at ON econ_log (at)");
@@ -6361,7 +6565,7 @@ var Hub = class extends DurableObject {
    *  whoever wears it takes it off, promo codes give the coins instead. */
   dropGone() {
     for (const i of C.gone && C.gone.frames || []) {
-      const key = "gone:frame" + i, now = Date.now(), [name, , price] = C.frames[i];
+      const key = "gone:frame" + i, now = Date.now(), [name2, , price] = C.frames[i];
       if (this.sql.exec("SELECT 1 FROM once_keys WHERE k = ?", key).toArray().length) continue;
       this.ctx.storage.transactionSync(() => {
         this.sql.exec("INSERT INTO once_keys (k, at) VALUES (?, ?)", key, now);
@@ -6370,8 +6574,8 @@ var Hub = class extends DurableObject {
           this.sql.exec("UPDATE items SET status = 'gone', done_at = ? WHERE tg_id = ? AND kind = 'frame' AND idx = ? AND status IN ('own', 'pending')", now, tg, i);
           if (!this.row(tg)) continue;
           this.sql.exec("UPDATE players SET bal = bal + ? WHERE tg_id = ?", price, tg);
-          this.elog(tg, "admin", price, `\u0420\u0430\u043C\u043A\u0430 \xAB${name}\xBB \u0443\u0431\u0440\u0430\u043D\u0430 \u0438\u0437 \u0438\u0433\u0440\u044B: \u043C\u043E\u043D\u0435\u0442\u044B \u0432\u0435\u0440\u043D\u0443\u043B\u0438\u0441\u044C`);
-          this.sql.exec("INSERT INTO notifs (tg_id, kind, title, body, at) VALUES (?, ?, ?, ?, ?)", tg, "shop", `\u0420\u0430\u043C\u043A\u0438 \xAB${name}\xBB \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435\u0442`, `\u041C\u044B \u0443\u0431\u0440\u0430\u043B\u0438 \u0435\u0451 \u0438\u0437 Clutch \u0438 \u0432\u0435\u0440\u043D\u0443\u043B\u0438 \u0442\u0435\u0431\u0435 ${price} \u043C\u043E\u043D\u0435\u0442.`, now);
+          this.elog(tg, "admin", price, `\u0420\u0430\u043C\u043A\u0430 \xAB${name2}\xBB \u0443\u0431\u0440\u0430\u043D\u0430 \u0438\u0437 \u0438\u0433\u0440\u044B: \u043C\u043E\u043D\u0435\u0442\u044B \u0432\u0435\u0440\u043D\u0443\u043B\u0438\u0441\u044C`);
+          this.sql.exec("INSERT INTO notifs (tg_id, kind, title, body, at) VALUES (?, ?, ?, ?, ?)", tg, "shop", `\u0420\u0430\u043C\u043A\u0438 \xAB${name2}\xBB \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435\u0442`, `\u041C\u044B \u0443\u0431\u0440\u0430\u043B\u0438 \u0435\u0451 \u0438\u0437 Clutch \u0438 \u0432\u0435\u0440\u043D\u0443\u043B\u0438 \u0442\u0435\u0431\u0435 ${price} \u043C\u043E\u043D\u0435\u0442.`, now);
         }
         for (const p of this.sql.exec("SELECT tg_id, progress FROM players WHERE progress LIKE ?", `%"fEq":${i}%`).toArray()) {
           try {
@@ -6447,11 +6651,11 @@ var Hub = class extends DurableObject {
   pstats(tgId, lg = "") {
     const all = this.sql.exec("SELECT after, created_at FROM elo_log WHERE tg_id = ? AND lg = ? ORDER BY created_at, match_id", tgId, lg).toArray();
     const played = lg ? 1e6 : Number(this.row(tgId)?.played ?? 0), skip = Math.max(0, lg ? 0 : CALIB_MATCHES - 1 - Math.max(0, played - all.length));
-    const chart = all.slice(skip).slice(-300).map((x) => [Number(x.created_at), Number(x.after)]);
-    if (played < CALIB_MATCHES) chart.length = 0;
+    const chart2 = all.slice(skip).slice(-300).map((x) => [Number(x.created_at), Number(x.after)]);
+    if (played < CALIB_MATCHES) chart2.length = 0;
     const maps = this.sql.exec(`SELECT m.map AS m, COUNT(*) AS n, SUM(l.win) AS w, SUM(l.k) AS k, SUM(l.d) AS d
       FROM elo_log l JOIN matches m ON m.id = l.match_id WHERE l.tg_id = ? AND l.lg = ? AND m.map IS NOT NULL AND m.map != '' GROUP BY m.map ORDER BY n DESC, w DESC`, tgId, lg).toArray().map((x) => ({ m: String(x.m), n: Number(x.n), w: Number(x.w ?? 0), k: Number(x.k ?? 0), d: Number(x.d ?? 0) }));
-    return { chart, maps };
+    return { chart: chart2, maps };
   }
   hist(tgId, lg = "") {
     const played = Number(this.row(tgId)?.played ?? 0);
@@ -6821,7 +7025,7 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     if (!ids.length) return [];
     const tags = this.clanTags(ids), out = /* @__PURE__ */ new Map();
     for (const part of chunks(ids))
-      for (const r of this.sql.exec(`SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths, nc, nc_until, base_played, base_wins, st_fpl, st_ql, st_pr, st_v, st_yt, st_tt, pr_nc FROM players WHERE tg_id IN (${part.map(() => "?").join(",")})`, ...part).toArray()) {
+      for (const r of this.sql.exec(`SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths, nc, nc_until, base_played, base_wins, st_fpl, st_ql, st_pr, st_v, st_yt, st_tt, pr_nc, wk FROM players WHERE tg_id IN (${part.map(() => "?").join(",")})`, ...part).toArray()) {
         const p = this.pub(r), t = tags.get(Number(r.tg_id));
         out.set(Number(r.tg_id), t ? { ...p, ct: t.t, cc: t.c } : p);
       }
@@ -6848,7 +7052,7 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     if (q2.length < 2) return { ok: true, players: [] };
     const like = q2.replace(/[\\%_]/g, (c) => "\\" + c);
     const rows = this.sql.exec(
-      `SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths, nc, nc_until, base_played, base_wins, st_fpl, st_ql, st_pr, st_v, st_yt, st_tt, pr_nc FROM players
+      `SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths, nc, nc_until, base_played, base_wins, st_fpl, st_ql, st_pr, st_v, st_yt, st_tt, pr_nc, wk FROM players
        WHERE tg_id != ? AND (gid_key = ? OR gid_key LIKE ? ESCAPE '\\' OR nick_key LIKE ? ESCAPE '\\')
        ORDER BY (gid_key = ?) DESC, (nick_key = ?) DESC, (nick_key LIKE ? ESCAPE '\\') DESC, seen_at DESC LIMIT 8`,
       user.id,
@@ -7072,6 +7276,7 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     if (this.tgDue() <= Date.now() + 100) this.beside("tg", () => this.tgStep());
     if (this.bcastDue() <= Date.now() + 100) this.beside("bcast", () => this.bcastStep());
     if (this.dropDue() <= Date.now() + 100) this.beside("drop", () => this.dropStep());
+    if (this.weekDue() <= Date.now() + 100) this.weekTick();
     if (Date.now() + 300 >= Number(await this.getSetting("post_next") || 0)) this.beside("post", () => this.postStep());
     await this.armAlarm();
   }
@@ -7087,7 +7292,7 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
   /** One alarm for every clock: lobby timers, QUAL terms, matches left by a registrar, held-back messages, broadcasts, group cards (one every POST_GAP_MS). */
   async armAlarm() {
     const w = /* @__PURE__ */ __name((what, due) => this.busyWith.has(what) ? Infinity : due(), "w");
-    let t = Math.min(nextDue(this.liveGet()), this.qualDue(), w("reg", () => this.regDue()), w("check", () => this.checkDue()), w("tg", () => this.tgDue()), w("bcast", () => this.bcastDue()), w("drop", () => this.dropDue()));
+    let t = Math.min(nextDue(this.liveGet()), this.qualDue(), w("reg", () => this.regDue()), w("check", () => this.checkDue()), w("tg", () => this.tgDue()), w("bcast", () => this.bcastDue()), w("drop", () => this.dropDue()), this.weekDue());
     if (!this.busyWith.has("post") && this.sql.exec("SELECT 1 FROM post_queue LIMIT 1").toArray().length) {
       const next = Number(await this.getSetting("post_next") || 0) || Number(await this.getSetting("post_last") || 0) + POST_GAP_MS;
       t = Math.min(t, Math.max(Date.now() + 200, next));
@@ -7097,17 +7302,22 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     if (cur == null || cur > t + 50 || cur < Date.now() - 1e3) await this.ctx.storage.setAlarm(Math.max(Date.now() + 50, t));
   }
   async postStep() {
-    const job = this.sql.exec("SELECT * FROM post_queue ORDER BY CASE kind WHEN 'ranked' THEN 0 WHEN 'history' THEN 1 WHEN 'banner' THEN 2 ELSE 3 END, id LIMIT 1").toArray()[0];
+    const job = this.sql.exec("SELECT * FROM post_queue ORDER BY CASE kind WHEN 'ranked' THEN 0 WHEN 'history' THEN 1 WHEN 'banner' THEN 2 WHEN 'week' THEN 2 ELSE 3 END, id LIMIT 1").toArray()[0];
     if (!job) return;
     const id = Number(job.id), key = job.key == null ? null : String(job.key);
     let done = false;
     try {
-      const sent = await (String(job.kind) === "banner" ? runBanner(this.env, this, JSON.parse(String(job.data)), Number(job.tries) >= 2) : runPost(this.env, this, String(job.kind), JSON.parse(String(job.data)), Number(job.tries) >= 2));
-      if (sent && !sent.dmOnly && key) this.sql.exec("UPDATE hub_posts SET chat = ?, msg = ? WHERE key = ?", sent.chat, sent.msg, key);
-      const link = sent && !sent.dmOnly ? tgLink(sent.chat, sent.msg) : null;
-      console.log("group card", job.kind, key, link ? "posted " + link : sent ? "private messages only" : "dropped: group or topic not set");
-      this.postLog(String(job.kind), !!sent, sent ? sent.dmOnly ? "\u0442\u043E\u043B\u044C\u043A\u043E \u0432 \u043B\u0438\u0447\u043A\u0443 (\u0442\u0435\u043C\u0430 \u043D\u0435 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D\u0430)" : sent.text ? "\u0442\u0435\u043A\u0441\u0442\u043E\u043C" : "" : "\u0442\u0435\u043C\u0430 \u043D\u0435 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D\u0430", link);
-      done = true;
+      if (String(job.kind) === "week") {
+        await this.weekStep(JSON.parse(String(job.data)), Number(job.tries) >= 2);
+        done = true;
+      } else {
+        const sent = await (String(job.kind) === "banner" ? runBanner(this.env, this, JSON.parse(String(job.data)), Number(job.tries) >= 2) : runPost(this.env, this, String(job.kind), JSON.parse(String(job.data)), Number(job.tries) >= 2));
+        if (sent && !sent.dmOnly && key) this.sql.exec("UPDATE hub_posts SET chat = ?, msg = ? WHERE key = ?", sent.chat, sent.msg, key);
+        const link = sent && !sent.dmOnly ? tgLink(sent.chat, sent.msg) : null;
+        console.log("group card", job.kind, key, link ? "posted " + link : sent ? "private messages only" : "dropped: group or topic not set");
+        this.postLog(String(job.kind), !!sent, sent ? sent.dmOnly ? "\u0442\u043E\u043B\u044C\u043A\u043E \u0432 \u043B\u0438\u0447\u043A\u0443 (\u0442\u0435\u043C\u0430 \u043D\u0435 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D\u0430)" : sent.text ? "\u0442\u0435\u043A\u0441\u0442\u043E\u043C" : "" : "\u0442\u0435\u043C\u0430 \u043D\u0435 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D\u0430", link);
+        done = true;
+      }
     } catch (e) {
       console.error("group card failed", job.kind, key, String(e));
       this.postLog(String(job.kind), false, String(e).slice(0, 160), null);
@@ -7115,6 +7325,7 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
       if (!done) this.sql.exec("UPDATE post_queue SET tries = tries + 1 WHERE id = ?", id);
     }
     if (done) this.sql.exec("DELETE FROM post_queue WHERE id = ?", id);
+    if (done && String(job.kind) === "week") this.weekNext(JSON.parse(String(job.data)));
     await this.setSetting("post_last", String(Date.now()));
     await this.setSetting("post_next", String(Date.now() + POST_GAP_MS + (done ? 0 : 1e4)));
   }
@@ -7604,7 +7815,7 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
       const own2 = this.sql.exec("SELECT v FROM settings WHERE k = 'owner_id'").toArray()[0];
       if (own2) this.staffIds.add(Number(own2.v));
     }
-    return vsBase(r) + (this.staffIds.has(Number(r.tg_id)) ? "s" : "");
+    return vsBase(r) + (this.staffIds.has(Number(r.tg_id)) ? "s" : "") + String(r.wk ?? "");
   }
   stOf(r) {
     const now = Date.now(), t = /* @__PURE__ */ __name((x) => Number(x ?? 0) > now ? Number(x) : 0, "t");
@@ -7729,15 +7940,15 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     } catch {
       p = {};
     }
-    const num = /* @__PURE__ */ __name((v, d, hi) => typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(hi, Math.round(v))) : d, "num");
+    const num2 = /* @__PURE__ */ __name((v, d, hi) => typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(hi, Math.round(v))) : d, "num");
     const had = r.progress != null;
     const now = Date.now();
     this.ctx.storage.transactionSync(() => {
       this.sql.exec(
         "UPDATE players SET bal = ?, spins = ?, free_open = ?, econ_init = 1 WHERE tg_id = ?",
-        had ? num(p.bal, this.econCfg().startBal, C.importCap) : this.econCfg().startBal,
-        had ? num(p.spins, C.startSpins, 20) : C.startSpins,
-        num(p.freeOpen, 0, 10),
+        had ? num2(p.bal, this.econCfg().startBal, C.importCap) : this.econCfg().startBal,
+        had ? num2(p.spins, C.startSpins, 20) : C.startSpins,
+        num2(p.freeOpen, 0, 10),
         tg
       );
       const own2 = /* @__PURE__ */ __name((key, kind, max) => (Array.isArray(p[key]) ? p[key] : []).forEach((v, i) => {
@@ -7747,7 +7958,7 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
       own2("fOwn", "frame", C.frames.length);
       own2("bOwn", "banner", C.banners.length);
       (Array.isArray(p.sOwn) ? p.sOwn : []).forEach((v, i) => {
-        for (let k = 0; k < Math.min(3, num(v, 0, 3)) && i < C.skins.length; k++)
+        for (let k = 0; k < Math.min(3, num2(v, 0, 3)) && i < C.skins.length; k++)
           this.sql.exec("INSERT INTO items (tg_id, kind, idx, src, legacy, at) VALUES (?, 'skin', ?, '\u041F\u0435\u0440\u0435\u043D\u0435\u0441\u0435\u043D\u043E \u0438\u0437 \u0441\u0442\u0430\u0440\u043E\u0439 \u0432\u0435\u0440\u0441\u0438\u0438', 1, ?)", tg, i, now);
       });
     });
@@ -7829,7 +8040,7 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     this.econEnsure(tg);
     const r = this.row(tg);
     if (!r) return { ok: false, error: "not_registered" };
-    const cfg = this.econCfg(), name = C.cases[ci][1], price = this.cfgFor(r).cases[ci];
+    const cfg = this.econCfg(), name2 = C.cases[ci][1], price = this.cfgFor(r).cases[ci];
     const keys = this.keysOf(r), free = keys[ci] > 0;
     if (!free && Number(r.bal) < price) return { ok: false, error: "no_coins" };
     const drop = rollCase(ci, cfg);
@@ -7837,9 +8048,9 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     this.ctx.storage.transactionSync(() => {
       if (free) this.useKey(tg, ci);
       else this.sql.exec("UPDATE players SET bal = bal - ? WHERE tg_id = ?", price, tg);
-      got = this.give(tg, drop, `\u041A\u0435\u0439\u0441 ${name}`);
+      got = this.give(tg, drop, `\u041A\u0435\u0439\u0441 ${name2}`);
       if (drop[2] === "legend" && drop[0] !== "coin") this.sql.exec("INSERT OR IGNORE INTO once_keys (k, at) VALUES (?, ?)", "achlg:" + tg, Date.now());
-      this.elog(tg, "case", (free ? 0 : -price) + got.credit, `\u041A\u0435\u0439\u0441 ${name}${free ? " (\u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u043E)" : ""} \u2192 ${this.dropText(drop, got.dup)}`);
+      this.elog(tg, "case", (free ? 0 : -price) + got.credit, `\u041A\u0435\u0439\u0441 ${name2}${free ? " (\u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u043E)" : ""} \u2192 ${this.dropText(drop, got.dup)}`);
     });
     this.achKick(tg);
     return { ok: true, drop, dup: got.dup, credit: got.credit, free, state: this.econState(tg) };
@@ -8224,6 +8435,167 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     if (w) this.sql.exec("UPDATE airdrops SET paint = ? WHERE id = ? AND paint IS NULL", Date.now() + (w > 0 ? w * 1e3 + 300 : 5e3), d.id);
   }
   botUser = "";
+  /* ---------- «Игрок недели» and «Пати недели» (weekly.ts) ---------- */
+  setting(k) {
+    return String(this.sql.exec("SELECT v FROM settings WHERE k = ?", k).toArray()[0]?.v ?? "");
+  }
+  weekDue() {
+    const f = Number(this.setting("week_next"));
+    return f ? weekOut(f) : Infinity;
+  }
+  weekFace(tg, host) {
+    const r = this.row(tg), cal = Number(r.played) < CALIB_MATCHES;
+    return { nick: String(r.nick), nc: ncOf(r), ...this.tagOf(tg), avatar: r.avatar ? `https://${host}/api/av/u${tg}` : null, elo: Number(cal ? r.q_elo : r.elo) };
+  }
+  /** The week from Monday `from`: who won the most ELO, alone and as a party. Matches with test bots count only while the bots are switched on. */
+  weekCount(from, min, minParty, to = null) {
+    const bots = this.setting("live_bots") === "1", host = this.setting("app_host") || "app.clutchfaceit.com", cf = this.econCfg();
+    const skip = /* @__PURE__ */ new Map(), cals = /* @__PURE__ */ new Map(), rows = [], cal = /* @__PURE__ */ new Set();
+    for (const x of this.sql.exec(`SELECT l.match_id, l.tg_id, l.win, l.k, l.a, l.d, l.before, l.after, l.lg, m.map, m.roster, m.created_at, y.party FROM matches m JOIN elo_log l ON l.match_id = m.id
+      LEFT JOIN match_meta y ON y.match_id = l.match_id AND y.tg_id = l.tg_id WHERE m.created_at >= ? AND m.created_at < ? AND m.status = 'done' AND m.cancelled = 0`, from, from + 7 * DAY)) {
+      const id = Number(x.match_id), tg = Number(x.tg_id);
+      if (!skip.has(id)) {
+        let b = false;
+        try {
+          b = !bots && JSON.parse(String(x.roster)).some((p2) => !p2.tg);
+        } catch {
+          b = true;
+        }
+        skip.set(id, b);
+      }
+      if (skip.get(id) || !this.row(tg) || this.isBanned(tg)) continue;
+      if (!x.lg) {
+        if (!cals.has(tg)) cals.set(tg, this.calSet(tg));
+        if (cals.get(tg).has(id)) {
+          cal.add(id + ":" + Number(x.party ?? 0));
+          continue;
+        }
+      }
+      rows.push({ id, tg, win: Number(x.win), k: Number(x.k), a: Number(x.a), d: Number(x.d), e: Number(x.after) - Number(x.before), map: mapSlug(String(x.map ?? "")), at: Number(x.created_at), party: Number(x.party ?? 0) });
+    }
+    const sum = /* @__PURE__ */ __name((L, f) => L.reduce((n, r) => n + f(r), 0), "sum");
+    const best = /* @__PURE__ */ __name((L) => {
+      const M = /* @__PURE__ */ new Map();
+      for (const r of L) if (r.map) M.set(r.map, (M.get(r.map) ?? 0) + r.e + 0.01);
+      return [...M].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
+    }, "best");
+    const avg = /* @__PURE__ */ __name((L) => (sum(L, (r) => r.k) / Math.max(1, L.length)).toFixed(1), "avg"), kd = /* @__PURE__ */ __name((L) => (sum(L, (r) => r.k) / Math.max(1, sum(L, (r) => r.d))).toFixed(2), "kd");
+    const by = /* @__PURE__ */ new Map();
+    for (const r of rows) by.set(r.tg, [...by.get(r.tg) ?? [], r]);
+    const P = [...by].map(([tg, L]) => ({ tg, L, d: sum(L, (r) => r.e), w: sum(L, (r) => r.win) })).filter((x) => x.L.length >= min && x.d > 0).sort((a, b) => b.d - a.d || b.w - a.w || a.L.length - b.L.length);
+    const g = /* @__PURE__ */ new Map();
+    for (const r of rows) if (r.party > 1 && !cal.has(r.id + ":" + r.party)) g.set(r.id + ":" + r.party, [...g.get(r.id + ":" + r.party) ?? [], r]);
+    const teams = /* @__PURE__ */ new Map();
+    for (const L of g.values()) if (L.length > 1) {
+      const k = L.map((r) => r.tg).sort((a, b) => a - b).join(",");
+      teams.set(k, [...teams.get(k) ?? [], L]);
+    }
+    const T = [...teams].map(([k, M]) => {
+      const tgs = k.split(",").map(Number), w = M.filter((L) => L[0].win).length;
+      return { tgs, M, w, l: M.length - w, each: Math.round(sum(M.flat(), (r) => r.e) / tgs.length) };
+    }).filter((x) => x.M.length >= minParty && x.each > 0).sort((a, b) => b.each - a.each || b.w - b.l - (a.w - a.l));
+    const p = P[0], t = T[0], dates = weekDates(from), soon2 = weekSoon(from);
+    const days = /* @__PURE__ */ __name((L) => Array.from({ length: 7 }, (_, i) => {
+      const D = L.filter((r) => dayOf(from, r.at) === i);
+      return D.length ? sum(D, (r) => r.e) : null;
+    }), "days");
+    const mem = t ? t.tgs.map((tg) => ({ tg, L: t.M.flat().filter((r) => r.tg === tg) })).map((x) => ({ ...x, d: sum(x.L, (r) => r.e) })).sort((a, b) => b.d - a.d) : [];
+    const t2 = t && T.find((x) => x !== t && !x.tgs.some((tg) => t.tgs.includes(tg)));
+    return {
+      from,
+      to,
+      coins: { p: cf.weekP, t: cf.weekT },
+      player: p ? { tg: p.tg, dates, soon: soon2, p: this.weekFace(p.tg, host), d: p.d, days: days(p.L), map: best(p.L), n: p.L.length, w: p.w, kd: kd(p.L), avg: avg(p.L), next: P.slice(1, 3).map((x) => ({ p: this.weekFace(x.tg, host), d: x.d })) } : null,
+      party: t ? {
+        tgs: mem.map((x) => x.tg),
+        dates,
+        soon: soon2,
+        m: mem.map((x) => ({ p: this.weekFace(x.tg, host), kd: kd(x.L), avg: avg(x.L), d: x.d })),
+        w: t.w,
+        l: t.l,
+        each: t.each,
+        map: best(t.M.flat()),
+        next: t2 ? [{ p: t2.tgs.map((tg) => this.weekFace(tg, host)), w: t2.w, l: t2.l, each: t2.each }] : []
+      } : null
+    };
+  }
+  /** Monday 18:00: count, pay, move the badges, and leave the pictures to the post queue. */
+  weekTick() {
+    const now = Date.now();
+    let from = Number(this.setting("week_next"));
+    if (!from || weekOut(from) > now + 100) return;
+    while (weekOut(from + 7 * DAY) <= now) from += 7 * DAY;
+    const d = this.weekCount(from, WEEK.minMatches, WEEK.minParty), key = weekKey(from), P = d.player, T = d.party;
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec("UPDATE settings SET v = ? WHERE k = 'week_next'", String(from + 7 * DAY));
+      if (this.sql.exec("SELECT 1 FROM weeks WHERE key = ?", key).toArray().length) return;
+      this.sql.exec("INSERT INTO weeks (key, data, at) VALUES (?, ?, ?)", key, JSON.stringify(d), now);
+      this.sql.exec("UPDATE players SET wk = '' WHERE wk != ''");
+      const pay = /* @__PURE__ */ __name((tg, n, what, title) => {
+        this.econEnsure(tg);
+        if (n) {
+          this.sql.exec("UPDATE players SET bal = bal + ? WHERE tg_id = ?", n, tg);
+          this.elog(tg, "week", n, `${what} \xB7 ${weekDates(from)}`);
+        }
+        this.sql.exec("INSERT INTO notifs (tg_id, kind, title, body, at) VALUES (?, ?, ?, ?, ?)", tg, "shop", title, `${n ? `+${n} Clutch Coins \u0438 \u0437\u043D\u0430\u0447\u043E\u043A` : "\u0417\u043D\u0430\u0447\u043E\u043A"} \u0443 \u043D\u0438\u043A\u0430 \u0434\u043E \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0445 \u0438\u0442\u043E\u0433\u043E\u0432`, now);
+      }, "pay");
+      if (T) {
+        for (const tg of T.tgs) pay(tg, d.coins.t, "\u041F\u0430\u0442\u0438 \u043D\u0435\u0434\u0435\u043B\u0438", "\u0412\u044B \u043F\u0430\u0442\u0438 \u043D\u0435\u0434\u0435\u043B\u0438");
+        this.sql.exec(`UPDATE players SET wk = 'u' WHERE tg_id IN (${T.tgs.map(() => "?").join(",")})`, ...T.tgs);
+      }
+      if (P) {
+        pay(P.tg, d.coins.p, "\u0418\u0433\u0440\u043E\u043A \u043D\u0435\u0434\u0435\u043B\u0438", "\u0422\u044B \u0438\u0433\u0440\u043E\u043A \u043D\u0435\u0434\u0435\u043B\u0438");
+        this.sql.exec("UPDATE players SET wk = 'w' WHERE tg_id = ?", P.tg);
+      }
+      if (P || T) this.sql.exec("INSERT INTO post_queue (kind, data, key, at) VALUES ('week', ?, NULL, ?)", JSON.stringify({ key, step: P ? 0 : 1 }), now);
+    });
+    for (const tg of /* @__PURE__ */ new Set([...P ? [P.tg] : [], ...T ? T.tgs : []])) this.liveTell(tg);
+    this.liveBroadcast();
+    this.ctx.waitUntil(logWeek(this.env, this, d).catch((e) => console.error("week log", String(e))));
+  }
+  /** One step of the post queue: a picture, the post, a picture with the private messages. */
+  async weekStep(j, textOnly) {
+    const x = this.sql.exec("SELECT data, img0, img1 FROM weeks WHERE key = ?", j.key).toArray()[0];
+    if (!x || !this.env.BOT_TOKEN) return;
+    const d = JSON.parse(String(x.data)), host = await appHost(this), pg = weekPage(`https://${host}/`, d, j.step);
+    if (j.step === 2) {
+      const chat2 = d.to ? String(d.to) : await this.getSetting("hub_chat");
+      if (!chat2) {
+        this.postLog("week", false, "\u0433\u0440\u0443\u043F\u043F\u0430 \u043D\u0435 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D\u0430", null);
+        return;
+      }
+      const p = await postWeek(this.env, chat2, d, [x.img0, x.img1].filter((b) => b != null).map((b) => new Uint8Array(b)));
+      this.sql.exec("UPDATE weeks SET chat = ?, msg = ?, img0 = NULL, img1 = NULL WHERE key = ?", p.chat, p.msg, j.key);
+      this.postLog("week", true, d.to ? "\u043F\u0440\u0438\u043C\u0435\u0440" : p.text ? "\u0442\u0435\u043A\u0441\u0442\u043E\u043C" : "", d.to ? null : tgLink(p.chat, p.msg));
+      return;
+    }
+    const pic = pg && !textOnly ? await draw(this.env, this, () => pg) : null;
+    if (j.step < 2) {
+      if (pic) this.sql.exec(`UPDATE weeks SET img${j.step} = ? WHERE key = ?`, pic.buffer.slice(pic.byteOffset, pic.byteOffset + pic.byteLength), j.key);
+    } else await weekDm(this.env, host, d, j.step, pic);
+  }
+  weekNext(j) {
+    const x = this.sql.exec("SELECT data FROM weeks WHERE key = ?", j.key).toArray()[0];
+    if (!x) return;
+    const d = JSON.parse(String(x.data));
+    let n = j.step + 1;
+    while (n < WEEK_STEPS && n !== 2 && !weekPage("", d, n)) n++;
+    if (n < WEEK_STEPS) this.sql.exec("INSERT INTO post_queue (kind, data, key, at) VALUES ('week', ?, NULL, ?)", JSON.stringify({ key: j.key, step: n }), Date.now());
+    else if (d.to) this.sql.exec("DELETE FROM weeks WHERE key = ?", j.key);
+  }
+  /** The owner looks at the posts before the first results: this week so far (or the last one), sent only to him. */
+  async weekTest(tg) {
+    if (this.sql.exec("SELECT 1 FROM post_queue WHERE kind = 'week' LIMIT 1").toArray().length) return { ok: false, error: "busy" };
+    const from = weekStart(Date.now());
+    let d = this.weekCount(from, 1, 1, tg);
+    if (!d.player && !d.party) d = this.weekCount(from - 7 * DAY, 1, 1, tg);
+    if (!d.player && !d.party) return { ok: false, error: "no_matches" };
+    const key = `test:${tg}:${Date.now()}`;
+    this.sql.exec("INSERT INTO weeks (key, data, at) VALUES (?, ?, ?)", key, JSON.stringify(d), Date.now());
+    this.sql.exec("INSERT INTO post_queue (kind, data, key, at) VALUES ('week', ?, NULL, ?)", JSON.stringify({ key, step: d.player ? 0 : 1 }), Date.now());
+    await this.armAlarm();
+    return { ok: true, player: d.player?.p.nick ?? "", party: d.party ? d.party.m.map((x) => x.p.nick).join(" + ") : "" };
+  }
   /* ---------- player economy in the admin panel ---------- */
   async adminEcon(tg) {
     const st = this.econState(tg);
@@ -8748,22 +9120,22 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
     const r = this.row(user.id);
     if (!r) return { ok: false, error: "not_registered" };
     if (this.memberOf(user.id)) return { ok: false, error: "in_clan" };
-    const name = cleanClanName(b.name), tag2 = cleanTag(b.tag), color = cleanColor(b.color);
-    if (!name) return { ok: false, error: "bad_clan_name" };
+    const name2 = cleanClanName(b.name), tag2 = cleanTag(b.tag), color = cleanColor(b.color);
+    if (!name2) return { ok: false, error: "bad_clan_name" };
     if (!tag2) return { ok: false, error: "bad_tag" };
     if (color === null) return { ok: false, error: "bad_color" };
-    if (this.sql.exec("SELECT 1 FROM clans WHERE name_key = ?", clanKey(name)).toArray().length) return { ok: false, error: "clan_name_taken" };
+    if (this.sql.exec("SELECT 1 FROM clans WHERE name_key = ?", clanKey(name2)).toArray().length) return { ok: false, error: "clan_name_taken" };
     if (this.sql.exec("SELECT 1 FROM clans WHERE tag_key = ?", clanKey(tag2)).toArray().length) return { ok: false, error: "tag_taken" };
     const price = CLAN.create + (color ? CLAN.color : 0);
     let id = 0, paid = false;
     this.ctx.storage.transactionSync(() => {
-      if (!this.clanPay(user.id, price, `\u0421\u043E\u0437\u0434\u0430\u043D\u0438\u0435 \u043A\u043B\u0430\u043D\u0430 [${tag2}] ${name}${color ? " \u0441 \u0446\u0432\u0435\u0442\u043D\u044B\u043C \u0442\u0435\u0433\u043E\u043C" : ""}`)) return;
+      if (!this.clanPay(user.id, price, `\u0421\u043E\u0437\u0434\u0430\u043D\u0438\u0435 \u043A\u043B\u0430\u043D\u0430 [${tag2}] ${name2}${color ? " \u0441 \u0446\u0432\u0435\u0442\u043D\u044B\u043C \u0442\u0435\u0433\u043E\u043C" : ""}`)) return;
       paid = true;
       const now = Date.now();
       id = Number(this.sql.exec(
         `INSERT INTO clans (name, name_key, tag, tag_key, leader, slots, color, colors, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-        name,
-        clanKey(name),
+        name2,
+        clanKey(name2),
         tag2,
         clanKey(tag2),
         user.id,
@@ -9086,7 +9458,7 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
       return;
     }
     const L = this.liveGet(), me = "u" + a.tg, now = Date.now(), bots = await this.liveBotsOn();
-    const key = /* @__PURE__ */ __name((v) => String(v ?? "").slice(0, 24), "key"), num = /* @__PURE__ */ __name((v) => Math.floor(Number(v)) || 0, "num");
+    const key = /* @__PURE__ */ __name((v) => String(v ?? "").slice(0, 24), "key"), num2 = /* @__PURE__ */ __name((v) => Math.floor(Number(v)) || 0, "num");
     const nickOf = /* @__PURE__ */ __name(() => String(this.sql.exec("SELECT nick FROM players WHERE tg_id = ?", a.tg).toArray()[0]?.nick ?? "\u0418\u0433\u0440\u043E\u043A"), "nickOf");
     const err = /* @__PURE__ */ __name((e) => ws.send(JSON.stringify({ t: "err", e, q: m.q ?? null })), "err");
     const pun = await this.activePunish(a.tg);
@@ -9146,12 +9518,12 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
         r = bots ? addBotToParty(L, me, now) : { ok: false, error: "bots_off" };
         break;
       case "p_acc":
-        r = acceptInvite(L, me, num(m.id), now, can2);
+        r = acceptInvite(L, me, num2(m.id), now, can2);
         break;
       case "p_dec": {
-        const lead = L.parties.find((x) => x.id === num(m.id) && x.inv.some((i) => i.k === me))?.lead;
+        const lead = L.parties.find((x) => x.id === num2(m.id) && x.inv.some((i) => i.k === me))?.lead;
         if (lead) this.sql.exec("UPDATE inv_log SET no = ? WHERE from_id = ? AND to_id = ? AND at > ?", now, Number(lead.slice(1)), a.tg, now - LV.invTtl - 5e3);
-        r = declineInvite(L, me, num(m.id));
+        r = declineInvite(L, me, num2(m.id));
         break;
       }
       case "p_kick":
@@ -9161,7 +9533,7 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
         r = leave(L, me);
         break;
       case "l_join":
-        r = join(L, me, num(m.id), now, can2);
+        r = join(L, me, num2(m.id), now, can2);
         break;
       case "l_leave":
         r = leaveLobby(L, me);
@@ -9176,7 +9548,7 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
         r = pick(L, me, key(m.k), now);
         break;
       case "m_ban":
-        r = ban(L, me, num(m.m), now);
+        r = ban(L, me, num2(m.m), now);
         break;
       case "m_chat":
         r = chat(L, me, String(m.t ?? ""), now);
@@ -9187,7 +9559,7 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
           r = { ok: false, error: "registered" };
           break;
         }
-        r = cancelVote(L, me, !!m.on, num(m.r));
+        r = cancelVote(L, me, !!m.on, num2(m.r));
         if (r.ok && lob?.done === "cancel") this.ctx.waitUntil(this.liveCancelNote(lob.match, cancelReasons(lob)).catch((e) => console.error("cancel note", String(e))));
         break;
       }
@@ -9386,15 +9758,15 @@ ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u0435\u043D. \u0416\u0438\
     this.sql.exec("UPDATE mlog SET st = 'cancel', note = ? WHERE id = ?", why, match);
     const m = await this.matchGet(match), g = this.sql.exec("SELECT * FROM mlog WHERE id = ?", match).toArray()[0];
     if (m && m.status === "done") return;
-    const R = g ? JSON.parse(String(g.roster)) : m?.roster ?? [], line = /* @__PURE__ */ __name((p) => `\u2022 ${escHtml(p.nick)}${p.host ? " (\u0445\u043E\u0441\u0442)" : ""}${p.tg ? ` [<code>${p.tg}</code>]` : " [\u0431\u043E\u0442]"}`, "line");
+    const R = g ? JSON.parse(String(g.roster)) : m?.roster ?? [], line2 = /* @__PURE__ */ __name((p) => `\u2022 ${escHtml(p.nick)}${p.host ? " (\u0445\u043E\u0441\u0442)" : ""}${p.tg ? ` [<code>${p.tg}</code>]` : " [\u0431\u043E\u0442]"}`, "line");
     await staffSend(this.env, this, "cancelled", `\u26D4 <b>\u041C\u0430\u0442\u0447 #${match} \u043E\u0442\u043C\u0435\u043D\u0451\u043D \u0433\u043E\u043B\u043E\u0441\u043E\u0432\u0430\u043D\u0438\u0435\u043C</b> \xB7 7 \u0438\u0437 10
 \u{1F3AE} \u041B\u0438\u0433\u0430: ${g?.lg === "q" || m?.lg === "q" ? "Qual League" : "Default"} \xB7 \u041A\u0430\u0440\u0442\u0430: ${escHtml(String(g?.map ?? m?.map ?? "\u2014"))}
 \u{1F4DD} \u041F\u0440\u0438\u0447\u0438\u043D\u044B: <b>${escHtml(why || "\u043D\u0435 \u0443\u043A\u0430\u0437\u0430\u043D\u044B")}</b>
 
 \u{1F535} CT
-${R.filter((p) => p.side === "ct").map(line).join("\n")}
+${R.filter((p) => p.side === "ct").map(line2).join("\n")}
 \u{1F534} T
-${R.filter((p) => p.side === "t").map(line).join("\n")}
+${R.filter((p) => p.side === "t").map(line2).join("\n")}
 
 ELO \u043D\u0435 \u043C\u0435\u043D\u044F\u043B\u0441\u044F.`);
     if (!m) return;
@@ -9797,7 +10169,7 @@ ${escHtml(String(b.text))}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C
   async clanAdmin(by, byNick, id, act, v, reason) {
     const b = this.clanBrief(id);
     if (!b) return { ok: false, error: "no_clan" };
-    const name = `[${b.tag}] ${b.name}`, all = this.sql.exec("SELECT tg_id FROM clan_members WHERE clan_id = ?", id).toArray().map((x) => Number(x.tg_id));
+    const name2 = `[${b.tag}] ${b.name}`, all = this.sql.exec("SELECT tg_id FROM clan_members WHERE clan_id = ?", id).toArray().map((x) => Number(x.tg_id));
     let text = "", tell2 = [b.leader];
     if (act === "name") {
       const n = cleanClanName(v);
@@ -9828,11 +10200,11 @@ ${escHtml(String(b.text))}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C
       text = "\u041A\u043B\u0430\u043D \u0443\u0434\u0430\u043B\u0451\u043D";
       tell2 = all;
     } else return { ok: false, error: "bad_act" };
-    this.logAction(by, byNick, "clan", null, `${name}: ${text} \xB7 ${reason}`);
-    for (const tg of tell2) await this.notify(tg, "clan", `\u041A\u043B\u0430\u043D ${name}: \u0440\u0435\u0448\u0435\u043D\u0438\u0435 \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u0438`, `${text}.
+    this.logAction(by, byNick, "clan", null, `${name2}: ${text} \xB7 ${reason}`);
+    for (const tg of tell2) await this.notify(tg, "clan", `\u041A\u043B\u0430\u043D ${name2}: \u0440\u0435\u0448\u0435\u043D\u0438\u0435 \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u0438`, `${text}.
 \u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${reason}`);
     this.liveBroadcast();
-    return { ok: true, clan: name, text, tell: tell2 };
+    return { ok: true, clan: name2, text, tell: tell2 };
   }
   /* ---------- player rating ---------- */
   avgOf(tg) {
@@ -10364,7 +10736,7 @@ ${escHtml(String(b.text))}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C
     for (const c of changes) {
       const r = this.row(c.tg);
       if (!r) continue;
-      const lvl = levelOf(Number(m.lg ? r.q_elo : r.elo)), top = lvl >= 8 ? 1.3 : 1, kd = c.k / Math.max(1, c.d);
+      const lvl2 = levelOf(Number(m.lg ? r.q_elo : r.elo)), top = lvl2 >= 8 ? 1.3 : 1, kd = c.k / Math.max(1, c.d);
       const L = this.sql.exec("SELECT k, d FROM elo_log WHERE tg_id = ? ORDER BY created_at DESC LIMIT 5", c.tg).toArray(), sk = L.reduce((x, y) => x + Number(y.k), 0), sd = L.reduce((x, y) => x + Number(y.d), 0);
       const one = c.k >= 25 && kd >= 3 * top && c.k / rounds >= 1.2, run = L.length === 5 && sk / 5 >= 18 && sk / Math.max(1, sd) >= 2.5 * top;
       if (!one && !run || this.checkNow(c.tg)) continue;
@@ -10545,21 +10917,21 @@ async function emojiCommand(env, h, origin, owner, arg) {
     await say2("Telegram \u043D\u0435 \u043E\u0442\u0432\u0435\u0442\u0438\u043B, \u043F\u043E\u043F\u0440\u043E\u0431\u0443\u0439 \u0435\u0449\u0451 \u0440\u0430\u0437 \u0447\u0435\u0440\u0435\u0437 \u043C\u0438\u043D\u0443\u0442\u0443.");
     return;
   }
-  const name = `clutch_by_${bot}`, link = `https://t.me/addemoji/${name}`;
+  const name2 = `clutch_by_${bot}`, link = `https://t.me/addemoji/${name2}`;
   const file = /* @__PURE__ */ __name(async (f) => {
     const r = await env.ASSETS.fetch(new Request(`${origin}/card/emoji/${f}.tgs`));
     if (!r.ok) throw new Error("no file " + f);
     return { name: f + ".tgs", type: "application/x-tgsticker", data: new Uint8Array(await r.arrayBuffer()) };
   }, "file");
   const sticker = /* @__PURE__ */ __name((field, c) => ({ sticker: "attach://" + field, format: "animated", emoji_list: [c] }), "sticker");
-  const read = /* @__PURE__ */ __name(() => botApi(token, "getStickerSet", { name }), "read");
+  const read = /* @__PURE__ */ __name(() => botApi(token, "getStickerSet", { name: name2 }), "read");
   let set = await read(), made = false;
   const fail = [];
   if (!set.ok) {
     await say2("\u0421\u043E\u0431\u0438\u0440\u0430\u044E \u043D\u0430\u0431\u043E\u0440, \u044D\u0442\u043E \u0437\u0430\u0439\u043C\u0451\u0442 \u0434\u043E \u043C\u0438\u043D\u0443\u0442\u044B\u2026");
     const files = {};
     for (const [k, f] of PACK) files[k] = await file(f);
-    const r = await botApiFiles(token, "createNewStickerSet", { user_id: String(owner), name, title: "Clutch Faceit", sticker_type: "custom_emoji", stickers: JSON.stringify(PACK.map(([k, , c]) => sticker(k, c))) }, files);
+    const r = await botApiFiles(token, "createNewStickerSet", { user_id: String(owner), name: name2, title: "Clutch Faceit", sticker_type: "custom_emoji", stickers: JSON.stringify(PACK.map(([k, , c]) => sticker(k, c))) }, files);
     if (!r.ok) {
       await say2(`Telegram \u043D\u0435 \u043F\u0440\u0438\u043D\u044F\u043B \u043D\u0430\u0431\u043E\u0440: <code>${esc(r.description || "\u0431\u0435\u0437 \u043F\u0440\u0438\u0447\u0438\u043D\u044B")}</code>`);
       return;
@@ -10570,7 +10942,7 @@ async function emojiCommand(env, h, origin, owner, arg) {
     await say2("\u041E\u0431\u043D\u043E\u0432\u043B\u044F\u044E \u043A\u0430\u0440\u0442\u0438\u043D\u043A\u0438 \u0432 \u043D\u0430\u0431\u043E\u0440\u0435\u2026");
     for (const [k, f, c] of PACK) {
       const old = set.result.stickers.find((s) => packKey(s.emoji || "") === k), F = { [k]: await file(f) }, S = JSON.stringify(sticker(k, c));
-      const r = old ? await botApiFiles(token, "replaceStickerInSet", { user_id: String(owner), name, old_sticker: old.file_id, sticker: S }, F) : await botApiFiles(token, "addStickerToSet", { user_id: String(owner), name, sticker: S }, F);
+      const r = old ? await botApiFiles(token, "replaceStickerInSet", { user_id: String(owner), name: name2, old_sticker: old.file_id, sticker: S }, F) : await botApiFiles(token, "addStickerToSet", { user_id: String(owner), name: name2, sticker: S }, F);
       if (!r.ok) fail.push(`${c} ${r.description || ""}`);
     }
     set = await read();
@@ -10959,17 +11331,17 @@ async function sendMatchResult(env, url, user, b) {
   let demo = 0;
   if (live) for (const [sd, list] of [["ct", live.ct], ["t", live.t]])
     for (const p of list) roster.push(p.tg ? { key: String(p.tg), tg: p.tg, nick: p.nick, side: sd, cap: p.cap } : { key: "d" + ++demo, tg: null, nick: p.nick, side: sd, cap: p.cap, elo: p.elo });
-  const line = /* @__PURE__ */ __name((p) => `${p.cap ? "\u{1F451} " : ""}${p.tg ? `<b>${esc(p.nick)}</b> \u2014 [<code>${p.tg}</code>]` : `${esc(p.nick)} \u2014 [\u0434\u0435\u043C\u043E-\u0438\u0433\u0440\u043E\u043A]`}`, "line");
+  const line2 = /* @__PURE__ */ __name((p) => `${p.cap ? "\u{1F451} " : ""}${p.tg ? `<b>${esc(p.nick)}</b> \u2014 [<code>${p.tg}</code>]` : `${esc(p.nick)} \u2014 [\u0434\u0435\u043C\u043E-\u0438\u0433\u0440\u043E\u043A]`}`, "line");
   const map = live ? live.map : old.map;
   const lg = live ? live.lg : old.lg, title = `\u041C\u0430\u0442\u0447 #${id} \xB7 ${leagueName(lg)}`;
   const caption = `<b>${demo ? "[\u0422\u0415\u0421\u0422] " : ""}${esc(title)}</b>
 \u041A\u0430\u0440\u0442\u0430: <b>${esc(map || "\u2014")}</b>
 
 \u{1F535} <b>CT</b> (\u043D\u0430\u0447\u0438\u043D\u0430\u043B\u0438 \u0437\u0430 \u0441\u043F\u0435\u0446\u043D\u0430\u0437)
-${roster.filter((p) => p.side === "ct").map(line).join("\n")}
+${roster.filter((p) => p.side === "ct").map(line2).join("\n")}
 
 \u{1F534} <b>T</b> (\u043D\u0430\u0447\u0438\u043D\u0430\u043B\u0438 \u0437\u0430 \u0430\u0442\u0430\u043A\u0443)
-${roster.filter((p) => p.side === "t").map(line).join("\n")}
+${roster.filter((p) => p.side === "t").map(line2).join("\n")}
 
 \u{1F4F8} \u041E\u0442\u043F\u0440\u0430\u0432\u0438\u043B: <b>${esc(me.nick)}</b> \xB7 WalkerX ID <code>${esc(me.gid)}</code>`;
   const bin = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
@@ -11075,12 +11447,12 @@ function appUrl2(url) {
   return "https://" + url.host + "/";
 }
 __name(appUrl2, "appUrl");
-function welcomeText(name, profile) {
+function welcomeText(name2, profile) {
   const head2 = /* @__PURE__ */ __name((n) => `<blockquote>${em("wave")} \u041F\u0440\u0438\u0432\u0435\u0442, <b>${esc(n)}</b></blockquote>
 `, "head");
   if (!profile) {
     return {
-      text: head2(name) + `\u0414\u043B\u044F \u043D\u0430\u0447\u0430\u043B\u0430 \u0442\u0435\u0431\u0435 \u043D\u0443\u0436\u043D\u043E \u043F\u0440\u043E\u0439\u0442\u0438 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E: \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u043F\u0440\u0430\u0432\u0438\u043B\u0430 \u0438 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u0442\u044C \u0441\u0432\u043E\u0439 WalkerX ID.
+      text: head2(name2) + `\u0414\u043B\u044F \u043D\u0430\u0447\u0430\u043B\u0430 \u0442\u0435\u0431\u0435 \u043D\u0443\u0436\u043D\u043E \u043F\u0440\u043E\u0439\u0442\u0438 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E: \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u043F\u0440\u0430\u0432\u0438\u043B\u0430 \u0438 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u0442\u044C \u0441\u0432\u043E\u0439 WalkerX ID.
 
 \u0416\u043C\u0438 \u043A\u043D\u043E\u043F\u043A\u0443 \u043D\u0438\u0436\u0435 ${em("down")}`,
       button: "\u041F\u0440\u043E\u0439\u0442\u0438 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E",
@@ -11102,15 +11474,15 @@ async function sendWelcome(env, url, chatId, from) {
   const token = env.BOT_TOKEN;
   const me = await hub(env).me(from);
   const profile = me.ok && "profile" in me ? me.profile : null;
-  const name = from.first_name || from.username || "\u0438\u0433\u0440\u043E\u043A";
-  const { text, button: button2, icon } = welcomeText(name, profile);
+  const name2 = from.first_name || from.username || "\u0438\u0433\u0440\u043E\u043A";
+  const { text, button: button2, icon } = welcomeText(name2, profile);
   const reply_markup = { inline_keyboard: [[{ text: button2, web_app: { url: appUrl2(url) }, icon_custom_emoji_id: icon }]] };
   const body = { chat_id: chatId, text, parse_mode: "HTML", reply_markup, link_preview_options: { is_disabled: true } };
   const r = await botApi(token, "sendMessage", body);
   if (!r.ok) {
     console.warn("welcome with animated emoji refused", r.description);
-    const plain5 = text.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, "$1");
-    await botApi(token, "sendMessage", { ...body, text: plain5, reply_markup: { inline_keyboard: [[{ text: button2, web_app: { url: appUrl2(url) } }]] } });
+    const plain6 = text.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, "$1");
+    await botApi(token, "sendMessage", { ...body, text: plain6, reply_markup: { inline_keyboard: [[{ text: button2, web_app: { url: appUrl2(url) } }]] } });
   }
 }
 __name(sendWelcome, "sendWelcome");
@@ -11373,23 +11745,23 @@ async function groupCommand(env, m) {
   await reply(`\u2705 \u0411\u0435\u0441\u0435\u0434\u0430 <b>${esc(m.chat.title || "")}</b> \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D\u0430. \u0420\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u044B \u043C\u0430\u0442\u0447\u0435\u0439 \u0431\u0443\u0434\u0443\u0442 \u043F\u0440\u0438\u0445\u043E\u0434\u0438\u0442\u044C \u0441\u044E\u0434\u0430 \u043E\u0442\u0434\u0435\u043B\u044C\u043D\u044B\u043C\u0438 \u0432\u0435\u0442\u043A\u0430\u043C\u0438.`);
 }
 __name(groupCommand, "groupCommand");
-function page2(title, body) {
+function page3(title, body) {
   return new Response(
     `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><body style="margin:0;padding:24px;background:#0B0B0C;color:#fff;font:16px/1.5 system-ui,sans-serif"><h2 style="color:#FF5500;margin-top:0">${title}</h2>${body}</body>`,
     { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } }
   );
 }
-__name(page2, "page");
+__name(page3, "page");
 async function handleSetup(env, url) {
   if (!env.BOT_TOKEN)
-    return page2("\u0422\u043E\u043A\u0435\u043D \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D", "<p>\u0414\u043E\u0431\u0430\u0432\u044C \u0441\u0435\u043A\u0440\u0435\u0442 <b>BOT_TOKEN</b> \u0432 Cloudflare: Worker \u2192 Settings \u2192 Variables and Secrets \u2192 Add \u2192 \u0442\u0438\u043F Secret. \u041F\u043E\u0442\u043E\u043C \u043E\u0442\u043A\u0440\u043E\u0439 \u044D\u0442\u0443 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0443 \u0441\u043D\u043E\u0432\u0430.</p>");
+    return page3("\u0422\u043E\u043A\u0435\u043D \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D", "<p>\u0414\u043E\u0431\u0430\u0432\u044C \u0441\u0435\u043A\u0440\u0435\u0442 <b>BOT_TOKEN</b> \u0432 Cloudflare: Worker \u2192 Settings \u2192 Variables and Secrets \u2192 Add \u2192 \u0442\u0438\u043F Secret. \u041F\u043E\u0442\u043E\u043C \u043E\u0442\u043A\u0440\u043E\u0439 \u044D\u0442\u0443 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0443 \u0441\u043D\u043E\u0432\u0430.</p>");
   const token = env.BOT_TOKEN;
   const app = appUrl2(url);
   const me = await botApi(token, "getMe", {});
   if (!me.ok) {
     if ((me.description || "").startsWith("network"))
-      return page2("Telegram \u043D\u0435 \u043E\u0442\u0432\u0435\u0442\u0438\u043B", "<p>\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u0432\u044F\u0437\u0430\u0442\u044C\u0441\u044F \u0441 Telegram. \u041E\u0431\u043D\u043E\u0432\u0438 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0443 \u0447\u0435\u0440\u0435\u0437 \u043C\u0438\u043D\u0443\u0442\u0443.</p>");
-    return page2("\u0422\u043E\u043A\u0435\u043D \u043D\u0435 \u043F\u043E\u0434\u043E\u0448\u0451\u043B", `<p>Telegram \u043E\u0442\u0432\u0435\u0442\u0438\u043B: ${esc(me.description || "?")}. \u041F\u0440\u043E\u0432\u0435\u0440\u044C BOT_TOKEN \u0432 Cloudflare.</p>`);
+      return page3("Telegram \u043D\u0435 \u043E\u0442\u0432\u0435\u0442\u0438\u043B", "<p>\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u0432\u044F\u0437\u0430\u0442\u044C\u0441\u044F \u0441 Telegram. \u041E\u0431\u043D\u043E\u0432\u0438 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0443 \u0447\u0435\u0440\u0435\u0437 \u043C\u0438\u043D\u0443\u0442\u0443.</p>");
+    return page3("\u0422\u043E\u043A\u0435\u043D \u043D\u0435 \u043F\u043E\u0434\u043E\u0448\u0451\u043B", `<p>Telegram \u043E\u0442\u0432\u0435\u0442\u0438\u043B: ${esc(me.description || "?")}. \u041F\u0440\u043E\u0432\u0435\u0440\u044C BOT_TOKEN \u0432 Cloudflare.</p>`);
   }
   const steps = [];
   steps.push(["Webhook", await botApi(token, "setWebhook", {
@@ -11407,7 +11779,7 @@ async function handleSetup(env, url) {
   const stats = await hub(env).stats();
   const rows = steps.map(([n, r]) => `<li>${r.ok ? "\u2705" : "\u274C"} ${n}${r.ok ? "" : " \u2014 " + esc(r.description || "?")}</li>`).join("");
   const bot = esc(me.result.username);
-  return page2("\u0411\u043E\u0442 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0451\u043D", `<p>\u0411\u043E\u0442 <b>@${bot}</b> \u0442\u0435\u043F\u0435\u0440\u044C \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0447\u0435\u0440\u0435\u0437 <b>${esc(url.host)}</b>.</p><ul>${rows}</ul><p>\u041C\u0438\u043D\u0438\u0430\u043F\u043F: <a style="color:#FF7A33" href="${esc(app)}">${esc(app)}</a></p><p>\u0418\u0433\u0440\u043E\u043A\u043E\u0432: ${stats.players} \xB7 \u043F\u0438\u0441\u0430\u043B\u0438 \u0431\u043E\u0442\u0443: ${stats.botUsers}</p><p><a style="color:#FF7A33" href="https://t.me/${bot}">\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0431\u043E\u0442\u0430</a></p>`);
+  return page3("\u0411\u043E\u0442 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0451\u043D", `<p>\u0411\u043E\u0442 <b>@${bot}</b> \u0442\u0435\u043F\u0435\u0440\u044C \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0447\u0435\u0440\u0435\u0437 <b>${esc(url.host)}</b>.</p><ul>${rows}</ul><p>\u041C\u0438\u043D\u0438\u0430\u043F\u043F: <a style="color:#FF7A33" href="${esc(app)}">${esc(app)}</a></p><p>\u0418\u0433\u0440\u043E\u043A\u043E\u0432: ${stats.players} \xB7 \u043F\u0438\u0441\u0430\u043B\u0438 \u0431\u043E\u0442\u0443: ${stats.botUsers}</p><p><a style="color:#FF7A33" href="https://t.me/${bot}">\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0431\u043E\u0442\u0430</a></p>`);
 }
 __name(handleSetup, "handleSetup");
 var worker_default = {

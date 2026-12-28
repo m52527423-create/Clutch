@@ -403,6 +403,9 @@ export async function handleAdmin(req: Request, env: Env, url: URL, ctx: Executi
         if (r.ok) ctx.waitUntil(logCfg(env, h, r.changes, meAct, reset));
         return json(r.ok ? { ok: true, cfg: r.cfg as EconCfg, changes: r.changes } : r);
       }
+    case 'admin/week/test':
+      if (!can(role, 'settings') || !body) return deny();
+      return json(await h.weekTest(user.id));
     case 'admin/broadcast': {
       if (!can(role, 'broadcast')) return deny();
       if (!body) return json({ ok: true, last: await h.bcastLast() });

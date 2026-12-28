@@ -1,6 +1,6 @@
 {
  "worker": "dist/worker.js",
- "worker_sha": "74d9556c0769a943",
+ "worker_sha": "866ba344985e5c4d",
  "headers": "public/_headers",
  "files": [
   {
@@ -12,17 +12,17 @@
    "binary": false
   },
   {
-   "path": "/app-cb90b2c2b3.js",
-   "src": "public/app-cb90b2c2b3.js",
-   "hash": "d57ff15f967d6ff8357c9c7a35eb024c",
-   "size": 53374,
+   "path": "/app-003fa1d82b.js",
+   "src": "public/app-003fa1d82b.js",
+   "hash": "5aa553d9518663fb0960720098ae264b",
+   "size": 53385,
    "type": "application/javascript",
    "binary": false
   },
   {
    "path": "/index.html",
    "src": "public/index.html",
-   "hash": "ed0c3a08f62ea80b502af9673b99942a",
+   "hash": "52532fbc0133b112dff403ea59167c2b",
    "size": 1546,
    "type": "text/html",
    "binary": false
@@ -36,10 +36,10 @@
    "binary": false
   },
   {
-   "path": "/screen-287589a69e.html",
-   "src": "public/screen-287589a69e.html",
-   "hash": "c76420dc4f5496e4b8f894967b5c2b01",
-   "size": 2678788,
+   "path": "/screen-514ca2eecd.html",
+   "src": "public/screen-514ca2eecd.html",
+   "hash": "d377e959a02cfe769f74480f12241d18",
+   "size": 2708316,
    "type": "text/html",
    "binary": false
   },
@@ -54,7 +54,7 @@
   {
    "path": "/version.json",
    "src": "public/version.json",
-   "hash": "016045755aea6b128f63fc35cfc9f056",
+   "hash": "66e93165b4d3bed994a767299ca8dc9b",
    "size": 24,
    "type": "application/json",
    "binary": false
@@ -672,6 +672,22 @@
    "src": "public/img/bd_vyt.webp",
    "hash": "013041dadff41a6ac4105e294175fd59",
    "size": 6412,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/img/bd_week_party.webp",
+   "src": "public/img/bd_week_party.webp",
+   "hash": "5d5748c9992048bea51ebd959e8fd7d3",
+   "size": 3932,
+   "type": "image/webp",
+   "binary": true
+  },
+  {
+   "path": "/img/bd_week_player.webp",
+   "src": "public/img/bd_week_player.webp",
+   "hash": "955121406f54568da226fcbb12cfdd46",
+   "size": 3584,
    "type": "image/webp",
    "binary": true
   },

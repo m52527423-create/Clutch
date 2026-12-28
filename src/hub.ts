@@ -10,13 +10,15 @@ import { runBanner, runPost, tgLink, POST_GAP_MS, type PostKind, type CardStats 
 import { ITEMS, isItem, itemsFor, type ItemId } from './shop';
 import { ncById, NICK_COLORS } from './nickcolor';
 import * as Lv from './live';
-import { buildRanked, foundText, readyText, achDmText, appHost, type DmTarget } from './hubposts';
+import { buildRanked, foundText, readyText, achDmText, appHost, draw, type DmTarget } from './hubposts';
 import { dm, dmPhoto } from './botui';
 import { botApi, waitAsked } from './telegram';
-import { logBroadcastDone, plainHtml, postPicks, staffSend, type PickRow } from './staff';
+import { logBroadcastDone, logWeek, plainHtml, postPicks, staffSend, type PickRow } from './staff';
 import { CLAN, cleanTag, cleanClanName, cleanDescr, cleanColor, clanKey, type ClanBrief } from './clans';
+import { WEEK, WEEK_STEPS, dayOf, postWeek, weekDates, weekDm, weekKey, weekOut, weekPage, weekSoon, weekStart, type WeekData } from './weekly';
+import type { WeekFace } from './weekcard';
 import { BANNERS_TOTAL, LEVEL_ALL, LEVEL_TEN, LEVEL_SET, levelBanner, isLevelBanner, achList, PATCHES, longestRun, mskDayNo, mskHour, type AchStats, type AchState, type AchItem } from './ach';
-import { ratingOf as cardRating } from './cards';
+import { mapSlug, ratingOf as cardRating } from './cards';
 import { AB, AB_DAY, AB_PAUSE, coverOf, readAnim, readUpload, stillOf, writeAnim, type BannerJob } from './abanner';
 import { levelOf, CALIB_MATCHES, START_ELO } from './elo';
 import { cleanNick, nickKey, nickProblem, skeleton } from './names';
@@ -82,6 +84,8 @@ function cfgDiff(a: EconCfg, b: EconCfg): string[] {
   if (a.startBal !== b.startBal) out.push(`Стартовый баланс: ${a.startBal} → ${b.startBal}`);
   if (a.matchCoins !== b.matchCoins) out.push(`Монет за матч: ${a.matchCoins} → ${b.matchCoins}`);
   if (a.killCoins !== b.killCoins) out.push(`Монет за килл: ${a.killCoins} → ${b.killCoins}`);
+  if (a.weekP !== b.weekP) out.push(`Игроку недели: ${a.weekP} → ${b.weekP}`);
+  if (a.weekT !== b.weekT) out.push(`Каждому из пати недели: ${a.weekT} → ${b.weekT}`);
   return out;
 }
 
@@ -177,7 +181,7 @@ export class Hub extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
-    ctx.blockConcurrencyWhile(async () => this.migrate());
+    ctx.blockConcurrencyWhile(async () => { this.migrate(); await this.armAlarm(); }); // a clock set by a new version (the week's results) starts without waiting for anybody
   }
 
   private migrate(): void {
@@ -302,7 +306,7 @@ export class Hub extends DurableObject<Env> {
     const pcols = new Set(this.sql.exec('PRAGMA table_info(players)').toArray().map((c) => String(c.name)));
     for (const [c, def] of [['nc', 'TEXT'], ['nc_until', 'INTEGER NOT NULL DEFAULT 0'], ['base_played', 'INTEGER NOT NULL DEFAULT 0'], ['base_wins', 'INTEGER NOT NULL DEFAULT 0'],
       ['st_fpl', 'INTEGER NOT NULL DEFAULT 0'], ['st_ql', 'INTEGER NOT NULL DEFAULT 0'], ['st_pr', 'INTEGER NOT NULL DEFAULT 0'],
-      ['st_v', 'INTEGER NOT NULL DEFAULT 0'], ['st_yt', 'TEXT'], ['st_tt', 'TEXT'], ['pr_nc', 'TEXT'], ['pr_day', 'TEXT']])
+      ['st_v', 'INTEGER NOT NULL DEFAULT 0'], ['st_yt', 'TEXT'], ['st_tt', 'TEXT'], ['pr_nc', 'TEXT'], ['pr_day', 'TEXT'], ['wk', "TEXT NOT NULL DEFAULT ''"]])
       if (!pcols.has(c)) this.sql.exec(`ALTER TABLE players ADD COLUMN ${c} ${def}`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS orders (
       id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER NOT NULL, item TEXT NOT NULL, arg TEXT, stars INTEGER NOT NULL,
@@ -332,6 +336,9 @@ export class Hub extends DurableObject<Env> {
       id INTEGER PRIMARY KEY AUTOINCREMENT, rewards TEXT NOT NULL, max_uses INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, st TEXT NOT NULL DEFAULT 'new',
       chat TEXT, msg INTEGER, by INTEGER, by_nick TEXT, at INTEGER NOT NULL, done_at INTEGER, paint INTEGER, painted INTEGER NOT NULL DEFAULT 0)`);
     this.sql.exec('CREATE TABLE IF NOT EXISTS airdrop_uses (drop_id INTEGER NOT NULL, tg_id INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (drop_id, tg_id))');
+    // «Игрок недели» and «Пати недели» (weekly.ts): what was counted, the lying pictures until they are posted, where the post is. players.wk = the badge ('w' player, 'u' party).
+    this.sql.exec('CREATE TABLE IF NOT EXISTS weeks (key TEXT PRIMARY KEY, data TEXT NOT NULL, at INTEGER NOT NULL, img0 BLOB, img1 BLOB, chat TEXT, msg INTEGER)');
+    if (!this.sql.exec("SELECT 1 FROM settings WHERE k = 'week_next'").toArray().length) this.sql.exec("INSERT INTO settings (k, v) VALUES ('week_next', ?)", String(weekStart(Date.now()))); // the first week that counts
     // Every change of coins and items (player history in the admin panel, statistics).
     this.sql.exec('CREATE TABLE IF NOT EXISTS econ_log (id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER NOT NULL, kind TEXT NOT NULL, coins INTEGER NOT NULL DEFAULT 0, detail TEXT, at INTEGER NOT NULL)');
     this.sql.exec('CREATE INDEX IF NOT EXISTS econ_log_tg ON econ_log (tg_id, id)');
@@ -816,7 +823,7 @@ export class Hub extends DurableObject<Env> {
     if (!ids.length) return [];
     const tags = this.clanTags(ids), out = new Map<number, PublicPlayer>();
     for (const part of chunks(ids)) // a query takes 100 values at most
-      for (const r of this.sql.exec(`SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths, nc, nc_until, base_played, base_wins, st_fpl, st_ql, st_pr, st_v, st_yt, st_tt, pr_nc FROM players WHERE tg_id IN (${part.map(() => '?').join(',')})`, ...part).toArray()) {
+      for (const r of this.sql.exec(`SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths, nc, nc_until, base_played, base_wins, st_fpl, st_ql, st_pr, st_v, st_yt, st_tt, pr_nc, wk FROM players WHERE tg_id IN (${part.map(() => '?').join(',')})`, ...part).toArray()) {
         const p = this.pub(r), t = tags.get(Number(r.tg_id));
         out.set(Number(r.tg_id), t ? { ...p, ct: t.t, cc: t.c } : p);
       }
@@ -846,7 +853,7 @@ export class Hub extends DurableObject<Env> {
     if (q.length < 2) return { ok: true, players: [] };
     const like = q.replace(/[\\%_]/g, (c) => '\\' + c);
     const rows = this.sql.exec(
-      `SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths, nc, nc_until, base_played, base_wins, st_fpl, st_ql, st_pr, st_v, st_yt, st_tt, pr_nc FROM players
+      `SELECT tg_id, nick, gid, device, avatar IS NOT NULL AS avatar, progress, seen_at, elo, played, wins, kills, deaths, nc, nc_until, base_played, base_wins, st_fpl, st_ql, st_pr, st_v, st_yt, st_tt, pr_nc, wk FROM players
        WHERE tg_id != ? AND (gid_key = ? OR gid_key LIKE ? ESCAPE '\\' OR nick_key LIKE ? ESCAPE '\\')
        ORDER BY (gid_key = ?) DESC, (nick_key = ?) DESC, (nick_key LIKE ? ESCAPE '\\') DESC, seen_at DESC LIMIT 8`,
       user.id, q, like + '%', '%' + like + '%', q, q, like + '%').toArray();
@@ -1085,6 +1092,7 @@ export class Hub extends DurableObject<Env> {
     if (this.tgDue() <= Date.now() + 100) this.beside('tg', () => this.tgStep());
     if (this.bcastDue() <= Date.now() + 100) this.beside('bcast', () => this.bcastStep());
     if (this.dropDue() <= Date.now() + 100) this.beside('drop', () => this.dropStep());
+    if (this.weekDue() <= Date.now() + 100) this.weekTick();
     if (Date.now() + 300 >= Number((await this.getSetting('post_next')) || 0)) this.beside('post', () => this.postStep());
     await this.armAlarm();
   }
@@ -1098,7 +1106,7 @@ export class Hub extends DurableObject<Env> {
   /** One alarm for every clock: lobby timers, QUAL terms, matches left by a registrar, held-back messages, broadcasts, group cards (one every POST_GAP_MS). */
   private async armAlarm(): Promise<void> {
     const w = (what: string, due: () => number) => (this.busyWith.has(what) ? Infinity : due());
-    let t = Math.min(Lv.nextDue(this.liveGet()), this.qualDue(), w('reg', () => this.regDue()), w('check', () => this.checkDue()), w('tg', () => this.tgDue()), w('bcast', () => this.bcastDue()), w('drop', () => this.dropDue()));
+    let t = Math.min(Lv.nextDue(this.liveGet()), this.qualDue(), w('reg', () => this.regDue()), w('check', () => this.checkDue()), w('tg', () => this.tgDue()), w('bcast', () => this.bcastDue()), w('drop', () => this.dropDue()), this.weekDue());
     if (!this.busyWith.has('post') && this.sql.exec('SELECT 1 FROM post_queue LIMIT 1').toArray().length) {
       const next = Number((await this.getSetting('post_next')) || 0) || Number((await this.getSetting('post_last')) || 0) + POST_GAP_MS;
       t = Math.min(t, Math.max(Date.now() + 200, next));
@@ -1110,18 +1118,21 @@ export class Hub extends DurableObject<Env> {
 
   private async postStep(): Promise<void> {
     // «Матч готов» first (5 minutes to join), then results, then case drops
-    const job = this.sql.exec("SELECT * FROM post_queue ORDER BY CASE kind WHEN 'ranked' THEN 0 WHEN 'history' THEN 1 WHEN 'banner' THEN 2 ELSE 3 END, id LIMIT 1").toArray()[0];
+    const job = this.sql.exec("SELECT * FROM post_queue ORDER BY CASE kind WHEN 'ranked' THEN 0 WHEN 'history' THEN 1 WHEN 'banner' THEN 2 WHEN 'week' THEN 2 ELSE 3 END, id LIMIT 1").toArray()[0];
     if (!job) return;
     const id = Number(job.id), key = job.key == null ? null : String(job.key);
     let done = false;
     try {
+      if (String(job.kind) === 'week') { await this.weekStep(JSON.parse(String(job.data)), Number(job.tries) >= 2); done = true; }
       // After two failed screenshots the card goes out as text.
+      else {
       const sent = await (String(job.kind) === 'banner' ? runBanner(this.env, this, JSON.parse(String(job.data)) as BannerJob, Number(job.tries) >= 2) : runPost(this.env, this, String(job.kind) as PostKind, JSON.parse(String(job.data)), Number(job.tries) >= 2)) as { chat: string; msg: number; text?: boolean; dmOnly?: boolean } | null;
       if (sent && !sent.dmOnly && key) this.sql.exec('UPDATE hub_posts SET chat = ?, msg = ? WHERE key = ?', sent.chat, sent.msg, key);
       const link = sent && !sent.dmOnly ? tgLink(sent.chat, sent.msg) : null;
       console.log('group card', job.kind, key, link ? 'posted ' + link : sent ? 'private messages only' : 'dropped: group or topic not set');
       this.postLog(String(job.kind), !!sent, sent ? (sent.dmOnly ? 'только в личку (тема не привязана)' : sent.text ? 'текстом' : '') : 'тема не привязана', link);
       done = true;
+      }
     } catch (e) {
       console.error('group card failed', job.kind, key, String(e));
       this.postLog(String(job.kind), false, String(e).slice(0, 160), null);
@@ -1129,6 +1140,7 @@ export class Hub extends DurableObject<Env> {
       if (!done) this.sql.exec('UPDATE post_queue SET tries = tries + 1 WHERE id = ?', id);
     }
     if (done) this.sql.exec('DELETE FROM post_queue WHERE id = ?', id);
+    if (done && String(job.kind) === 'week') this.weekNext(JSON.parse(String(job.data)));
     await this.setSetting('post_last', String(Date.now()));
     await this.setSetting('post_next', String(Date.now() + POST_GAP_MS + (done ? 0 : 10_000)));
   }
@@ -1574,7 +1586,7 @@ export class Hub extends DurableObject<Env> {
       const own = this.sql.exec("SELECT v FROM settings WHERE k = 'owner_id'").toArray()[0];
       if (own) this.staffIds.add(Number(own.v));
     }
-    return vsBase(r) + (this.staffIds.has(Number(r.tg_id)) ? 's' : '');
+    return vsBase(r) + (this.staffIds.has(Number(r.tg_id)) ? 's' : '') + String(r.wk ?? '');
   }
   private stOf(r: Record<string, SqlStorageValue>): Statuses {
     const now = Date.now(), t = (x: unknown) => (Number(x ?? 0) > now ? Number(x) : 0);
@@ -2150,6 +2162,121 @@ export class Hub extends DurableObject<Env> {
     if (w) this.sql.exec('UPDATE airdrops SET paint = ? WHERE id = ? AND paint IS NULL', Date.now() + (w > 0 ? w * 1000 + 300 : 5000), d.id);
   }
   private botUser = '';
+
+  /* ---------- «Игрок недели» and «Пати недели» (weekly.ts) ---------- */
+
+  private setting(k: string): string { return String(this.sql.exec('SELECT v FROM settings WHERE k = ?', k).toArray()[0]?.v ?? ''); }
+  private weekDue(): number { const f = Number(this.setting('week_next')); return f ? weekOut(f) : Infinity; }
+
+  private weekFace(tg: number, host: string): WeekFace {
+    const r = this.row(tg)!, cal = Number(r.played) < CALIB_MATCHES;
+    return { nick: String(r.nick), nc: ncOf(r), ...this.tagOf(tg), avatar: r.avatar ? `https://${host}/api/av/u${tg}` : null, elo: Number(cal ? r.q_elo : r.elo) }; // the ELO of a calibration is nobody's business
+  }
+
+  /** The week from Monday `from`: who won the most ELO, alone and as a party. Matches with test bots count only while the bots are switched on. */
+  private weekCount(from: number, min: number, minParty: number, to: number | null = null): WeekData {
+    const bots = this.setting('live_bots') === '1', host = this.setting('app_host') || 'app.clutchfaceit.com', cf = this.econCfg();
+    type Row = { id: number; tg: number; win: number; k: number; a: number; d: number; e: number; map: string; at: number; party: number };
+    const skip = new Map<number, boolean>(), cals = new Map<number, Set<number>>(), rows: Row[] = [], cal = new Set<string>();
+    for (const x of this.sql.exec(`SELECT l.match_id, l.tg_id, l.win, l.k, l.a, l.d, l.before, l.after, l.lg, m.map, m.roster, m.created_at, y.party FROM matches m JOIN elo_log l ON l.match_id = m.id
+      LEFT JOIN match_meta y ON y.match_id = l.match_id AND y.tg_id = l.tg_id WHERE m.created_at >= ? AND m.created_at < ? AND m.status = 'done' AND m.cancelled = 0`, from, from + 7 * DAY)) {
+      const id = Number(x.match_id), tg = Number(x.tg_id);
+      if (!skip.has(id)) { let b = false; try { b = !bots && (JSON.parse(String(x.roster)) as { tg?: number | null }[]).some((p) => !p.tg); } catch { b = true; } skip.set(id, b); }
+      if (skip.get(id) || !this.row(tg) || this.isBanned(tg)) continue;
+      if (!x.lg) { if (!cals.has(tg)) cals.set(tg, this.calSet(tg)); if (cals.get(tg)!.has(id)) { cal.add(id + ':' + Number(x.party ?? 0)); continue; } }
+      rows.push({ id, tg, win: Number(x.win), k: Number(x.k), a: Number(x.a), d: Number(x.d), e: Number(x.after) - Number(x.before), map: mapSlug(String(x.map ?? '')), at: Number(x.created_at), party: Number(x.party ?? 0) });
+    }
+    const sum = (L: Row[], f: (r: Row) => number) => L.reduce((n, r) => n + f(r), 0);
+    const best = (L: Row[]) => { const M = new Map<string, number>(); for (const r of L) if (r.map) M.set(r.map, (M.get(r.map) ?? 0) + r.e + 0.01); return [...M].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''; };
+    const avg = (L: Row[]) => (sum(L, (r) => r.k) / Math.max(1, L.length)).toFixed(1), kd = (L: Row[]) => (sum(L, (r) => r.k) / Math.max(1, sum(L, (r) => r.d))).toFixed(2);
+    // players
+    const by = new Map<number, Row[]>();
+    for (const r of rows) by.set(r.tg, [...(by.get(r.tg) ?? []), r]);
+    const P = [...by].map(([tg, L]) => ({ tg, L, d: sum(L, (r) => r.e), w: sum(L, (r) => r.win) })).filter((x) => x.L.length >= min && x.d > 0).sort((a, b) => b.d - a.d || b.w - a.w || a.L.length - b.L.length);
+    // parties: the same people in one party of a match (party > 1 = its number); a match in which one of them was calibrating does not count
+    const g = new Map<string, Row[]>();
+    for (const r of rows) if (r.party > 1 && !cal.has(r.id + ':' + r.party)) g.set(r.id + ':' + r.party, [...(g.get(r.id + ':' + r.party) ?? []), r]);
+    const teams = new Map<string, Row[][]>();
+    for (const L of g.values()) if (L.length > 1) { const k = L.map((r) => r.tg).sort((a, b) => a - b).join(','); teams.set(k, [...(teams.get(k) ?? []), L]); }
+    const T = [...teams].map(([k, M]) => { const tgs = k.split(',').map(Number), w = M.filter((L) => L[0].win).length; return { tgs, M, w, l: M.length - w, each: Math.round(sum(M.flat(), (r) => r.e) / tgs.length) }; })
+      .filter((x) => x.M.length >= minParty && x.each > 0).sort((a, b) => b.each - a.each || b.w - b.l - (a.w - a.l));
+    const p = P[0], t = T[0], dates = weekDates(from), soon = weekSoon(from);
+    const days = (L: Row[]) => Array.from({ length: 7 }, (_, i) => { const D = L.filter((r) => dayOf(from, r.at) === i); return D.length ? sum(D, (r) => r.e) : null; });
+    const mem = t ? t.tgs.map((tg) => ({ tg, L: t.M.flat().filter((r) => r.tg === tg) })).map((x) => ({ ...x, d: sum(x.L, (r) => r.e) })).sort((a, b) => b.d - a.d) : [];
+    const t2 = t && T.find((x) => x !== t && !x.tgs.some((tg) => t.tgs.includes(tg)));
+    return {
+      from, to, coins: { p: cf.weekP, t: cf.weekT },
+      player: p ? { tg: p.tg, dates, soon, p: this.weekFace(p.tg, host), d: p.d, days: days(p.L), map: best(p.L), n: p.L.length, w: p.w, kd: kd(p.L), avg: avg(p.L), next: P.slice(1, 3).map((x) => ({ p: this.weekFace(x.tg, host), d: x.d })) } : null,
+      party: t ? { tgs: mem.map((x) => x.tg), dates, soon, m: mem.map((x) => ({ p: this.weekFace(x.tg, host), kd: kd(x.L), avg: avg(x.L), d: x.d })), w: t.w, l: t.l, each: t.each, map: best(t.M.flat()),
+        next: t2 ? [{ p: t2.tgs.map((tg) => this.weekFace(tg, host)), w: t2.w, l: t2.l, each: t2.each }] : [] } : null,
+    };
+  }
+
+  /** Monday 18:00: count, pay, move the badges, and leave the pictures to the post queue. */
+  private weekTick(): void {
+    const now = Date.now();
+    let from = Number(this.setting('week_next'));
+    if (!from || weekOut(from) > now + 100) return;
+    while (weekOut(from + 7 * DAY) <= now) from += 7 * DAY; // slept through some weeks: only the last one
+    const d = this.weekCount(from, WEEK.minMatches, WEEK.minParty), key = weekKey(from), P = d.player, T = d.party;
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec("UPDATE settings SET v = ? WHERE k = 'week_next'", String(from + 7 * DAY));
+      if (this.sql.exec('SELECT 1 FROM weeks WHERE key = ?', key).toArray().length) return;
+      this.sql.exec('INSERT INTO weeks (key, data, at) VALUES (?, ?, ?)', key, JSON.stringify(d), now);
+      this.sql.exec("UPDATE players SET wk = '' WHERE wk != ''");
+      const pay = (tg: number, n: number, what: string, title: string) => {
+        this.econEnsure(tg);
+        if (n) { this.sql.exec('UPDATE players SET bal = bal + ? WHERE tg_id = ?', n, tg); this.elog(tg, 'week', n, `${what} · ${weekDates(from)}`); }
+        this.sql.exec('INSERT INTO notifs (tg_id, kind, title, body, at) VALUES (?, ?, ?, ?, ?)', tg, 'shop', title, `${n ? `+${n} Clutch Coins и значок` : 'Значок'} у ника до следующих итогов`, now);
+      };
+      if (T) { for (const tg of T.tgs) pay(tg, d.coins.t, 'Пати недели', 'Вы пати недели'); this.sql.exec(`UPDATE players SET wk = 'u' WHERE tg_id IN (${T.tgs.map(() => '?').join(',')})`, ...T.tgs); }
+      if (P) { pay(P.tg, d.coins.p, 'Игрок недели', 'Ты игрок недели'); this.sql.exec("UPDATE players SET wk = 'w' WHERE tg_id = ?", P.tg); }
+      if (P || T) this.sql.exec("INSERT INTO post_queue (kind, data, key, at) VALUES ('week', ?, NULL, ?)", JSON.stringify({ key, step: P ? 0 : 1 }), now);
+    });
+    for (const tg of new Set([...(P ? [P.tg] : []), ...(T ? T.tgs : [])])) this.liveTell(tg);
+    this.liveBroadcast();
+    this.ctx.waitUntil(logWeek(this.env, this, d).catch((e) => console.error('week log', String(e))));
+  }
+
+  /** One step of the post queue: a picture, the post, a picture with the private messages. */
+  private async weekStep(j: { key: string; step: number }, textOnly: boolean): Promise<void> {
+    const x = this.sql.exec('SELECT data, img0, img1 FROM weeks WHERE key = ?', j.key).toArray()[0];
+    if (!x || !this.env.BOT_TOKEN) return;
+    const d = JSON.parse(String(x.data)) as WeekData, host = await appHost(this), pg = weekPage(`https://${host}/`, d, j.step);
+    if (j.step === 2) {
+      const chat = d.to ? String(d.to) : await this.getSetting('hub_chat');
+      if (!chat) { this.postLog('week', false, 'группа не привязана', null); return; }
+      const p = await postWeek(this.env, chat, d, [x.img0, x.img1].filter((b) => b != null).map((b) => new Uint8Array(b as ArrayBuffer)));
+      this.sql.exec('UPDATE weeks SET chat = ?, msg = ?, img0 = NULL, img1 = NULL WHERE key = ?', p.chat, p.msg, j.key);
+      this.postLog('week', true, d.to ? 'пример' : p.text ? 'текстом' : '', d.to ? null : tgLink(p.chat, p.msg));
+      return;
+    }
+    const pic = pg && !textOnly ? await draw(this.env, this, () => pg) : null;
+    if (j.step < 2) { if (pic) this.sql.exec(`UPDATE weeks SET img${j.step} = ? WHERE key = ?`, pic.buffer.slice(pic.byteOffset, pic.byteOffset + pic.byteLength) as ArrayBuffer, j.key); } else await weekDm(this.env, host, d, j.step, pic);
+  }
+  private weekNext(j: { key: string; step: number }): void {
+    const x = this.sql.exec('SELECT data FROM weeks WHERE key = ?', j.key).toArray()[0];
+    if (!x) return;
+    const d = JSON.parse(String(x.data)) as WeekData;
+    let n = j.step + 1;
+    while (n < WEEK_STEPS && n !== 2 && !weekPage('', d, n)) n++;
+    if (n < WEEK_STEPS) this.sql.exec("INSERT INTO post_queue (kind, data, key, at) VALUES ('week', ?, NULL, ?)", JSON.stringify({ key: j.key, step: n }), Date.now());
+    else if (d.to) this.sql.exec('DELETE FROM weeks WHERE key = ?', j.key);
+  }
+
+  /** The owner looks at the posts before the first results: this week so far (or the last one), sent only to him. */
+  async weekTest(tg: number): Promise<Res<{ player: string; party: string }>> {
+    if (this.sql.exec("SELECT 1 FROM post_queue WHERE kind = 'week' LIMIT 1").toArray().length) return { ok: false, error: 'busy' };
+    const from = weekStart(Date.now());
+    let d = this.weekCount(from, 1, 1, tg);
+    if (!d.player && !d.party) d = this.weekCount(from - 7 * DAY, 1, 1, tg);
+    if (!d.player && !d.party) return { ok: false, error: 'no_matches' };
+    const key = `test:${tg}:${Date.now()}`;
+    this.sql.exec('INSERT INTO weeks (key, data, at) VALUES (?, ?, ?)', key, JSON.stringify(d), Date.now());
+    this.sql.exec("INSERT INTO post_queue (kind, data, key, at) VALUES ('week', ?, NULL, ?)", JSON.stringify({ key, step: d.player ? 0 : 1 }), Date.now());
+    await this.armAlarm();
+    return { ok: true, player: d.player?.p.nick ?? '', party: d.party ? d.party.m.map((x) => x.p.nick).join(' + ') : '' };
+  }
 
   /* ---------- player economy in the admin panel ---------- */
 

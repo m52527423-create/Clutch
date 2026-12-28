@@ -17,11 +17,11 @@ export const mapSlug = (name: string) => {
 };
 
 const LVL_FROM = [0, 501, 751, 901, 1051, 1201, 1351, 1531, 1751, 2001];
-const levelOf = (elo: number) => LVL_FROM.reduce((lv, from, i) => (elo >= from ? i + 1 : lv), 1);
+export const levelOf = (elo: number) => LVL_FROM.reduce((lv, from, i) => (elo >= from ? i + 1 : lv), 1);
 
 export interface CardSize { width: number; height: number; scale: number }
 
-function fonts(base: string): string {
+export function fonts(base: string): string {
   const f = (fam: string, file: string, w: number, style: string) =>
     `@font-face{font-family:'${fam}';src:url(${base}card/fonts/${file}.woff2) format('woff2');font-weight:${w};font-style:${style};font-display:block}`;
   const exo = ['500-normal', '600-normal', '700-normal', '700-italic', '800-italic', '900-italic'].map((x) => {
@@ -73,7 +73,7 @@ const ICON = {
 };
 
 /** Nick text, painted with the player's paid gradient if they have one, after the clan tag (white or the clan's gradient). */
-function nickHtml(nick: string, nc?: string, tag?: string, tc?: string): string {
+export function nickHtml(nick: string, nc?: string, tag?: string, tc?: string): string {
   let pre = '';
   if (tag) {
     const tg = tc ? ncGradient(tc) : null;

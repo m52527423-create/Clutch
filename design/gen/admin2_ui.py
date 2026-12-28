@@ -182,6 +182,7 @@ CFV = f'''<div style="display: {H("adV_cf")}; flex-direction: column; gap: 10px"
 {cf_sec("dy", "НАГРАДА ДНЯ", "Монеты за дни 1–6, на 7-й день кейс")}
 {cf_sec("st", "УСЛУГИ ЗА STARS", "Ник, цветной ник, снятие варна, сброс")}
 {cf_sec("pk", "ПАКЕТЫ МОНЕТ", "Сколько монет и за сколько Stars", CF_PK)}
+{cf_sec("wk", "ИТОГИ НЕДЕЛИ", "Монеты игроку и пати недели, посты в чат").replace("</sc-for>", "</sc-for><button type=\"button\" onClick=\"" + H("wkTest") + "\" style=\"" + BTN2 + "; margin-top: 4px\">" + H("wkTestL") + "</button><span style=\"font-size: 12px; line-height: 1.45; color: rgba(255,255,255,0.45)\">Каждый понедельник в 18:00 МСК. Пример придёт только тебе в личку от бота, монеты никому не начислятся.</span>")}
 {cf_sec("ms", "ПРОЧЕЕ", "Старт, повторы, рулетка")}
 <button type="button" onClick="{H("cfSave")}" style="{BTN}; opacity: {H("cfSaveOp")}">{H("cfSaveL")}</button>
 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px"><button type="button" onClick="{H("cfUndo")}" style="{BTN2}">ОТМЕНИТЬ ПРАВКИ</button><button type="button" onClick="{H("cfReset")}" style="{BTN2}; color: {H("cfResetC")}; border-color: {H("cfResetBd")}">{H("cfResetL")}</button></div></div>'''
@@ -431,6 +432,7 @@ cfPaths_() { const s = this.state, c = s.cfS; if (!c) return {}; const P = {};
   P.cs = c.cases.map((x, i) => ['cases', i]); P.w = ['common', 'rare', 'epic', 'legend'].map(k => ['weights', k]); P.fr = c.frames.map((x, i) => ['frames', i]); P.bn = c.banners.map((x, i) => ['banners', i]);
   P.dy = c.daily.map((x, i) => ['daily', i]); P.st = ['nick', 'nc30', 'nc90', 'unwarn', 'reset'].map(k => ['stars', k]); P.pk = [].concat(...c.packs.map((x, i) => [['packs', i, 0], ['packs', i, 1]])); P.ms = [['startBal'], ['dupCoins']]; P.th = (c.themes || []).map((x, i) => ['themes', i]).slice(1);
   return P; }
+wkTest = () => { const s = this.state; if (s.wkB) return; this.click(); this.setState({ wkB: true }); this.srv_('admin/week/test', { go: 1 }).then(r => { this.setState({ wkB: false }); this.showToast(r && r.ok ? 'Пример придёт в личку от бота в течение минуты' : ({ busy: 'Прошлый пример ещё рисуется, подожди минуту', no_matches: 'За эту и прошлую неделю нет матчей в плюс' }[r && r.error] || 'Не получилось, попробуй ещё раз')); }); };
 cfSave = () => { const s = this.state; if (!s.cfE || s.cfBusy) return; const P = this.cfPaths_(), all = [].concat(...Object.values(P));
   if (all.some(p => String(this.cfGet_(s.cfE, p)) === '')) { this.showToast('Заполни все поля'); return; }
   const w = s.cfE.weights, sum = ['common', 'rare', 'epic', 'legend'].reduce((a, k) => a + Number(w[k] || 0), 0); if (sum !== 100) { this.showToast('Шансы в сумме должны давать 100% (сейчас ' + sum + '%)'); return; }
@@ -604,7 +606,7 @@ adm2Vals(s) {
   v.apELogED = E && !E.log.length ? 'block' : 'none';
   /* project settings */
   const S = s.cfS, Ed = s.cfE, P = this.cfPaths_(), RW = this.RAR;
-  ['cs', 'w', 'fr', 'bn', 'th', 'dy', 'st', 'pk', 'ms'].forEach(k => { const o = !!(s.cfOpen || {})[k]; v['cfO_' + k] = () => { this.click(); this.setState({ cfOpen: Object.assign({}, s.cfOpen, { [k]: !o }) }); }; v['cfV_' + k] = o ? 'flex' : 'none'; v['cfR_' + k] = o ? '90deg' : '0deg';
+  ['cs', 'w', 'fr', 'bn', 'th', 'dy', 'st', 'pk', 'wk', 'ms'].forEach(k => { const o = !!(s.cfOpen || {})[k]; v['cfO_' + k] = () => { this.click(); this.setState({ cfOpen: Object.assign({}, s.cfOpen, { [k]: !o }) }); }; v['cfV_' + k] = o ? 'flex' : 'none'; v['cfR_' + k] = o ? '90deg' : '0deg';
     const n = S ? this.cfDiffN_(P[k] || []) : 0; v['cfN_' + k] = 'изменено: ' + n; v['cfN_' + k + 'D'] = n ? 'block' : 'none'; });
   const row = (path, n, extra) => { const val = Ed ? String(this.cfGet_(Ed, path)) : '', sv = S ? String(this.cfGet_(S, path)) : '', dv = s.cfD ? String(this.cfGet_(s.cfD, path)) : '';
     return Object.assign({ n, s: dv && dv !== val ? 'стандарт: ' + f(Number(dv)) : '', sD: dv && dv !== val ? 'block' : 'none', sc: 'rgba(255,255,255,0.4)', img: '', imgD: 'none', iw: '36px', fit: 'contain', pos: 'center', val, on: (e) => this.cfSet_(path, e.target.value), bd: val !== sv ? '#FF7A33' : 'rgba(255,255,255,0.12)', uC: 'block', uS: 'none', uP: 'none' }, extra || {}); };
@@ -618,6 +620,7 @@ adm2Vals(s) {
   const SVN = { nick: 'Смена ника', nc30: 'Цветной ник · 30 дн.', nc90: 'Цветной ник · 90 дн.', unwarn: 'Снятие варна', reset: 'Сброс статистики' };
   v.cf_st = S ? Object.keys(SVN).map(k => row(['stars', k], SVN[k], { uC: 'none', uS: 'block' })) : [];
   v.cf_pk = S ? S.packs.map((p, i) => { const a = row(['packs', i, 0], 'Пакет ' + (i + 1)), b = row(['packs', i, 1], ''); return Object.assign(a, { val2: b.val, on2: b.on, bd2: b.bd }); }) : [];
+  v.wkTest = this.wkTest; v.wkTestL = s.wkB ? 'СЕКУНДУ…' : 'ПРИСЛАТЬ МНЕ ПРИМЕР'; v.cf_wk = S ? [row(['weekP'], 'Игроку недели'), row(['weekT'], 'Каждому из пати недели')] : [];
   v.cf_ms = S ? [row(['startBal'], 'Стартовый баланс'), row(['dupCoins'], 'Монет за повтор предмета')] : [];
   const nAll = S ? this.cfDiffN_([].concat(...Object.values(P))) : 0;
   v.cfSave = this.cfSave; v.cfUndo = this.cfUndo; v.cfReset = this.cfReset;

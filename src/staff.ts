@@ -8,6 +8,7 @@
 //   Отменённые матчи         — undone registrations («Перерегистрировать»)
 //   Проверки                 — anti-cheat (anticheat.ts): complaints, calls, verdicts; the only topic where people write, so it stays open
 // `/staff` in the group (by the project owner or an admin) creates the topics and closes them: only the bot writes there.
+import { weekDates, type WeekData } from './weekly';
 import { leagueName } from './qual';
 import type { Env } from './worker';
 import type { Hub, MatchRow, RosterPlayer, Punishment } from './hub';
@@ -318,6 +319,14 @@ export async function logDropUse(env: Env, h: HubStub, tg: number, id: number, l
   const b = await briefOf(h, tg);
   await staffSend(env, h, 'logs', head('🪂 <b>Аирдроп активирован</b>') +
     `<blockquote>👤 <b>Игрок:</b> ${who(b.nick, tg, b.user)}\n📦 <b>Аирдроп:</b> #${id}\n🎁 <b>Получил:</b>\n${lines.map((l) => '• ' + esc(l)).join('\n')}\n👥 <b>Активаций:</b> ${used} из ${max}${used >= max ? ' · ящик пуст' : ''}</blockquote>`);
+}
+
+/** The results of the week: who won and what was paid. */
+export async function logWeek(env: Env, h: Line, d: WeekData): Promise<void> {
+  const P = d.player, T = d.party;
+  await staffSend(env, h, 'logs', head('🏆 <b>Итоги недели</b>') + `<blockquote>🗓 <b>Неделя:</b> ${weekDates(d.from)}\n` +
+    (P ? `👤 <b>Игрок:</b> ${who(P.p.nick, P.tg)}\n📈 ${P.d > 0 ? '+' : ''}${P.d} ELO, побед ${P.w} из ${P.n}, монет ${d.coins.p}` : '👤 <b>Игрок:</b> никто не сыграл 5 матчей в плюс') + '\n' +
+    (T ? `👥 <b>Пати:</b> ${T.m.map((x, i) => who(x.p.nick, T.tgs[i])).join(', ')}\n⚔️ ${T.w}–${T.l} вместе, монет по ${d.coins.t}` : '👥 <b>Пати:</b> никто не сыграл вместе 3 матча в плюс') + '</blockquote>');
 }
 
 export async function logEcon(env: Env, h: HubStub, target: number, give: boolean, what: string, reason: string, by: Actor): Promise<void> {
