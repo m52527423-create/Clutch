@@ -299,7 +299,7 @@
     if (out.tEq !== undefined) { var to = init.tOwn || []; if (!(out.tEq > 0 && to[out.tEq])) out.tEq = 0; }
     [['fEq', 'fOwn'], ['bEq', 'bOwn']].forEach(function (p) {
       var eq = out[p[0]], own = out[p[1]] || init[p[1]];
-      if (eq === undefined) return;
+      if (eq === undefined || (p[0] === 'bEq' && eq >= 1000)) return; // 1000 + number = my animated banner, the server checks it
       if (eq < -1 || !own || eq >= own.length || (eq >= 0 && !own[eq])) out[p[0]] = -1;
     });
     if (out.bal !== undefined && out.bal < 0) out.bal = 0;
@@ -390,6 +390,7 @@
     o.myClan = cl.clan || null; o.myClR = cl.role || ''; o.myClReq = cl.reqs || 0; o.clAsked = cl.asked || [];
     if (m.clanCfg) o.clCfg = m.clanCfg;
     o.lvBotsOn = !!m.liveBots;
+    o.abI = m.ab ? m.ab.id : 0; o.abOff = m.ab ? m.ab.off : 0; // my animated banner; no uploads until
     // Achievements: done / total / ready to claim (the page loads the rest).
     o.achSum = m.ach || null;
     var e = m.econ;
@@ -404,7 +405,7 @@
   var MATCH_KEYS = ['mLive', 'M', 'tA', 'tB', 'caps', 'mMap', 'mId', 'mHost', 'mSid', 'cnV', 'cnMy', 'mCan', 'chat'];
 
   // State keys whose change slides a whole screen (tabs, Play, shop pages, friends, profile).
-  var SLIDE_KEYS = ['tab', 'pl', 'plv', 'cs', 'fs', 'bs', 'fr', 'pf', 'co', 'free', 'pa', 'nk', 'sv', 'bag', 'pb', 'mv', 'ap', 'pe', 'thm', 'cln', 'clc', 'clf', 'ach', 'pts', 'mh', 'mp'];
+  var SLIDE_KEYS = ['tab', 'pl', 'plv', 'cs', 'fs', 'bs', 'fr', 'pf', 'co', 'free', 'pa', 'nk', 'sv', 'bag', 'pb', 'mv', 'ap', 'pe', 'thm', 'cln', 'clc', 'clf', 'ach', 'pts', 'mh', 'mz', 'mp', 'abO'];
   // Telegram's own «Назад»: shown while there is a page to close or a main screen to go back from.
   var backOn = false, BB = tg && tg.BackButton;
   function backSync() {
@@ -612,6 +613,26 @@
           return r;
         });
       }
+      /* ---------- animated banners: the converter is loaded when it is needed (web/src/anim.js) ---------- */
+      abLib_() {
+        if (!online) return null;
+        if (window.__clutchAnim) return Promise.resolve(window.__clutchAnim);
+        if (!this.abLibP_) {
+          var self = this;
+          this.abLibP_ = new Promise(function (res, rej) {
+            var el = document.createElement('script'); el.src = window.CLUTCH_ANIM; el.async = true;
+            el.onload = function () { if (window.__clutchAnim) res(window.__clutchAnim); else rej({ code: 'network' }); };
+            el.onerror = function () { self.abLibP_ = null; el.remove(); rej({ code: 'network' }); };
+            document.head.appendChild(el);
+          });
+        }
+        return this.abLibP_;
+      }
+      abSend_(bytes) {
+        return fetch('/api/banner', { method: 'POST', headers: { 'Content-Type': 'image/webp', 'X-Init-Data': initData }, body: bytes }).then(function (r) {
+          return r.json().catch(function () { return { ok: false, error: 'http_' + r.status }; });
+        }).catch(function () { return { ok: false, error: 'network' }; });
+      }
       openLink_(u) {
         if (tg && tg.openTelegramLink && /^https:\/\/t\.me\//.test(u)) tgCall(function () { tg.openTelegramLink(u); });
         else if (tg && tg.openLink && /^https:/.test(u)) tgCall(function () { tg.openLink(u); });
@@ -675,6 +696,8 @@
           var t = self.state;
           if (t.opening || t.spinning || t.rv) ['bal', 'spins', 'spNx', 'freeOpen', 'ckeys', 'vch', 'fOwn', 'bOwn', 'sOwn', 'bagL'].forEach(function (k) { delete st[k]; });
           if (r.cfg && self.cfgApply_) self.cfgApply_(r.cfg);
+          // The staff took the animated banner off, or Premium ended: what was worn before it is back.
+          if (t.bEq >= 1000 && !t.abO && r.progress && r.progress.bEq !== t.bEq) st.bEq = r.progress.bEq;
           if (r.profile.nick && r.profile.nick !== self.state.nick) { st.nick = r.profile.nick; st.nickT = r.profile.nick; }
           self.setState(Object.assign({ meR: r.profile }, st));
           if (self.ckSync_) self.ckSync_();

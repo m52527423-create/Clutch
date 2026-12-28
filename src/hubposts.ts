@@ -7,6 +7,7 @@ import { ncById } from './nickcolor';
 // Cards are queued in the Hub and posted one by one by its alarm: Browser Run on the Workers Free plan
 // allows one screenshot every 10 seconds and 10 minutes of browser time a day.
 import { BANNERS_TOTAL, bannerFocus, bannerInfo } from './ach';
+import { AB, SHEET, bannerUrl, postBanner, sheetHtml, type BannerJob } from './abanner';
 import { C, goneFrame, WHEEL_BANNER } from './econ';
 import type { Env } from './worker';
 import type { Hub, RosterPlayer, MatchRow } from './hub';
@@ -208,7 +209,7 @@ export function buildRanked(host: string, user: TgUser, me: CardStats, b: Record
         nick: me.nick, elo: me.elo, calib: me.played < 10, played: b.lg === 'q' ? me.sp : me.played, nc: me.nc || undefined, tag: me.tag || undefined, tc: me.tc || undefined,
         kd: me.kills || me.deaths ? (me.kills / Math.max(1, me.deaths)).toFixed(2) : '—',
         avg: me.sp ? (me.kills / me.sp).toFixed(1) : '—',
-        banner: me.banner >= 0 && me.banner < BANNERS_TOTAL ? `https://${host}/img/banner${me.banner}.webp` : null, bpos: BANNER_FOCUS[me.banner] ?? bannerFocus(me.banner) ?? 70, cap: !!p.cap,
+        banner: seenBanner(me.banner) ? bannerUrl(host, me.banner) : null, bpos: focusOf(me.banner), cap: !!p.cap,
       };
     }
     const nick = cleanNick(p?.nick);
@@ -247,7 +248,7 @@ export function buildResult(m: MatchRow, changes: EloChange[], nc: Record<string
     return {
       nick: p.nick, side: p.side, k: s[0], a: s[1], d: s[2], rating: ratingOf(s[0], s[1], s[2], rounds),
       elo: c ? c.after : p.elo ?? 1000, calib: c ? c.calib : false, delta: c ? c.delta : null, mvp: false, nc: p.tg ? nc[p.tg] : undefined, tag: p.tg && tags[p.tg] ? tags[p.tg].t : undefined, tc: p.tg && tags[p.tg] ? tags[p.tg].c || undefined : undefined,
-      banner: p.tg && banners[p.tg] >= 0 && banners[p.tg] < BANNERS_TOTAL ? banners[p.tg] : undefined, bpos: p.tg ? BANNER_FOCUS[banners[p.tg]] ?? bannerFocus(banners[p.tg]) ?? 70 : 70,
+      banner: p.tg && seenBanner(banners[p.tg]) ? banners[p.tg] : undefined, bpos: p.tg ? focusOf(banners[p.tg]) : 70,
     };
   });
   const best = players.filter((p) => p.side === winner).sort((x, y) => y.rating - x.rating || y.k - x.k)[0];
@@ -258,6 +259,8 @@ export function buildResult(m: MatchRow, changes: EloChange[], nc: Record<string
 // Items of the cases and the wheel come from the catalogue (src/catalog.json), like in the app.
 // Horizontal focus (%) of each banner picture, same as the app's BFOC (catalog.py).
 export const BANNER_FOCUS = C.bannerFocus;
+const seenBanner = (i: number) => (i >= 0 && i < BANNERS_TOTAL) || i >= AB;
+const focusOf = (i: number) => (i >= AB ? 50 : BANNER_FOCUS[i] ?? bannerFocus(i) ?? 70);
 const SKINS: [string, WinData['rarity'], string][] = [['Butterfly «Legacy»', 'legend', 'butterfly'], ['M4A1 «Bubblegum»', 'epic', 'm4'], ['Karambit «Scratch»', 'legend', 'karambit'], ['AKR «Necromancer»', 'epic', 'akr']];
 const CASE_NAMES = ['Crimson', 'Emerald', 'Cobalt', 'Violet', 'Onyx', 'Ember', 'Gold', 'Jack', 'WTFBOB'];
 
@@ -315,6 +318,29 @@ const plain = (html: string) => html.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\
 
 /* ---------------- posting (runs in the Hub's alarm) ---------------- */
 
+/** Browser Run draws a page. null = no browser here, or the day's budget is spent (Browser Run Free: 10 minutes a day). */
+async function draw(env: Env, h: HubLike, page: () => { html: string; size: CardSize }): Promise<Uint8Array | null> {
+  const day = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10), used = (await h.getSetting('render_day')) === day ? Number((await h.getSetting('render_n')) || 0) : 0;
+  if (!env.BROWSER || used >= DAILY_RENDERS) return null;
+  const { html, size } = page();
+  await h.setSetting('render_day', day);
+  await h.setSetting('render_n', String(used + 1));
+  const res = await env.BROWSER.quickAction('screenshot', {
+    html,
+    viewport: { width: size.width, height: size.height, deviceScaleFactor: size.scale },
+    gotoOptions: { waitUntil: 'networkidle0', timeout: 25_000 },
+    screenshotOptions: { type: 'jpeg', quality: 92 },
+  });
+  if (!res.ok) throw new Error(`screenshot ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  return new Uint8Array(await res.arrayBuffer());
+}
+
+/** A new animated banner for the staff: eight pictures of it and the button «Снять». */
+export async function runBanner(env: Env, h: HubLike, j: BannerJob, textOnly: boolean): Promise<{ chat: string; msg: number; text?: boolean } | null> {
+  const host = (await h.getSetting('app_host')) || 'app.clutchfaceit.com';
+  return postBanner(env, h, host, j, textOnly ? null : await draw(env, h, () => ({ html: sheetHtml(host, j.id), size: SHEET })));
+}
+
 /** Posts one card. Returns the message id, or throws to be retried. */
 export async function runPost(env: Env, h: HubLike, kind: PostKind, raw: unknown, textOnly = false): Promise<{ chat: string; msg: number; text?: boolean; dmOnly?: boolean } | null> {
   const job: PostJob = raw && typeof raw === 'object' && 'card' in raw ? raw as PostJob : { card: raw };
@@ -328,23 +354,7 @@ export async function runPost(env: Env, h: HubLike, kind: PostKind, raw: unknown
   const caption = captionOf(kind, data);
   const where = { chat_id: chat, message_thread_id: topic, parse_mode: 'HTML' };
 
-  // Daily budget of screenshots (Browser Run Free: 10 minutes a day).
-  const day = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
-  let used = (await h.getSetting('render_day')) === day ? Number((await h.getSetting('render_n')) || 0) : 0;
-  let img: Uint8Array | null = null;
-  if (env.BROWSER && !textOnly && used < DAILY_RENDERS) {
-    const { html, size } = cardOf(kind, `https://${host}/`, data);
-    await h.setSetting('render_day', day);
-    await h.setSetting('render_n', String(++used));
-    const res = await env.BROWSER.quickAction('screenshot', {
-      html,
-      viewport: { width: size.width, height: size.height, deviceScaleFactor: size.scale },
-      gotoOptions: { waitUntil: 'networkidle0', timeout: 25_000 },
-      screenshotOptions: { type: 'jpeg', quality: 92 },
-    });
-    if (!res.ok) throw new Error(`screenshot ${res.status}: ${(await res.text()).slice(0, 300)}`);
-    img = new Uint8Array(await res.arrayBuffer());
-  }
+  const img = textOnly ? null : await draw(env, h, () => cardOf(kind, `https://${host}/`, data));
   // 1) the group topic
   let posted: { chat: string; msg: number; text?: boolean; dmOnly?: boolean } | null = null;
   let fileId: string | null = null;

@@ -164,21 +164,24 @@ def _me_chart():
 <div style="display: flex; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.07)">{_me_sum("Мин", "meCmn")}{_me_sum("Пик", "meCmx")}{_me_sum("Матчей", "meCn")}</div></div>'''
 
 
-def _me_map(j):
-    p = 'mmp' + str(j)
-    return f'''<div style="display: {H(p + "D")}; position: relative; overflow: hidden; border-radius: 18px; border: 1px solid rgba(255,255,255,0.10); background: #141416; min-height: 104px; box-sizing: border-box">
-<img src="{H(p + "I")}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.55">
-<div style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11,11,12,0.25), rgba(11,11,12,0.88))"></div>
-<div style="position: relative; padding: 12px 12px 12px; display: flex; flex-direction: column; gap: 6px; height: 100%; box-sizing: border-box">
-<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 6px"><span style="{FC}; font-size: 15px; font-weight: 700; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{H(p + "N")}</span><span style="{FC}; font-size: 15px; font-weight: 700; color: {H(p + "WC")}">{H(p + "W")}</span></div>
-<span style="font-size: 11.5px; color: rgba(255,255,255,0.62)">{H(p + "S")}</span>
-<div style="margin-top: auto; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.12); overflow: hidden"><span style="display: block; width: {H(p + "Bw")}; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #B83600, #FF6A1A)"></span></div></div></div>'''
+# A tile opens the page with every match on that map (maps_ui.py). p = the prefix of its holes: mmp0 (mine), pmp0 (another player's page).
+_ME_CHEV = '<svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink: 0"><path d="M8.5 4.5L16 12l-7.5 7.5" fill="none" stroke="#FF7A33" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path></svg>'
 
 
-def _me_maps():
-    return (f'<div style="display: {H("meMpD")}; flex-direction: column; gap: 10px"><div style="display: flex; align-items: center; justify-content: space-between">'
-            f'<span style="{FC}; font-size: 16px; font-weight: 700; color: #FFFFFF">Карты</span><span style="font-size: 12px; color: #8E8E95">{H("meMpN")}</span></div>'
-            f'<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">' + ''.join(_me_map(j) for j in range(ME_MAPS)) + '</div></div>')
+def _me_map(p):
+    return f'''<button type="button" onClick="{H(p + "G")}" aria-label="{H(p + "A")}" style="display: {H(p + "D")}; position: relative; isolation: isolate; overflow: hidden; padding: 0; border-radius: 22px; border: 1px solid rgba(255,255,255,0.12); background: #141416; box-sizing: border-box; text-align: left; font-family: inherit; color: inherit">
+<img src="{H(p + "I")}" alt="" style="position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.62"><span aria-hidden="true" style="position: absolute; z-index: -1; inset: 0; background: linear-gradient(180deg, rgba(16,16,19,0.50), rgba(16,16,19,0.80))"></span>
+<span style="display: flex; flex-direction: column; padding: 13px 13px 12px">
+<span style="display: flex; align-items: baseline; justify-content: space-between; gap: 6px"><span style="{FC}; font-size: 17px; line-height: 1.2; font-weight: 700; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{H(p + "N")}</span><span style="{FC}; font-size: 17px; line-height: 1.2; font-weight: 700; color: {H(p + "WC")}">{H(p + "W")}</span></span>
+<span style="margin-top: 3px; font-size: 12px; color: rgba(255,255,255,0.66); white-space: nowrap">{H(p + "S")}</span>
+<span aria-hidden="true" style="display: block; margin-top: 10px; width: 72%; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.14); overflow: hidden"><span style="display: block; width: {H(p + "Bw")}; height: 100%; border-radius: 2px; background: linear-gradient(90deg, #FF5500, #FF7A33)"></span></span>
+<span style="display: flex; align-items: center; gap: 5px; margin-top: 11px; {FC}; font-size: 12px; font-weight: 700; letter-spacing: 0.8px; color: #FF7A33">ВСЕ МАТЧИ{_ME_CHEV}</span></span></button>'''
+
+
+def _me_maps(dh="meMpD", nh="meMpN", pre="mmp"):
+    return (f'<div style="display: {H(dh)}; flex-direction: column; gap: 10px"><div style="display: flex; align-items: center; justify-content: space-between">'
+            f'<span style="{FC}; font-size: 16px; font-weight: 700; color: #FFFFFF">Карты</span><span style="font-size: 12px; color: #8E8E95">{H(nh)}</span></div>'
+            f'<div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px">' + ''.join(_me_map(pre + str(j)) for j in range(ME_MAPS)) + '</div></div>')
 
 
 _ME_PATCH0 = ME_PATCH
@@ -196,17 +199,20 @@ def ME_PATCH(s):
 STATE_ADD = STATE_ADD + " meChR: 1,"
 JS_ADD = JS_ADD + "\nMEMPIMG = " + _fj.dumps(_ME_MPIMG) + ";\n" + r"""
 meDay_(t) { const d = new Date(t + 3 * 3600e3); return String(d.getUTCDate()).padStart(2, '0') + '.' + String(d.getUTCMonth() + 1).padStart(2, '0'); }
+/* the tiles «Карты»: M = [{ m, n, w, k, d }], k = whose they are ('me' or 'u<id>') */
+mapTiles_(M, pre, dh, nh, k, lg) { const v = {}, P = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? b : c;
+  v[dh] = M.length ? 'flex' : 'none'; v[nh] = M.length ? M.length + ' ' + P(M.length, 'карта', 'карты', 'карт') : '';
+  for (let j = 0; j < """ + str(ME_MAPS) + r"""; j++) { const m = M[j], p = pre + j; v[p + 'D'] = m ? 'block' : 'none'; if (!m) { ['I', 'N', 'W', 'WC', 'S', 'Bw', 'A'].forEach(x => { v[p + x] = ''; }); v[p + 'G'] = () => {}; continue; }
+    const wr = Math.round(m.w / Math.max(1, m.n) * 100);
+    v[p + 'N'] = m.m; v[p + 'I'] = this.MEMPIMG[m.m] || ''; v[p + 'W'] = wr + '%'; v[p + 'WC'] = wr >= 50 ? '#2BD46A' : '#FF6B72'; v[p + 'A'] = 'Все матчи на карте ' + m.m; v[p + 'G'] = () => this.mzOpen_(k, lg, m.m);
+    v[p + 'S'] = m.n + ' ' + P(m.n, 'матч', 'матча', 'матчей') + ' · K/D ' + (m.k / Math.max(1, m.d)).toFixed(2);
+    v[p + 'Bw'] = Math.max(4, wr) + '%'; }
+  return v; }
 meStats_(s, R, cal) {
   const v = {}, C = R.chart || [], M = R.maps || [], tab = s.meChR == null ? 1 : s.meChR;
   v.meStD = cal ? 'none' : 'flex';
   for (let i = 0; i < 3; i++) { v['meCt' + i] = () => this.setState({ meChR: i }); v['meCt' + i + 'B'] = i === tab ? 'rgba(255,106,26,0.18)' : 'transparent'; v['meCt' + i + 'C'] = i === tab ? '#FF9A5C' : '#8E8E95'; }
-  // maps
-  v.meMpD = !cal && M.length ? 'flex' : 'none'; v.meMpN = M.length ? M.length + (M.length === 1 ? ' карта' : M.length < 5 ? ' карты' : ' карт') : '';
-  for (let j = 0; j < """ + str(ME_MAPS) + r"""; j++) { const m = M[j], p = 'mmp' + j; v[p + 'D'] = m ? 'block' : 'none'; if (!m) { v[p + 'I'] = ''; continue; }
-    const wr = Math.round(m.w / Math.max(1, m.n) * 100);
-    v[p + 'N'] = m.m; v[p + 'I'] = this.MEMPIMG[m.m] || ''; v[p + 'W'] = wr + '%'; v[p + 'WC'] = wr >= 50 ? '#2BD46A' : '#FF6B72';
-    v[p + 'S'] = m.n + ' ' + (m.n % 10 === 1 && m.n % 100 !== 11 ? 'матч' : [2, 3, 4].includes(m.n % 10) && ![12, 13, 14].includes(m.n % 100) ? 'матча' : 'матчей') + ' · K/D ' + (m.k / Math.max(1, m.d)).toFixed(2);
-    v[p + 'Bw'] = Math.max(4, wr) + '%'; }
+  Object.assign(v, this.mapTiles_(cal ? [] : M, 'mmp', 'meMpD', 'meMpN', 'me', R.q === true ? 'q' : ''));
   const from = tab === 2 ? 0 : Date.now() - (tab === 0 ? 7 : 30) * 864e5;
   let P = C.filter((p) => p[0] >= from); const before = C.filter((p) => p[0] < from);
   const nIn = P.length; if (before.length && P.length) P = [before[before.length - 1]].concat(P);

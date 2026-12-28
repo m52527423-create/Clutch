@@ -5,6 +5,9 @@
 
 import { ncGradient } from './nickcolor';
 
+/** A banner's picture: 1000 and more = a player's own animated one (abanner.ts), its still picture. */
+const bannerPic = (base: string, i: number) => (i >= 1000 ? `${base}api/bn/${i - 1000}s` : `${base}img/banner${i}.webp`);
+
 export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 export const MAPS: Record<string, string> = { sandstone: 'Sandstone', rust: 'Rust', province: 'Province', zone7: 'Zone 7', dune: 'Dune', breeze: 'Breeze', sakura: 'Sakura' };
@@ -261,7 +264,7 @@ export function resultCard(base: string, d: ResultData): string {
     const list = d.players.filter((p) => half2(p) === h2).sort((x, y) => y.rating - x.rating || y.k - x.k || x.d - y.d);
     const tint = h2 === 'ct' ? 'rgba(111,162,255,.10)' : 'rgba(255,154,74,.09)';
     return `<div class="tb"><div class="tr hd"><div class="pl">Игрок</div><div>K</div><div>A</div><div>D</div><div>K/D</div><div>RTG</div></div>
-      ${list.map((p) => `<div class="tr row${p.mvp ? ' mv' : ''}">${p.banner != null && p.banner >= 0 ? `<div class="rban" style="background-image:url(${base}img/banner${p.banner}.webp);background-position:${Math.round(p.bpos ?? 70)}% center"></div>` : ''}<div class="pl">${lvlImg(base, p.elo, hidden(p), 52, d.league)}<div class="pn"><div class="nick">${nickHtml(p.nick, p.nc, p.tag, p.tc)}${p.mvp ? ' <i class="st">★</i>' : ''}</div><div class="ps">${sub(p)}</div></div></div>
+      ${list.map((p) => `<div class="tr row${p.mvp ? ' mv' : ''}">${p.banner != null && p.banner >= 0 ? `<div class="rban" style="background-image:url(${bannerPic(base, p.banner)});background-position:${Math.round(p.bpos ?? 70)}% center"></div>` : ''}<div class="pl">${lvlImg(base, p.elo, hidden(p), 52, d.league)}<div class="pn"><div class="nick">${nickHtml(p.nick, p.nc, p.tag, p.tc)}${p.mvp ? ' <i class="st">★</i>' : ''}</div><div class="ps">${sub(p)}</div></div></div>
         <div class="nums" style="background:${tint}"><div style="color:#9DBBFF${p.k > 99 ? ';font-size:15px' : ''}">${p.k}</div><div>${p.a}</div><div style="color:#FF7F8E">${p.d}</div><div${p.k / Math.max(1, p.d) >= 10 ? ' style="font-size:15px"' : ''}>${(p.k / Math.max(1, p.d)).toFixed(2)}</div><div class="rt"${p.rating >= 10 ? ' style="font-size:15px"' : ''}>${p.rating.toFixed(2)}</div></div></div>`).join('')}</div>`;
   };
   const css = `

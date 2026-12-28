@@ -16,6 +16,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -196,12 +197,26 @@ def main():
     write(os.path.join(OUT, 'app-%s.js' % v_app), app)
     write(os.path.join(OUT, 'style-%s.css' % v_css), css)
 
-    build_id = short_hash(v_screen + v_rt + v_app + v_css)
+    # The converter of animated banners: bundled with the libwebp writer, loaded only when a file is picked.
+    r = subprocess.run(['npx', 'esbuild', os.path.join(SRC, 'anim.js'), '--bundle', '--minify', '--format=iife', '--target=es2020',
+                        '--define:import.meta.url=window.__webpUrl', '--log-level=error'], cwd=ROOT, capture_output=True, text=True)
+    if r.returncode:
+        sys.exit('anim.js: ' + r.stderr)
+    v_anim = 'anim-%s.js' % short_hash(r.stdout)
+    write(os.path.join(OUT, v_anim), r.stdout)
+    wasm = open(os.path.join(ROOT, 'web', 'vendor', 'webp', 'webp_enc.wasm'), 'rb').read()
+    v_wasm = 'webp-%s.wasm' % short_hash(wasm)
+    with open(os.path.join(OUT, v_wasm), 'wb') as f:
+        f.write(wasm)
+
+    build_id = short_hash(v_screen + v_rt + v_app + v_css + v_anim)
     index = read(os.path.join(SRC, 'index.html'))
     index = (index.replace('{{RT}}', 'rt-%s.js' % v_rt)
                   .replace('{{APP}}', 'app-%s.js' % v_app)
                   .replace('{{CSS}}', 'style-%s.css' % v_css)
                   .replace('{{SCREEN}}', 'screen-%s.html' % v_screen)
+                  .replace('{{ANIM}}', v_anim)
+                  .replace('{{WASM}}', v_wasm)
                   .replace('{{BUILD}}', build_id))
     write(os.path.join(OUT, 'index.html'), index)
     # index.html must always be checked for a new version; hashed files never change.
@@ -210,6 +225,7 @@ def main():
           '/index.html\n  Cache-Control: no-cache\n'
           '/*.js\n  Cache-Control: public, max-age=31536000, immutable\n'
           '/*.css\n  Cache-Control: public, max-age=31536000, immutable\n'
+          '/*.wasm\n  Cache-Control: public, max-age=31536000, immutable\n'
           '/screen-*\n  Cache-Control: public, max-age=31536000, immutable\n'
           '/maps/*\n  Cache-Control: public, max-age=604800\n'
           '/card/*\n  Cache-Control: public, max-age=86400\n  Access-Control-Allow-Origin: *\n')

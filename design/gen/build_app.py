@@ -355,6 +355,10 @@ s = PZ['NSH_PATCH'](s)
 # --- the Qual League (qual_ui.py): the switch and the standard, leagues in Play, the shop card ---
 s = PZ['QUAL_PATCH'](s)
 s = PZ['AUD_PATCH4'](s)
+# --- the tiles «Карты» on another player's page (maps_ui.py) ---
+s = PZ['MAPS_PATCH'](s)
+# --- animated banners: the strip in the shop (abn_ui.py) ---
+s = PZ['ABN_PATCH'](s)
 # --- the profile card like the try-on card (card_ui.py) ---
 s = PZ['CARD_PATCH'](s)
 s = PZ['MATCH_ROWS'](s)

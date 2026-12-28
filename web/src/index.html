@@ -16,7 +16,7 @@
 <div id="stage"><div id="app" data-build="{{BUILD}}"></div></div>
 <div id="boot" aria-live="polite"><img src="img/logo-dadc7e09f421.webp" alt="" width="96" height="96"><div id="bootMsg"></div></div>
 <div id="err" role="alert" hidden><b>Ошибка</b><span id="errMsg"></span><button type="button" id="errClose" aria-label="Закрыть">×</button></div>
-<script>window.CLUTCH_SCREEN = '{{SCREEN}}'; window.CLUTCH_BUILD = '{{BUILD}}';
+<script>window.CLUTCH_SCREEN = '{{SCREEN}}'; window.CLUTCH_BUILD = '{{BUILD}}'; window.CLUTCH_ANIM = '{{ANIM}}'; window.CLUTCH_WASM = '{{WASM}}';
 setTimeout(function () { var m = document.getElementById('bootMsg'); if (!window.__clutch && m && !m.textContent) m.textContent = 'Долго грузится. Проверь интернет или закрой и открой приложение снова.'; }, 15000);</script>
 <script src="{{RT}}"></script>
 <script src="{{APP}}"></script>

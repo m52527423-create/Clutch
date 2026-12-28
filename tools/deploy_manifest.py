@@ -6,7 +6,7 @@ import base64, hashlib, json, mimetypes, os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUB = os.path.join(ROOT, 'public')
 TYPES = {'.webp': 'image/webp', '.js': 'application/javascript', '.css': 'text/css', '.html': 'text/html',
-         '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.woff2': 'font/woff2', '': 'text/plain'}
+         '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '': 'text/plain'}
 files = []
 for dp, _, fs in os.walk(PUB):
     for f in sorted(fs):

@@ -6,7 +6,7 @@ import type { Env } from './worker';
 import type { TgUser } from './telegram';
 import { em, msk, PUNISH_NAME } from './botui';
 import { setOwn } from './ownemoji';
-import { runPost, tgLink, POST_GAP_MS, type PostKind, type CardStats } from './hubposts';
+import { runBanner, runPost, tgLink, POST_GAP_MS, type PostKind, type CardStats } from './hubposts';
 import { ITEMS, isItem, itemsFor, type ItemId } from './shop';
 import { ncById, NICK_COLORS } from './nickcolor';
 import * as Lv from './live';
@@ -17,6 +17,7 @@ import { logBroadcastDone, plainHtml, postPicks, staffSend, type PickRow } from 
 import { CLAN, cleanTag, cleanClanName, cleanDescr, cleanColor, clanKey, type ClanBrief } from './clans';
 import { BANNERS_TOTAL, LEVEL_ALL, LEVEL_TEN, LEVEL_SET, levelBanner, isLevelBanner, achList, PATCHES, longestRun, mskDayNo, mskHour, type AchStats, type AchState, type AchItem } from './ach';
 import { ratingOf as cardRating } from './cards';
+import { AB, AB_DAY, AB_PAUSE, coverOf, readAnim, stillOf, writeAnim, type BannerJob } from './abanner';
 import { levelOf, CALIB_MATCHES, START_ELO } from './elo';
 import { cleanNick, nickKey, nickProblem, skeleton } from './names';
 import { regSweep } from './matchreg';
@@ -163,7 +164,7 @@ export function cleanProgress(raw: unknown): Record<string, unknown> | null {
   set('fOwn', arr(p.fOwn, 64, true));
   set('bOwn', arr(p.bOwn, 512, true));
   set('fEq', int(p.fEq, -1, 63));
-  set('bEq', int(p.bEq, -1, 511));
+  set('bEq', int(p.bEq, -1, 1e9)); // AB + id = an animated banner
   set('tEq', int(p.tEq, 0, 63));
   set('freeOpen', int(p.freeOpen, 0, 1000));
   set('spins', int(p.spins, 0, 1000));
@@ -369,6 +370,10 @@ export class Hub extends DurableObject<Env> {
     // Every match from the moment its room opens: st live → cancel (voted off) / noshot (nobody sent a screenshot). With a screenshot the row in «matches» tells the rest.
     this.sql.exec("CREATE TABLE IF NOT EXISTS mlog (id INTEGER PRIMARY KEY, lg TEXT NOT NULL DEFAULT '', map TEXT, roster TEXT NOT NULL, st TEXT NOT NULL, note TEXT, at INTEGER NOT NULL)");
     this.sql.exec('CREATE INDEX IF NOT EXISTS match_meta_tg ON match_meta (tg_id, match_id)');
+    // Animated banners (abanner.ts): one a player, a new upload has a new number; ab_meta = uploads today, no uploads until
+    this.sql.exec('CREATE TABLE IF NOT EXISTS abanners (id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER NOT NULL, data BLOB NOT NULL, still BLOB NOT NULL, ms INTEGER NOT NULL, at INTEGER NOT NULL)');
+    this.sql.exec('CREATE INDEX IF NOT EXISTS abanners_tg ON abanners (tg_id)');
+    this.sql.exec("CREATE TABLE IF NOT EXISTS ab_meta (tg_id INTEGER PRIMARY KEY, day TEXT NOT NULL DEFAULT '', n INTEGER NOT NULL DEFAULT 0, off_until INTEGER NOT NULL DEFAULT 0)");
     // Screenshots a registrar turned down: their sender may send another one.
     this.sql.exec('CREATE TABLE IF NOT EXISTS match_rej (match_id INTEGER NOT NULL, tg_id INTEGER NOT NULL, why TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (match_id, tg_id))');
     const m2 = new Set(this.sql.exec('PRAGMA table_info(matches)').toArray().map((c) => String(c.name)));
@@ -486,7 +491,7 @@ export class Hub extends DurableObject<Env> {
   }
 
   /** Profile after calibration: ELO after every match from the end of calibration (oldest first, last 300) and per-map numbers. */
-  private pstats(tgId: number, lg: League = ''): { chart: [number, number][]; maps: { m: string; n: number; w: number; k: number; d: number }[] } {
+  private pstats(tgId: number, lg: League = ''): { chart: [number, number][]; maps: MapStat[] } {
     const all = this.sql.exec('SELECT after, created_at FROM elo_log WHERE tg_id = ? AND lg = ? ORDER BY created_at, match_id', tgId, lg).toArray();
     const played = lg ? 1e6 : Number(this.row(tgId)?.played ?? 0), skip = Math.max(0, lg ? 0 : CALIB_MATCHES - 1 - Math.max(0, played - all.length));
     const chart = all.slice(skip).slice(-300).map((x) => [Number(x.created_at), Number(x.after)] as [number, number]);
@@ -601,7 +606,7 @@ export class Hub extends DurableObject<Env> {
     return until;
   }
 
-  async me(user: TgUser): Promise<Res<{ profile: Profile | null; progress: Record<string, unknown> | null; unread?: number; prefs?: Prefs; daily?: string; punish?: ActivePunish; check?: CheckMe; pend?: { id: number; map: string; lg: string; why: string }[]; role?: string | null; econ?: EconState; cfg?: EconCfg; clan?: ReturnType<Hub['myClan']>; clanCfg?: typeof CLAN; liveBots?: boolean; pt?: string; ach?: { done: number; total: number; ready: number } }>> {
+  async me(user: TgUser): Promise<Res<{ profile: Profile | null; progress: Record<string, unknown> | null; unread?: number; prefs?: Prefs; daily?: string; punish?: ActivePunish; check?: CheckMe; pend?: { id: number; map: string; lg: string; why: string }[]; role?: string | null; econ?: EconState; cfg?: EconCfg; clan?: ReturnType<Hub['myClan']>; clanCfg?: typeof CLAN; liveBots?: boolean; pt?: string; ab?: { id: number; off: number }; ach?: { done: number; total: number; ready: number } }>> {
     if (!this.row(user.id)) return { ok: true, profile: null, progress: null };
     this.qualCheck(user.id);
     const r = this.row(user.id)!;
@@ -610,14 +615,14 @@ export class Hub extends DurableObject<Env> {
       Date.now(), user.username ?? null, tgName(user), user.id);
     this.sql.exec('INSERT OR IGNORE INTO activity (day, tg_id) VALUES (?, ?)', mskDay(Date.now()), user.id);
     let progress: Record<string, unknown> | null = null;
-    try { const r2 = this.row(user.id); progress = r2 && r2.progress ? JSON.parse(String(r2.progress)) : null; } catch { progress = null; }
+    try { const r2 = this.row(user.id); progress = r2 && r2.progress ? JSON.parse(String(r2.progress)) : null; if (progress && typeof progress.bEq === 'number') progress = { ...progress, bEq: wornBanner(progress, r) }; } catch { progress = null; }
     const A = this.achState(user.id, false);
     if (A && !Number(r.ach_seeded)) this.achFresh(user.id, A);
     // my matches of the last 3 days that are not registered yet: at the registrars, or waiting for another screenshot from me
     const pend = this.sql.exec(`SELECT m.id, m.map, m.lg, j.why FROM match_meta x JOIN matches m ON m.id = x.match_id LEFT JOIN match_rej j ON j.match_id = m.id AND j.tg_id = x.tg_id
       WHERE x.tg_id = ? AND m.status != 'done' AND m.cancelled = 0 AND m.created_at > ? ORDER BY j.why IS NULL, m.id DESC LIMIT 4`, user.id, Date.now() - 3 * DAY).toArray()
       .map((x) => ({ id: Number(x.id), map: String(x.map ?? ''), lg: String(x.lg ?? ''), why: x.why == null ? '' : String(x.why) }));
-    return { ok: true, pend, check: this.checkMe(user.id), ach: A ? { done: A.done, total: A.total, ready: A.ready } : undefined, profile: this.profileOf(r), progress, pt: this.patchesOf(user.id), unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ''), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id), cfg: this.cfgFor(r), clan: this.myClan(user.id), clanCfg: CLAN, liveBots: await this.liveBotsOn() };
+    return { ok: true, pend, check: this.checkMe(user.id), ach: A ? { done: A.done, total: A.total, ready: A.ready } : undefined, profile: this.profileOf(r), progress, pt: this.patchesOf(user.id), unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ''), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id), ab: this.abOf(user.id), cfg: this.cfgFor(r), clan: this.myClan(user.id), clanCfg: CLAN, liveBots: await this.liveBotsOn() };
   }
 
   async register(user: TgUser, body: { nick?: unknown; gid?: unknown; device?: unknown }): Promise<Res<{ profile: Profile; fresh?: boolean }>> {
@@ -678,14 +683,88 @@ export class Hub extends DurableObject<Env> {
     // Coins and items live on the server now: the app may only say what is worn, and only if it is owned.
     this.econEnsure(user.id);
     const owns = (kind: string, i: unknown) => typeof i === 'number' && i >= 0 && (kind === 'frame' && i === CAT.premFrame ? premOn(this.row(user.id)!) : !!this.sql.exec("SELECT 1 FROM items WHERE tg_id = ? AND kind = ? AND idx = ? AND status = 'own'", user.id, kind, i).toArray().length);
-    let bEq = owns('banner', all.bEq) ? all.bEq as number : -1;
+    const was = this.progOf(this.row(user.id)!), anim = typeof all.bEq === 'number' && all.bEq >= AB;
+    let bEq = anim ? (this.abMine(user.id, all.bEq as number) && premOn(this.row(user.id)!) ? all.bEq as number : wornBanner(was, this.row(user.id)!)) : owns('banner', all.bEq) ? all.bEq as number : -1;
     if (bEq < 0 && typeof all.bEq === 'number' && isLevelBanner(all.bEq)) bEq = this.achSync(user.id).cur ?? -1;
-    const p = { fEq: owns('frame', all.fEq) ? all.fEq : -1, bEq, tEq: all.tEq && owns('theme', all.tEq) ? all.tEq : 0 };
+    const p = { fEq: owns('frame', all.fEq) ? all.fEq : -1, bEq, tEq: all.tEq && owns('theme', all.tEq) ? all.tEq : 0, ...(bEq >= AB ? { pB: underOf(was) } : {}) };
     const json = JSON.stringify(p);
     if (json.length > MAX_PROGRESS) return { ok: false, error: 'bad_progress' };
     if (!this.row(user.id)) return { ok: false, error: 'not_registered' };
     this.sql.exec('UPDATE players SET progress = ?, updated_at = ? WHERE tg_id = ?', json, Date.now(), user.id);
     return { ok: true };
+  }
+
+  /* ---------- animated banners (abanner.ts) ---------- */
+
+  private progOf(r: Record<string, SqlStorageValue>): Record<string, unknown> {
+    try { const p = r.progress ? JSON.parse(String(r.progress)) : {}; return p && typeof p === 'object' ? p : {}; } catch { return {}; }
+  }
+  private abMine(tg: number, i: number): boolean {
+    return this.sql.exec('SELECT 1 FROM abanners WHERE id = ? AND tg_id = ?', i - AB, tg).toArray().length > 0;
+  }
+  async abIdOf(tg: number): Promise<number> { return this.abOf(tg).id; }
+  /** Mine: its number (0 = none) and until when nothing can be uploaded. */
+  private abOf(tg: number): { id: number; off: number } {
+    const b = this.sql.exec('SELECT id FROM abanners WHERE tg_id = ? ORDER BY id DESC LIMIT 1', tg).toArray()[0], m = this.sql.exec('SELECT off_until FROM ab_meta WHERE tg_id = ?', tg).toArray()[0];
+    const off = m ? Number(m.off_until) : 0;
+    return { id: b ? Number(b.id) : 0, off: off > Date.now() ? off : 0 };
+  }
+
+  /** A new animated banner: checked, written again, worn at once; the one before it goes. */
+  async abSet(user: TgUser, raw: Uint8Array): Promise<Res<{ id: number; job: BannerJob }>> {
+    const r = this.row(user.id), now = Date.now(), day = mskDay(now);
+    if (!r) return { ok: false, error: 'not_registered' };
+    if (!premOn(r)) return { ok: false, error: 'no_prem' };
+    const m = this.sql.exec('SELECT day, n, off_until FROM ab_meta WHERE tg_id = ?', user.id).toArray()[0];
+    if (m && Number(m.off_until) > now) return { ok: false, error: 'ab_off' };
+    const n = m && String(m.day) === day ? Number(m.n) : 0;
+    if (n >= AB_DAY) return { ok: false, error: 'ab_day' };
+    const a = readAnim(raw);
+    if (!a) return { ok: false, error: 'bad_banner' };
+    const buf = (x: Uint8Array) => x.buffer.slice(x.byteOffset, x.byteOffset + x.byteLength) as ArrayBuffer;
+    const again = this.abOf(user.id).id > 0, prog = this.progOf(r);
+    let id = 0;
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec('DELETE FROM abanners WHERE tg_id = ?', user.id);
+      id = Number(this.sql.exec('INSERT INTO abanners (tg_id, data, still, ms, at) VALUES (?, ?, ?, ?, ?) RETURNING id', user.id, buf(writeAnim(a)), buf(coverOf(a)), a.ms, now).one().id);
+      this.sql.exec('INSERT INTO ab_meta (tg_id, day, n) VALUES (?, ?, 1) ON CONFLICT(tg_id) DO UPDATE SET day = excluded.day, n = ?', user.id, day, n + 1);
+      this.sql.exec('UPDATE players SET progress = ?, updated_at = ? WHERE tg_id = ?', JSON.stringify({ fEq: -1, tEq: 0, ...prog, bEq: AB + id, pB: underOf(prog) }), now, user.id);
+    });
+    const job: BannerJob = { id, tg: user.id, nick: String(r.nick), user: user.username ?? null, ms: a.ms, again };
+    // One picture of it for the staff: an older one of the same player that still waits is out of date.
+    this.sql.exec("DELETE FROM post_queue WHERE kind = 'banner' AND data LIKE ?", `%"tg":${user.id},%`);
+    if (await this.getSetting('staff_logs')) this.sql.exec('INSERT INTO post_queue (kind, data, key, at) VALUES (?, ?, NULL, ?)', 'banner', JSON.stringify(job), now);
+    this.liveBroadcast();
+    await this.armAlarm();
+    return { ok: true, id, job };
+  }
+
+  /** The file: '' = moving, 's' = the still picture, 'f0'…'f7' = eight pictures of it for the staff. */
+  async abGet(id: number, what: string): Promise<Uint8Array | null> {
+    const col = what === 's' ? 'still' : 'data', x = this.sql.exec(`SELECT ${col} AS b FROM abanners WHERE id = ?`, id).toArray()[0];
+    if (!x) return null;
+    const b = new Uint8Array(x.b as ArrayBuffer);
+    if (what[0] !== 'f') return b;
+    const a = readAnim(b);
+    return a ? stillOf(a.frames[Math.min(a.frames.length - 1, Math.floor((Number(what.slice(1)) + 0.5) / 8 * a.frames.length))].vp8) : null;
+  }
+
+  /** The staff takes one off: the file is deleted, what was worn before comes back, no uploads for a day. */
+  async abOff(id: number, byNick: string, by: number, reason: string): Promise<Res<{ tg: number; nick: string; user: string | null }>> {
+    const x = this.sql.exec('SELECT tg_id FROM abanners WHERE id = ?', id).toArray()[0], r = x ? this.row(Number(x.tg_id)) : null;
+    if (!x || !r) return { ok: false, error: 'no_banner' };
+    const tg = Number(x.tg_id), p = this.progOf(r), now = Date.now();
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec('DELETE FROM abanners WHERE tg_id = ?', tg);
+      this.sql.exec('INSERT INTO ab_meta (tg_id, off_until) VALUES (?, ?) ON CONFLICT(tg_id) DO UPDATE SET off_until = excluded.off_until', tg, now + AB_PAUSE);
+      if (typeof p.bEq === 'number' && p.bEq >= AB) this.sql.exec('UPDATE players SET progress = ?, updated_at = ? WHERE tg_id = ?', JSON.stringify({ ...p, bEq: underOf(p), pB: undefined }), now, tg);
+      this.sql.exec("DELETE FROM post_queue WHERE kind = 'banner' AND data LIKE ?", `%"tg":${tg},%`);
+    });
+    this.logAction(by, byNick, 'edit', tg, `Анимированный баннер снят${reason ? ' · ' + reason : ''}`);
+    await this.notify(tg, 'role', 'Анимированный баннер снят', reason ? `Причина: ${reason}. Новый можно загрузить через 24 часа.` : 'На баннере нельзя 18+, рекламу и оскорбления. Новый можно загрузить через 24 часа.');
+    this.liveTell(tg);
+    this.liveBroadcast();
+    return { ok: true, tg, nick: String(r.nick), user: r.tg_username == null ? null : String(r.tg_username) };
   }
 
   async botSeen(user: TgUser): Promise<void> {
@@ -715,7 +794,7 @@ export class Hub extends DurableObject<Env> {
       device: r.device === 'pc' ? 'pc' : 'mobile',
       av: !!r.avatar,
       fEq: typeof prog.fEq === 'number' && !goneFrame(prog.fEq) && (prog.fEq !== CAT.premFrame || premOn(r)) ? prog.fEq : -1,
-      bEq: typeof prog.bEq === 'number' ? prog.bEq : -1,
+      bEq: wornBanner(prog, r),
       online: Date.now() - seen < ONLINE_MS,
       seen,
       elo: Number(r.played ?? 0) < CALIB_MATCHES ? START_ELO : Number(r.elo ?? 1000), // hidden during calibration
@@ -926,7 +1005,8 @@ export class Hub extends DurableObject<Env> {
     for (const id of ids.slice(0, 20)) {
       const r = this.row(id);
       if (!r) continue;
-      try { const p = JSON.parse(String(r.progress || '{}')); if (Number.isInteger(p.bEq) && p.bEq >= 0) out[id] = p.bEq; } catch { /* no progress */ }
+      const b = wornBanner(this.progOf(r), r);
+      if (b >= 0) out[id] = b;
     }
     return out;
   }
@@ -935,8 +1015,7 @@ export class Hub extends DurableObject<Env> {
   async cardStats(tgId: number, lg: League = ''): Promise<CardStats | null> {
     const r = this.row(tgId);
     if (!r) return null;
-    let banner = -1;
-    try { const p = JSON.parse(String(r.progress || '{}')); if (Number.isInteger(p.bEq)) banner = p.bEq; } catch { /* no progress yet */ }
+    const banner = wornBanner(this.progOf(r), r);
     if (lg) return { nick: String(r.nick), elo: Number(r.q_elo), played: 100 + Number(r.q_played), sp: Number(r.q_played), wins: Number(r.q_wins), kills: Number(r.q_kills), deaths: Number(r.q_deaths), avatar: !!r.avatar, banner, nc: ncOf(r), ...this.tagOf(tgId) };
     return { nick: String(r.nick), elo: Number(r.elo), played: Number(r.played), sp: spOf(r), wins: winsOf(r), kills: Number(r.kills), deaths: Number(r.deaths), avatar: !!r.avatar, banner, nc: ncOf(r), ...this.tagOf(tgId) };
   }
@@ -1029,13 +1108,13 @@ export class Hub extends DurableObject<Env> {
 
   private async postStep(): Promise<void> {
     // «Матч готов» first (5 minutes to join), then results, then case drops
-    const job = this.sql.exec("SELECT * FROM post_queue ORDER BY CASE kind WHEN 'ranked' THEN 0 WHEN 'history' THEN 1 ELSE 2 END, id LIMIT 1").toArray()[0];
+    const job = this.sql.exec("SELECT * FROM post_queue ORDER BY CASE kind WHEN 'ranked' THEN 0 WHEN 'history' THEN 1 WHEN 'banner' THEN 2 ELSE 3 END, id LIMIT 1").toArray()[0];
     if (!job) return;
     const id = Number(job.id), key = job.key == null ? null : String(job.key);
     let done = false;
     try {
       // After two failed screenshots the card goes out as text.
-      const sent = await runPost(this.env, this, String(job.kind) as PostKind, JSON.parse(String(job.data)), Number(job.tries) >= 2);
+      const sent = await (String(job.kind) === 'banner' ? runBanner(this.env, this, JSON.parse(String(job.data)) as BannerJob, Number(job.tries) >= 2) : runPost(this.env, this, String(job.kind) as PostKind, JSON.parse(String(job.data)), Number(job.tries) >= 2)) as { chat: string; msg: number; text?: boolean; dmOnly?: boolean } | null;
       if (sent && !sent.dmOnly && key) this.sql.exec('UPDATE hub_posts SET chat = ?, msg = ? WHERE key = ?', sent.chat, sent.msg, key);
       const link = sent && !sent.dmOnly ? tgLink(sent.chat, sent.msg) : null;
       console.log('group card', job.kind, key, link ? 'posted ' + link : sent ? 'private messages only' : 'dropped: group or topic not set');
@@ -1475,7 +1554,7 @@ export class Hub extends DurableObject<Env> {
         if (a.bn != null) {
           this.sql.exec("UPDATE items SET status = 'gone', done_at = ? WHERE tg_id = ? AND kind = 'banner' AND idx = ? AND src = 'Достижение' AND status = 'own'", Date.now(), tg, a.bn);
           const r = this.row(tg);
-          try { const p = r && r.progress ? JSON.parse(String(r.progress)) : {}; if (p.bEq === a.bn) { p.bEq = -1; this.sql.exec('UPDATE players SET progress = ? WHERE tg_id = ?', JSON.stringify(p), tg); } } catch { /* no progress */ }
+          try { const p = r && r.progress ? JSON.parse(String(r.progress)) : {}; const k = p.bEq >= AB ? 'pB' : 'bEq'; if (p[k] === a.bn) { p[k] = -1; this.sql.exec('UPDATE players SET progress = ? WHERE tg_id = ?', JSON.stringify(p), tg); } } catch { /* no progress */ }
         }
       });
       names.push(a.t);
@@ -2350,7 +2429,7 @@ export class Hub extends DurableObject<Env> {
     });
   }
 
-  async adminPlayer(id: number): Promise<Res<{ player: AdminRow & { st: Statuses;  name: string; device: string; created: number; seen: number; wins: number; kills: number; deaths: number; refBy: number | null; invited: number }; punishments: Punishment[]; check: Check | null; checks: Check[]; reps: { people: number; total: number }; hist: MatchHist[]; clan: { id: number; name: string; tag: string; lead: boolean; av: boolean } | null; q: { on: boolean; elo: number; played: number; warns: number } }>> {
+  async adminPlayer(id: number): Promise<Res<{ player: AdminRow & { st: Statuses; ab: number; name: string; device: string; created: number; seen: number; wins: number; kills: number; deaths: number; refBy: number | null; invited: number }; punishments: Punishment[]; check: Check | null; checks: Check[]; reps: { people: number; total: number }; hist: MatchHist[]; clan: { id: number; name: string; tag: string; lead: boolean; av: boolean } | null; q: { on: boolean; elo: number; played: number; warns: number } }>> {
     const r = this.row(id);
     if (!r) return { ok: false, error: 'no_player' };
     const [row] = await this.adminFind(String(id));
@@ -2359,7 +2438,7 @@ export class Hub extends DurableObject<Env> {
       ok: true,
       clan: c ? { id: c.id, name: c.name, tag: c.tag, lead: c.leader === id, av: !!c.av } : null,
       q: { on: qualOn(r), elo: Number(r.q_elo ?? 1000), played: Number(r.q_played ?? 0), warns: this.activeWarns(id, 'qwarn') },
-      player: { ...row, st: this.stOf(r), name: String(r.tg_name ?? ''), device: String(r.device), created: Number(r.created_at), seen: Number(r.seen_at), wins: Number(r.wins), kills: Number(r.kills), deaths: Number(r.deaths),
+      player: { ...row, st: this.stOf(r), ab: this.abOf(id).id, name: String(r.tg_name ?? ''), device: String(r.device), created: Number(r.created_at), seen: Number(r.seen_at), wins: Number(r.wins), kills: Number(r.kills), deaths: Number(r.deaths),
         refBy: r.ref_by == null ? null : Number(r.ref_by), invited: Number(this.sql.exec('SELECT COUNT(*) AS n FROM players WHERE ref_by = ?', id).one().n) },
       punishments: await this.punishList(id),
       check: this.checkNow(id), checks: this.checkRows("c.tg_id = ? AND c.st = 'done' AND c.verdict != 'void' ORDER BY c.id DESC LIMIT 5", id), reps: this.repSum(id),
@@ -3210,6 +3289,30 @@ export class Hub extends DurableObject<Env> {
     return { ok: true, list, more: rows.length > 20, nick: String(r0.nick) };
   }
 
+  /** One player's registered matches on one map: the totals and the rows, newest first, 20 at a time. */
+  async mapList(key: string, viewer: number, lg: League, map: string, before: number): Promise<Res<{ nick: string; sum: MapSum; list: MapRowOut[]; more: boolean }>> {
+    const tg = key ? this.targetOf(key) : viewer, r0 = tg ? this.row(tg) : null;
+    if (!tg || !r0) return { ok: false, error: 'no_player' };
+    if (!map) return { ok: false, error: 'no_map' };
+    const cal = lg ? new Set<number>() : this.calSet(tg);
+    const all = this.sql.exec('SELECT e.match_id AS id, e.win, e.k, e.a, e.d, e.before, e.after FROM elo_log e JOIN matches m ON m.id = e.match_id WHERE e.tg_id = ? AND e.lg = ? AND m.map = ?', tg, lg, map).toArray();
+    const sum: MapSum = { n: 0, w: 0, k: 0, a: 0, d: 0, elo: null };
+    for (const x of all) {
+      sum.n++; sum.w += Number(x.win) ? 1 : 0; sum.k += Number(x.k); sum.a += Number(x.a); sum.d += Number(x.d);
+      if (!cal.has(Number(x.id))) sum.elo = (sum.elo ?? 0) + Number(x.after) - Number(x.before); // calibration stays hidden
+    }
+    const rows = this.sql.exec(`SELECT e.match_id AS id, e.win, e.k, e.a, e.d, e.before, e.after, e.created_at AS eat, m.roster, m.stats, m.score, m.winner, m.created_at AS mat
+      FROM elo_log e JOIN matches m ON m.id = e.match_id WHERE e.tg_id = ? AND e.lg = ? AND m.map = ? AND e.match_id < ? ORDER BY e.match_id DESC LIMIT 21`, tg, lg, map, before > 0 ? before : 1e12).toArray();
+    const list = rows.slice(0, 20).map((r): MapRowOut => {
+      const id = Number(r.id), win = !!Number(r.win), c = cal.has(id), s = scoreOf(r.score);
+      let R: RosterPlayer[] = [], st: Record<string, number[]> = {};
+      try { R = JSON.parse(String(r.roster)) as RosterPlayer[]; st = r.stats ? JSON.parse(String(r.stats)) as Record<string, number[]> : {}; } catch { /* unreadable: no side, no MVP */ }
+      const side = R.find((p) => p.tg === tg)?.side ?? '';
+      return { id, side, win, k: Number(r.k), a: Number(r.a), d: Number(r.d), delta: c ? null : Number(r.after) - Number(r.before), mvp: win && !!r.winner && mvpTg(R, st, String(r.winner), s ? s[0] + s[1] : 24) === tg, at: Number(r.mat ?? r.eat ?? 0) };
+    });
+    return { ok: true, nick: String(r0.nick), sum, list, more: rows.length > 20 };
+  }
+
   /** Who played a match, whatever became of it. */
   private matchRow(id: number): { R: RosterPlayer[]; map: string; at: number } | null {
     const m = this.sql.exec('SELECT roster, map, created_at AS at FROM matches WHERE id = ?', id).toArray()[0] ?? this.sql.exec('SELECT roster, map, at FROM mlog WHERE id = ?', id).toArray()[0];
@@ -3365,7 +3468,7 @@ export class Hub extends DurableObject<Env> {
     }
     this.ctx.storage.transactionSync(() => {
       for (const [t, c] of [['friends', 'a'], ['friends', 'b'], ['friend_reqs', 'from_id'], ['friend_reqs', 'to_id'], ['blocks', 'a'], ['blocks', 'b'], ['clan_members', 'tg_id'], ['clan_reqs', 'tg_id'], ['items', 'tg_id'], ['notifs', 'tg_id'],
-        ['ach_claims', 'tg_id'], ['ach_seen', 'tg_id'], ['elo_log', 'tg_id'], ['match_meta', 'tg_id'], ['match_rej', 'tg_id'], ['roles', 'tg_id'], ['econ_log', 'tg_id'], ['checks', 'tg_id'], ['cheat_reps', 'tg_id'], ['players', 'tg_id']]) this.sql.exec(`DELETE FROM ${t} WHERE ${c} = ?`, tg);
+        ['ach_claims', 'tg_id'], ['ach_seen', 'tg_id'], ['elo_log', 'tg_id'], ['match_meta', 'tg_id'], ['match_rej', 'tg_id'], ['roles', 'tg_id'], ['econ_log', 'tg_id'], ['checks', 'tg_id'], ['cheat_reps', 'tg_id'], ['abanners', 'tg_id'], ['ab_meta', 'tg_id'], ['players', 'tg_id']]) this.sql.exec(`DELETE FROM ${t} WHERE ${c} = ?`, tg);
       this.sql.exec("UPDATE tickets SET status = 'closed' WHERE tg_id = ?", tg);
       this.sql.exec('UPDATE players SET ref_by = NULL WHERE ref_by = ?', tg);
     });
@@ -3444,12 +3547,12 @@ export class Hub extends DurableObject<Env> {
     return PATCHES.filter(([id]) => got.has(id)).map(([, l]) => l).join('');
   }
 
-  async playerPage(key: string, viewer = 0): Promise<Res<{ player: PublicPlayer; avg: string; hist: MatchHist[]; q: QualProfile | null; pts: Record<string, [number, number]>; blocked: boolean }>> {
+  async playerPage(key: string, viewer = 0): Promise<Res<{ player: PublicPlayer; avg: string; hist: MatchHist[]; q: QualProfile | null; pts: Record<string, [number, number]>; blocked: boolean; maps: MapStat[] }>> {
     const tg = /^u\d+$/.test(key) ? Number(key.slice(1)) : 0, p = tg ? this.players([tg])[0] : null;
     if (!p) return { ok: false, error: 'no_player' };
     const r = this.row(tg)!, q = qualOn(r) ? { ...this.qualOf(r), std: null, until: 0 } : null, S = this.achStats(tg), pts: Record<string, [number, number]> = {};
     if (S) for (const a of achList(S, new Map())) if (a.pt) pts[a.pt] = [a.have, a.goal];
-    return { ok: true, q, pts, blocked: this.blockedBy(viewer, tg), player: { ...p, pt: this.patchesOf(tg) }, avg: this.avgOf(tg), hist: this.hist(tg).map((m) => (m.cal ? { ...m, before: 0, after: Math.sign(m.after - m.before) } : m)) };
+    return { ok: true, q, pts, maps: p.played < CALIB_MATCHES ? [] : this.pstats(tg).maps, blocked: this.blockedBy(viewer, tg), player: { ...p, pt: this.patchesOf(tg) }, avg: this.avgOf(tg), hist: this.hist(tg).map((m) => (m.cal ? { ...m, before: 0, after: Math.sign(m.after - m.before) } : m)) };
   }
 
   /** Extra screenshots of a match (the first one is matches.file_id): the registrar can pick which one the bot reads. */
@@ -3484,7 +3587,8 @@ export class Hub extends DurableObject<Env> {
     if (!drop.length && (cur == null || has)) return { cur };
     let p: Record<string, unknown> = {};
     try { p = r.progress ? JSON.parse(String(r.progress)) : {}; } catch { p = {}; }
-    const worn = typeof p.bEq === 'number' ? p.bEq : -1;
+    const key = typeof p.bEq === 'number' && p.bEq >= AB ? 'pB' : 'bEq'; // what lies under an animated banner changes, not the banner itself
+    const worn = typeof p[key] === 'number' ? p[key] as number : -1;
     const now = Date.now();
     this.ctx.storage.transactionSync(() => {
       for (const x of drop) this.sql.exec("UPDATE items SET status = 'gone', done_at = ? WHERE id = ?", now, Number(x.id));
@@ -3494,9 +3598,9 @@ export class Hub extends DurableObject<Env> {
         else this.sql.exec("INSERT INTO items (tg_id, kind, idx, src, at) VALUES (?, 'banner', ?, 'Уровень', ?)", tg, cur, now);
       }
       const wornGone = drop.some((x) => Number(x.idx) === worn);
-      if (cur != null && (wornGone || (first && worn < 0))) p.bEq = cur;
-      else if (wornGone) p.bEq = -1;
-      if (p.bEq !== worn) this.sql.exec('UPDATE players SET progress = ? WHERE tg_id = ?', JSON.stringify(p), tg);
+      if (cur != null && (wornGone || (first && worn < 0))) p[key] = cur;
+      else if (wornGone) p[key] = -1;
+      if (p[key] !== worn) this.sql.exec('UPDATE players SET progress = ? WHERE tg_id = ?', JSON.stringify(p), tg);
     });
     return { cur };
   }
@@ -3542,9 +3646,7 @@ export class Hub extends DurableObject<Env> {
       const me = roster.find((p) => p.tg === tg);
       if (me && me.cap) S.cap++;
       const rounds = sc && sc.length === 2 ? sc[0] + sc[1] : 24, side = x.winner ? String(x.winner) : me?.side;
-      const best = roster.filter((p) => p.side === side).map((p) => { const st = stats[p.key] || [0, 0, 0]; return { tg: p.tg, k: st[0], r: cardRating(st[0], st[1], st[2], rounds) }; })
-        .sort((a, b) => b.r - a.r || b.k - a.k)[0];
-      if (best && best.tg === tg) S.mvp++;
+      if (mvpTg(roster, stats, side, rounds) === tg) S.mvp++;
     });
     S.maps = maps.size;
     S.day = Math.max(0, ...perDay.values());
@@ -3889,6 +3991,22 @@ export type MatchStatus = 'new' | 'taken' | 'reg' | 'side' | 'confirm' | 'done';
 export interface MatchRowOut { id: number; map: string; lg: League; st: MatchSt; win: boolean; k: number; a: number; d: number; delta: number | null; cal: boolean; score: [number, number] | null; rt: number | null; at: number }
 /** done: registered; wait: at the registrars; rej: my screenshot was turned down; live: being played; cancel: voted off; void: closed by the staff; noshot: nobody sent a screenshot. */
 export type MatchSt = 'done' | 'wait' | 'rej' | 'live' | 'cancel' | 'void' | 'noshot';
+/** The banner a player is seen with: an animated one only while Premium runs, else what he wore before it. */
+export function wornBanner(p: Record<string, unknown>, r: Record<string, SqlStorageValue>): number {
+  const b = typeof p.bEq === 'number' && Number.isInteger(p.bEq) ? p.bEq : -1;
+  return b < AB || premOn(r) ? b : underOf(p);
+}
+/** The ordinary banner under it. */
+const underOf = (p: Record<string, unknown>): number => { const b = Number(p.bEq), u = Number(p.pB); return Number.isInteger(b) && b < AB ? b : p.pB != null && Number.isInteger(u) && u < AB ? u : -1; };
+export interface MapStat { m: string; n: number; w: number; k: number; d: number }
+export interface MapSum { n: number; w: number; k: number; a: number; d: number; elo: number | null } // elo null = only calibration matches
+export interface MapRowOut { id: number; side: string; win: boolean; k: number; a: number; d: number; delta: number | null; mvp: boolean; at: number }
+/** The best player of a match: the highest rating on the winning side, kills decide a draw. */
+function mvpTg(roster: { key: string; tg: number | null; side: string }[], stats: Record<string, number[]>, side: string | undefined, rounds: number): number | null {
+  const best = roster.filter((p) => p.side === side).map((p) => { const st = stats[p.key] || [0, 0, 0]; return { tg: p.tg, k: st[0], r: cardRating(st[0], st[1], st[2], rounds) }; })
+    .sort((a, b) => b.r - a.r || b.k - a.k)[0];
+  return best ? best.tg : null;
+}
 export interface MatchSeat { k: string; nick: string; tag: string; tc: string; nc: string; av: boolean; cap: boolean; host: boolean; bot: boolean; kad: [number, number, number] | null; rt: number | null; elo: number | null; delta: number | null; cal: boolean; mvp: boolean; fEq: number; bEq: number; vs: string; bn: boolean; rep: 0 | 1 | 2 } // rep: 1 = can complain, 2 = already did
 export interface MatchPage { id: number; map: string; lg: League; st: MatchSt; why: string; at: number; score: [number, number] | null; winner: 'ct' | 't' | ''; mine: 'ct' | 't' | ''; ct: MatchSeat[]; t: MatchSeat[]; send: boolean; rep: boolean }
 

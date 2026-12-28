@@ -8,10 +8,11 @@ import { CALIB_MATCHES, levelOf } from './elo';
 import { em, emId, esc, dm } from './botui';
 import { emojiCommand, loadOwn } from './emojipack';
 import { appHost, buildWin, hubCommand, tagNick } from './hubposts';
-import { handleAdmin, perms, roleFor } from './admin';
+import { can, handleAdmin, perms, roleFor } from './admin';
 import { onPaid, onPreCheckout, prices, shopBuy, sweepOrders, type Paid, type PreCheckout } from './shop';
 import { onCron, postRegistration, staffCommand, staffSend, mskFull, personLink, logPromoUse, logOwnPay, logGidClaim } from './staff';
 import { onDropButton } from './airdrop';
+import { AB_MAX, onBannerButton } from './abanner';
 import { askLater, joinCheck, onCheckButton, onCheckText, onPlayerButton, postComplaint, readyCheck, relayFromPlayer, seenCheck, type AcMessage } from './anticheat';
 import { C as ECON, RARITY_RU, type Drop, type EconCfg } from './econ';
 
@@ -77,6 +78,12 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
     const bin = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
     return new Response(bin, { headers: { 'Content-Type': m[1], 'Cache-Control': 'public, max-age=300' } });
   }
+  // Players' animated banners: a number never changes its picture, so phones keep it.
+  if (route.startsWith('bn/') && req.method === 'GET') {
+    const m = /^bn\/(\d{1,9})(s|f[0-7])?$/.exec(route), b = m ? await hub(env).abGet(Number(m[1]), m[2] || '') : null;
+    if (!b) return new Response('no banner', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+    return new Response(b, { headers: { 'Content-Type': 'image/webp', 'Cache-Control': 'public, max-age=604800, immutable', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'" } });
+  }
   if (!env.BOT_TOKEN) return json({ ok: false, error: 'no_token' }, 503);
 
   // Live lobbies: a WebSocket to the Hub. Browsers can't set headers on it, so the login comes in the query.
@@ -119,6 +126,7 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
   if (route === 'top' && req.method === 'GET') return json({ ok: true, ...((await h.top(user.id, url.searchParams.get('lg') === 'q' ? 'q' : '')) as object) });
   if (route === 'player' && req.method === 'GET') return json(await h.playerPage(url.searchParams.get('key') || '', user.id));
   if (route === 'matches' && req.method === 'GET') return json(await h.matchList(user.id, url.searchParams.get('key') || '', url.searchParams.get('lg') === 'q' ? 'q' : '', Number(url.searchParams.get('before')) || 0));
+  if (route === 'mapmatches' && req.method === 'GET') return json(await h.mapList(url.searchParams.get('key') || '', user.id, url.searchParams.get('lg') === 'q' ? 'q' : '', (url.searchParams.get('map') || '').slice(0, 40), Number(url.searchParams.get('before')) || 0));
   if (route === 'match' && req.method === 'GET') return json(await h.matchPage(user.id, Math.floor(Number(url.searchParams.get('id'))) || 0));
   if (route === 'subs' && req.method === 'GET') return json({ ok: true, subs: await subsOf(env, user.id) });
   if (route === 'friends' && req.method === 'GET') return json(await h.friends(user));
@@ -131,6 +139,12 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
   if (req.method !== 'POST') return json({ ok: false, error: 'not_found' }, 404);
   const pun = await h.activePunish(user.id);
   if (pun.ban && !['ticket', 'ticket/say', 'ticket/close', 'notifs/read', 'prefs', 'check/ready', 'check/join'].includes(route)) return json({ ok: false, error: 'banned' }, 403);
+  if (route === 'banner') { // the picture itself, not JSON
+    if (Number(req.headers.get('Content-Length') || 0) > AB_MAX) return json({ ok: false, error: 'bad_banner' }, 413);
+    const raw = new Uint8Array(await req.arrayBuffer());
+    const r = raw.length > AB_MAX ? { ok: false as const, error: 'bad_banner' } : await h.abSet(user, raw);
+    return json(r.ok ? { ok: true, id: r.id } : r);
+  }
   if (route === 'match/result') {
     const b = await readJson(req, 4_000_000);
     if (!b) return json({ ok: false, error: 'bad_body' }, 400);
@@ -541,6 +555,10 @@ async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionCon
   }
   if (cb && String(cb.data || '').startsWith('ad:')) {
     try { await onDropButton(env, hub(env), url.host, cb as CbQuery); } catch (e) { console.error('airdrop button failed', cb.data, String(e)); }
+    return new Response('ok');
+  }
+  if (cb && String(cb.data || '').startsWith('bn:')) {
+    try { const h = hub(env), me = await h.reporter(cb.from as TgUser), role = await roleFor(env, h, cb.from.id); await onBannerButton(env, h, url.host, cb as Parameters<typeof onBannerButton>[3], can(role, 'edit'), { nick: me ? me.nick : cb.from.first_name || String(cb.from.id), tg: cb.from.id, user: cb.from.username }); } catch (e) { console.error('banner button failed', cb.data, String(e)); }
     return new Response('ok');
   }
   if (cb && /^c[kp]:/.test(String(cb.data || ''))) {

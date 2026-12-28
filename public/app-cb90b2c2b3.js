@@ -170,7 +170,7 @@
   // (rgb(var(--tN)), the original colours are TC_BASE[N]); values the component hands to the page pass
   // through tc() in runtime.js. Switching the theme only rewrites the variables: nothing is rebuilt,
   // open pages and scroll stay where they are.
-  var TC_BASE = [[255,85,0],[255,122,51],[255,154,92],[42,18,6],[255,106,26],[184,54,0],[255,138,61],[255,208,174],[42,14,4],[255,140,40],[240,150,90],[224,137,74],[247,196,154],[208,122,58],[154,82,34],[255,162,102],[224,74,0],[184,61,0],[255,201,166],[255,138,58],[176,74,14],[90,30,4],[255,178,122],[255,210,184],[181,86,46],[62,26,13],[201,138,85],[79,46,23],[31,18,10],[255,154,77],[199,62,0]], TC_PROT = {}, TC_IDX = {}, tcMap = null, rootStyle = document.documentElement.style;
+  var TC_BASE = [[255,85,0],[255,122,51],[255,154,92],[42,18,6],[255,106,26],[255,138,61],[255,208,174],[42,14,4],[255,140,40],[240,150,90],[224,137,74],[247,196,154],[208,122,58],[154,82,34],[255,162,102],[224,74,0],[184,61,0],[255,201,166],[255,138,58],[176,74,14],[90,30,4],[255,178,122],[255,210,184],[181,86,46],[62,26,13],[201,138,85],[79,46,23],[31,18,10],[184,54,0],[255,154,77],[199,62,0]], TC_PROT = {}, TC_IDX = {}, tcMap = null, rootStyle = document.documentElement.style;
   (["0,240,255", "122,92,255", "124,255,79", "127,219,255", "143,107,255", "155,92,255", "192,0,42", "200,107,255", "224,138,0", "23,214,134", "230,251,255", "232,255,90", "255,107,213", "255,138,0", "255,138,91", "255,154,154", "255,156,198", "255,195,113", "255,197,61", "255,210,63", "255,225,238", "255,244,194", "255,43,214", "255,46,69", "255,59,69", "255,61,31", "255,78,122", "255,92,154", "43,168,255", "43,200,200", "43,212,106", "45,226,200", "60,140,255", "91,108,255"]).forEach(function (k) { TC_PROT[k] = 1; });
   function tcVar(i) {
     var o = TC_BASE[i], c = (tcMap && tcMap(o[0], o[1], o[2])) || o;
@@ -299,7 +299,7 @@
     if (out.tEq !== undefined) { var to = init.tOwn || []; if (!(out.tEq > 0 && to[out.tEq])) out.tEq = 0; }
     [['fEq', 'fOwn'], ['bEq', 'bOwn']].forEach(function (p) {
       var eq = out[p[0]], own = out[p[1]] || init[p[1]];
-      if (eq === undefined) return;
+      if (eq === undefined || (p[0] === 'bEq' && eq >= 1000)) return; // 1000 + number = my animated banner, the server checks it
       if (eq < -1 || !own || eq >= own.length || (eq >= 0 && !own[eq])) out[p[0]] = -1;
     });
     if (out.bal !== undefined && out.bal < 0) out.bal = 0;
@@ -390,6 +390,7 @@
     o.myClan = cl.clan || null; o.myClR = cl.role || ''; o.myClReq = cl.reqs || 0; o.clAsked = cl.asked || [];
     if (m.clanCfg) o.clCfg = m.clanCfg;
     o.lvBotsOn = !!m.liveBots;
+    o.abI = m.ab ? m.ab.id : 0; o.abOff = m.ab ? m.ab.off : 0; // my animated banner; no uploads until
     // Achievements: done / total / ready to claim (the page loads the rest).
     o.achSum = m.ach || null;
     var e = m.econ;
@@ -404,7 +405,7 @@
   var MATCH_KEYS = ['mLive', 'M', 'tA', 'tB', 'caps', 'mMap', 'mId', 'mHost', 'mSid', 'cnV', 'cnMy', 'mCan', 'chat'];
 
   // State keys whose change slides a whole screen (tabs, Play, shop pages, friends, profile).
-  var SLIDE_KEYS = ['tab', 'pl', 'plv', 'cs', 'fs', 'bs', 'fr', 'pf', 'co', 'free', 'pa', 'nk', 'sv', 'bag', 'pb', 'mv', 'ap', 'pe', 'thm', 'cln', 'clc', 'clf', 'ach', 'pts', 'mh', 'mp'];
+  var SLIDE_KEYS = ['tab', 'pl', 'plv', 'cs', 'fs', 'bs', 'fr', 'pf', 'co', 'free', 'pa', 'nk', 'sv', 'bag', 'pb', 'mv', 'ap', 'pe', 'thm', 'cln', 'clc', 'clf', 'ach', 'pts', 'mh', 'mz', 'mp', 'abO'];
   // Telegram's own «Назад»: shown while there is a page to close or a main screen to go back from.
   var backOn = false, BB = tg && tg.BackButton;
   function backSync() {
@@ -612,6 +613,26 @@
           return r;
         });
       }
+      /* ---------- animated banners: the converter is loaded when it is needed (web/src/anim.js) ---------- */
+      abLib_() {
+        if (!online) return null;
+        if (window.__clutchAnim) return Promise.resolve(window.__clutchAnim);
+        if (!this.abLibP_) {
+          var self = this;
+          this.abLibP_ = new Promise(function (res, rej) {
+            var el = document.createElement('script'); el.src = window.CLUTCH_ANIM; el.async = true;
+            el.onload = function () { if (window.__clutchAnim) res(window.__clutchAnim); else rej({ code: 'network' }); };
+            el.onerror = function () { self.abLibP_ = null; el.remove(); rej({ code: 'network' }); };
+            document.head.appendChild(el);
+          });
+        }
+        return this.abLibP_;
+      }
+      abSend_(bytes) {
+        return fetch('/api/banner', { method: 'POST', headers: { 'Content-Type': 'image/webp', 'X-Init-Data': initData }, body: bytes }).then(function (r) {
+          return r.json().catch(function () { return { ok: false, error: 'http_' + r.status }; });
+        }).catch(function () { return { ok: false, error: 'network' }; });
+      }
       openLink_(u) {
         if (tg && tg.openTelegramLink && /^https:\/\/t\.me\//.test(u)) tgCall(function () { tg.openTelegramLink(u); });
         else if (tg && tg.openLink && /^https:/.test(u)) tgCall(function () { tg.openLink(u); });
@@ -675,6 +696,8 @@
           var t = self.state;
           if (t.opening || t.spinning || t.rv) ['bal', 'spins', 'spNx', 'freeOpen', 'ckeys', 'vch', 'fOwn', 'bOwn', 'sOwn', 'bagL'].forEach(function (k) { delete st[k]; });
           if (r.cfg && self.cfgApply_) self.cfgApply_(r.cfg);
+          // The staff took the animated banner off, or Premium ended: what was worn before it is back.
+          if (t.bEq >= 1000 && !t.abO && r.progress && r.progress.bEq !== t.bEq) st.bEq = r.progress.bEq;
           if (r.profile.nick && r.profile.nick !== self.state.nick) { st.nick = r.profile.nick; st.nickT = r.profile.nick; }
           self.setState(Object.assign({ meR: r.profile }, st));
           if (self.ckSync_) self.ckSync_();

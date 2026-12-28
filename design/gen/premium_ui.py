@@ -16,6 +16,7 @@ _PI = {'coin': '<circle cx="12" cy="12" r="8.5"></circle><path d="M14.8 9.3a4 4 
        'gift': '<path d="M4 11h16v9H4zM3 7.5h18V11H3zM12 7.5V20M12 7.5S10.5 3 8 4.3 9 7.5 12 7.5zM12 7.5s1.500-4.500 4-3.200-1 3.200-4 3.200z"></path>',
        'tag': '<path d="M4 4h7l9 9-7 7-9-9zM8.2 8.2h.01"></path>',
        'spin': '<circle cx="12" cy="12" r="8.5"></circle><path d="M12 3.5v17M3.5 12h17M6 6l12 12M18 6L6 18"></path>',
+       'film': '<rect x="3.5" y="5" width="17" height="14" rx="3"></rect><path d="M10.2 9.2v5.6l4.8-2.8z"></path>',
        'frame': '<rect x="3.5" y="3.5" width="17" height="17" rx="3"></rect><rect x="7.5" y="7.5" width="9" height="9" rx="1.5"></rect>'}
 _G1, _G2 = 'rgb(255 214 107)', 'rgb(255 197 61)'
 def _perk(ic, t, sub, right=''):
@@ -26,6 +27,7 @@ _PFR = (f'<span style="position: relative; width: 27px; height: 27px; margin: 0 
 _PERKS = (_perk('coin', '×2 Clutch Coins', 'В два раза больше Clutch Coins после игры', '')
           + _perk('crown', 'Корона у ника', 'Видна в профиле, лобби и рейтинге', f'<img src="{CROWN_IMG}" alt="" style="height: 25px; width: auto; flex-shrink: 0">')
           + _perk('frame', 'Рамка «Premium»', 'Только с Premium, купить нельзя', _PFR)
+          + _perk('film', 'Анимированный баннер', 'Своё видео или гифка на фон профиля')
           + _perk('brush', 'Цветной ник', 'Один из 12 цветов на весь срок', f'<span style="{FC}; font-size: 14px; font-weight: 700; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap"><span class="{H("prNkC")}">{H("prNk")}</span></span>')
           + _perk('flag', 'Капитан первым', 'В лобби тебя ставят капитаном раньше всех')
           + _perk('gift', 'Награда дня ×2', 'Вдвое больше монет каждый день')
@@ -219,7 +221,7 @@ def PREMIUM_PATCH(s):
     i = h.index('>КУПИТЬ · 200<'); a = h.rindex('<button', 0, i); b = h.index('</button>', i); t = h[a:b]
     h = h[:a] + t.replace('<button type="button"', '<button type="button" onClick="{{prOpen}}"', 1).replace('КУПИТЬ · 200', '{{prcL}}', 1).replace('<svg', '<svg style="display: {{prcS}}"', 1) + h[b:]
     c0 = h.rindex('<ul', 0, a); c1 = h.index('</ul>', c0); L = h[c0:c1]; li = _pre.findall(r'<li\b.*?</li>', L, _pre.S); assert len(li) == 3
-    for old, new in zip(li, ('Clutch Coins ×2 за игру', 'Рамка, корона, цветной ник', '−10% в магазине')): L = L.replace(old, _pre.sub(r'(</span>)[^<]*(</li>)', lambda m: m[1] + new + m[2], old), 1)
+    for old, new in zip(li, ('Clutch Coins ×2 за игру', 'Рамка, корона, цветной ник', 'Анимированный баннер')): L = L.replace(old, _pre.sub(r'(</span>)[^<]*(</li>)', lambda m: m[1] + new + m[2], old), 1)
     h = h[:c0] + L + h[c1:]
     m = _pre.search(r'<span style="display: inline-flex;[^"]*"><b style="[^"]*">200</b>.*? за 7 дней</span>', h[:c0], _pre.S); assert m
     sub = m[0].replace('display: inline-flex', 'display: {{prcA}}', 1).replace('>200<', '>{{prcP}}<', 1).replace(' за 7 дней', ' за 30 дней') + '<span style="display: {{prcB}}; font-size: 13px; color: #2BD46A; font-weight: 700">{{prcT}}</span>'

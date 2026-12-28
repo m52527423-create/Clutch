@@ -12,6 +12,7 @@ import { closeMatch, freeMatch } from './matchreg';
 import { refundStars } from './shop';
 import { CHECK_ERR, CHECK_WHY, startCheck, cancelCheck } from './anticheat';
 import { postDrop, type Airdrop } from './airdrop';
+import { tellOff } from './abanner';
 import { tgLink } from './hubposts';
 
 type HubStub = DurableObjectStub<Hub>;
@@ -257,6 +258,11 @@ export async function handleAdmin(req: Request, env: Env, url: URL, ctx: Executi
       const target = id(body.id), f = String(body.f), reason = String(body.reason || '').trim().slice(0, 200);
       if (reason.length < 3) return json({ ok: false, error: 'bad_reason' });
       if (role !== 'owner' && target !== user.id && (target === Number((await h.getSetting('owner_id')) || 0) || (await h.roleOf(target)) === 'admin')) return deny();
+      if (f === 'banner') { // the animated banner: the file is deleted, no new one for a day
+        const o = await h.abOff(await h.abIdOf(target), myNick, user.id, reason);
+        if (o.ok) { ctx.waitUntil(logEdit(env, h, target, 'Анимированный баннер', 'свой', 'снят', reason, meAct)); ctx.waitUntil(tellOff(env.BOT_TOKEN!, url.host, target, reason)); }
+        return json(o);
+      }
       const r = await h.adminEdit(user.id, myNick, target, f, body.v, reason);
       if (r.ok) {
         const t = f === 'avatar' ? 'Администрация убрала твою аватарку' : `Администрация сменила твой ${f === 'nick' ? 'ник' : 'WalkerX ID'}: ${r.before} → ${r.after}`;

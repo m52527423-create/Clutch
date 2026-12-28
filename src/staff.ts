@@ -68,7 +68,7 @@ export function mskFull(ts: number): string {
 const mskShort = (ts: number) => mskFull(ts).replace(/\.\d{4}/, '');
 
 /** Header of every log entry: the project, then what happened. */
-const head = (title: string) => `<blockquote>${em('shield')} <b>Clutch Faceit</b></blockquote>\n<blockquote>${title}</blockquote>\n`;
+export const head = (title: string) => `<blockquote>${em('shield')} <b>Clutch Faceit</b></blockquote>\n<blockquote>${title}</blockquote>\n`;
 
 /* ---------------- sending ---------------- */
 
