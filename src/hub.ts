@@ -2206,7 +2206,7 @@ export class Hub extends DurableObject<Env> {
     const t2 = t && T.find((x) => x !== t && !x.tgs.some((tg) => t.tgs.includes(tg)));
     return {
       from, to, coins: { p: cf.weekP, t: cf.weekT },
-      player: p ? { tg: p.tg, dates, soon, p: this.weekFace(p.tg, host), d: p.d, days: days(p.L), map: best(p.L), n: p.L.length, w: p.w, kd: kd(p.L), avg: avg(p.L), next: P.slice(1, 3).map((x) => ({ p: this.weekFace(x.tg, host), d: x.d })) } : null,
+      player: p ? { tg: p.tg, dates, soon, ...(to && Date.now() < from + 7 * DAY ? { till: dayOf(from, Date.now()) } : {}), p: this.weekFace(p.tg, host), d: p.d, days: days(p.L), map: best(p.L), n: p.L.length, w: p.w, kd: kd(p.L), avg: avg(p.L), next: P.slice(1, 3).map((x) => ({ p: this.weekFace(x.tg, host), d: x.d })) } : null,
       party: t ? { tgs: mem.map((x) => x.tg), dates, soon, m: mem.map((x) => ({ p: this.weekFace(x.tg, host), kd: kd(x.L), avg: avg(x.L), d: x.d })), w: t.w, l: t.l, each: t.each, map: best(t.M.flat()),
         next: t2 ? [{ p: t2.tgs.map((tg) => this.weekFace(tg, host)), w: t2.w, l: t2.l, each: t2.each }] : [] } : null,
     };
