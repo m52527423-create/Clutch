@@ -4366,6 +4366,7 @@ __name(onCron, "onCron");
 // src/abanner.ts
 var AB = 1e3;
 var AB_MAX = 14e5;
+var AB_MINI = 32e4;
 var AB_DAY = 6;
 var AB_PAUSE = 24 * 36e5;
 var N_MAX = 100;
@@ -4375,6 +4376,14 @@ var W_MAX = 1e3;
 var tag = /* @__PURE__ */ __name((b, i) => String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]), "tag");
 var u24 = /* @__PURE__ */ __name((b, i) => b[i] | b[i + 1] << 8 | b[i + 2] << 16, "u24");
 var u32 = /* @__PURE__ */ __name((b, i) => (b[i] | b[i + 1] << 8 | b[i + 2] << 16) + b[i + 3] * 16777216, "u32");
+function readUpload(b) {
+  const n = b.length > 60 ? u32(b, 4) + 8 : 0, big = n > 0 && n <= b.length ? readAnim(b.subarray(0, n)) : null, rest = b.subarray(n);
+  if (!big) return null;
+  if (!rest.length) return { big, mini: null };
+  const mini = rest.length <= AB_MINI ? readAnim(rest) : null;
+  return mini && mini.w <= 480 && Math.abs(mini.ms - big.ms) < 400 ? { big, mini } : null;
+}
+__name(readUpload, "readUpload");
 function readAnim(b) {
   if (b.length < 60 || b.length > AB_MAX || tag(b, 0) !== "RIFF" || tag(b, 8) !== "WEBP" || tag(b, 12) !== "VP8X") return null;
   const end = Math.min(b.length, u32(b, 4) + 8), w = u24(b, 24) + 1, h = u24(b, 27) + 1;
@@ -4441,10 +4450,11 @@ function writeAnim(a) {
 __name(writeAnim, "writeAnim");
 var coverOf = /* @__PURE__ */ __name((a) => stillOf(a.frames.reduce((x, f) => f.vp8.length > x.vp8.length ? f : x).vp8), "coverOf");
 var bannerUrl = /* @__PURE__ */ __name((host, i) => i >= AB ? `https://${host}/api/bn/${i - AB}s` : `https://${host}/img/banner${i}.webp`, "bannerUrl");
-var SHEET = { width: 1e3, height: 530, scale: 1.2 };
+var SHEET = { width: 1e3, height: 600, scale: 1.2 };
 function sheetHtml(host, id) {
   const f = Array.from({ length: 8 }, (_, k) => `<img src="https://${host}/api/bn/${id}f${k}">`).join("");
-  return `<!doctype html><html><body style="margin:0;width:${SHEET.width}px;height:${SHEET.height}px;background:#0B0B0C;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px;box-sizing:border-box"><style>img{display:block;width:100%;height:100%;border-radius:10px;object-fit:cover}</style>${f}</body></html>`;
+  const g = Array.from({ length: 4 }, (_, k) => `<img src="https://${host}/api/bn/${id}g${k}" style="height:60px">`).join("");
+  return `<!doctype html><html><body style="margin:0;width:${SHEET.width}px;height:${SHEET.height}px;background:#0B0B0C;padding:10px;box-sizing:border-box"><style>img{display:block;width:100%;height:120px;border-radius:10px;object-fit:cover}div{display:grid;gap:10px}</style><div style="grid-template-columns:1fr 1fr">${f}</div><div style="grid-template-columns:repeat(4,1fr);margin-top:10px">${g}</div></body></html>`;
 }
 __name(sheetHtml, "sheetHtml");
 var bannerText = /* @__PURE__ */ __name((j) => head("\u{1F3AC} <b>\u0410\u043D\u0438\u043C\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u044B\u0439 \u0431\u0430\u043D\u043D\u0435\u0440</b>") + `<blockquote>\u{1F464} <b>\u0418\u0433\u0440\u043E\u043A:</b> ${who(j.nick, j.tg, j.user ?? void 0)}
@@ -6316,7 +6326,8 @@ var Hub = class extends DurableObject {
     this.sql.exec("CREATE TABLE IF NOT EXISTS ach_seen (tg_id INTEGER NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (tg_id, id))");
     this.sql.exec("CREATE TABLE IF NOT EXISTS mlog (id INTEGER PRIMARY KEY, lg TEXT NOT NULL DEFAULT '', map TEXT, roster TEXT NOT NULL, st TEXT NOT NULL, note TEXT, at INTEGER NOT NULL)");
     this.sql.exec("CREATE INDEX IF NOT EXISTS match_meta_tg ON match_meta (tg_id, match_id)");
-    this.sql.exec("CREATE TABLE IF NOT EXISTS abanners (id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER NOT NULL, data BLOB NOT NULL, still BLOB NOT NULL, ms INTEGER NOT NULL, at INTEGER NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS abanners (id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER NOT NULL, data BLOB NOT NULL, still BLOB NOT NULL, ms INTEGER NOT NULL, at INTEGER NOT NULL, mini BLOB)");
+    if (!this.sql.exec("PRAGMA table_info(abanners)").toArray().some((c) => c.name === "mini")) this.sql.exec("ALTER TABLE abanners ADD COLUMN mini BLOB");
     this.sql.exec("CREATE INDEX IF NOT EXISTS abanners_tg ON abanners (tg_id)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS ab_meta (tg_id INTEGER PRIMARY KEY, day TEXT NOT NULL DEFAULT '', n INTEGER NOT NULL DEFAULT 0, off_until INTEGER NOT NULL DEFAULT 0)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS match_rej (match_id INTEGER NOT NULL, tg_id INTEGER NOT NULL, why TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (match_id, tg_id))");
@@ -6706,14 +6717,15 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     if (m && Number(m.off_until) > now) return { ok: false, error: "ab_off" };
     const n = m && String(m.day) === day2 ? Number(m.n) : 0;
     if (n >= AB_DAY) return { ok: false, error: "ab_day" };
-    const a = readAnim(raw);
-    if (!a) return { ok: false, error: "bad_banner" };
+    const f = readUpload(raw);
+    if (!f) return { ok: false, error: "bad_banner" };
+    const a = f.big;
     const buf = /* @__PURE__ */ __name((x) => x.buffer.slice(x.byteOffset, x.byteOffset + x.byteLength), "buf");
     const again = this.abOf(user.id).id > 0, prog = this.progOf(r);
     let id = 0;
     this.ctx.storage.transactionSync(() => {
       this.sql.exec("DELETE FROM abanners WHERE tg_id = ?", user.id);
-      id = Number(this.sql.exec("INSERT INTO abanners (tg_id, data, still, ms, at) VALUES (?, ?, ?, ?, ?) RETURNING id", user.id, buf(writeAnim(a)), buf(coverOf(a)), a.ms, now).one().id);
+      id = Number(this.sql.exec("INSERT INTO abanners (tg_id, data, still, mini, ms, at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id", user.id, buf(writeAnim(a)), buf(coverOf(a)), f.mini ? buf(writeAnim(f.mini)) : null, a.ms, now).one().id);
       this.sql.exec("INSERT INTO ab_meta (tg_id, day, n) VALUES (?, ?, 1) ON CONFLICT(tg_id) DO UPDATE SET day = excluded.day, n = ?", user.id, day2, n + 1);
       this.sql.exec("UPDATE players SET progress = ?, updated_at = ? WHERE tg_id = ?", JSON.stringify({ fEq: -1, tEq: 0, ...prog, bEq: AB + id, pB: underOf(prog) }), now, user.id);
     });
@@ -6724,14 +6736,14 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     await this.armAlarm();
     return { ok: true, id, job };
   }
-  /** The file: '' = moving, 's' = the still picture, 'f0'…'f7' = eight pictures of it for the staff. */
+  /** The file: '' = moving, 'm' = its light copy for lists, 's' = the still picture, for the staff 'f0'…'f7' = eight pictures of it and 'g0'…'g3' = four of the light copy. */
   async abGet(id, what) {
-    const col = what === "s" ? "still" : "data", x = this.sql.exec(`SELECT ${col} AS b FROM abanners WHERE id = ?`, id).toArray()[0];
+    const col = what === "s" ? "still" : what === "m" || what[0] === "g" ? "COALESCE(mini, data)" : "data", of = what[0] === "g" ? 4 : 8, x = this.sql.exec(`SELECT ${col} AS b FROM abanners WHERE id = ?`, id).toArray()[0];
     if (!x) return null;
     const b = new Uint8Array(x.b);
-    if (what[0] !== "f") return b;
+    if (what[0] !== "f" && what[0] !== "g") return b;
     const a = readAnim(b);
-    return a ? stillOf(a.frames[Math.min(a.frames.length - 1, Math.floor((Number(what.slice(1)) + 0.5) / 8 * a.frames.length))].vp8) : null;
+    return a ? stillOf(a.frames[Math.min(a.frames.length - 1, Math.floor((Number(what.slice(1)) + 0.5) / of * a.frames.length))].vp8) : null;
   }
   /** The staff takes one off: the file is deleted, what was worn before comes back, no uploads for a day. */
   async abOff(id, byNick, by, reason) {
@@ -10638,7 +10650,7 @@ async function handleApi(req, env, url, ctx) {
     return new Response(bin, { headers: { "Content-Type": m[1], "Cache-Control": "public, max-age=300" } });
   }
   if (route.startsWith("bn/") && req.method === "GET") {
-    const m = /^bn\/(\d{1,9})(s|f[0-7])?$/.exec(route), b = m ? await hub(env).abGet(Number(m[1]), m[2] || "") : null;
+    const m = /^bn\/(\d{1,9})(s|m|f[0-7]|g[0-3])?$/.exec(route), b = m ? await hub(env).abGet(Number(m[1]), m[2] || "") : null;
     if (!b) return new Response("no banner", { status: 404, headers: { "Cache-Control": "no-store" } });
     return new Response(b, { headers: { "Content-Type": "image/webp", "Cache-Control": "public, max-age=604800, immutable", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'" } });
   }
@@ -10696,9 +10708,9 @@ async function handleApi(req, env, url, ctx) {
   const pun = await h.activePunish(user.id);
   if (pun.ban && !["ticket", "ticket/say", "ticket/close", "notifs/read", "prefs", "check/ready", "check/join"].includes(route)) return json2({ ok: false, error: "banned" }, 403);
   if (route === "banner") {
-    if (Number(req.headers.get("Content-Length") || 0) > AB_MAX) return json2({ ok: false, error: "bad_banner" }, 413);
+    if (Number(req.headers.get("Content-Length") || 0) > AB_MAX + AB_MINI) return json2({ ok: false, error: "bad_banner" }, 413);
     const raw = new Uint8Array(await req.arrayBuffer());
-    const r = raw.length > AB_MAX ? { ok: false, error: "bad_banner" } : await h.abSet(user, raw);
+    const r = raw.length > AB_MAX + AB_MINI ? { ok: false, error: "bad_banner" } : await h.abSet(user, raw);
     return json2(r.ok ? { ok: true, id: r.id } : r);
   }
   if (route === "match/result") {

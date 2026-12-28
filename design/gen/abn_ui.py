@@ -47,6 +47,8 @@ _aw("bSel: this.state.bEq >= 0 ? this.state.bEq : 0", "bSel: this.state.bEq >= 0
 _aw("v.pfBan = this.BN[bn >= 0 ? bn : 0][0];", "v.pfBan = this.bnA_(bn >= 0 ? bn : 0);")
 _aw("v.pvBan = s.bEq >= 0 ? B[s.bEq][0] : B[0][0];", "v.pvBan = this.bnA_(s.bEq >= 0 ? s.bEq : 0);")
 _aw("v.peBan = bq ? this.BN[s.bEq][0] : '';", "v.peBan = bq ? this.bnA_(s.bEq) : '';")
+_i = JS_ADD.index("tpItem_(p, sz) {"); _b = "Bn: bi >= 0 ? this.BN[bi][0] : ''"; _k = JS_ADD.index(_b, _i); assert _k - _i < 1200  # the rating: the podium and the rows
+JS_ADD = JS_ADD[:_k] + "Bn: bi >= 0 ? (sz > 50 ? this.bnA_(bi) : this.bnM_(bi)) : ''" + JS_ADD[_k + len(_b):]
 _aw("v['pcBan' + k] = this.BN[bn >= 0 ? bn : 0][0];", "v['pcBan' + k] = this.bnA_(bn >= 0 ? bn : 0);")
 # admin: the player's animated banner
 _a = f'<button type="button" onClick="{H("apAvX")}" style="display: {H("apAvXD")}; {BTN2}">УБРАТЬ АВАТАРКУ</button>'
@@ -61,6 +63,8 @@ ABX = (() => { const w = (o, f) => new Proxy(o, { get: (t, k) => typeof k === 's
 bnIs_(i) { return typeof i === 'number' && i >= 0 && (i < this.BN.length || i >= 1000); }
 /* a banner for a big place: moving, unless the phone asks for less motion or is a weak one and the banner is not mine */
 bnA_(i) { if (i < 1000) return this.BN[i][0]; if (this.abCalm_ === undefined) { let c = 0; try { c = matchMedia('(prefers-reduced-motion: reduce)').matches ? 2 : /Telegram-Android.*; LOW\)/.test(navigator.userAgent) ? 1 : 0; } catch (e) { c = 0; } this.abCalm_ = c; } const calm = this.abCalm_ === 2 || (this.abCalm_ === 1 && i !== this.state.bEq); return '/api/bn/' + (i - 1000) + (calm ? 's' : ''); }
+/* the same for a row of a list: the light copy */
+bnM_(i) { const u = this.bnA_(i); return i >= 1000 && !/s$/.test(u) ? u + 'm' : u; }
 abPrem_() { return (this.state.myPr || 0) > Date.now(); }
 ABE = { still: 'Это картинка, а нужно видео или гифка', broken: 'Файл не открылся, попробуй другой', video: 'Телефон не прочитал это видео. Попробуй другое или гифку', heavy: 'Файл слишком тяжёлый, выбери поменьше', short: 'Видео слишком короткое', small: 'Картинка слишком маленькая', encode: 'Не получилось обработать файл, попробуй другой', network: 'Нет связи с сервером, попробуй ещё раз', no_prem: 'Анимированный баннер работает с Premium', ab_off: 'Администрация сняла твой баннер, новый можно загрузить позже', ab_day: 'На сегодня хватит: 6 баннеров в день. Попробуй завтра', bad_banner: 'Баннер не подошёл, попробуй другой файл' };
 abFile = (e) => { const f = e.target.files && e.target.files[0]; try { e.target.value = ''; } catch (x) {} if (!f) return; this.click(); const lib = this.abLib_ ? this.abLib_() : null; if (!lib) { this.showToast('Загрузка работает в приложении'); return; } this.abShut_(); const t = this.abT_; this.swipe();
@@ -94,6 +98,8 @@ abVals(s) { const v = {}, prem = this.abPrem_(), has = s.abI > 0, worn = has && 
 RENDER_ADD = RENDER_ADD + " ...this.abVals(s),"
 
 def ABN_PATCH(s):
+    # my own card on the profile
+    a = 'banUrl: s.bEq >= 0 ? this.BN[s.bEq][0] : this.BN[0][0],'; assert s.count(a) == 1; s = s.replace(a, 'banUrl: this.bnA_(s.bEq >= 0 ? s.bEq : 0),', 1)
     # the shop's page of banners: a strip over the tiles
     assert s.count('>ВСЕ БАННЕРЫ</span>') == 1; a = s.rindex('<div', 0, s.index('>ВСЕ БАННЕРЫ</span>'))
     strip = f'''<button type="button" onClick="{{{{abShop}}}}" style="display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 14px; border-radius: 18px; border: 1px solid rgb(255 200 60 / 0.35); background: linear-gradient(120deg, rgb(58 41 8), rgb(23 20 14) 60%, #141416); box-sizing: border-box; text-align: left; font-family: inherit"><span style="width: 40px; height: 40px; border-radius: 12px; background: rgb(255 200 60 / 0.10); border: 1px solid rgb(255 200 60 / 0.30); display: flex; align-items: center; justify-content: center; flex-shrink: 0">{ico(AB_FILM, 21, _G1, 2)}</span><span style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="{MF}; font-size: 15px; font-weight: 700; color: #FFFFFF">Анимированный баннер</span><span style="font-size: 12.5px; color: rgba(255,255,255,0.65)">{{{{abShS}}}}</span></span>{A_CHEV}</button>'''

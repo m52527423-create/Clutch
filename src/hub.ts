@@ -17,7 +17,7 @@ import { logBroadcastDone, plainHtml, postPicks, staffSend, type PickRow } from 
 import { CLAN, cleanTag, cleanClanName, cleanDescr, cleanColor, clanKey, type ClanBrief } from './clans';
 import { BANNERS_TOTAL, LEVEL_ALL, LEVEL_TEN, LEVEL_SET, levelBanner, isLevelBanner, achList, PATCHES, longestRun, mskDayNo, mskHour, type AchStats, type AchState, type AchItem } from './ach';
 import { ratingOf as cardRating } from './cards';
-import { AB, AB_DAY, AB_PAUSE, coverOf, readAnim, stillOf, writeAnim, type BannerJob } from './abanner';
+import { AB, AB_DAY, AB_PAUSE, coverOf, readAnim, readUpload, stillOf, writeAnim, type BannerJob } from './abanner';
 import { levelOf, CALIB_MATCHES, START_ELO } from './elo';
 import { cleanNick, nickKey, nickProblem, skeleton } from './names';
 import { regSweep } from './matchreg';
@@ -371,7 +371,8 @@ export class Hub extends DurableObject<Env> {
     this.sql.exec("CREATE TABLE IF NOT EXISTS mlog (id INTEGER PRIMARY KEY, lg TEXT NOT NULL DEFAULT '', map TEXT, roster TEXT NOT NULL, st TEXT NOT NULL, note TEXT, at INTEGER NOT NULL)");
     this.sql.exec('CREATE INDEX IF NOT EXISTS match_meta_tg ON match_meta (tg_id, match_id)');
     // Animated banners (abanner.ts): one a player, a new upload has a new number; ab_meta = uploads today, no uploads until
-    this.sql.exec('CREATE TABLE IF NOT EXISTS abanners (id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER NOT NULL, data BLOB NOT NULL, still BLOB NOT NULL, ms INTEGER NOT NULL, at INTEGER NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS abanners (id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER NOT NULL, data BLOB NOT NULL, still BLOB NOT NULL, ms INTEGER NOT NULL, at INTEGER NOT NULL, mini BLOB)');
+    if (!this.sql.exec('PRAGMA table_info(abanners)').toArray().some((c) => c.name === 'mini')) this.sql.exec('ALTER TABLE abanners ADD COLUMN mini BLOB'); // the light copy for lists
     this.sql.exec('CREATE INDEX IF NOT EXISTS abanners_tg ON abanners (tg_id)');
     this.sql.exec("CREATE TABLE IF NOT EXISTS ab_meta (tg_id INTEGER PRIMARY KEY, day TEXT NOT NULL DEFAULT '', n INTEGER NOT NULL DEFAULT 0, off_until INTEGER NOT NULL DEFAULT 0)");
     // Screenshots a registrar turned down: their sender may send another one.
@@ -719,14 +720,15 @@ export class Hub extends DurableObject<Env> {
     if (m && Number(m.off_until) > now) return { ok: false, error: 'ab_off' };
     const n = m && String(m.day) === day ? Number(m.n) : 0;
     if (n >= AB_DAY) return { ok: false, error: 'ab_day' };
-    const a = readAnim(raw);
-    if (!a) return { ok: false, error: 'bad_banner' };
+    const f = readUpload(raw);
+    if (!f) return { ok: false, error: 'bad_banner' };
+    const a = f.big;
     const buf = (x: Uint8Array) => x.buffer.slice(x.byteOffset, x.byteOffset + x.byteLength) as ArrayBuffer;
     const again = this.abOf(user.id).id > 0, prog = this.progOf(r);
     let id = 0;
     this.ctx.storage.transactionSync(() => {
       this.sql.exec('DELETE FROM abanners WHERE tg_id = ?', user.id);
-      id = Number(this.sql.exec('INSERT INTO abanners (tg_id, data, still, ms, at) VALUES (?, ?, ?, ?, ?) RETURNING id', user.id, buf(writeAnim(a)), buf(coverOf(a)), a.ms, now).one().id);
+      id = Number(this.sql.exec('INSERT INTO abanners (tg_id, data, still, mini, ms, at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id', user.id, buf(writeAnim(a)), buf(coverOf(a)), f.mini ? buf(writeAnim(f.mini)) : null, a.ms, now).one().id);
       this.sql.exec('INSERT INTO ab_meta (tg_id, day, n) VALUES (?, ?, 1) ON CONFLICT(tg_id) DO UPDATE SET day = excluded.day, n = ?', user.id, day, n + 1);
       this.sql.exec('UPDATE players SET progress = ?, updated_at = ? WHERE tg_id = ?', JSON.stringify({ fEq: -1, tEq: 0, ...prog, bEq: AB + id, pB: underOf(prog) }), now, user.id);
     });
@@ -739,14 +741,14 @@ export class Hub extends DurableObject<Env> {
     return { ok: true, id, job };
   }
 
-  /** The file: '' = moving, 's' = the still picture, 'f0'…'f7' = eight pictures of it for the staff. */
+  /** The file: '' = moving, 'm' = its light copy for lists, 's' = the still picture, for the staff 'f0'…'f7' = eight pictures of it and 'g0'…'g3' = four of the light copy. */
   async abGet(id: number, what: string): Promise<Uint8Array | null> {
-    const col = what === 's' ? 'still' : 'data', x = this.sql.exec(`SELECT ${col} AS b FROM abanners WHERE id = ?`, id).toArray()[0];
+    const col = what === 's' ? 'still' : what === 'm' || what[0] === 'g' ? 'COALESCE(mini, data)' : 'data', of = what[0] === 'g' ? 4 : 8, x = this.sql.exec(`SELECT ${col} AS b FROM abanners WHERE id = ?`, id).toArray()[0];
     if (!x) return null;
     const b = new Uint8Array(x.b as ArrayBuffer);
-    if (what[0] !== 'f') return b;
+    if (what[0] !== 'f' && what[0] !== 'g') return b;
     const a = readAnim(b);
-    return a ? stillOf(a.frames[Math.min(a.frames.length - 1, Math.floor((Number(what.slice(1)) + 0.5) / 8 * a.frames.length))].vp8) : null;
+    return a ? stillOf(a.frames[Math.min(a.frames.length - 1, Math.floor((Number(what.slice(1)) + 0.5) / of * a.frames.length))].vp8) : null;
   }
 
   /** The staff takes one off: the file is deleted, what was worn before comes back, no uploads for a day. */

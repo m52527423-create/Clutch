@@ -7,7 +7,7 @@
 import webpFactory from '../vendor/webp/webp_enc.js';
 
 window.__webpUrl = document.baseURI; // where libwebp's loader thinks it lives (its file itself comes from opt.wasm)
-const MAX_S = 6, W_OUT = 800, W_LOW = 480, BUDGET = 950000, HARD = 1350000, N_MAX = 96, FPS = [15, 12]; // up to 4 s, longer
+const MAX_S = 6, W_OUT = 800, W_LOW = 480, W_MINI = 400, MINI = 300000, BUDGET = 950000, HARD = 1350000, N_MAX = 96, FPS = [15, 12]; // up to 4 s, longer
 const RATIO = 4;
 const err = (code) => Object.assign(new Error(code), { code });
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -204,7 +204,13 @@ async function open(stage, file, opt = {}) {
       if (size < HARD) { out = mux(w, h, L); break; }
       if (q <= 8) throw err('heavy'); q = Math.max(8, q - 16);
     }
-    return { bytes: out, w, h, n: F.length, ms: F.reduce((a, f) => a + f.ms, 0), q, own: C.own };
+    // A light copy for lists (the rating): a quarter of the pixels, every second picture of a fast one.
+    const mc = document.createElement('canvas'); mc.width = W_MINI; mc.height = W_MINI / RATIO; const mx = mc.getContext('2d', { alpha: false, willReadFrequently: true }); mx.imageSmoothingQuality = 'high';
+    const M = []; for (const f of F) { const l = M[M.length - 1]; if (l && l.ms < 95) { l.ms += f.ms; continue; } ctx.putImageData(f.im, 0, 0); mx.drawImage(c, 0, 0, mc.width, mc.height); M.push({ im: mx.getImageData(0, 0, mc.width, mc.height), ms: f.ms }); }
+    let mini = null;
+    for (let mq = 62; M.length > 1; mq -= 14) { const L = []; let size = 0; for (const f of M) { const d = vp8Of(await C.enc(f.im, mq)); if (!d) throw err('encode'); L.push({ d, ms: f.ms }); size += d.length + 34; if (dead) throw err('busy'); } if (size < MINI) { mini = mux(mc.width, mc.height, L); break; } if (mq <= 10) break; }
+    const both = mini ? new Uint8Array(out.length + mini.length) : out; if (mini) { both.set(out); both.set(mini, out.length); }
+    return { bytes: both, big: out.length, mini: mini ? mini.length : 0, w, h, n: F.length, ms: F.reduce((a, f) => a + f.ms, 0), q, own: C.own };
   }
 
   async function gifFrames(shot, len, gapS, step) {

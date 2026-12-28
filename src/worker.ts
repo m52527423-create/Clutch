@@ -12,7 +12,7 @@ import { can, handleAdmin, perms, roleFor } from './admin';
 import { onPaid, onPreCheckout, prices, shopBuy, sweepOrders, type Paid, type PreCheckout } from './shop';
 import { onCron, postRegistration, staffCommand, staffSend, mskFull, personLink, logPromoUse, logOwnPay, logGidClaim } from './staff';
 import { onDropButton } from './airdrop';
-import { AB_MAX, onBannerButton } from './abanner';
+import { AB_MAX, AB_MINI, onBannerButton } from './abanner';
 import { askLater, joinCheck, onCheckButton, onCheckText, onPlayerButton, postComplaint, readyCheck, relayFromPlayer, seenCheck, type AcMessage } from './anticheat';
 import { C as ECON, RARITY_RU, type Drop, type EconCfg } from './econ';
 
@@ -80,7 +80,7 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
   }
   // Players' animated banners: a number never changes its picture, so phones keep it.
   if (route.startsWith('bn/') && req.method === 'GET') {
-    const m = /^bn\/(\d{1,9})(s|f[0-7])?$/.exec(route), b = m ? await hub(env).abGet(Number(m[1]), m[2] || '') : null;
+    const m = /^bn\/(\d{1,9})(s|m|f[0-7]|g[0-3])?$/.exec(route), b = m ? await hub(env).abGet(Number(m[1]), m[2] || '') : null;
     if (!b) return new Response('no banner', { status: 404, headers: { 'Cache-Control': 'no-store' } });
     return new Response(b, { headers: { 'Content-Type': 'image/webp', 'Cache-Control': 'public, max-age=604800, immutable', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'" } });
   }
@@ -140,9 +140,9 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
   const pun = await h.activePunish(user.id);
   if (pun.ban && !['ticket', 'ticket/say', 'ticket/close', 'notifs/read', 'prefs', 'check/ready', 'check/join'].includes(route)) return json({ ok: false, error: 'banned' }, 403);
   if (route === 'banner') { // the picture itself, not JSON
-    if (Number(req.headers.get('Content-Length') || 0) > AB_MAX) return json({ ok: false, error: 'bad_banner' }, 413);
+    if (Number(req.headers.get('Content-Length') || 0) > AB_MAX + AB_MINI) return json({ ok: false, error: 'bad_banner' }, 413);
     const raw = new Uint8Array(await req.arrayBuffer());
-    const r = raw.length > AB_MAX ? { ok: false as const, error: 'bad_banner' } : await h.abSet(user, raw);
+    const r = raw.length > AB_MAX + AB_MINI ? { ok: false as const, error: 'bad_banner' } : await h.abSet(user, raw);
     return json(r.ok ? { ok: true, id: r.id } : r);
   }
   if (route === 'match/result') {

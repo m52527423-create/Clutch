@@ -13,6 +13,7 @@ type HubStub = DurableObjectStub<Hub>;
 
 export const AB = 1000;
 export const AB_MAX = 1_400_000; // a row of the database holds 2 MB
+export const AB_MINI = 320_000; // the light copy for lists, sent right after the banner itself
 export const AB_DAY = 6; // uploads a day
 export const AB_PAUSE = 24 * 3600_000; // no uploads after the staff took one off
 const N_MAX = 100, MS_MAX = 8000, W_MIN = 320, W_MAX = 1000;
@@ -22,6 +23,15 @@ export interface Anim { w: number; h: number; ms: number; frames: { vp8: Uint8Ar
 const tag = (b: Uint8Array, i: number) => String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]);
 const u24 = (b: Uint8Array, i: number) => b[i] | (b[i + 1] << 8) | (b[i + 2] << 16);
 const u32 = (b: Uint8Array, i: number) => (b[i] | (b[i + 1] << 8) | (b[i + 2] << 16)) + b[i + 3] * 0x1000000;
+
+/** The body of an upload: the banner and, after it, its light copy (null = an old app sent none). */
+export function readUpload(b: Uint8Array): { big: Anim; mini: Anim | null } | null {
+  const n = b.length > 60 ? u32(b, 4) + 8 : 0, big = n > 0 && n <= b.length ? readAnim(b.subarray(0, n)) : null, rest = b.subarray(n);
+  if (!big) return null;
+  if (!rest.length) return { big, mini: null };
+  const mini = rest.length <= AB_MINI ? readAnim(rest) : null;
+  return mini && mini.w <= 480 && Math.abs(mini.ms - big.ms) < 400 ? { big, mini } : null;
+}
 
 /** Reads our own kind of animated WebP; null = anything else. */
 export function readAnim(b: Uint8Array): Anim | null {
@@ -75,11 +85,12 @@ export const bannerUrl = (host: string, i: number) => (i >= AB ? `https://${host
 /* ---------- the staff: every new banner goes to «Логи» with eight pictures of it and the button «Снять» ---------- */
 
 export interface BannerJob { id: number; tg: number; nick: string; user: string | null; ms: number; again: boolean }
-export const SHEET = { width: 1000, height: 530, scale: 1.2 };
+export const SHEET = { width: 1000, height: 600, scale: 1.2 }; // eight pictures of the banner, four of its light copy under them
 
 export function sheetHtml(host: string, id: number): string {
   const f = Array.from({ length: 8 }, (_, k) => `<img src="https://${host}/api/bn/${id}f${k}">`).join('');
-  return `<!doctype html><html><body style="margin:0;width:${SHEET.width}px;height:${SHEET.height}px;background:#0B0B0C;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px;box-sizing:border-box"><style>img{display:block;width:100%;height:100%;border-radius:10px;object-fit:cover}</style>${f}</body></html>`;
+  const g = Array.from({ length: 4 }, (_, k) => `<img src="https://${host}/api/bn/${id}g${k}" style="height:60px">`).join('');
+  return `<!doctype html><html><body style="margin:0;width:${SHEET.width}px;height:${SHEET.height}px;background:#0B0B0C;padding:10px;box-sizing:border-box"><style>img{display:block;width:100%;height:120px;border-radius:10px;object-fit:cover}div{display:grid;gap:10px}</style><div style="grid-template-columns:1fr 1fr">${f}</div><div style="grid-template-columns:repeat(4,1fr);margin-top:10px">${g}</div></body></html>`;
 }
 
 const bannerText = (j: BannerJob) => head('🎬 <b>Анимированный баннер</b>') +
