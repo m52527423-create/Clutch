@@ -5589,8 +5589,8 @@ async function runPost(env, h, kind, raw, textOnly = false) {
 __name(runPost, "runPost");
 
 // src/emojipack.ts
-var STEP = 8;
-var FIRST = 20;
+var GAP = 3e3;
+var GAP_MAX = 24e3;
 var readAt = 0;
 async function loadOwn(h) {
   if (Date.now() - readAt < 6e4) return;
@@ -5608,22 +5608,32 @@ async function fileOf(env, origin, key) {
 __name(fileOf, "fileOf");
 var readSet = /* @__PURE__ */ __name((token, name2) => botApi(token, "getStickerSet", { name: name2 }), "readSet");
 var say2 = /* @__PURE__ */ __name((token, to, text, kb) => botApi(token, "sendMessage", { chat_id: to, text, parse_mode: "HTML", link_preview_options: { is_disabled: true }, ...kb ? { reply_markup: kb } : {} }), "say");
-var progress = /* @__PURE__ */ __name((j) => `${j.redo ? "\u041E\u0431\u043D\u043E\u0432\u043B\u044F\u044E" : "\u0421\u043E\u0431\u0438\u0440\u0430\u044E"} \u043D\u0430\u0431\u043E\u0440: <b>${j.n - j.left.length} \u0438\u0437 ${j.n}</b>
-\u042D\u0442\u043E \u0437\u0430\u0439\u043C\u0451\u0442 \u043F\u0430\u0440\u0443 \u043C\u0438\u043D\u0443\u0442, \u0447\u0430\u0442 \u043C\u043E\u0436\u043D\u043E \u0437\u0430\u043A\u0440\u044B\u0442\u044C. \u041D\u0430\u043F\u0438\u0448\u0443, \u043A\u043E\u0433\u0434\u0430 \u0432\u0441\u0451 \u0431\u0443\u0434\u0435\u0442 \u0433\u043E\u0442\u043E\u0432\u043E.`, "progress");
-async function finish(token, h, to, name2, made, fail) {
-  const set = await readSet(token, name2), ids = {}, link = `https://t.me/addemoji/${name2}`;
-  for (const s of set.result?.stickers || []) {
+var progress = /* @__PURE__ */ __name((j) => {
+  const w = Math.ceil((j.at - Date.now()) / 6e4), head2 = `${j.redo ? "\u041E\u0431\u043D\u043E\u0432\u043B\u044F\u044E" : "\u0421\u043E\u0431\u0438\u0440\u0430\u044E"} \u043D\u0430\u0431\u043E\u0440: <b>${j.n - j.left.length} \u0438\u0437 ${j.n}</b>
+`;
+  return head2 + (j.at - Date.now() > 45e3 ? `Telegram \u043F\u0440\u043E\u0441\u0438\u0442 \u043F\u043E\u0434\u043E\u0436\u0434\u0430\u0442\u044C ${w} \u043C\u0438\u043D: \u0443 \u043D\u0435\u0433\u043E \u043B\u0438\u043C\u0438\u0442 \u043D\u0430 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0443. \u0414\u0430\u043B\u044C\u0448\u0435 \u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0443 \u0441\u0430\u043C, \u043D\u0430\u0436\u0438\u043C\u0430\u0442\u044C \u043D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u043D\u0430\u0434\u043E.` : "\u0417\u0430\u0433\u0440\u0443\u0436\u0430\u044E \u043F\u043E \u043E\u0434\u043D\u043E\u043C\u0443, \u044D\u0442\u043E \u0437\u0430\u0439\u043C\u0451\u0442 \u043D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u043C\u0438\u043D\u0443\u0442, \u0447\u0430\u0442 \u043C\u043E\u0436\u043D\u043E \u0437\u0430\u043A\u0440\u044B\u0442\u044C. \u041D\u0430\u043F\u0438\u0448\u0443, \u043A\u043E\u0433\u0434\u0430 \u0432\u0441\u0451 \u0431\u0443\u0434\u0435\u0442 \u0433\u043E\u0442\u043E\u0432\u043E.");
+}, "progress");
+async function keep(h, set) {
+  const ids = {};
+  for (const s of set?.stickers || []) {
     const k = packKey(s.emoji || "");
     if (k && s.custom_emoji_id && !ids[k]) ids[k] = s.custom_emoji_id;
   }
+  if (Object.keys(ids).length) {
+    const json3 = JSON.stringify(ids);
+    await h.setSetting("emoji_own", json3);
+    setOwn(json3);
+    readAt = Date.now();
+  }
+  return ids;
+}
+__name(keep, "keep");
+async function finish(token, h, to, name2, made, fail) {
+  const ids = await keep(h, (await readSet(token, name2)).result), link = `https://t.me/addemoji/${name2}`;
   if (!Object.keys(ids).length) {
     await say2(token, to, "\u041D\u0430\u0431\u043E\u0440 \u0435\u0441\u0442\u044C, \u043D\u043E Telegram \u043F\u043E\u043A\u0430 \u043D\u0435 \u043E\u0442\u0434\u0430\u043B \u0435\u0433\u043E \u044D\u043C\u043E\u0434\u0437\u0438. \u041E\u0442\u043F\u0440\u0430\u0432\u044C /emoji \u0435\u0449\u0451 \u0440\u0430\u0437 \u0447\u0435\u0440\u0435\u0437 \u043C\u0438\u043D\u0443\u0442\u0443.");
     return false;
   }
-  const json3 = JSON.stringify(ids);
-  await h.setSetting("emoji_own", json3);
-  setOwn(json3);
-  readAt = Date.now();
   const has = PACK.filter(([k]) => ids[k]).map(([k]) => k), lv = has.filter((k) => /^(lv|ql)\d/.test(k)), rest = has.filter((k) => !lv.includes(k));
   await say2(
     token,
@@ -5683,57 +5693,50 @@ async function emojiCommand(env, h, origin, owner, arg) {
     await finish(token, h, owner, name2, false, []);
     return;
   }
-  const job = { to: owner, name: name2, origin, left: left2, n: left2.length, redo, made: !set.ok, fail: [], msg: 0, at: Date.now(), try: 0 };
+  const job = { to: owner, name: name2, origin, left: left2, n: left2.length, redo, made: !set.ok, fail: [], msg: 0, at: Date.now(), gap: GAP, try: 0, flood: 0 };
   job.msg = (await say2(token, owner, progress(job))).result?.message_id || 0;
-  if (!set.ok) {
-    const first = left2.slice(0, FIRST), files = {};
-    for (const k of first) files[k] = await fileOf(env, origin, k);
-    const r = await botApiFiles(token, "createNewStickerSet", { user_id: String(owner), name: name2, title: "Clutch Faceit", sticker_type: "custom_emoji", stickers: JSON.stringify(first.map(sticker)) }, files);
-    if (!r.ok) {
-      await say2(token, owner, `Telegram \u043D\u0435 \u043F\u0440\u0438\u043D\u044F\u043B \u043D\u0430\u0431\u043E\u0440: <code>${esc(r.description || "\u0431\u0435\u0437 \u043F\u0440\u0438\u0447\u0438\u043D\u044B")}</code>`);
-      return;
-    }
-    job.left = left2.slice(FIRST);
-  }
   await h.emojiJob(job);
 }
 __name(emojiCommand, "emojiCommand");
 async function emojiStep(env, h, j) {
-  const token = env.BOT_TOKEN, set = await readSet(token, j.name);
-  if (!set.ok) {
-    if (++j.try > 5) {
-      await say2(token, j.to, `\u041D\u0435 \u0432\u044B\u0448\u043B\u043E \u0441\u043E\u0431\u0440\u0430\u0442\u044C \u043D\u0430\u0431\u043E\u0440: <code>${esc(set.description || "")}</code>. \u041E\u0442\u043F\u0440\u0430\u0432\u044C /emoji \u0435\u0449\u0451 \u0440\u0430\u0437, \u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0443 \u0441 \u0442\u043E\u0433\u043E \u0436\u0435 \u043C\u0435\u0441\u0442\u0430.`);
-      return null;
+  const token = env.BOT_TOKEN, tell2 = /* @__PURE__ */ __name(() => j.msg ? botApi(token, "editMessageText", { chat_id: j.to, message_id: j.msg, text: progress(j), parse_mode: "HTML" }) : null, "tell");
+  const stop = /* @__PURE__ */ __name(async (why = "") => {
+    await say2(token, j.to, `\u041D\u0435 \u0432\u044B\u0448\u043B\u043E \u0441\u043E\u0431\u0440\u0430\u0442\u044C \u043D\u0430\u0431\u043E\u0440 \u0434\u043E \u043A\u043E\u043D\u0446\u0430: <code>${esc(why || "\u0431\u0435\u0437 \u043F\u0440\u0438\u0447\u0438\u043D\u044B")}</code>. \u041E\u0442\u043F\u0440\u0430\u0432\u044C /emoji \u043F\u043E\u0437\u0436\u0435, \u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0443 \u0441 \u0442\u043E\u0433\u043E \u0436\u0435 \u043C\u0435\u0441\u0442\u0430.`);
+    return null;
+  }, "stop");
+  const again = /* @__PURE__ */ __name(async (r, set2) => {
+    const wait = waitAsked(r);
+    if (wait) {
+      if (++j.flood > 30) return stop(r.description);
+      j.gap = Math.min(j.gap * 2, GAP_MAX);
+    } else if (++j.try > 5) return stop(r.description);
+    j.at = Date.now() + (wait ? wait * 1e3 + 2e3 : 1e4);
+    if (wait > 45) {
+      await keep(h, set2);
+      await tell2();
     }
-    j.at = Date.now() + 15e3;
     return j;
-  }
-  const old = new Map(set.result.stickers.map((s) => [packKey(s.emoji || ""), s.file_id]));
-  for (let i = 0; i < STEP && j.left.length; i++) {
-    const k = j.left[0], was = old.get(k);
-    if (!j.redo && was) {
-      j.left.shift();
-      continue;
-    }
-    const F = { [k]: await fileOf(env, j.origin, k) }, f = { user_id: String(j.to), name: j.name, sticker: JSON.stringify(sticker(k)) };
-    const r = was ? await botApiFiles(token, "replaceStickerInSet", { ...f, old_sticker: was }, F) : await botApiFiles(token, "addStickerToSet", f, F);
+  }, "again");
+  const now = await readSet(token, j.name), none = !now.ok && /STICKERSET_INVALID|not found/i.test(now.description || ""), set = now.result;
+  if (!now.ok && !none) return again(now);
+  const old = new Map((set?.stickers || []).map((s) => [packKey(s.emoji || ""), s.file_id]));
+  if (!j.redo) j.left = j.left.filter((k) => !old.has(k));
+  if (j.left.length) {
+    const k = j.left[0], was = old.get(k), F = { [k]: await fileOf(env, j.origin, k) }, f = { user_id: String(j.to), name: j.name };
+    const r = none ? await botApiFiles(token, "createNewStickerSet", { ...f, title: "Clutch Faceit", sticker_type: "custom_emoji", stickers: JSON.stringify([sticker(k)]) }, F) : was ? await botApiFiles(token, "replaceStickerInSet", { ...f, old_sticker: was, sticker: JSON.stringify(sticker(k)) }, F) : await botApiFiles(token, "addStickerToSet", { ...f, sticker: JSON.stringify(sticker(k)) }, F);
     if (r.ok) {
       j.left.shift();
+      j.try = j.flood = 0;
+    } else if (waitAsked(r) || !r.error_code || r.error_code >= 500 || none) return again(r, set);
+    else {
+      j.fail.push(`${row(k)[2]} ${r.description || ""}`);
+      j.left.shift();
       j.try = 0;
-      continue;
     }
-    const wait = waitAsked(r);
-    if (wait || (!r.error_code || r.error_code >= 500) && ++j.try <= 3) {
-      j.at = Date.now() + Math.max(3, wait || 0) * 1e3 + 500;
-      return j;
-    }
-    j.fail.push(`${row(k)[2]} ${r.description || ""}`);
-    j.left.shift();
-    j.try = 0;
   }
   if (j.left.length) {
-    if (j.msg) await botApi(token, "editMessageText", { chat_id: j.to, message_id: j.msg, text: progress(j), parse_mode: "HTML" });
-    j.at = Date.now() + 1e3;
+    j.at = Date.now() + j.gap;
+    if ((j.n - j.left.length) % 5 === 0) await tell2();
     return j;
   }
   if (j.msg) await botApi(token, "deleteMessage", { chat_id: j.to, message_id: j.msg });
@@ -6391,8 +6394,8 @@ function cleanup(L, now) {
   for (const lg of ["", "q"]) {
     const empty = L.lobbies.filter((l) => lgOf(l) === lg && l.st === "wait" && !l.pl.length);
     if (empty.length > 1) {
-      const keep = empty[empty.length - 1];
-      L.lobbies = L.lobbies.filter((l) => !empty.includes(l) || l === keep);
+      const keep2 = empty[empty.length - 1];
+      L.lobbies = L.lobbies.filter((l) => !empty.includes(l) || l === keep2);
     }
   }
   keepOpen(L, now);

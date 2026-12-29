@@ -1,6 +1,6 @@
 // /emoji in the private chat of the project's owner: makes or refreshes the emoji pack out of our own files (see ownemoji.ts).
-// The pack is too big for one webhook (a minute, 50 requests): the first pictures make the set at once, the Hub's alarm sends the rest
-// a few at a time (setting «emoji_job») and tells the owner how far it is.
+// Telegram lets a bot upload only so many stickers in a row (30.12: 20 at once = «retry after 301»). So the Hub's alarm sends them one by one
+// (setting «emoji_job»), waits as long as Telegram asks, then goes slower, and tells the owner how far it is.
 import type { Env } from './worker';
 import type { Hub } from './hub';
 import { botApi, botApiFiles, waitAsked } from './telegram';
@@ -10,9 +10,10 @@ import { appHost, foundText, inviteText, readyText } from './hubposts';
 import { resultText } from './matchreg';
 type HubStub = DurableObjectStub<Hub>;
 type StickerSet = { stickers: { file_id: string; emoji?: string; custom_emoji_id?: string }[] };
-/** at = when the next step is due, redo = replace the pictures that are already there, try = refusals of the picture at the head of the queue. */
-export interface EmojiJob { to: number; name: string; origin: string; left: string[]; n: number; redo: boolean; made: boolean; fail: string[]; msg: number; at: number; try: number }
-const STEP = 8, FIRST = 20;
+/** at = when the next step is due, gap = the pause between two pictures, redo = replace the pictures that are already there,
+ *  try = failures and flood = waits in a row without a picture getting through. */
+export interface EmojiJob { to: number; name: string; origin: string; left: string[]; n: number; redo: boolean; made: boolean; fail: string[]; msg: number; at: number; gap: number; try: number; flood: number }
+const GAP = 3_000, GAP_MAX = 24_000;
 
 let readAt = 0;
 /** The ids live in the Hub; every worker isolate reads them again once a minute. */
@@ -30,14 +31,22 @@ async function fileOf(env: Env, origin: string, key: string): Promise<{ name: st
 }
 const readSet = (token: string, name: string) => botApi<StickerSet>(token, 'getStickerSet', { name });
 const say = (token: string, to: number, text: string, kb?: unknown) => botApi<{ message_id: number }>(token, 'sendMessage', { chat_id: to, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...(kb ? { reply_markup: kb } : {}) });
-const progress = (j: Pick<EmojiJob, 'n' | 'left' | 'redo'>) => `${j.redo ? 'Обновляю' : 'Собираю'} набор: <b>${j.n - j.left.length} из ${j.n}</b>\nЭто займёт пару минут, чат можно закрыть. Напишу, когда всё будет готово.`;
+const progress = (j: Pick<EmojiJob, 'n' | 'left' | 'redo' | 'at'>) => {
+  const w = Math.ceil((j.at - Date.now()) / 60_000), head = `${j.redo ? 'Обновляю' : 'Собираю'} набор: <b>${j.n - j.left.length} из ${j.n}</b>\n`;
+  return head + (j.at - Date.now() > 45_000 ? `Telegram просит подождать ${w} мин: у него лимит на загрузку. Дальше продолжу сам, нажимать ничего не надо.` : 'Загружаю по одному, это займёт несколько минут, чат можно закрыть. Напишу, когда всё будет готово.');
+};
+/** Keeps the ids of what is in the set already: the messages use these at once, the rest stays as before. */
+async function keep(h: Pick<Hub, 'setSetting'>, set: StickerSet | undefined): Promise<Record<string, string>> {
+  const ids: Record<string, string> = {};
+  for (const s of set?.stickers || []) { const k = packKey(s.emoji || ''); if (k && s.custom_emoji_id && !ids[k]) ids[k] = s.custom_emoji_id; }
+  if (Object.keys(ids).length) { const json = JSON.stringify(ids); await h.setSetting('emoji_own', json); setOwn(json); readAt = Date.now(); }
+  return ids;
+}
 
 /** The answer with the whole pack; stores the ids. False = Telegram has not given the ids yet. */
 async function finish(token: string, h: Pick<Hub, 'setSetting'>, to: number, name: string, made: boolean, fail: string[]): Promise<boolean> {
-  const set = await readSet(token, name), ids: Record<string, string> = {}, link = `https://t.me/addemoji/${name}`;
-  for (const s of set.result?.stickers || []) { const k = packKey(s.emoji || ''); if (k && s.custom_emoji_id && !ids[k]) ids[k] = s.custom_emoji_id; }
+  const ids = await keep(h, (await readSet(token, name)).result), link = `https://t.me/addemoji/${name}`;
   if (!Object.keys(ids).length) { await say(token, to, 'Набор есть, но Telegram пока не отдал его эмодзи. Отправь /emoji ещё раз через минуту.'); return false; }
-  const json = JSON.stringify(ids); await h.setSetting('emoji_own', json); setOwn(json); readAt = Date.now();
   const has = PACK.filter(([k]) => ids[k]).map(([k]) => k as EmojiKey), lv = has.filter((k) => /^(lv|ql)\d/.test(k)), rest = has.filter((k) => !lv.includes(k));
   await say(token, to, `${em('logo')} <b>${made ? 'Набор готов' : 'Набор Clutch Faceit'} · ${has.length} эмодзи</b>\n\n${rest.map(em).join(' ')}` + (lv.length ? `\n\n<b>Уровни</b>\n${lv.map(em).join(' ')}` : '') +
     `\n\nБот уже ставит их в свои сообщения. Добавь набор и себе, кнопка ниже.\n\n` +
@@ -58,36 +67,40 @@ export async function emojiCommand(env: Env, h: HubStub, origin: string, owner: 
   const there = new Set((set.result?.stickers || []).map((s) => packKey(s.emoji || '')));
   const left = redo ? all : all.filter((k) => !there.has(k));
   if (!left.length) { await finish(token, h, owner, name, false, []); return; }
-  const job: EmojiJob = { to: owner, name, origin, left, n: left.length, redo, made: !set.ok, fail: [], msg: 0, at: Date.now(), try: 0 };
+  const job: EmojiJob = { to: owner, name, origin, left, n: left.length, redo, made: !set.ok, fail: [], msg: 0, at: Date.now(), gap: GAP, try: 0, flood: 0 };
   job.msg = (await say(token, owner, progress(job))).result?.message_id || 0;
-  if (!set.ok) {
-    const first = left.slice(0, FIRST), files: Record<string, { name: string; type: string; data: Uint8Array }> = {};
-    for (const k of first) files[k] = await fileOf(env, origin, k);
-    const r = await botApiFiles(token, 'createNewStickerSet', { user_id: String(owner), name, title: 'Clutch Faceit', sticker_type: 'custom_emoji', stickers: JSON.stringify(first.map(sticker)) }, files);
-    if (!r.ok) { await say(token, owner, `Telegram не принял набор: <code>${esc(r.description || 'без причины')}</code>`); return; }
-    job.left = left.slice(FIRST);
-  }
   await h.emojiJob(job);
 }
 
-/** One step of the Hub's alarm. Returns what is left to do, or null when the pack is ready. */
+/** One step of the Hub's alarm: one picture. Returns the job with the time of the next step, or null when it is over. */
 export async function emojiStep(env: Env, h: Pick<Hub, 'setSetting'>, j: EmojiJob): Promise<EmojiJob | null> {
-  const token = env.BOT_TOKEN!, set = await readSet(token, j.name);
-  if (!set.ok) { if (++j.try > 5) { await say(token, j.to, `Не вышло собрать набор: <code>${esc(set.description || '')}</code>. Отправь /emoji ещё раз, продолжу с того же места.`); return null; } j.at = Date.now() + 15_000; return j; }
-  const old = new Map(set.result!.stickers.map((s) => [packKey(s.emoji || ''), s.file_id]));
-  for (let i = 0; i < STEP && j.left.length; i++) {
-    const k = j.left[0], was = old.get(k);
-    if (!j.redo && was) { j.left.shift(); continue; } // an earlier try did get through
-    const F = { [k]: await fileOf(env, j.origin, k) }, f = { user_id: String(j.to), name: j.name, sticker: JSON.stringify(sticker(k)) };
-    const r = was ? await botApiFiles(token, 'replaceStickerInSet', { ...f, old_sticker: was }, F) : await botApiFiles(token, 'addStickerToSet', f, F);
-    if (r.ok) { j.left.shift(); j.try = 0; continue; }
+  const token = env.BOT_TOKEN!, tell = () => (j.msg ? botApi(token, 'editMessageText', { chat_id: j.to, message_id: j.msg, text: progress(j), parse_mode: 'HTML' }) : null);
+  const stop = async (why = '') => { await say(token, j.to, `Не вышло собрать набор до конца: <code>${esc(why || 'без причины')}</code>. Отправь /emoji позже, продолжу с того же места.`); return null; };
+  /** Telegram asks to wait or does not answer: later again. */
+  const again = async (r: { ok: boolean; error_code?: number; description?: string; parameters?: { retry_after?: number } }, set?: StickerSet) => {
     const wait = waitAsked(r);
-    if (wait || (!r.error_code || r.error_code >= 500) && ++j.try <= 3) { j.at = Date.now() + Math.max(3, wait || 0) * 1000 + 500; return j; }
-    j.fail.push(`${row(k)[2]} ${r.description || ''}`); j.left.shift(); j.try = 0;
+    if (wait) { if (++j.flood > 30) return stop(r.description); j.gap = Math.min(j.gap * 2, GAP_MAX); } else if (++j.try > 5) return stop(r.description);
+    j.at = Date.now() + (wait ? wait * 1000 + 2_000 : 10_000);
+    if (wait > 45) { await keep(h, set); await tell(); }
+    return j;
+  };
+  const now = await readSet(token, j.name), none = !now.ok && /STICKERSET_INVALID|not found/i.test(now.description || ''), set = now.result;
+  if (!now.ok && !none) return again(now);
+  const old = new Map((set?.stickers || []).map((s) => [packKey(s.emoji || ''), s.file_id]));
+  if (!j.redo) j.left = j.left.filter((k) => !old.has(k)); // an earlier try did get through
+  if (j.left.length) {
+    const k = j.left[0], was = old.get(k), F = { [k]: await fileOf(env, j.origin, k) }, f = { user_id: String(j.to), name: j.name };
+    const r = none ? await botApiFiles(token, 'createNewStickerSet', { ...f, title: 'Clutch Faceit', sticker_type: 'custom_emoji', stickers: JSON.stringify([sticker(k)]) }, F)
+      : was ? await botApiFiles(token, 'replaceStickerInSet', { ...f, old_sticker: was, sticker: JSON.stringify(sticker(k)) }, F)
+        : await botApiFiles(token, 'addStickerToSet', { ...f, sticker: JSON.stringify(sticker(k)) }, F);
+    if (r.ok) { j.left.shift(); j.try = j.flood = 0; }
+    else if (waitAsked(r) || !r.error_code || r.error_code >= 500 || none) return again(r, set);
+    else { j.fail.push(`${row(k)[2]} ${r.description || ''}`); j.left.shift(); j.try = 0; }
   }
   if (j.left.length) {
-    if (j.msg) await botApi(token, 'editMessageText', { chat_id: j.to, message_id: j.msg, text: progress(j), parse_mode: 'HTML' });
-    j.at = Date.now() + 1000; return j;
+    j.at = Date.now() + j.gap;
+    if ((j.n - j.left.length) % 5 === 0) await tell();
+    return j;
   }
   if (j.msg) await botApi(token, 'deleteMessage', { chat_id: j.to, message_id: j.msg });
   await finish(token, h, j.to, j.name, j.made, j.fail);
