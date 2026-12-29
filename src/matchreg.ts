@@ -12,8 +12,8 @@ import type { Hub, MatchRow, RosterPlayer, UndoRow } from './hub';
 import { botApi, type TgUser } from './telegram';
 import { CALIB_MATCHES, levelOf, matchChanges, nextLevelAt, START_ELO, type EloChange } from './elo';
 import { roleFor } from './admin';
-import { buildResult, appHost, type DmTarget } from './hubposts';
-import { dm } from './botui';
+import { buildResult, appHost, mapEm, type DmTarget } from './hubposts';
+import { dm, em, lvEm } from './botui';
 import { type Actor, actor, cancelText, logOwnMatch, personLink, shotCaption, staffPhoto, staffSend, staffTopic, who } from './staff';
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -552,10 +552,10 @@ function changeLines(m: MatchRow, changes: EloChange[]): string {
   const block = (side: 'ct' | 't') => m.roster.filter((p) => p.side === side).map((p) => {
     const c = byKey.get(p.key), s = stats[p.key] || [0, 0, 0];
     const tail = c ? `${c.before} → <b>${c.after}</b> (${sign(c.delta)})${c.calib ? ' · калибр.' : ''}` : 'без ELO (демо)';
-    return `${esc(p.nick)} · ${s.join('/')} · ${tail}`;
+    return `${c ? lvEm(c.after, c.calib ? 0 : null, m.lg) + ' ' : ''}${esc(p.nick)} · ${s.join('/')} · ${tail}`;
   }).join('\n');
   const won = m.winner;
-  return `${SIDE_HEAD.ct} ${won === 'ct' ? '🏆 ПОБЕДА' : 'поражение'}\n${block('ct')}\n\n${SIDE_HEAD.t} ${won === 't' ? '🏆 ПОБЕДА' : 'поражение'}\n${block('t')}`;
+  return `${em('ct')} CT ${won === 'ct' ? '🏆 ПОБЕДА' : 'поражение'}\n${block('ct')}\n\n${em('t')} T ${won === 't' ? '🏆 ПОБЕДА' : 'поражение'}\n${block('t')}`;
 }
 
 function previewText(m: MatchRow, changes: EloChange[]): string {
@@ -564,6 +564,26 @@ function previewText(m: MatchRow, changes: EloChange[]): string {
 
 function doneText(m: MatchRow, changes: EloChange[]): string {
   return `✅ <b>Матч #${m.id} зарегистрирован</b> · ${esc(m.takerName)}\n\n${changeLines(m, changes)}`;
+}
+
+export interface ResultOf { win: boolean; calib: boolean; before: number; after: number; delta: number; kad: number[]; played: number; coins: number; prem: boolean; std?: { games: number; need: number; rate: number; min: number } }
+/** The player's private message after a match: who won, the score from his side, his numbers and his level badge. */
+export function resultText(m: Pick<MatchRow, 'id' | 'map' | 'score' | 'lg'>, r: ResultOf): string {
+  const L = [`<blockquote>${em(r.win ? 'win' : 'lose')} <b>${r.win ? 'ПОБЕДА' : 'ПОРАЖЕНИЕ'}</b>${m.score ? ` · <b>${(r.win ? m.score : [...m.score].reverse()).join(':')}</b>` : ''}</blockquote>`];
+  L.push(`${em('game')} Матч <b>#${m.id}</b>${m.lg === 'q' ? ' · QUAL' : ''}`);
+  if (m.map) L.push(`${mapEm(m.map)} Карта: <b>${esc(m.map)}</b>`);
+  L.push(`${em('target')} K/A/D: <b>${r.kad.join('/')}</b>`);
+  if (r.coins) L.push(`${em('coin')} +<b>${r.coins}</b> Clutch Coins${r.prem ? ' (Premium ×2)' : ''}`);
+  if (!r.calib) L.push(`${em(r.delta < 0 ? 'fall' : 'elo')} ELO${m.lg === 'q' ? ' QUAL' : ''}: ${r.before} → <b>${r.after}</b> (${sign(r.delta)})`);
+  const lv = levelOf(r.after), was = levelOf(r.before), b = lvEm(r.after, null, m.lg);
+  if (m.lg !== 'q' && r.played < CALIB_MATCHES) L.push(`${em('lv0')} Калибровка <b>${r.played}/${CALIB_MATCHES}</b>`);
+  else if (m.lg !== 'q' && r.played === CALIB_MATCHES) L.push(`\n${b} <b>Калибровка пройдена!</b> Твой уровень: <b>${lv}</b> · ${r.after} ELO`);
+  else {
+    const next = nextLevelAt(r.after);
+    L.push(lv > was ? `\n${b} <b>Новый уровень: ${lv}</b>${next ? ` · до следующего ${next - r.after} ELO` : ''}` : `${b} Уровень <b>${lv}</b>${lv < was ? ` (был ${was})` : ''}${next ? ` · до следующего ${next - r.after} ELO` : ''}`);
+  }
+  if (r.std) L.push(`${em('medal')} Стандарт QUAL: <b>${r.std.games}/${r.std.need}</b> игр · рейтинг <b>${r.std.rate.toFixed(2)}</b> (нужно от ${r.std.min.toFixed(2)})`);
+  return L.join('\n');
 }
 
 /** In-app notices for every player; returns the private messages to send (with the result card). */
@@ -575,26 +595,12 @@ async function notifyPlayers(h: HubStub, m: MatchRow, changes: EloChange[]): Pro
   for (const c of changes) {
     const r = rating[c.key];
     const s = (m.stats || {})[c.key] || [0, 0, 0];
-    let tail: string;
-    if (r && r.played < CALIB_MATCHES) tail = `🎯 Калибровка <b>${r.played}/${CALIB_MATCHES}</b>`;
-    else if (r && r.played === CALIB_MATCHES) tail = `🎉 Калибровка завершена! Твой уровень: <b>${levelOf(c.after)}</b> · ${c.after} ELO`;
-    else {
-      const next = nextLevelAt(c.after);
-      tail = `⭐ Уровень <b>${levelOf(c.after)}</b>` + (next ? ` · до следующего ${next - c.after} ELO` : '');
-    }
     // During calibration ELO is hidden, so the messages don't mention it at all.
     await h.notify(Number(c.key), 'match', `${c.win ? 'Победа' : 'Поражение'} · матч #${m.id}${m.map ? ' · ' + m.map : ''}`,
       `K/A/D ${s.join('/')}` + (c.calib ? '' : ` · ELO ${c.delta > 0 ? '+' : ''}${c.delta}`));
     if (!(await h.prefsOf(Number(c.key))).ntfResult) continue;
-    dms.push({
-      tg: Number(c.key),
-      text: `${c.win ? '🏆 <b>Победа</b>' : '💀 <b>Поражение</b>'} · матч #${m.id}${m.map ? ' · ' + esc(m.map) : ''}\n` +
-        `K/A/D: <b>${s.join('/')}</b>\n` +
-        (coins[Number(c.key)]?.n ? `🪙 +<b>${coins[Number(c.key)].n}</b> Clutch Coins${coins[Number(c.key)].prem ? ' (Premium ×2)' : ''}\n` : '') +
-        (c.calib ? '' : `ELO${m.lg === 'q' ? ' QUAL' : ''}: ${c.before} → <b>${c.after}</b> (${sign(c.delta)})\n`) +
-        tail +
-        (std[c.key] ? `\n🎖 Стандарт QUAL: <b>${std[c.key].games}/${std[c.key].need}</b> игр · рейтинг <b>${std[c.key].rate.toFixed(2)}</b> (нужно от ${std[c.key].min.toFixed(2)})` : ''),
-    });
+    const got = coins[Number(c.key)];
+    dms.push({ tg: Number(c.key), text: resultText(m, { win: c.win, calib: c.calib, before: c.before, after: c.after, delta: c.delta, kad: s, played: r ? r.played : CALIB_MATCHES + 1, coins: got?.n || 0, prem: !!got?.prem, std: std[c.key] }) });
   }
   return dms;
 }

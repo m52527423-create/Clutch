@@ -49,7 +49,7 @@ const plain = (html: string) => html.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\
 export function weekCaption(d: WeekData): string {
   const P = d.player, T = d.party, L: string[] = [];
   if (P) L.push(`${em('mvp')} <b>Игрок недели:</b> ${person(P.tg, P.p)}\n${signed(P.d)} ELO, побед ${P.w} из ${P.n}`);
-  if (T) L.push(`${em('swords')} <b>Пати недели:</b> ${T.m.map((x, i) => person(T.tgs[i], x.p)).join(' + ')}\n${T.w}–${T.l} вместе, ${signed(T.each)} ELO на каждого`);
+  if (T) L.push(`${em('party')} <b>Пати недели:</b> ${T.m.map((x, i) => person(T.tgs[i], x.p)).join(' + ')}\n${T.w}–${T.l} вместе, ${signed(T.each)} ELO на каждого`);
   const g: string[] = [];
   if (P && d.coins.p) g.push(`игроку ${num(d.coins.p)}`);
   if (T && d.coins.t) g.push(`каждому из пати по ${num(d.coins.t)}`);
@@ -82,7 +82,7 @@ export async function weekDm(env: Env, host: string, d: WeekData, step: number, 
   const P = d.player, T = d.party, token = env.BOT_TOKEN!, btn = { text: 'Открыть Clutch', icon: 'game' as const };
   const tail = (n: number) => (n ? `\n\n${em('coin')} <b>+${num(n)}</b> Clutch Coins уже на балансе, а у ника появился значок до следующих итогов.` : `\n\nУ ника появился значок до следующих итогов.`) + (pic ? '\nКартинку можно выложить в сторис.' : '');
   const jobs: [number, string][] = step === 3 && P ? [[P.tg, `<blockquote>${em('mvp')} <b>ТЫ ИГРОК НЕДЕЛИ</b></blockquote>\n${signed(P.d)} ELO за неделю, больше всех на Clutch.${tail(d.coins.p)}`]]
-    : step === 4 && T ? T.tgs.map((tg) => [tg, `<blockquote>${em('swords')} <b>ВЫ ПАТИ НЕДЕЛИ</b></blockquote>\n${T.w}–${T.l} вместе, ${signed(T.each)} ELO на каждого.${tail(d.coins.t)}`] as [number, string]) : [];
+    : step === 4 && T ? T.tgs.map((tg) => [tg, `<blockquote>${em('party')} <b>ВЫ ПАТИ НЕДЕЛИ</b></blockquote>\n${T.w}–${T.l} вместе, ${signed(T.each)} ELO на каждого.${tail(d.coins.t)}`] as [number, string]) : [];
   let file = '';
   for (const [tg, text] of d.to ? [] : jobs) {
     if (pic) { const r = await dmPhoto(token, host, tg, file || pic, text, btn); if (r.ok) { file = file || r.fileId || ''; continue; } }

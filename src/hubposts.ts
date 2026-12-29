@@ -13,6 +13,7 @@ import type { Env } from './worker';
 import type { Hub, RosterPlayer, MatchRow } from './hub';
 import { botApi, botApiForm, type TgUser } from './telegram';
 import { em, esc, dm, dmPhoto, type EmojiKey } from './botui';
+import { ownId } from './ownemoji';
 import type { EloChange } from './elo';
 import {
   rankedCard, resultCard, winCard, ratingOf, mapSlug, MAPS, RANKED_SIZE, RESULT_SIZE, WIN_SIZE, RARITY,
@@ -53,7 +54,7 @@ const WIN_EMOJI = { drop: '5461151367559141950', box: '5445221832074483553' };
 
 export function mapEm(name: string): string {
   const id = MAP_EMOJI[mapSlug(name)];
-  return id ? `<tg-emoji emoji-id="${id}">🗺</tg-emoji>` : '🗺';
+  return id ? `<tg-emoji emoji-id="${id}">🗺</tg-emoji>` : em('map');
 }
 
 /** The bot's «match ready» message: map, host and how long to join. */
@@ -85,9 +86,15 @@ export function achDmText(list: { t: string; c: string; tier: string; coins: num
     `\n\nВсего: <b>+${n(sum)} Clutch Coins</b>${nb ? ` и ${nb} ${bw}` : ''}\n\nЗабери в приложении ${em('down')}`;
 }
 
+/** The bot's message about an invitation into a party: «Nick зовёт тебя в пати». */
+export function inviteText(text: string): string {
+  const nick = text.replace(/ зовёт тебя в пати$/, '');
+  return `<blockquote>${em('invite')} <b>ПРИГЛАШЕНИЕ В ПАТИ</b></blockquote>\n<b>${esc(nick)}</b> зовёт тебя в пати. Приглашение живёт 2 минуты ${em('down')}`;
+}
+
 /** The bot's «match found» message: 15 seconds to accept. */
 export function foundText(): string {
-  return `<blockquote>${em('game')} <b>МАТЧ НАЙДЕН</b></blockquote>\n` +
+  return `<blockquote>${em('bell')} <b>МАТЧ НАЙДЕН</b></blockquote>\n` +
     `${em('timer')} У тебя <b>15 секунд</b>, чтобы принять матч — иначе место уйдёт другому.\n\n` +
     `${em('right')} Жми «Принять матч»`;
 }
@@ -303,8 +310,8 @@ function captionOf(kind: PostKind, d: unknown): string {
   const w = d as WinJob;
   const who = `<a href="tg://user?id=${w.tg}">${esc(w.nick)}</a>`;
   const what = w.kind === 'coin' ? `<b>${w.amount}</b> Clutch Coins` : `<b>${esc(w.title)}</b>`;
-  return `<tg-emoji emoji-id="${WIN_EMOJI.drop}">💫</tg-emoji> ${who} выбил ${what} · ${RARITY[w.rarity][0].toLowerCase()}\n` +
-    (w.src === 'wheel' ? '🎡 Колесо призов' : `<tg-emoji emoji-id="${WIN_EMOJI.box}">📦</tg-emoji> Кейс «${esc(w.caseName)}»`);
+  return `${ownId('gift') ? em('gift') : `<tg-emoji emoji-id="${WIN_EMOJI.drop}">💫</tg-emoji>`} ${who} выбил ${what} · ${RARITY[w.rarity][0].toLowerCase()}\n` +
+    (w.src === 'wheel' ? '🎡 Колесо призов' : `${ownId('case') ? em('case') : `<tg-emoji emoji-id="${WIN_EMOJI.box}">📦</tg-emoji>`} Кейс «${esc(w.caseName)}»`);
 }
 
 function cardOf(kind: PostKind, base: string, d: unknown): { html: string; size: CardSize } {

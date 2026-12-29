@@ -5,7 +5,7 @@ import { botApi, botApiForm, checkInitData, waitAsked, webhookSecret, type TgUse
 import { firstButtons, onCallback, onGroupText, shotButtons, type CbQuery, type GroupMsg } from './matchreg';
 import type { RosterPlayer } from './hub';
 import { CALIB_MATCHES, levelOf } from './elo';
-import { em, emId, esc, dm } from './botui';
+import { em, emId, esc, dm, lvEm } from './botui';
 import { emojiCommand, loadOwn } from './emojipack';
 import { appHost, buildWin, hubCommand, tagNick } from './hubposts';
 import { can, handleAdmin, perms, roleFor } from './admin';
@@ -459,7 +459,7 @@ async function sendMatchResult(env: Env, url: URL, user: TgUser, b: Record<strin
 
 async function friendNotice(env: Env, url: URL, h: ReturnType<typeof hub>, tgId: number, title: string, html: string, button: string): Promise<void> {
   await h.notify(tgId, 'friend', title, '');
-  if ((await h.prefsOf(tgId)).ntfFriends) await dm(env.BOT_TOKEN!, url.host, tgId, html, { text: button, icon: 'user' });
+  if ((await h.prefsOf(tgId)).ntfFriends) await dm(env.BOT_TOKEN!, url.host, tgId, html, { text: button, icon: 'party' });
 }
 
 let botUser = '';
@@ -509,8 +509,8 @@ export function welcomeText(name: string, profile: { nick: string; elo?: number;
   return {
     text: head(profile.nick) +
       ((profile.played ?? 0) < CALIB_MATCHES
-        ? `${em('target')} Калибровка <b>${profile.played ?? 0}/${CALIB_MATCHES}</b> — сыграй ${CALIB_MATCHES} матчей, чтобы получить уровень и ELO.\n\n`
-        : `${em('trophy')} Уровень <b>${levelOf(profile.elo ?? 1000)}</b> · <b>${profile.elo}</b> ELO\n\n`) +
+        ? `${em('lv0')} Калибровка <b>${profile.played ?? 0}/${CALIB_MATCHES}</b> — сыграй ${CALIB_MATCHES} матчей, чтобы получить уровень и ELO.\n\n`
+        : `${lvEm(profile.elo ?? 1000)} Уровень <b>${levelOf(profile.elo ?? 1000)}</b> · <b>${profile.elo}</b> ELO\n\n`) +
       `Жми «Играть», чтобы найти матч ${em('down')}`,
     button: 'Играть',
     icon: emId('game'),

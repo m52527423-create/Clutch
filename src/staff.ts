@@ -13,9 +13,9 @@ import { leagueName } from './qual';
 import type { Env } from './worker';
 import type { Hub, MatchRow, RosterPlayer, Punishment } from './hub';
 import { botApi, botApiForm, waitAsked, type TgAnswer, type TgUser } from './telegram';
-import { em, esc, PUNISH_NAME } from './botui';
+import { em, esc, lvEm, PUNISH_NAME } from './botui';
 import { mapEm } from './hubposts';
-import { levelOf, CALIB_MATCHES } from './elo';
+import { CALIB_MATCHES } from './elo';
 import { isCheckBan, type Check } from './anticheat';
 
 type HubStub = DurableObjectStub<Hub>;
@@ -35,13 +35,6 @@ export const STAFF_TOPICS: { kind: StaffKind; name: string; icons: string[] }[] 
 export const LINE = '━━━━━━━━━━━━━━';
 export const plainHtml = (html: string) => html.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, '$1');
 const plain = plainHtml;
-
-/** Level badge before a nick: 🔒 while calibrating, then the level as a keycap. */
-const KEYCAP = ['', '1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣', '🔟'];
-export function lvlBadge(elo: number, played: number | null): string {
-  if (played !== null && played < CALIB_MATCHES) return '🔒';
-  return KEYCAP[levelOf(elo)] || '▫️';
-}
 
 /** A name that opens the person's Telegram chat: by @username, else by id. */
 export function personLink(name: string, tg: number | null | undefined, user?: string): string {
@@ -366,7 +359,7 @@ export async function postRegistration(env: Env, h: HubStub, user: TgUser, p: { 
 
 export interface PickRow { nick: string; tg: number | null; elo: number; played: number | null; cap?: boolean }
 export async function postPicks(env: Env, h: HubStub, id: number, map: string, ct: PickRow[], t: PickRow[], host: string, sid: string, lg = ''): Promise<void> {
-  const row = (p: PickRow) => `${lvlBadge(p.elo, p.played)} ${p.cap ? '👑 ' : ''}${esc(p.nick)} — ID: ${p.tg ? `<code>${p.tg}</code>` : 'демо'} — <b>${p.played !== null && p.played < CALIB_MATCHES ? 'калибровка' : p.elo + ' ELO'}</b>`;
+  const row = (p: PickRow) => `${lvEm(p.elo, p.played, lg)} ${p.cap ? '👑 ' : ''}${esc(p.nick)} — ID: ${p.tg ? `<code>${p.tg}</code>` : 'демо'} — <b>${p.played !== null && p.played < CALIB_MATCHES ? 'калибровка' : p.elo + ' ELO'}</b>`;
   await staffSend(env, h, 'picks',
     `📋 <b>ПИКИ МАТЧА</b>\n${em('shield')} <b>Лига:</b> ${leagueName(lg)}\n${mapEm(map)} <b>Карта:</b> ${esc(map || '—')}\n🆔 <b>Match ID:</b> #${id}\n${LINE}\n` +
     `💙 <b>Команда 1 — CT</b>\n${ct.map(row).join('\n')}\n${LINE}\n` +
@@ -381,7 +374,7 @@ function teamBlock(m: MatchRow, side: 'ct' | 't', elo: Record<string, { after: n
   return m.roster.filter((p) => p.side === side).map((p: RosterPlayer) => {
     const s = stats[p.key] || [0, 0, 0], c = elo[p.key];
     const tail = c ? (c.calib ? 'калибровка' : `${c.after} ELO (${c.delta > 0 ? '+' : ''}${c.delta})`) : 'демо';
-    return `${p.cap ? '👑 ' : ''}${esc(p.nick)} · <code>${s.join('/')}</code> · ${tail}`;
+    return `${c ? lvEm(c.after, c.calib ? 0 : null, m.lg) : '▫️'} ${p.cap ? '👑 ' : ''}${esc(p.nick)} · <code>${s.join('/')}</code> · ${tail}`;
   }).join('\n');
 }
 
@@ -397,7 +390,7 @@ export function shotCaption(m: MatchRow, from: string, elo: Record<string, { aft
 export function cancelText(m: MatchRow, score: number[] | null, reason: string, by: Actor, players: Record<string, { elo: number; played: number }>): string {
   const row = (p: RosterPlayer) => {
     const r = p.tg ? players[p.tg] : undefined;
-    return `${r ? lvlBadge(r.elo, r.played) : '▫️'} ${esc(p.nick)} — ID: ${p.tg ? `<code>${p.tg}</code>` : 'демо'} — <b>${r ? (r.played < CALIB_MATCHES ? 'калибровка' : r.elo + ' ELO') : (p.elo ?? 1000) + ' ELO'}</b>`;
+    return `${r ? lvEm(r.elo, r.played, m.lg) : '▫️'} ${esc(p.nick)} — ID: ${p.tg ? `<code>${p.tg}</code>` : 'демо'} — <b>${r ? (r.played < CALIB_MATCHES ? 'калибровка' : r.elo + ' ELO') : (p.elo ?? 1000) + ' ELO'}</b>`;
   };
   return `${em('no')} <b>МАТЧ ОТМЕНЁН</b>\n\n${em('shield')} <b>Лига:</b> ${leagueName(m.lg)}\n🆔 <b>Match ID:</b> #${m.id}\n${mapEm(m.map)} <b>Карта:</b> ${esc(m.map || '—')}\n` +
     `📊 <b>Счёт:</b> ${score ? score.join(':') : '—'}\n📝 <b>Причина:</b> ${esc(reason)}\n👤 <b>Отменил:</b> ${actor(by)}\n${LINE}\n` +

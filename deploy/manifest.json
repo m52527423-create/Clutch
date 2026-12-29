@@ -1,6 +1,6 @@
 {
  "worker": "dist/worker.js",
- "worker_sha": "2a40aba3e7dcbc66",
+ "worker_sha": "7eec4a194ea38a59",
  "headers": "public/_headers",
  "files": [
   {
@@ -1497,6 +1497,526 @@
    "hash": "f1b00a1d369410b56bd0639090a0e322",
    "size": 1032,
    "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/21_win.tgs",
+   "src": "public/card/emoji/21_win.tgs",
+   "hash": "3117ec34acd3b62a66f7270870491ecc",
+   "size": 1041,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/22_lose.tgs",
+   "src": "public/card/emoji/22_lose.tgs",
+   "hash": "944006a2499d1e3a607c62f7325ce0ac",
+   "size": 651,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/23_party.tgs",
+   "src": "public/card/emoji/23_party.tgs",
+   "hash": "5ffce51c51ebcc68b471fc71fef67ed1",
+   "size": 1029,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/24_invite.tgs",
+   "src": "public/card/emoji/24_invite.tgs",
+   "hash": "8b689a3805f4e204f0c4a164d75a3003",
+   "size": 925,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/25_bell.tgs",
+   "src": "public/card/emoji/25_bell.tgs",
+   "hash": "016634495cd45434de5ad8500347d596",
+   "size": 818,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/26_yes.tgs",
+   "src": "public/card/emoji/26_yes.tgs",
+   "hash": "64ef577343fac50ca9a81228cd83b410",
+   "size": 666,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/27_no.tgs",
+   "src": "public/card/emoji/27_no.tgs",
+   "hash": "a582af3a398c75f9021e6032c96d948d",
+   "size": 736,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/28_user.tgs",
+   "src": "public/card/emoji/28_user.tgs",
+   "hash": "3e4fa0738a181858c647a7ad35b28041",
+   "size": 688,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/29_hourglass.tgs",
+   "src": "public/card/emoji/29_hourglass.tgs",
+   "hash": "17b27602ebffba5d572c8c653a425e95",
+   "size": 808,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/30_wave.tgs",
+   "src": "public/card/emoji/30_wave.tgs",
+   "hash": "c869f926d1f0b01472e1c1d5a7475b54",
+   "size": 1034,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/31_right.tgs",
+   "src": "public/card/emoji/31_right.tgs",
+   "hash": "46be87ac19db56cd6647a9fd0702fa42",
+   "size": 677,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/32_chart.tgs",
+   "src": "public/card/emoji/32_chart.tgs",
+   "hash": "7e94ce15453f3e54d0b393507da576ec",
+   "size": 823,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/33_calendar.tgs",
+   "src": "public/card/emoji/33_calendar.tgs",
+   "hash": "274eab13f0b80618d32af6e850a542c0",
+   "size": 1135,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/34_link.tgs",
+   "src": "public/card/emoji/34_link.tgs",
+   "hash": "aa914e378bc3239edf266b102ab40d30",
+   "size": 537,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/35_map.tgs",
+   "src": "public/card/emoji/35_map.tgs",
+   "hash": "8772780dda468d9c2e7510264abee02d",
+   "size": 831,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/36_star.tgs",
+   "src": "public/card/emoji/36_star.tgs",
+   "hash": "079e80b94b09a7f9f3093f353b4924f9",
+   "size": 957,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/37_crown.tgs",
+   "src": "public/card/emoji/37_crown.tgs",
+   "hash": "6a28572082cc84db8e4e90ccfb2fc296",
+   "size": 1159,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/38_lock.tgs",
+   "src": "public/card/emoji/38_lock.tgs",
+   "hash": "78fa261d1ae101f79385d9e86b59d6bb",
+   "size": 821,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/39_unlock.tgs",
+   "src": "public/card/emoji/39_unlock.tgs",
+   "hash": "b7f6d329cfe25dc15aa1adefd185ca35",
+   "size": 780,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/40_stop.tgs",
+   "src": "public/card/emoji/40_stop.tgs",
+   "hash": "c5cfcacc979adcf1fcd7a05e345ac615",
+   "size": 645,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/41_drop.tgs",
+   "src": "public/card/emoji/41_drop.tgs",
+   "hash": "7f0f1a658f334aa5df2eefa75cb74f93",
+   "size": 903,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/42_wheel.tgs",
+   "src": "public/card/emoji/42_wheel.tgs",
+   "hash": "de2867829c53a47810b83884c7d3b652",
+   "size": 1077,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/43_clan.tgs",
+   "src": "public/card/emoji/43_clan.tgs",
+   "hash": "3bec00f2743784245c01799fe6dda66d",
+   "size": 1043,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/44_camera.tgs",
+   "src": "public/card/emoji/44_camera.tgs",
+   "hash": "f616d4682ca9884843ea815abe9635a2",
+   "size": 1125,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/45_note.tgs",
+   "src": "public/card/emoji/45_note.tgs",
+   "hash": "431b2da79ff109e877a039466584710a",
+   "size": 1005,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/46_id.tgs",
+   "src": "public/card/emoji/46_id.tgs",
+   "hash": "38c46b08896cf0428a8eac981611645f",
+   "size": 1006,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/47_cart.tgs",
+   "src": "public/card/emoji/47_cart.tgs",
+   "hash": "2fdefb4434bb2a6acb5208a9b7fbc3cf",
+   "size": 877,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/48_chat.tgs",
+   "src": "public/card/emoji/48_chat.tgs",
+   "hash": "b443acbb9a623f15eea8596c46af26a7",
+   "size": 800,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/49_bot.tgs",
+   "src": "public/card/emoji/49_bot.tgs",
+   "hash": "7c590600236d9767b433806deb006a75",
+   "size": 986,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/50_eyes.tgs",
+   "src": "public/card/emoji/50_eyes.tgs",
+   "hash": "2da91c12154744e96a5753624586256b",
+   "size": 673,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/51_door.tgs",
+   "src": "public/card/emoji/51_door.tgs",
+   "hash": "424e13ba30d47f3d9a596c7e76f1725d",
+   "size": 802,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/52_back.tgs",
+   "src": "public/card/emoji/52_back.tgs",
+   "hash": "72e1a7a648359f7d15a4716a32852736",
+   "size": 739,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/53_skull.tgs",
+   "src": "public/card/emoji/53_skull.tgs",
+   "hash": "3976c1c43b280e24a9dc023c852f6e7d",
+   "size": 981,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/54_medal.tgs",
+   "src": "public/card/emoji/54_medal.tgs",
+   "hash": "7c082da85cd49c32f06e2042436168e5",
+   "size": 985,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/55_ticket.tgs",
+   "src": "public/card/emoji/55_ticket.tgs",
+   "hash": "6f8d2a8986a74a192242135bfa7f742b",
+   "size": 1015,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/56_gear.tgs",
+   "src": "public/card/emoji/56_gear.tgs",
+   "hash": "ea62274e71ffd58b6bd98e4e40b7d95f",
+   "size": 1115,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/57_trash.tgs",
+   "src": "public/card/emoji/57_trash.tgs",
+   "hash": "3a37880a55142a50472acd211d662d7e",
+   "size": 821,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/58_phone.tgs",
+   "src": "public/card/emoji/58_phone.tgs",
+   "hash": "0ede0062072733b8da95221124e528e0",
+   "size": 916,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/59_flag.tgs",
+   "src": "public/card/emoji/59_flag.tgs",
+   "hash": "069e224b7e5c278aedf0e7f489eac155",
+   "size": 1222,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/60_ct.tgs",
+   "src": "public/card/emoji/60_ct.tgs",
+   "hash": "8343e70f1e230ef14abdcf1680cc3580",
+   "size": 1012,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/61_t.tgs",
+   "src": "public/card/emoji/61_t.tgs",
+   "hash": "3eb9484baa43c0ede9b04721a8c3bc13",
+   "size": 671,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/62_new.tgs",
+   "src": "public/card/emoji/62_new.tgs",
+   "hash": "dac2fd9e15d8ba8a80372bbc01716926",
+   "size": 926,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/63_mute.tgs",
+   "src": "public/card/emoji/63_mute.tgs",
+   "hash": "cb14c27a8863f651228d02eaf5c99f38",
+   "size": 770,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/64_fall.tgs",
+   "src": "public/card/emoji/64_fall.tgs",
+   "hash": "02ee3d834ad5b30cfe95c3bf07d9c653",
+   "size": 1166,
+   "type": "application/octet-stream",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/lv00.webm",
+   "src": "public/card/emoji/lv00.webm",
+   "hash": "bed11cdd34b6b07d01b090b7c8663289",
+   "size": 31460,
+   "type": "video/webm",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/lv01.webm",
+   "src": "public/card/emoji/lv01.webm",
+   "hash": "dbf9c4de5e02c0ed362d54d8ea3308e6",
+   "size": 40356,
+   "type": "video/webm",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/lv02.webm",
+   "src": "public/card/emoji/lv02.webm",
+   "hash": "070351e81becccd9dcc88c64cfac1994",
+   "size": 43887,
+   "type": "video/webm",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/lv03.webm",
+   "src": "public/card/emoji/lv03.webm",
+   "hash": "6231e023606c07aa93f5a5e2d261e85c",
+   "size": 44037,
+   "type": "video/webm",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/lv04.webm",
+   "src": "public/card/emoji/lv04.webm",
+   "hash": "bf0f45ff0c37a2413c7a68d223126765",
+   "size": 44128,
+   "type": "video/webm",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/lv05.webm",
+   "src": "public/card/emoji/lv05.webm",
+   "hash": "eac3a1e732174f6e1a1950c77dc7b4dd",
+   "size": 44493,
+   "type": "video/webm",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/lv06.webm",
+   "src": "public/card/emoji/lv06.webm",
+   "hash": "43a2a3266a76f93629acdb9133a5e6fc",
+   "size": 44522,
+   "type": "video/webm",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/lv07.webm",
+   "src": "public/card/emoji/lv07.webm",
+   "hash": "28b6cb84b8c29efa3160b53f672a7e94",
+   "size": 43649,
+   "type": "video/webm",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/lv08.webm",
+   "src": "public/card/emoji/lv08.webm",
+   "hash": "0b9e778972e7a78c161cfa74eb2436e0",
+   "size": 53186,
+   "type": "video/webm",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/lv09.webm",
+   "src": "public/card/emoji/lv09.webm",
+   "hash": "88db7c447fbb424af2ffd4c004a186a8",
+   "size": 52952,
+   "type": "video/webm",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/lv10.webm",
+   "src": "public/card/emoji/lv10.webm",
+   "hash": "a819fbd6dd7ffa343f4a391460e442b9",
+   "size": 53161,
+   "type": "video/webm",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/ql01.webm",
+   "src": "public/card/emoji/ql01.webm",
+   "hash": "9df1351b56c2432e2b24d89e957a239e",
+   "size": 43560,
+   "type": "video/webm",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/ql02.webm",
+   "src": "public/card/emoji/ql02.webm",
+   "hash": "596acfaee7d5a4b8697e93ec8e8b6045",
+   "size": 44191,
+   "type": "video/webm",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/ql03.webm",
+   "src": "public/card/emoji/ql03.webm",
+   "hash": "94421c8823645bfe5d2e78d90e08d925",
+   "size": 44166,
+   "type": "video/webm",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/ql04.webm",
+   "src": "public/card/emoji/ql04.webm",
+   "hash": "ea68df21acdf36af4e809a2756468781",
+   "size": 46882,
+   "type": "video/webm",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/ql05.webm",
+   "src": "public/card/emoji/ql05.webm",
+   "hash": "aa1ec204c02c33f53f0dc686f7d0b12e",
+   "size": 46966,
+   "type": "video/webm",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/ql06.webm",
+   "src": "public/card/emoji/ql06.webm",
+   "hash": "fc993afba7ba721feca4596c6033064b",
+   "size": 47179,
+   "type": "video/webm",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/ql07.webm",
+   "src": "public/card/emoji/ql07.webm",
+   "hash": "392c220db10b47d12b1e3682f2af504e",
+   "size": 56274,
+   "type": "video/webm",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/ql08.webm",
+   "src": "public/card/emoji/ql08.webm",
+   "hash": "80655304cbad485dd0d4bf804c018620",
+   "size": 56785,
+   "type": "video/webm",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/ql09.webm",
+   "src": "public/card/emoji/ql09.webm",
+   "hash": "0a8e76f6ce9f4063d1d95cf490df52bf",
+   "size": 56680,
+   "type": "video/webm",
+   "binary": false
+  },
+  {
+   "path": "/card/emoji/ql10.webm",
+   "src": "public/card/emoji/ql10.webm",
+   "hash": "29683a44deda96a0ceb8216c10fe6b9a",
+   "size": 51724,
+   "type": "video/webm",
    "binary": false
   },
   {

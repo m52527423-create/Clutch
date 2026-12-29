@@ -1,5 +1,5 @@
 // Telegram helpers: mini app initData check and Bot API calls.
-import { dress } from './ownemoji';
+import { dress, dressKb } from './ownemoji';
 
 export interface TgUser {
   id: number;
@@ -69,16 +69,17 @@ export interface TgAnswer<T = unknown> { ok: boolean; result?: T; description?: 
 export const waitAsked = (r: TgAnswer): number => (r.ok ? 0 : r.error_code === 429 || /too many requests/i.test(r.description || '') ? Math.max(1, Number(r.parameters?.retry_after) || Number(/retry after (\d+)/i.exec(r.description || '')?.[1]) || 3) : 0);
 export const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-/** Every HTML text the bot sends gets our own emoji (ownemoji.ts). If Telegram turns the dressed text down, it goes out as it was. */
+/** A refusal that has nothing to do with our emoji: sending the plain text again would not help. */
+const notEmoji = (r: TgAnswer<unknown>) => r.ok || r.error_code !== 400 || /not modified|chat not found|thread not found|to be replied|to edit/i.test(r.description || '');
+
+/** Every HTML text and every button the bot sends gets our own emoji (ownemoji.ts). If Telegram turns the dressed message down, it goes out as it was. */
 export async function botApi<T = unknown>(token: string, method: string, body: Record<string, unknown>): Promise<TgAnswer<T>> {
-  if (body.parse_mode === 'HTML') {
-    const f = typeof body.text === 'string' ? 'text' : typeof body.caption === 'string' ? 'caption' : '', now = f ? dress(body[f] as string) : '';
-    if (f && now !== body[f]) {
-      const r = await call<T>(token, method, { ...body, [f]: now });
-      return r.ok || r.error_code !== 400 || /not modified|chat not found|thread not found|to be replied|to edit/i.test(r.description || '') ? r : call<T>(token, method, body);
-    }
-  }
-  return call<T>(token, method, body);
+  const now = { ...body };
+  if (body.parse_mode === 'HTML') for (const f of ['text', 'caption']) if (typeof body[f] === 'string') now[f] = dress(body[f] as string);
+  if (body.reply_markup && typeof body.reply_markup === 'object') now.reply_markup = dressKb(body.reply_markup);
+  if (!Object.keys(now).some((k) => now[k] !== body[k])) return call<T>(token, method, body);
+  const r = await call<T>(token, method, now);
+  return notEmoji(r) ? r : call<T>(token, method, body);
 }
 
 async function call<T>(token: string, method: string, body: Record<string, unknown>): Promise<TgAnswer<T>> {
@@ -99,17 +100,13 @@ async function call<T>(token: string, method: string, body: Record<string, unkno
   }
 }
 
-/** Bot API call with a file (multipart). */
+/** Bot API call with a file (multipart). Dressed the same way. */
 export async function botApiForm<T = unknown>(token: string, method: string, fields: Record<string, string>, file?: { field: string; name: string; type: string; data: Uint8Array }): Promise<TgAnswer<T>> {
-  const form = new FormData();
-  for (const [k, v] of Object.entries(fields)) form.append(k, k === 'caption' && fields.parse_mode === 'HTML' ? dress(v) : v);
-  if (file) form.append(file.field, new Blob([file.data], { type: file.type }), file.name);
-  try {
-    const r = await fetch(`https://api.telegram.org/bot${token}/${method}`, { method: 'POST', body: form });
-    return (await r.json()) as TgAnswer<T>;
-  } catch (e) {
-    return { ok: false, description: 'network: ' + String(e) };
-  }
+  const now = { ...fields }, go = (f: Record<string, string>) => botApiFiles<T>(token, method, f, file ? { [file.field]: file } : {});
+  if (fields.parse_mode === 'HTML' && fields.caption) now.caption = dress(fields.caption);
+  if (fields.reply_markup) { try { const m = JSON.parse(fields.reply_markup) as unknown, d = dressKb(m); if (d !== m) now.reply_markup = JSON.stringify(d); } catch { /* as it is */ } }
+  const r = await go(now);
+  return notEmoji(r) || !Object.keys(now).some((k) => now[k] !== fields[k]) ? r : go(fields);
 }
 
 /** The same with several files: { field: file }. */

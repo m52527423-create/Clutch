@@ -93,7 +93,7 @@ async function punishNotice(env: Env, h: HubStub, host: string, tg: number, type
   const extra = type === 'mm' ? 'Пока мут действует, играть матчи нельзя. Остальное в приложении работает.' : type === 'ban' ? 'Пока блокировка действует, приложение закрыто.'
     : type === 'qwarn' ? 'Это предупреждение лиги QUAL. На 3/3 лига закрывается, даже если она оплачена.' : 'Предупреждения копятся: на 3/3 будет мут на 2 часа, за тяжёлые нарушения бан.';
   await dm(env.BOT_TOKEN!, host, tg,
-    `<blockquote>${em(type === 'ban' ? 'ban' : 'warn')} <b>${esc(name.toUpperCase())}</b></blockquote>\n` +
+    `<blockquote>${em(type === 'ban' ? 'ban' : type === 'mm' ? 'mute' : 'warn')} <b>${esc(name.toUpperCase())}</b></blockquote>\n` +
     `${em('no')} Причина: <b>${esc(reason)}</b>\n` +
     `${em('hourglass')} Срок: <b>${esc(term)}</b>\n\n` +
     `${extra}\nНе согласен — напиши в поддержку: «Ещё» → «Поддержка».`,
@@ -140,7 +140,7 @@ export async function handleAdmin(req: Request, env: Env, url: URL, ctx: Executi
         await h.notify(target, 'role', text, newRole ? 'Админ-панель — в разделе «Ещё».' : '');
         ctx.waitUntil(logRole(env, h, target, newRole ? ROLE_NAME[newRole] : null, meAct));
         ctx.waitUntil(dm(env.BOT_TOKEN!, url.host, target, newRole
-          ? `<blockquote>${em('shield')} <b>НОВАЯ РОЛЬ</b></blockquote>\nТебе выдана роль <b>${esc(ROLE_NAME[newRole])}</b> в Clutch Faceit.\n\n${em('right')} Админ-панель — в разделе «Ещё».`
+          ? `<blockquote>${em('medal')} <b>НОВАЯ РОЛЬ</b></blockquote>\nТебе выдана роль <b>${esc(ROLE_NAME[newRole])}</b> в Clutch Faceit.\n\n${em('right')} Админ-панель — в разделе «Ещё».`
           : `<blockquote>${em('shield')} <b>РОЛЬ СНЯТА</b></blockquote>\nТвоя роль в команде Clutch Faceit снята.`, { text: 'Открыть Clutch', icon: 'game' }));
       }
       return json(r);
@@ -211,7 +211,7 @@ export async function handleAdmin(req: Request, env: Env, url: URL, ctx: Executi
         await h.notify(target, 'role', title, more);
         ctx.waitUntil(logStatus(env, h, target, name, !!days, till, meAct));
         if (env.BOT_TOKEN) ctx.waitUntil(dm(env.BOT_TOKEN, url.host, target, days
-          ? `<blockquote>${em('trophy')} <b>НОВЫЙ СТАТУС: ${name.toUpperCase()}</b></blockquote>\n${esc(more)} ${badge ? 'Значок уже стоит рядом с твоим ником.' : st === 'p' ? 'Корона уже стоит рядом с твоим ником.' : 'Плашка уже стоит в твоём профиле.'}`
+          ? `<blockquote>${em(st === 'p' ? 'crown' : badge ? 'yes' : 'medal')} <b>НОВЫЙ СТАТУС: ${name.toUpperCase()}</b></blockquote>\n${esc(more)} ${badge ? 'Значок уже стоит рядом с твоим ником.' : st === 'p' ? 'Корона уже стоит рядом с твоим ником.' : 'Плашка уже стоит в твоём профиле.'}`
           : `${em('shield')} <b>${esc(title)}</b>`, { text: 'Открыть профиль', icon: 'game' }));
       }
       return json(r);

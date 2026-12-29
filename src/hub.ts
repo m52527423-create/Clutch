@@ -6,11 +6,12 @@ import type { Env } from './worker';
 import type { TgUser } from './telegram';
 import { em, msk, PUNISH_NAME } from './botui';
 import { setOwn } from './ownemoji';
+import { emojiStep, type EmojiJob } from './emojipack';
 import { runBanner, runPost, tgLink, POST_GAP_MS, type PostKind, type CardStats } from './hubposts';
 import { ITEMS, isItem, itemsFor, type ItemId } from './shop';
 import { ncById, NICK_COLORS } from './nickcolor';
 import * as Lv from './live';
-import { buildRanked, foundText, readyText, achDmText, appHost, draw, type DmTarget } from './hubposts';
+import { buildRanked, foundText, inviteText, readyText, achDmText, appHost, draw, type DmTarget } from './hubposts';
 import { dm, dmPhoto } from './botui';
 import { botApi, waitAsked } from './telegram';
 import { logBroadcastDone, logWeek, plainHtml, postPicks, staffSend, type PickRow } from './staff';
@@ -1100,6 +1101,7 @@ export class Hub extends DurableObject<Env> {
     if (this.weekDue() <= Date.now() + 100) this.weekTick();
     if (this.voiceDue() <= Date.now() + 100) this.beside('voice', () => this.voiceStep());
     if (this.helloDue() <= Date.now() + 100) this.beside('hello', () => this.helloStep());
+    if ((this.emojiNow()?.at ?? Infinity) <= Date.now() + 100) this.beside('emoji', () => this.emojiTick());
     if (Date.now() + 300 >= Number((await this.getSetting('post_next')) || 0)) this.beside('post', () => this.postStep());
     await this.armAlarm();
   }
@@ -1110,10 +1112,21 @@ export class Hub extends DurableObject<Env> {
     this.ctx.waitUntil(job().catch((e) => console.error('hub job', what, String(e))).then(() => { this.busyWith.delete(what); return this.armAlarm(); }));
   }
 
+  // the owner's emoji pack, a few pictures at a time (emojipack.ts)
+  private emojiNow(): EmojiJob | null { const r = this.sql.exec("SELECT v FROM settings WHERE k = 'emoji_job'").toArray()[0]; return r?.v ? JSON.parse(String(r.v)) as EmojiJob : null; }
+  async emojiBusy(): Promise<EmojiJob | null> { return this.emojiNow(); }
+  async emojiJob(j: EmojiJob | null): Promise<void> { await this.setSetting('emoji_job', j && JSON.stringify(j)); await this.armAlarm(); }
+  private async emojiTick(): Promise<void> {
+    const j = this.emojiNow(); if (!j) return;
+    let next: EmojiJob | null;
+    try { next = await emojiStep(this.env, this, j); } catch (e) { console.error('emoji step', String(e)); next = ++j.try > 5 ? null : { ...j, at: Date.now() + 10_000 }; }
+    if (this.emojiNow()) await this.setSetting('emoji_job', next && JSON.stringify(next)); // «/emoji выкл» in the meantime stops it
+  }
+
   /** One alarm for every clock: lobby timers, QUAL terms, matches left by a registrar, held-back messages, broadcasts, group cards (one every POST_GAP_MS). */
   private async armAlarm(): Promise<void> {
     const w = (what: string, due: () => number) => (this.busyWith.has(what) ? Infinity : due());
-    let t = Math.min(Lv.nextDue(this.liveGet()), this.qualDue(), w('reg', () => this.regDue()), w('check', () => this.checkDue()), w('tg', () => this.tgDue()), w('bcast', () => this.bcastDue()), w('drop', () => this.dropDue()), this.weekDue(), w('voice', () => this.voiceDue()), w('hello', () => this.helloDue()));
+    let t = Math.min(Lv.nextDue(this.liveGet()), this.qualDue(), w('reg', () => this.regDue()), w('check', () => this.checkDue()), w('tg', () => this.tgDue()), w('bcast', () => this.bcastDue()), w('drop', () => this.dropDue()), this.weekDue(), w('voice', () => this.voiceDue()), w('hello', () => this.helloDue()), w('emoji', () => this.emojiNow()?.at ?? Infinity));
     if (!this.busyWith.has('post') && this.sql.exec('SELECT 1 FROM post_queue LIMIT 1').toArray().length) {
       const next = Number((await this.getSetting('post_next')) || 0) || Number((await this.getSetting('post_last')) || 0) + POST_GAP_MS;
       t = Math.min(t, Math.max(Date.now() + 200, next));
@@ -1404,7 +1417,7 @@ export class Hub extends DurableObject<Env> {
       this.sql.exec('UPDATE players SET bal = bal + ? WHERE tg_id = ?', coins, tg);
       this.elog(tg, 'pack', coins, `Пакет монет за ${paid}`);
       title = `${String(coins).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} Clutch Coins`;
-      text = `✅ На баланс зачислено <b>${coins}</b> Clutch Coins.`;
+      text = `${em('coin')} На баланс зачислено <b>${coins}</b> Clutch Coins.`;
       log = `+${coins} coins`;
     } else if (item === 'reset') {
       this.sql.exec('UPDATE players SET kills = 0, deaths = 0, assists = 0, base_played = played, base_wins = wins, updated_at = ? WHERE tg_id = ?', now, tg);
@@ -1412,14 +1425,14 @@ export class Hub extends DurableObject<Env> {
       log = `played ${r.played}, wins ${r.wins}, K/D ${kdOf(Number(r.kills), Number(r.deaths))}`;
     } else if (item === 'ql30') {
       const until = this.qualAdd(tg, ITEMS[item].days!);
-      text = `✅ <b>QUAL Лига</b> открыта до <b>${msk(until)}</b>. Стандарт: ${QUAL.games} игр со средним рейтингом от ${QUAL.rate.toFixed(2)}. Выполнишь, и следующий месяц бесплатный.`;
+      text = `${em('medal')} <b>QUAL Лига</b> открыта до <b>${msk(until)}</b>. Стандарт: ${QUAL.games} игр со средним рейтингом от ${QUAL.rate.toFixed(2)}. Выполнишь, и следующий месяц бесплатный.`;
       log = `→ ${msk(until)}`;
       this.liveBroadcast();
     } else if (item.startsWith('pr')) {
       const days = ITEMS[item].days!, until = Math.max(now, Number(r.st_pr ?? 0)) + days * 86_400_000;
       const nc = arg || (premOn(r) ? String(r.pr_nc ?? '') : '');
       this.sql.exec('UPDATE players SET st_pr = ?, pr_nc = ?, updated_at = ? WHERE tg_id = ?', until, nc || null, now, tg);
-      text = `✅ <b>Premium</b> включён до <b>${msk(until)}</b>. Монеты за матч и награда дня ×2, −10% в магазине, прокрутка рулетки каждый день и капитан первым.`;
+      text = `${em('crown')} <b>Premium</b> включён до <b>${msk(until)}</b>. Монеты за матч и награда дня ×2, −10% в магазине, прокрутка рулетки каждый день и капитан первым.`;
       log = `${nc || 'без цвета'} +${days}д → ${msk(until)}`;
       this.liveBroadcast();
     } else {
@@ -3161,7 +3174,7 @@ export class Hub extends DurableObject<Env> {
       if (this.sql.exec('SELECT 1 FROM inv_log WHERE from_id = ? AND to_id = ? AND dm > ?', a.tg, tg, now - 600_000).toArray().length) continue;
       this.sql.exec('UPDATE inv_log SET dm = ? WHERE from_id = ? AND to_id = ? AND at = ?', now, a.tg, tg, now);
       await this.notify(tg, 'friend', n.text, '');
-      if (this.env.BOT_TOKEN && a.host && (await this.prefsOf(tg)).ntfFriends) await dm(this.env.BOT_TOKEN, a.host, tg, `👥 <b>${n.text.replace(/[<>&]/g, '')}</b>`, { text: 'Открыть пати', icon: 'user' }).catch(() => false);
+      if (this.env.BOT_TOKEN && a.host && (await this.prefsOf(tg)).ntfFriends) await dm(this.env.BOT_TOKEN, a.host, tg, inviteText(n.text), { text: 'Открыть пати', icon: 'party' }).catch(() => false);
     }
   }
   /** A line on the screens of the others in the party: who came, who left, who leads now. */

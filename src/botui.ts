@@ -1,6 +1,7 @@
 // Shared bot helpers: animated (premium) emoji, HTML escaping, private messages with an app button.
 import { botApi, botApiForm, pause, waitAsked } from './telegram';
 import { ownId } from './ownemoji';
+import { CALIB_MATCHES, levelOf } from './elo';
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -29,11 +30,19 @@ export const E = {
   vote: ['5350387571199319521', '🗳'],
   // only in our own pack: a plain emoji until the owner has made it with /emoji
   coin: ['', '🪙'], fire: ['', '🔥'], ban: ['', '🔨'], mega: ['', '📢'], gift: ['', '🎁'], case: ['', '💼'], elo: ['', '📈'], mvp: ['', '🥇'], live: ['', '🔴'],
+  win: ['', '🏆'], lose: ['', '💀'], party: ['', '👥'], invite: ['', '👥'], bell: ['', '🔔'], map: ['', '🗺'], star: ['', '⭐'], crown: ['', '👑'], lock: ['', '🔒'], unlock: ['', '🔓'], stop: ['', '⛔'], drop: ['', '🪂'],
+  wheel: ['', '🎡'], clan: ['', '🏰'], camera: ['', '📸'], note: ['', '📝'], id: ['', '🆔'], cart: ['', '🛒'], chat: ['', '💬'], bot: ['', '🤖'], eyes: ['', '👀'], door: ['', '🚪'], back: ['', '↩️'], skull: ['', '💀'],
+  medal: ['', '🎖'], ticket: ['', '🎟'], gear: ['', '⚙️'], trash: ['', '🗑'], phone: ['', '📱'], flag: ['', '🚩'], ct: ['', '🔵'], t: ['', '🔴'], new: ['', '🆕'], mute: ['', '🤐'], fall: ['', '📉'],
+  // the level badges (use lvEm below)
+  lv0: ['', '🔒'], lv1: ['', '1️⃣'], lv2: ['', '2️⃣'], lv3: ['', '3️⃣'], lv4: ['', '4️⃣'], lv5: ['', '5️⃣'], lv6: ['', '6️⃣'], lv7: ['', '7️⃣'], lv8: ['', '8️⃣'], lv9: ['', '9️⃣'], lv10: ['', '🔟'],
+  ql1: ['', '1️⃣'], ql2: ['', '2️⃣'], ql3: ['', '3️⃣'], ql4: ['', '4️⃣'], ql5: ['', '5️⃣'], ql6: ['', '6️⃣'], ql7: ['', '7️⃣'], ql8: ['', '8️⃣'], ql9: ['', '9️⃣'], ql10: ['', '🔟'],
 } as const;
 export type EmojiKey = keyof typeof E;
 /** Our own emoji if the pack is made (ownemoji.ts), else the one from the list above. */
 export const emId = (k: EmojiKey): string => ownId(k) || E[k][0];
 export const em = (k: EmojiKey) => { const id = emId(k); return id ? `<tg-emoji emoji-id="${id}">${E[k][1]}</tg-emoji>` : E[k][1]; };
+/** The player's level badge: the lock while he is calibrating (played null = never mind), the league's own badges in QUAL. */
+export const lvEm = (elo: number, played: number | null = null, lg = '') => em((lg === 'q' ? 'ql' + levelOf(elo) : played !== null && played < CALIB_MATCHES ? 'lv0' : 'lv' + levelOf(elo)) as EmojiKey);
 const plain = (html: string) => html.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, '$1');
 
 export function appUrl(host: string): string {
