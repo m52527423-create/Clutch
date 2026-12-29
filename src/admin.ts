@@ -406,6 +406,18 @@ export async function handleAdmin(req: Request, env: Env, url: URL, ctx: Executi
     case 'admin/week/test':
       if (!can(role, 'settings') || !body) return deny();
       return json(await h.weekTest(user.id));
+    /* ---------- team voice in Discord ---------- */
+    case 'admin/voice':
+      if (!can(role, 'settings')) return deny();
+      if (body) {
+        const r = await h.voiceSet({ ...(typeof body.mode === 'string' ? { mode: body.mode } : {}), ...(typeof body.guild === 'string' ? { guild: body.guild } : {}) });
+        if (!r.ok) return json(r);
+        if (typeof body.mode === 'string') await h.logAction(user.id, myNick, 'voice', null, body.mode);
+      }
+      return json({ ok: true, ...(await h.voiceInfo()) });
+    case 'admin/voice/test':
+      if (!can(role, 'settings') || !body) return deny();
+      return json(await h.voiceTest(user.id));
     case 'admin/broadcast': {
       if (!can(role, 'broadcast')) return deny();
       if (!body) return json({ ok: true, last: await h.bcastLast() });

@@ -24,6 +24,7 @@ export interface Env {
   BOT_TOKEN?: string;
   AI?: Ai;
   BROWSER?: { quickAction(action: 'screenshot', options: Record<string, unknown>): Promise<Response> }; // Browser Run: group cards
+  DISCORD_TOKEN?: string; // the Discord bot that makes the teams' voice channels (voice.ts)
   DEV_OWNER?: string; // local testing only (.dev.vars): this Telegram id acts as the owner
 }
 

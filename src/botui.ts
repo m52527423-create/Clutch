@@ -48,9 +48,9 @@ export function msk(ts: number): string {
 }
 
 /** Private message with an "open the app" button. Falls back to plain emoji if Telegram refuses the animated ones. */
-export async function dm(token: string, host: string, chatId: number, html: string, button?: { text: string; icon?: EmojiKey }): Promise<boolean> {
+export async function dm(token: string, host: string, chatId: number, html: string, button?: { text: string; icon?: EmojiKey; url?: string }): Promise<boolean> {
   const kb = (withIcon: boolean) => button
-    ? { inline_keyboard: [[{ text: button.text, web_app: { url: appUrl(host) }, ...(withIcon && button.icon && emId(button.icon) ? { icon_custom_emoji_id: emId(button.icon) } : {}) }]] }
+    ? { inline_keyboard: [[{ text: button.text, ...(button.url ? { url: button.url } : { web_app: { url: appUrl(host) } }), ...(withIcon && button.icon && emId(button.icon) ? { icon_custom_emoji_id: emId(button.icon) } : {}) }]] }
     : undefined;
   const body = { chat_id: chatId, text: html, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, reply_markup: kb(true) };
   let r = await botApi(token, 'sendMessage', body);

@@ -368,6 +368,8 @@ s = PZ['AUD_PATCH2'](s)
 s = PZ['ANTI_PATCH'](s)
 # --- the party's places: the leader in the middle (party_ui.py) ---
 s = PZ['PARTY_PATCH'](s)
+# --- team voice in Discord: the strip in the room, the owner's settings (voice_ui.py) ---
+s = PZ['VOICE_PATCH'](s)
 # --- one background on every page: flat, with the sparks (bg_ui.py) ---
 s = PZ['BG_PATCH'](s)
 s_new=s.replace(_cdm,"componentDidMount() { try { document.addEventListener('touchstart', () => {}, { passive: true }); } catch (e) {} this.startEmbers(); try { localStorage.removeItem('clutch_reg'); } catch (e) {} }",1)

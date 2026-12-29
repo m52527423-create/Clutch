@@ -25,6 +25,7 @@ import { cleanNick, nickKey, nickProblem, skeleton } from './names';
 import { regSweep } from './matchreg';
 import { PAINT_GAP, paintDrop, type Airdrop } from './airdrop';
 import { CHECK_WHY, CK, checkBanText, checkStep, checkSweep, postSignal, type Check, type CheckCard, type CheckJob, type CheckMe, type CheckPatch, type CheckSt, type CheckVerdict } from './anticheat';
+import { DC_ERR, VOICE, dropVoice, fatal, findServer, makeVoice, voiceText, type DcServer, type Side, type VoiceData, type VoiceMode } from './voice';
 import { QUAL, DAY, stdFrom, stdOk, type League, type QualProfile, type QualStd } from './qual';
 import { C as CAT, SPIN_FREE_MS, THEMES, rollCase, rollWheel, dailyReward, mergeCfg, validateCfg, defaultCfg, cleanReward, rewardText, itemName, goneFrame, VOUCHERS, type Drop, type EconCfg, type Reward, PREM, premCfg } from './econ';
 
@@ -347,6 +348,7 @@ export class Hub extends DurableObject<Env> {
     this.sql.exec('CREATE TABLE IF NOT EXISTS activity (day TEXT NOT NULL, tg_id INTEGER NOT NULL, PRIMARY KEY (day, tg_id))');
     this.clanSchema();
     this.sql.exec('CREATE TABLE IF NOT EXISTS live_kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS voices (match_id INTEGER PRIMARY KEY, st TEXT NOT NULL, data TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0, next_at INTEGER NOT NULL DEFAULT 0, kill_at INTEGER, err TEXT, at INTEGER NOT NULL)');
     // Achievements: what was claimed; who hosted, captained or came as a party in a live match.
     this.sql.exec('CREATE TABLE IF NOT EXISTS ach_claims (tg_id INTEGER NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (tg_id, id))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS match_meta (match_id INTEGER NOT NULL, tg_id INTEGER NOT NULL, host INTEGER NOT NULL DEFAULT 0, cap INTEGER NOT NULL DEFAULT 0, party INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (match_id, tg_id))');
@@ -1093,6 +1095,7 @@ export class Hub extends DurableObject<Env> {
     if (this.bcastDue() <= Date.now() + 100) this.beside('bcast', () => this.bcastStep());
     if (this.dropDue() <= Date.now() + 100) this.beside('drop', () => this.dropStep());
     if (this.weekDue() <= Date.now() + 100) this.weekTick();
+    if (this.voiceDue() <= Date.now() + 100) this.beside('voice', () => this.voiceStep());
     if (Date.now() + 300 >= Number((await this.getSetting('post_next')) || 0)) this.beside('post', () => this.postStep());
     await this.armAlarm();
   }
@@ -1106,7 +1109,7 @@ export class Hub extends DurableObject<Env> {
   /** One alarm for every clock: lobby timers, QUAL terms, matches left by a registrar, held-back messages, broadcasts, group cards (one every POST_GAP_MS). */
   private async armAlarm(): Promise<void> {
     const w = (what: string, due: () => number) => (this.busyWith.has(what) ? Infinity : due());
-    let t = Math.min(Lv.nextDue(this.liveGet()), this.qualDue(), w('reg', () => this.regDue()), w('check', () => this.checkDue()), w('tg', () => this.tgDue()), w('bcast', () => this.bcastDue()), w('drop', () => this.dropDue()), this.weekDue());
+    let t = Math.min(Lv.nextDue(this.liveGet()), this.qualDue(), w('reg', () => this.regDue()), w('check', () => this.checkDue()), w('tg', () => this.tgDue()), w('bcast', () => this.bcastDue()), w('drop', () => this.dropDue()), this.weekDue(), w('voice', () => this.voiceDue()));
     if (!this.busyWith.has('post') && this.sql.exec('SELECT 1 FROM post_queue LIMIT 1').toArray().length) {
       const next = Number((await this.getSetting('post_next')) || 0) || Number((await this.getSetting('post_last')) || 0) + POST_GAP_MS;
       t = Math.min(t, Math.max(Date.now() + 200, next));
@@ -2992,6 +2995,7 @@ export class Hub extends DurableObject<Env> {
   }
   private liveSave(): void {
     this.sql.exec("INSERT OR REPLACE INTO live_kv (k, v) VALUES ('state', ?)", JSON.stringify(this.liveGet()));
+    this.voiceSync();
   }
   async liveBotsOn(): Promise<boolean> { return (await this.getSetting('live_bots')) === '1'; }
   async liveBotsSet(on: boolean): Promise<void> { await this.setSetting('live_bots', on ? '1' : null); this.liveBroadcast(); }
@@ -3047,7 +3051,7 @@ export class Hub extends DurableObject<Env> {
       party: party ? { id: party.id, lead: party.lead, mem: party.mem, inv: party.inv.map((i) => i.k) } : null,
       invites,
       lobbies: shown.map((l) => ({ id: l.id, st: l.st, pl: l.pl, ...(l.lg ? { lg: l.lg } : {}) })),
-      lobby: lob ? { id: lob.id, lg: lob.lg ?? '', st: lob.st, due: lob.due, at: lob.at, pl: lob.pl, acc: lob.acc, grp: lob.grp, caps: lob.caps, tA: lob.tA, tB: lob.tB, picks: lob.picks, bans: lob.bans, map: lob.map, host: lob.host, sid: lob.sid, match: lob.match, chat: lob.chat, cv: lob.cv, cr: lob.cr ?? {}, done: lob.done, due2: lob.st === 'draft' ? Lv.dueTeam(lob) : '', eta: Lv.eta(L, lob, now), ...(lob.st === 'ban' ? { ms: lob.ms } : {}) } : null,
+      lobby: lob ? { id: lob.id, lg: lob.lg ?? '', st: lob.st, due: lob.due, at: lob.at, pl: lob.pl, acc: lob.acc, grp: lob.grp, caps: lob.caps, tA: lob.tA, tB: lob.tB, picks: lob.picks, bans: lob.bans, map: lob.map, host: lob.host, sid: lob.sid, match: lob.match, chat: lob.chat, cv: lob.cv, cr: lob.cr ?? {}, done: lob.done, due2: lob.st === 'draft' ? Lv.dueTeam(lob) : '', eta: Lv.eta(L, lob, now), ...(lob.st === 'ban' ? { ms: lob.ms } : {}), ...(lob.st === 'room' && lob.lg ? { vc: this.voiceOf(lob, me) } : {}) } : null,
     };
   }
 
@@ -3135,6 +3139,7 @@ export class Hub extends DurableObject<Env> {
         if (r.ok && lob?.done === 'cancel') this.ctx.waitUntil(this.liveCancelNote(lob.match, Lv.cancelReasons(lob)).catch((e) => console.error('cancel note', String(e))));
         break;
       }
+      case 'm_voice': r = this.voiceAgain(Lv.lobbyOf(L, me)); break;
       case 'm_leave': r = Lv.leaveRoom(L, me); break;
       case 'm_skip': { const lob = Lv.lobbyOf(L, me); r = Lv.skipRoom(L, me, now); if (r.ok && lob && !lob.done) { const over = !lob.pl.some((k) => !Lv.isBot(k) && !lob.left.includes(k)); this.ctx.waitUntil(this.liveSkipNote(lob.match, a.tg, over).catch((e) => console.error('skip note', String(e)))); } break; }
       default: return;
@@ -3229,6 +3234,7 @@ export class Hub extends DurableObject<Env> {
     let demo = 0;
     const seat = (k: Lv.Key, q: number, side: 'ct' | 't'): RosterPlayer => ({ key: Lv.isBot(k) ? 'd' + ++demo : k.slice(1), tg: Lv.isBot(k) ? null : Number(k.slice(1)), nick: String(P[k]?.nick ?? '—'), side, cap: l.caps[q] === k, ...(k === l.host ? { host: true } : {}), ...(Lv.isBot(k) ? { elo: Number(P[k]?.elo ?? 1000) } : {}) });
     this.sql.exec("INSERT OR REPLACE INTO mlog (id, lg, map, roster, st, at) VALUES (?, ?, ?, ?, 'live', ?)", l.match, l.lg ?? '', Lv.MAPS[l.map] || '', JSON.stringify([...l.tA.map((k) => seat(k, 0, 'ct')), ...l.tB.map((k) => seat(k, 1, 't'))]), Date.now());
+    await this.voiceNew(l);
     const row = (k: Lv.Key, q: number) => { const p = P[k] || {}; return { nick: p.nick, me: k === l.host, cap: l.caps[q] === k, elo: p.elo, played: p.played, kd: p.kd, avg: p.avg, wr: p.wr, tag: p.ct, tc: p.cc, nc: p.nc, bEq: p.bEq }; };
     const body = { id: l.match, lg: l.lg ?? '', map: Lv.MAPS[l.map] || '', host: String(P[l.host]?.nick ?? ''), sid: l.sid, ct: l.tA.map((k) => row(k, 0)), t: l.tB.map((k) => row(k, 1)) };
     if (Lv.isBot(l.host)) return;
@@ -3247,6 +3253,138 @@ export class Hub extends DurableObject<Env> {
       const rows = (t: Lv.Key[], q: number): PickRow[] => t.map((k) => { const p = P[k] || {}; return { nick: String(p.nick ?? '—'), tg: Lv.isBot(k) ? null : Number(k.slice(1)), elo: Number(p.elo ?? 1000), played: Lv.isBot(k) ? null : Number(p.played ?? 0), cap: l.caps[q] === k }; });
       await postPicks(this.env, this as unknown as DurableObjectStub<Hub>, l.match, Lv.MAPS[l.map] || '', rows(l.tA, 0), rows(l.tB, 1), String(P[l.host]?.nick ?? ''), l.sid, l.lg ?? '').catch((e) => console.error('picks', String(e)));
     }
+  }
+
+  /* ---------- team voice in Discord for the Qual League (voice.ts) ---------- */
+  private voiceMode(): VoiceMode { const m = this.setting('voice_mode'); return m === 'off' || m === 'open' ? m : 'hid'; }
+  private dcGet(): DcServer | null { const s = this.setting('dc_srv'); return s ? (JSON.parse(s) as DcServer) : null; }
+  private dcPut(s: DcServer | null): void { if (s) this.sql.exec("INSERT INTO settings (k, v) VALUES ('dc_srv', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", JSON.stringify(s)); else this.sql.exec("DELETE FROM settings WHERE k = 'dc_srv'"); }
+  /** The bot's server, found by itself while the bot stands on one server only. */
+  private async dcServer(): Promise<{ ok: true; srv: DcServer } | { ok: false; err: string; wait?: number }> {
+    if (!this.env.DISCORD_TOKEN) return { ok: false, err: 'no_token' };
+    const have = this.dcGet();
+    if (have) return { ok: true, srv: have };
+    const r = await findServer(this.env.DISCORD_TOKEN, this.setting('dc_want') || '');
+    if (!r.ok) return r;
+    if (!r.srv) return { ok: false, err: r.all.length ? 'many_guilds' : 'no_guild' };
+    this.dcPut(r.srv);
+    return { ok: true, srv: r.srv };
+  }
+  /** The room of a Qual match has opened: a channel for every team with a real player. */
+  private async voiceNew(l: Lv.Lobby): Promise<void> {
+    const mode = this.voiceMode();
+    if (!l.lg || !this.env.DISCORD_TOKEN || mode === 'off') return;
+    const n = (t: Lv.Key[]) => t.filter((k) => !Lv.isBot(k)).length, a = n(l.tA), b = n(l.tB), d: VoiceData = { mode, ...(a ? { A: { n: a } } : {}), ...(b ? { B: { n: b } } : {}) };
+    this.sql.exec("INSERT OR IGNORE INTO voices (match_id, st, data, next_at, at) VALUES (?, 'make', ?, ?, ?)", l.match, JSON.stringify(d), Date.now(), Date.now());
+    await this.armAlarm();
+  }
+  /** What a player sees in the room: only the link of the own team. */
+  private voiceOf(l: Lv.Lobby, me: Lv.Key): { s: 'make' | 'on' | 'fail'; u: string } | null {
+    const r = this.sql.exec('SELECT st, data FROM voices WHERE match_id = ?', l.match).toArray()[0];
+    if (!r) return null;
+    const t = (JSON.parse(String(r.data)) as VoiceData)[l.tA.includes(me) ? 'A' : 'B'], st = String(r.st);
+    if (!t) return null;
+    return t.url ? { s: 'on', u: t.url } : { s: st === 'make' ? 'make' : 'fail', u: '' };
+  }
+  private voiceAgain(l: Lv.Lobby | undefined): Lv.Res {
+    if (!l || l.st !== 'room' || l.done) return { ok: false, error: 'no_room' };
+    this.sql.exec("UPDATE voices SET st = 'make', tries = 0, next_at = ? WHERE match_id = ? AND st = 'fail' AND kill_at IS NULL", Date.now(), l.match);
+    return { ok: true };
+  }
+  /** Matches that are over: their channels go in VOICE.keep. Runs with every change of the live state. */
+  private voiceSync(): void {
+    const rows = this.sql.exec('SELECT match_id, st FROM voices WHERE kill_at IS NULL').toArray();
+    if (!rows.length) return;
+    const now = Date.now(), L = this.liveGet();
+    for (const r of rows) {
+      const l = L.lobbies.find((x) => x.st === 'room' && x.match === Number(r.match_id));
+      if (l && !l.done && l.pl.some((k) => !Lv.isBot(k) && !l.left.includes(k))) continue;
+      if (r.st === 'on') this.sql.exec('UPDATE voices SET kill_at = ? WHERE match_id = ?', now + VOICE.keep, r.match_id);
+      else this.sql.exec("UPDATE voices SET st = 'stop', kill_at = ? WHERE match_id = ?", now, r.match_id);
+      this.ctx.waitUntil(this.armAlarm());
+    }
+  }
+  private voiceDue(): number {
+    const r = this.sql.exec("SELECT MIN(CASE WHEN st = 'make' THEN next_at END) AS a, MIN(kill_at) AS b FROM voices").one();
+    return Math.min(r.a == null ? Infinity : Number(r.a), r.b == null ? Infinity : Number(r.b));
+  }
+  private async voiceStep(): Promise<void> {
+    const now = Date.now() + 100;
+    const r = this.sql.exec("SELECT * FROM voices WHERE kill_at <= ? OR (st = 'make' AND next_at <= ?) ORDER BY CASE WHEN st = 'make' AND kill_at IS NULL THEN 0 ELSE 1 END, at LIMIT 1", now, now).toArray()[0];
+    if (!r) return;
+    const no = Number(r.match_id);
+    if (r.kill_at != null && Number(r.kill_at) <= now) return this.voiceDrop(no, JSON.parse(String(r.data)) as VoiceData, Number(r.tries));
+    const d = JSON.parse(String(r.data)) as VoiceData, e = await this.voiceMake(no, d);
+    if (!e) { await this.voiceTell(no, d); return; }
+    const tries = Number(r.tries) + 1, dead = fatal(e.err) || tries > VOICE.back.length;
+    this.sql.exec("UPDATE voices SET st = CASE WHEN st = 'make' THEN ? ELSE st END, tries = ?, next_at = ?, err = ? WHERE match_id = ?", dead ? 'fail' : 'make', tries, Date.now() + Math.max(e.wait ?? 0, VOICE.back[Math.min(tries, VOICE.back.length) - 1]), e.err, no);
+    if (!dead) return;
+    this.liveBroadcast();
+    if (await this.once('voicefail:' + no)) await staffSend(this.env, this, 'logs', `🎧 <b>Войс для матча #${no} не создался</b>\n${escHtml(DC_ERR[e.err] || 'Discord отказал')}\nИгроки видят кнопку «Создать ещё раз».`);
+  }
+  /** Asks Discord for everything the match still lacks. null = ready. */
+  private async voiceMake(no: number, d: VoiceData): Promise<{ err: string; wait?: number } | null> {
+    const s = await this.dcServer();
+    if (!s.ok) return s;
+    const save = () => { this.dcPut(s.srv); this.sql.exec('UPDATE voices SET data = ? WHERE match_id = ?', JSON.stringify(d), no); };
+    const e = await makeVoice(this.env.DISCORD_TOKEN!, s.srv, no, d, save);
+    if (e) {
+      if (e.err !== 'gone' && e.err !== 'no_rights') return e;
+      const f = await findServer(this.env.DISCORD_TOKEN!, s.srv.guild); // the bot may have been moved to another server
+      if (!f.ok || f.srv?.guild === s.srv.guild) return e;
+      this.dcPut(f.srv);
+      return f.srv ? { err: 'net', wait: 500 } : { err: f.all.length ? 'many_guilds' : 'no_guild' };
+    }
+    this.sql.exec("UPDATE voices SET st = CASE WHEN st = 'make' THEN 'on' ELSE st END, err = NULL WHERE match_id = ?", no);
+    this.liveBroadcast();
+    return null;
+  }
+  private async voiceDrop(no: number, d: VoiceData, tries: number): Promise<void> {
+    const e = this.env.DISCORD_TOKEN ? await dropVoice(this.env.DISCORD_TOKEN, this.dcGet(), d, () => this.sql.exec('UPDATE voices SET data = ? WHERE match_id = ?', JSON.stringify(d), no)) : null;
+    if (!e) { this.sql.exec('DELETE FROM voices WHERE match_id = ?', no); return; }
+    if (tries < VOICE.killTries && e.err !== 'bad_token') { this.sql.exec("UPDATE voices SET st = 'stop', tries = ?, kill_at = ? WHERE match_id = ?", tries + 1, Date.now() + Math.max(e.wait ?? 0, Math.min(10 * 60_000, 5_000 * 2 ** Math.min(tries, 7))), no); return; }
+    this.sql.exec('DELETE FROM voices WHERE match_id = ?', no);
+    await staffSend(this.env, this, 'logs', `🎧 <b>Войс матча #${no} не удалился сам</b>\n${escHtml(DC_ERR[e.err] || 'Discord отказал')}\nУдали канал и роль «Матч #${no}» в Discord руками.`);
+  }
+  /** The link of the own team in a private message, to the players who are still in the room. */
+  private async voiceTell(no: number, d: VoiceData): Promise<void> {
+    const l = this.liveGet().lobbies.find((x) => x.st === 'room' && x.match === no);
+    if (!l || l.done || !this.env.BOT_TOKEN || !(await this.once('voice:' + no))) return;
+    const host = await appHost(this);
+    for (const s of ['A', 'B'] as Side[]) for (const k of s === 'A' ? l.tA : l.tB) {
+      const url = d[s]?.url, tg = Number(k.slice(1));
+      if (!url || Lv.isBot(k) || l.left.includes(k) || !(await this.prefsOf(tg)).ntfMatch) continue;
+      await dm(this.env.BOT_TOKEN, host, tg, voiceText(no, s), { text: 'Зайти в войс', icon: 'support', url }).catch(() => false);
+    }
+  }
+  /* the owner's page */
+  async voiceInfo(): Promise<{ mode: VoiceMode; token: boolean; now: number; srv: { id: string; name: string } | null; all: { id: string; name: string }[]; err: string }> {
+    const base = { mode: this.voiceMode(), token: !!this.env.DISCORD_TOKEN, now: Number(this.sql.exec("SELECT COUNT(*) AS n FROM voices WHERE st = 'on'").one().n) };
+    if (!this.env.DISCORD_TOKEN) return { ...base, srv: null, all: [], err: DC_ERR.no_token };
+    const r = await findServer(this.env.DISCORD_TOKEN, this.dcGet()?.guild || this.setting('dc_want') || '');
+    if (!r.ok) return { ...base, srv: null, all: [], err: DC_ERR[r.err] || 'Discord отказал' };
+    const old = this.dcGet();
+    if (r.srv && old?.guild !== r.srv.guild) this.dcPut(r.srv);
+    if (!r.srv && old) this.dcPut(null);
+    return { ...base, srv: r.srv ? { id: r.srv.guild, name: r.srv.name } : null, all: r.all, err: r.srv ? '' : DC_ERR[r.all.length ? 'many_guilds' : 'no_guild'] };
+  }
+  async voiceSet(p: { mode?: string; guild?: string }): Promise<Res> {
+    if (p.mode !== undefined) { if (!['hid', 'open', 'off'].includes(p.mode)) return { ok: false, error: 'bad' }; await this.setSetting('voice_mode', p.mode); }
+    if (p.guild !== undefined) { if (!/^\d{5,25}$/.test(p.guild)) return { ok: false, error: 'bad' }; await this.setSetting('dc_want', p.guild); this.dcPut(null); }
+    return { ok: true };
+  }
+  /** «Проверить»: a channel exactly like the one of a match, for the owner alone, gone in ten minutes. */
+  async voiceTest(tg: number): Promise<{ ok: true; url: string } | { ok: false; error: string; text: string }> {
+    if (this.busyWith.has('voice')) return { ok: false, error: 'busy', text: 'Discord занят, попробуй через минуту' };
+    const mode = this.voiceMode() === 'open' ? 'open' : 'hid', no = -Math.floor(Date.now() / 1000), d: VoiceData = { mode, A: { n: 1 }, test: tg };
+    this.busyWith.add('voice');
+    try {
+      this.sql.exec("INSERT INTO voices (match_id, st, data, next_at, kill_at, at) VALUES (?, 'test', ?, 0, ?, ?)", no, JSON.stringify(d), Date.now() + VOICE.test, Date.now());
+      const e = await this.voiceMake(no, d);
+      if (!e) return { ok: true, url: d.A!.url! };
+      this.sql.exec('UPDATE voices SET kill_at = ? WHERE match_id = ?', Date.now(), no);
+      return { ok: false, error: e.err, text: DC_ERR[e.err] || 'Discord отказал' };
+    } finally { this.busyWith.delete('voice'); await this.armAlarm(); }
   }
 
   /** The teams of a live match, for the result the players send (real players linked by Telegram id). */
