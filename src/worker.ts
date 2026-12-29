@@ -10,6 +10,7 @@ import { emojiCommand, loadOwn } from './emojipack';
 import { appHost, buildWin, hubCommand, tagNick } from './hubposts';
 import { can, handleAdmin, perms, roleFor } from './admin';
 import { onPaid, onPreCheckout, prices, shopBuy, sweepOrders, type Paid, type PreCheckout } from './shop';
+import { HELLO, newcomers } from './hello';
 import { onCron, postRegistration, staffCommand, staffSend, mskFull, personLink, logPromoUse, logOwnPay, logGidClaim } from './staff';
 import { onDropButton } from './airdrop';
 import { AB_MAX, AB_MINI, onBannerButton } from './abanner';
@@ -763,6 +764,21 @@ async function handleSetup(env: Env, url: URL): Promise<Response> {
     `<p><a style="color:#FF7A33" href="https://t.me/${bot}">Открыть бота</a></p>`);
 }
 
+/** Newcomers in Discord: the channel is looked at five times a minute (hello.ts). */
+const EVERY_MINUTE = '* * * * *';
+async function helloWatch(env: Env, h: DurableObjectStub<Hub>): Promise<void> {
+  if (!env.DISCORD_TOKEN) return;
+  const c = await h.helloCfg(), end = Date.now() + HELLO.run;
+  while (c) {
+    const r = await newcomers(env.DISCORD_TOKEN, c);
+    if (r.ok) { if (r.list.length) await h.helloJoin(r.list); }
+    else if (r.err === 'gone' || r.err === 'no_rights') { await h.helloLost(); return; }
+    else if (r.err !== 'net') return; // told to wait: the next minute
+    if (Date.now() + HELLO.poll > end) return;
+    await new Promise((x) => setTimeout(x, HELLO.poll));
+  }
+}
+
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
@@ -779,6 +795,7 @@ export default {
   },
   // Cron 21:00 UTC (00:00 МСК): reports for the staff group.
   async scheduled(ev: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    if (ev.cron === EVERY_MINUTE) { await helloWatch(env, hub(env)); return; }
     await loadOwn(hub(env)).catch(() => {});
     ctx.waitUntil(onCron(env, hub(env), ev.scheduledTime).catch((e) => console.error('cron failed', e)));
     ctx.waitUntil((async () => {

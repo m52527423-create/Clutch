@@ -415,6 +415,14 @@ export async function handleAdmin(req: Request, env: Env, url: URL, ctx: Executi
         if (typeof body.mode === 'string') await h.logAction(user.id, myNick, 'voice', null, body.mode);
       }
       return json({ ok: true, ...(await h.voiceInfo()) });
+    /* ---------- newcomers in Discord ---------- */
+    case 'admin/hello':
+      if (!can(role, 'settings')) return deny();
+      if (body) { await h.helloSet(!!body.on); await h.logAction(user.id, myNick, 'hello', null, body.on ? 'on' : 'off'); }
+      return json({ ok: true, ...(await h.helloInfo()) });
+    case 'admin/hello/test':
+      if (!can(role, 'settings') || !body) return deny();
+      return json(await h.helloTest(user.id));
     case 'admin/voice/test':
       if (!can(role, 'settings') || !body) return deny();
       return json(await h.voiceTest(user.id));

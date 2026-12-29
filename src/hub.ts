@@ -25,7 +25,9 @@ import { cleanNick, nickKey, nickProblem, skeleton } from './names';
 import { regSweep } from './matchreg';
 import { PAINT_GAP, paintDrop, type Airdrop } from './airdrop';
 import { CHECK_WHY, CK, checkBanText, checkStep, checkSweep, postSignal, type Check, type CheckCard, type CheckJob, type CheckMe, type CheckPatch, type CheckSt, type CheckVerdict } from './anticheat';
-import { DC_ERR, VOICE, dropVoice, fatal, findServer, makeVoice, voiceText, type DcServer, type Side, type VoiceData, type VoiceMode } from './voice';
+import { VOICE, dropVoice, makeVoice, voiceText, type Side, type VoiceData, type VoiceMode } from './voice';
+import { DC_ERR, addLink, fatal, findServer, type DcServer } from './discord';
+import { HELLO, HELLO_SIZE, dropLine, giveRole, headCount, helloCard, helloSetup, postHello, type HelloCfg, type HelloCheck, type Join } from './hello';
 import { QUAL, DAY, stdFrom, stdOk, type League, type QualProfile, type QualStd } from './qual';
 import { C as CAT, SPIN_FREE_MS, THEMES, rollCase, rollWheel, dailyReward, mergeCfg, validateCfg, defaultCfg, cleanReward, rewardText, itemName, goneFrame, VOUCHERS, type Drop, type EconCfg, type Reward, PREM, premCfg } from './econ';
 
@@ -349,6 +351,7 @@ export class Hub extends DurableObject<Env> {
     this.clanSchema();
     this.sql.exec('CREATE TABLE IF NOT EXISTS live_kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS voices (match_id INTEGER PRIMARY KEY, st TEXT NOT NULL, data TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0, next_at INTEGER NOT NULL DEFAULT 0, kill_at INTEGER, err TEXT, at INTEGER NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS dc_joins (msg TEXT PRIMARY KEY, id TEXT NOT NULL, nick TEXT NOT NULL, av TEXT NOT NULL, role INTEGER NOT NULL DEFAULT 0, post INTEGER NOT NULL DEFAULT 0, tries INTEGER NOT NULL DEFAULT 0, next_at INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL)');
     // Achievements: what was claimed; who hosted, captained or came as a party in a live match.
     this.sql.exec('CREATE TABLE IF NOT EXISTS ach_claims (tg_id INTEGER NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (tg_id, id))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS match_meta (match_id INTEGER NOT NULL, tg_id INTEGER NOT NULL, host INTEGER NOT NULL DEFAULT 0, cap INTEGER NOT NULL DEFAULT 0, party INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (match_id, tg_id))');
@@ -1096,6 +1099,7 @@ export class Hub extends DurableObject<Env> {
     if (this.dropDue() <= Date.now() + 100) this.beside('drop', () => this.dropStep());
     if (this.weekDue() <= Date.now() + 100) this.weekTick();
     if (this.voiceDue() <= Date.now() + 100) this.beside('voice', () => this.voiceStep());
+    if (this.helloDue() <= Date.now() + 100) this.beside('hello', () => this.helloStep());
     if (Date.now() + 300 >= Number((await this.getSetting('post_next')) || 0)) this.beside('post', () => this.postStep());
     await this.armAlarm();
   }
@@ -1109,7 +1113,7 @@ export class Hub extends DurableObject<Env> {
   /** One alarm for every clock: lobby timers, QUAL terms, matches left by a registrar, held-back messages, broadcasts, group cards (one every POST_GAP_MS). */
   private async armAlarm(): Promise<void> {
     const w = (what: string, due: () => number) => (this.busyWith.has(what) ? Infinity : due());
-    let t = Math.min(Lv.nextDue(this.liveGet()), this.qualDue(), w('reg', () => this.regDue()), w('check', () => this.checkDue()), w('tg', () => this.tgDue()), w('bcast', () => this.bcastDue()), w('drop', () => this.dropDue()), this.weekDue(), w('voice', () => this.voiceDue()));
+    let t = Math.min(Lv.nextDue(this.liveGet()), this.qualDue(), w('reg', () => this.regDue()), w('check', () => this.checkDue()), w('tg', () => this.tgDue()), w('bcast', () => this.bcastDue()), w('drop', () => this.dropDue()), this.weekDue(), w('voice', () => this.voiceDue()), w('hello', () => this.helloDue()));
     if (!this.busyWith.has('post') && this.sql.exec('SELECT 1 FROM post_queue LIMIT 1').toArray().length) {
       const next = Number((await this.getSetting('post_next')) || 0) || Number((await this.getSetting('post_last')) || 0) + POST_GAP_MS;
       t = Math.min(t, Math.max(Date.now() + 200, next));
@@ -1121,12 +1125,13 @@ export class Hub extends DurableObject<Env> {
 
   private async postStep(): Promise<void> {
     // «Матч готов» first (5 minutes to join), then results, then case drops
-    const job = this.sql.exec("SELECT * FROM post_queue ORDER BY CASE kind WHEN 'ranked' THEN 0 WHEN 'history' THEN 1 WHEN 'banner' THEN 2 WHEN 'week' THEN 2 ELSE 3 END, id LIMIT 1").toArray()[0];
+    const job = this.sql.exec("SELECT * FROM post_queue ORDER BY CASE kind WHEN 'ranked' THEN 0 WHEN 'history' THEN 1 WHEN 'banner' THEN 2 WHEN 'week' THEN 2 WHEN 'hello' THEN 2 ELSE 3 END, id LIMIT 1").toArray()[0];
     if (!job) return;
     const id = Number(job.id), key = job.key == null ? null : String(job.key);
     let done = false;
     try {
       if (String(job.kind) === 'week') { await this.weekStep(JSON.parse(String(job.data)), Number(job.tries) >= 2); done = true; }
+      else if (String(job.kind) === 'hello') { await this.helloPost(JSON.parse(String(job.data)), Number(job.tries) < 2); done = true; }
       // After two failed screenshots the card goes out as text.
       else {
       const sent = await (String(job.kind) === 'banner' ? runBanner(this.env, this, JSON.parse(String(job.data)) as BannerJob, Number(job.tries) >= 2) : runPost(this.env, this, String(job.kind) as PostKind, JSON.parse(String(job.data)), Number(job.tries) >= 2)) as { chat: string; msg: number; text?: boolean; dmOnly?: boolean } | null;
@@ -3270,11 +3275,11 @@ export class Hub extends DurableObject<Env> {
     this.dcPut(r.srv);
     return { ok: true, srv: r.srv };
   }
-  /** The room of a Qual match has opened: a channel for every team with a real player. */
+  /** The room of a Qual match has opened: its own category with the channels CT and T. */
   private async voiceNew(l: Lv.Lobby): Promise<void> {
     const mode = this.voiceMode();
     if (!l.lg || !this.env.DISCORD_TOKEN || mode === 'off') return;
-    const n = (t: Lv.Key[]) => t.filter((k) => !Lv.isBot(k)).length, a = n(l.tA), b = n(l.tB), d: VoiceData = { mode, ...(a ? { A: { n: a } } : {}), ...(b ? { B: { n: b } } : {}) };
+    const n = (t: Lv.Key[]) => t.filter((k) => !Lv.isBot(k)).length, d: VoiceData = { mode, A: { n: n(l.tA) }, B: { n: n(l.tB) } }; // both, also when a team is all test bots
     this.sql.exec("INSERT OR IGNORE INTO voices (match_id, st, data, next_at, at) VALUES (?, 'make', ?, ?, ?)", l.match, JSON.stringify(d), Date.now(), Date.now());
     await this.armAlarm();
   }
@@ -3344,7 +3349,7 @@ export class Hub extends DurableObject<Env> {
     if (!e) { this.sql.exec('DELETE FROM voices WHERE match_id = ?', no); return; }
     if (tries < VOICE.killTries && e.err !== 'bad_token') { this.sql.exec("UPDATE voices SET st = 'stop', tries = ?, kill_at = ? WHERE match_id = ?", tries + 1, Date.now() + Math.max(e.wait ?? 0, Math.min(10 * 60_000, 5_000 * 2 ** Math.min(tries, 7))), no); return; }
     this.sql.exec('DELETE FROM voices WHERE match_id = ?', no);
-    await staffSend(this.env, this, 'logs', `🎧 <b>Войс матча #${no} не удалился сам</b>\n${escHtml(DC_ERR[e.err] || 'Discord отказал')}\nУдали канал и роль «Матч #${no}» в Discord руками.`);
+    await staffSend(this.env, this, 'logs', `🎧 <b>Войс матча #${no} не удалился сам</b>\n${escHtml(DC_ERR[e.err] || 'Discord отказал')}\nУдали категорию и роли «Матч #${no}» в Discord руками.`);
   }
   /** The link of the own team in a private message, to the players who are still in the room. */
   private async voiceTell(no: number, d: VoiceData): Promise<void> {
@@ -3385,6 +3390,100 @@ export class Hub extends DurableObject<Env> {
       this.sql.exec('UPDATE voices SET kill_at = ? WHERE match_id = ?', Date.now(), no);
       return { ok: false, error: e.err, text: DC_ERR[e.err] || 'Discord отказал' };
     } finally { this.busyWith.delete('voice'); await this.armAlarm(); }
+  }
+
+  /* ---------- the welcome in Discord (hello.ts): the role «player clutch Faceit» and a picture in «прив» ---------- */
+  private helloOn(): boolean { return this.setting('hello_mode') !== 'off'; }
+  private helloAt = 0; // when the server was last looked over
+  /** For the Worker's one-minute cron: where to look for newcomers. null = off or something is missing. */
+  async helloCfg(): Promise<HelloCfg | null> {
+    if (!this.env.DISCORD_TOKEN || !this.helloOn()) return null;
+    const c = this.setting('hello_cfg');
+    if (c) return JSON.parse(c) as HelloCfg;
+    if (Date.now() - this.helloAt < 5 * 60_000) return null;
+    return (await this.helloLook()).cfg;
+  }
+  /** Finds the channel and the role by their names, checks the rights. */
+  private async helloLook(): Promise<{ cfg: HelloCfg | null; list: HelloCheck[]; rights: boolean; bot: string }> {
+    this.helloAt = Date.now();
+    const s = await this.dcServer();
+    if (!s.ok) return { cfg: null, list: [{ ok: false, t: DC_ERR[s.err] || 'Discord отказал' }], rights: true, bot: '' };
+    const r = await helloSetup(this.env.DISCORD_TOKEN!, s.srv), old = this.setting('hello_cfg');
+    if (!r.ok) return { cfg: null, list: [{ ok: false, t: DC_ERR[r.err] || 'Discord отказал' }], rights: true, bot: s.srv.bot };
+    if (!r.cfg) { await this.setSetting('hello_cfg', null); return { cfg: null, list: r.list, rights: r.rights, bot: s.srv.bot }; }
+    const o = old ? (JSON.parse(old) as HelloCfg) : null, cfg: HelloCfg = { ...r.cfg, since: o && o.ch === r.cfg.ch ? o.since : Date.now() }; // whoever came before that is not greeted
+    await this.setSetting('hello_cfg', JSON.stringify(cfg));
+    return { cfg, list: r.list, rights: r.rights, bot: s.srv.bot };
+  }
+  /** The cron could not read the channel: the server is looked over again (a renamed channel, rights taken away). */
+  async helloLost(): Promise<void> { if (Date.now() - this.helloAt > 5 * 60_000) { await this.setSetting('hello_cfg', null); await this.helloLook(); } }
+  async helloJoin(list: Join[]): Promise<void> {
+    const now = Date.now();
+    this.sql.exec('DELETE FROM dc_joins WHERE at < ?', now - 2 * HELLO.again);
+    for (const j of list) this.sql.exec('INSERT OR IGNORE INTO dc_joins (msg, id, nick, av, at) VALUES (?, ?, ?, ?, ?)', j.msg, j.id, j.nick, j.av, now);
+    if (this.helloDue() <= now) this.beside('hello', () => this.helloStep());
+  }
+  private helloDue(): number { const r = this.sql.exec('SELECT MIN(next_at) AS a FROM dc_joins WHERE role = 0 OR post = 0').one(); return r.a == null ? Infinity : Number(r.a); }
+  private async helloStep(): Promise<void> {
+    const c = await this.helloCfg(), token = this.env.DISCORD_TOKEN;
+    for (let i = 0; i < 20; i++) {
+      const r = this.sql.exec('SELECT * FROM dc_joins WHERE (role = 0 OR post = 0) AND next_at <= ? ORDER BY role, at, msg LIMIT 1', Date.now() + 100).toArray()[0];
+      if (!r) return;
+      const msg = String(r.msg), id = String(r.id);
+      if (!c || !token) { this.sql.exec('UPDATE dc_joins SET role = 2, post = 2 WHERE msg = ?', msg); continue; } // switched off meanwhile
+      const later = (wait: number) => this.sql.exec('UPDATE dc_joins SET tries = tries + 1, next_at = ? WHERE msg = ?', Date.now() + wait, msg);
+      if (!Number(r.role)) {
+        const e = await giveRole(token, c, id);
+        if (e && e.err === 'gone') { this.sql.exec('UPDATE dc_joins SET role = 2, post = 2 WHERE msg = ?', msg); await dropLine(token, c.ch, msg); continue; } // already left
+        if (e && !fatal(e.err) && Number(r.tries) < HELLO.tries) { later(e.wait ?? 3_000); continue; }
+        this.sql.exec('UPDATE dc_joins SET role = ?, tries = 0 WHERE msg = ?', e ? 2 : 1, msg);
+        if (e) { console.error('discord role', e.err); if (await this.once('dcrole:' + mskDayNo(Date.now()))) await staffSend(this.env, this, 'logs', `👋 <b>Роль новичку в Discord не выдалась</b>\n${escHtml(DC_ERR[e.err] || 'Discord отказал')}\nПроверь: Админ-панель → Настройки → «Новички в Discord».`); }
+        continue;
+      }
+      // somebody who goes out and comes in again is greeted once a day
+      if (this.sql.exec('SELECT 1 FROM dc_joins WHERE id = ? AND msg <> ? AND post = 1', id, msg).toArray().length) { this.sql.exec('UPDATE dc_joins SET post = 2 WHERE msg = ?', msg); await dropLine(token, c.ch, msg); continue; }
+      const day = String(mskDayNo(Date.now())), used = this.setting('hello_day').startsWith(day + ':') ? Number(this.setting('hello_day').split(':')[1]) : 0;
+      const wait = Number(this.sql.exec("SELECT COUNT(*) AS n FROM post_queue WHERE kind = 'hello'").one().n);
+      if (used < HELLO.draws && wait < HELLO.line) {
+        // his own picture: through the queue of the group's cards (one drawing in 11 seconds)
+        this.sql.exec("INSERT INTO post_queue (kind, data, key, at) VALUES ('hello', ?, ?, ?)", JSON.stringify({ msg, id, nick: String(r.nick), av: String(r.av) }), 'hello:' + msg, Date.now());
+        await this.setSetting('hello_day', `${day}:${used + 1}`);
+        this.sql.exec('UPDATE dc_joins SET post = 1 WHERE msg = ?', msg);
+        continue;
+      }
+      const e = await postHello(token, c.ch, id, String(r.nick), await this.helloFile());
+      if (e && !fatal(e.err) && Number(r.tries) < HELLO.tries) { later(e.wait ?? 3_000); continue; }
+      this.sql.exec('UPDATE dc_joins SET post = ? WHERE msg = ?', e ? 2 : 1, msg);
+      if (!e) await dropLine(token, c.ch, msg);
+    }
+  }
+  /** The same picture for everybody: when many come at once or the day's drawings are over. */
+  private async helloFile(): Promise<Uint8Array> { const r = await this.env.ASSETS.fetch(new Request('https://app.clutchfaceit.com/card/hello.jpg')); if (!r.ok) throw new Error('no hello.jpg'); return new Uint8Array(await r.arrayBuffer()); }
+  /** From the queue of cards: draws and posts one welcome. An empty id = the owner's example. */
+  private async helloPost(j: { msg: string; id: string; nick: string; av: string }, drawIt: boolean): Promise<void> {
+    const c = await this.helloCfg(), token = this.env.DISCORD_TOKEN;
+    if (!c || !token) return;
+    const n = await headCount(token, c.guild), host = await appHost(this), seed = [...(j.id || j.nick)].reduce((a, x) => (a * 31 + x.charCodeAt(0)) % 2147483647, 7);
+    const img = (drawIt ? await draw(this.env, this, () => ({ html: helloCard(`https://${host}/`, { nick: j.nick, av: j.av, n, seed }), size: HELLO_SIZE })) : null) ?? (await this.helloFile());
+    const e = await postHello(token, c.ch, j.id, j.nick, img);
+    if (e) throw new Error('discord welcome: ' + e.err);
+    if (j.msg) await dropLine(token, c.ch, j.msg);
+  }
+  /* the owner's section */
+  async helloInfo(): Promise<{ on: boolean; good: boolean; list: HelloCheck[]; add: string; n: number }> {
+    const on = this.helloOn(), n = Number(this.sql.exec('SELECT COUNT(*) AS n FROM dc_joins WHERE role = 1 AND at > ?', Date.now() - 86_400_000).one().n);
+    const r = await this.helloLook();
+    return { on, good: !!r.cfg, list: r.list, add: r.rights || !r.bot ? '' : addLink(r.bot), n };
+  }
+  async helloSet(on: boolean): Promise<void> { await this.setSetting('hello_mode', on ? 'on' : 'off'); if (on) { await this.setSetting('hello_cfg', null); this.helloAt = 0; } }
+  async helloTest(tg: number): Promise<Res> {
+    const c = await this.helloCfg();
+    if (!c) return { ok: false, error: 'not_ready' };
+    if (this.sql.exec("SELECT 1 FROM post_queue WHERE kind = 'hello' AND key LIKE 'hello:test%'").toArray().length) return { ok: false, error: 'busy' };
+    const r = this.sql.exec('SELECT nick, avatar IS NOT NULL AS a FROM players WHERE tg_id = ?', tg).toArray()[0], host = await appHost(this);
+    this.sql.exec("INSERT INTO post_queue (kind, data, key, at) VALUES ('hello', ?, ?, ?)", JSON.stringify({ msg: '', id: '', nick: String(r?.nick ?? 'Игрок'), av: r?.a ? `https://${host}/api/av/u${tg}` : `https://${host}/card/logo-w.png` }), 'hello:test' + Date.now(), Date.now());
+    await this.armAlarm();
+    return { ok: true };
   }
 
   /** The teams of a live match, for the result the players send (real players linked by Telegram id). */
