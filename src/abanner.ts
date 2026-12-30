@@ -25,16 +25,16 @@ const u24 = (b: Uint8Array, i: number) => b[i] | (b[i + 1] << 8) | (b[i + 2] << 
 const u32 = (b: Uint8Array, i: number) => (b[i] | (b[i + 1] << 8) | (b[i + 2] << 16)) + b[i + 3] * 0x1000000;
 
 /** The body of an upload: the banner and, after it, its light copy (null = an old app sent none). */
-export function readUpload(b: Uint8Array): { big: Anim; mini: Anim | null } | null {
-  const n = b.length > 60 ? u32(b, 4) + 8 : 0, big = n > 0 && n <= b.length ? readAnim(b.subarray(0, n)) : null, rest = b.subarray(n);
+export function readUpload(b: Uint8Array, min = 2): { big: Anim; mini: Anim | null } | null {
+  const n = b.length > 60 ? u32(b, 4) + 8 : 0, big = n > 0 && n <= b.length ? readAnim(b.subarray(0, n), min) : null, rest = b.subarray(n);
   if (!big) return null;
   if (!rest.length) return { big, mini: null };
-  const mini = rest.length <= AB_MINI ? readAnim(rest) : null;
+  const mini = rest.length <= AB_MINI ? readAnim(rest, min) : null;
   return mini && mini.w <= 480 && Math.abs(mini.ms - big.ms) < 400 ? { big, mini } : null;
 }
 
-/** Reads our own kind of animated WebP; null = anything else. */
-export function readAnim(b: Uint8Array): Anim | null {
+/** Reads our own kind of animated WebP; null = anything else. min = 1 lets a still picture through (a clan's banner). */
+export function readAnim(b: Uint8Array, min = 2): Anim | null {
   if (b.length < 60 || b.length > AB_MAX || tag(b, 0) !== 'RIFF' || tag(b, 8) !== 'WEBP' || tag(b, 12) !== 'VP8X') return null;
   const end = Math.min(b.length, u32(b, 4) + 8), w = u24(b, 24) + 1, h = u24(b, 27) + 1;
   if (!(b[20] & 2) || w < W_MIN || w > W_MAX || Math.abs(w / h - 4) > 0.06) return null;
@@ -51,7 +51,7 @@ export function readAnim(b: Uint8Array): Anim | null {
     } else if (t !== 'ANIM') return null;
     i = s + n + (n & 1);
   }
-  return frames.length >= 2 && frames.length <= N_MAX && ms <= MS_MAX ? { w, h, ms, frames } : null;
+  return frames.length >= min && frames.length <= N_MAX && ms <= MS_MAX ? { w, h, ms, frames } : null;
 }
 
 function riff(parts: { t: string; d: Uint8Array }[]): Uint8Array {
@@ -76,6 +76,9 @@ export function writeAnim(a: Anim): Uint8Array {
   })]);
 }
 
+/** What is kept of an upload: one picture as a picture, more of them as a film. */
+export const packOf = (a: Anim): Uint8Array => (a.frames.length > 1 ? writeAnim(a) : stillOf(a.frames[0].vp8));
+
 /** The picture that stands for it where nothing moves: the fullest one (a video often starts or ends dark). */
 export const coverOf = (a: Anim): Uint8Array => stillOf(a.frames.reduce((x, f) => (f.vp8.length > x.vp8.length ? f : x)).vp8);
 
@@ -84,17 +87,32 @@ export const bannerUrl = (host: string, i: number) => (i >= AB ? `https://${host
 
 /* ---------- the staff: every new banner goes to «Логи» with eight pictures of it and the button «Снять» ---------- */
 
-export interface BannerJob { id: number; tg: number; nick: string; user: string | null; ms: number; again: boolean }
+/** tg < 0 = the banner of the clan number -tg, nick = its name, by = who has put it. ms 0 = a still picture. */
+export interface BannerJob { id: number; tg: number; nick: string; user: string | null; ms: number; again: boolean; by?: { nick: string; tg: number; user: string | null } }
 export const SHEET = { width: 1000, height: 600, scale: 1.2 }; // eight pictures of the banner, four of its light copy under them
 
-export function sheetHtml(host: string, id: number): string {
-  const f = Array.from({ length: 8 }, (_, k) => `<img src="https://${host}/api/bn/${id}f${k}">`).join('');
-  const g = Array.from({ length: 4 }, (_, k) => `<img src="https://${host}/api/bn/${id}g${k}" style="height:60px">`).join('');
-  return `<!doctype html><html><body style="margin:0;width:${SHEET.width}px;height:${SHEET.height}px;background:#0B0B0C;padding:10px;box-sizing:border-box"><style>img{display:block;width:100%;height:120px;border-radius:10px;object-fit:cover}div{display:grid;gap:10px}</style><div style="grid-template-columns:1fr 1fr">${f}</div><div style="grid-template-columns:repeat(4,1fr);margin-top:10px">${g}</div></body></html>`;
+export function sheetHtml(host: string, id: number, still = false): string {
+  const pic = (w: string, h: number) => `<img src="https://${host}/api/bn/${id}${w}" style="height:${h}px">`;
+  const L = still ? `<div>${pic('', 245)}</div><div style="margin-top:10px;width:480px">${pic('m', 120)}</div>`
+    : `<div style="grid-template-columns:1fr 1fr">${Array.from({ length: 8 }, (_, k) => pic('f' + k, 120)).join('')}</div><div style="grid-template-columns:repeat(4,1fr);margin-top:10px">${Array.from({ length: 4 }, (_, k) => pic('g' + k, 60)).join('')}</div>`;
+  return `<!doctype html><html><body style="margin:0;width:${SHEET.width}px;height:${SHEET.height}px;background:#0B0B0C;padding:10px;box-sizing:border-box"><style>img{display:block;width:100%;border-radius:10px;object-fit:cover}div{display:grid;gap:10px}</style>${L}</body></html>`;
 }
 
-const bannerText = (j: BannerJob) => head('🎬 <b>Анимированный баннер</b>') +
-  `<blockquote>👤 <b>Игрок:</b> ${who(j.nick, j.tg, j.user ?? undefined)}\n⏱ <b>Длина:</b> ${(j.ms / 1000).toFixed(1).replace('.', ',')} с\nБаннер уже виден всем. Если на нём 18+, реклама или оскорбления, жми «Снять».</blockquote>`;
+const BAN_RULE = 'уже виден всем. Если на нём 18+, реклама или оскорбления, жми «Снять».';
+const bannerHead = (clan: boolean) => head(clan ? '🏰 <b>Баннер клана</b>' : '🎬 <b>Анимированный баннер</b>');
+const bannerText = (j: BannerJob) => bannerHead(j.tg < 0) + (j.tg < 0
+  ? `<blockquote>🏰 <b>Клан:</b> ${esc(j.nick)}\n👤 <b>Поставил:</b> ${j.by ? who(j.by.nick, j.by.tg, j.by.user ?? undefined) : '—'}\n🎬 <b>Что это:</b> ${j.ms ? `видео или гифка, ${(j.ms / 1000).toFixed(1).replace('.', ',')} с` : 'картинка'}\nБаннер ${BAN_RULE}</blockquote>`
+  : `<blockquote>👤 <b>Игрок:</b> ${who(j.nick, j.tg, j.user ?? undefined)}\n⏱ <b>Длина:</b> ${(j.ms / 1000).toFixed(1).replace('.', ',')} с\nБаннер ${BAN_RULE}</blockquote>`);
+
+/** A clan's new avatar: the picture with «Снять» goes to «Логи» at once, nothing has to be drawn. */
+export async function postClanAvatar(env: Env, h: Pick<Hub, 'getSetting'>, clan: { id: number; name: string; av: number }, by: { nick: string; tg: number; user?: string }, dataUrl: string): Promise<void> {
+  const t = await staffTopic(h, 'logs'), m = /^data:(image\/(jpeg|png|webp));base64,(.+)$/.exec(dataUrl);
+  if (!t || !env.BOT_TOKEN || !m) return;
+  const text = head('🏰 <b>Аватарка клана</b>') + `<blockquote>🏰 <b>Клан:</b> ${esc(clan.name)}\n👤 <b>Поставил:</b> ${who(by.nick, by.tg, by.user)}\nКартинка уже видна всем. Если на ней 18+, реклама или оскорбления, жми «Снять».</blockquote>`;
+  const r = await botApiForm(env.BOT_TOKEN, 'sendPhoto', { chat_id: t.chat, message_thread_id: String(t.topic), caption: text, parse_mode: 'HTML', reply_markup: JSON.stringify({ inline_keyboard: [[{ text: '❌ Снять', callback_data: `bn:c${clan.id}:${clan.av}` }]] }) },
+    { field: 'photo', name: 'clan.' + (m[2] === 'jpeg' ? 'jpg' : m[2]), type: m[1], data: Uint8Array.from(atob(m[3]), (c) => c.charCodeAt(0)) });
+  if (!r.ok) console.warn('clan avatar log', r.description);
+}
 
 /** Posts it (from the Hub's queue of cards). img = the drawn sheet, null = no picture today. */
 export async function postBanner(env: Env, h: Pick<Hub, 'getSetting'>, host: string, j: BannerJob, img: Uint8Array | null): Promise<{ chat: string; msg: number; text?: boolean } | null> {
@@ -115,12 +133,19 @@ export async function postBanner(env: Env, h: Pick<Hub, 'getSetting'>, host: str
 export async function onBannerButton(env: Env, h: HubStub, host: string, cb: CbQuery & { message?: { message_id: number; chat: { id: number }; caption?: string; photo?: unknown } }, allowed: boolean, by: { nick: string; tg: number; user?: string }): Promise<void> {
   const token = env.BOT_TOKEN!, say = (text: string, show_alert = false) => botApi(token, 'answerCallbackQuery', { callback_query_id: cb.id, text, show_alert });
   if (!allowed) { await say('Снимать баннеры могут владелец и админы.', true); return; }
+  const edit = async (text: string) => { if (cb.message) await botApi(token, cb.message.photo ? 'editMessageCaption' : 'editMessageText', { chat_id: cb.message.chat.id, message_id: cb.message.message_id, [cb.message.photo ? 'caption' : 'text']: text, parse_mode: 'HTML', link_preview_options: { is_disabled: true } }); };
+  const av = /^bn:c(\d+):(\d+)$/.exec(String(cb.data));
+  if (av) { // a clan's avatar
+    const r = await h.clanAvOff(Number(av[1]), Number(av[2]), by.nick, by.tg), done = (line: string) => edit(head('🏰 <b>Аватарка клана</b>') + `<blockquote>${line}</blockquote>`);
+    if (!r.ok) { await say('Этой картинки уже нет: её сняли или клан поставил другую.', true); await done('Картинки больше нет: её уже сняли, или клан поставил другую.'); return; }
+    await say('Картинка снята, лидеру написал.'); await done(`🏰 <b>Клан:</b> ${esc(r.clan)}\n❌ <b>Снял:</b> ${actor(by)}`); return;
+  }
   const id = Math.floor(Number(String(cb.data).slice(3))), r = await h.abOff(id, by.nick, by.tg, '');
-  const done = async (line: string) => { if (cb.message) await botApi(token, cb.message.photo ? 'editMessageCaption' : 'editMessageText', { chat_id: cb.message.chat.id, message_id: cb.message.message_id, [cb.message.photo ? 'caption' : 'text']: head('🎬 <b>Анимированный баннер</b>') + `<blockquote>${line}</blockquote>`, parse_mode: 'HTML', link_preview_options: { is_disabled: true } }); };
-  if (!r.ok) { await say('Этого баннера уже нет: его сняли или игрок поставил другой.', true); await done('Баннера больше нет: его уже сняли, или игрок поставил другой.'); return; }
-  await say('Баннер снят, игроку написал.');
-  await done(`👤 <b>Игрок:</b> ${who(r.nick, r.tg, r.user ?? undefined)}\n❌ <b>Снял:</b> ${actor(by)}\nНовый баннер игрок сможет загрузить через сутки.`);
-  await tellOff(token, host, r.tg, '');
+  if (!r.ok) { await say('Этого баннера уже нет: его сняли или поставили другой.', true); await edit(bannerHead(false) + '<blockquote>Баннера больше нет: его уже сняли, или стоит другой.</blockquote>'); return; }
+  const clan = r.tg < 0;
+  await say(clan ? 'Баннер снят, лидеру написал.' : 'Баннер снят, игроку написал.');
+  await edit(bannerHead(clan) + `<blockquote>${clan ? `🏰 <b>Клан:</b> ${esc(r.nick)}` : `👤 <b>Игрок:</b> ${who(r.nick, r.tg, r.user ?? undefined)}`}\n❌ <b>Снял:</b> ${actor(by)}\nНовый баннер ${clan ? 'клан' : 'игрок'} сможет загрузить через сутки.</blockquote>`);
+  if (!clan) await tellOff(token, host, r.tg, '');
 }
 
 export async function tellOff(token: string, host: string, tg: number, reason: string): Promise<void> {

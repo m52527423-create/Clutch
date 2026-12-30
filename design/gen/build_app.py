@@ -359,6 +359,8 @@ s = PZ['AUD_PATCH4'](s)
 s = PZ['MAPS_PATCH'](s)
 # --- animated banners: the strip in the shop (abn_ui.py) ---
 s = PZ['ABN_PATCH'](s)
+# --- clans: the banner behind the rows of the rating (clan2_ui.py) ---
+s = PZ['CLN2_PATCH'](s)
 # --- the profile card like the try-on card (card_ui.py) ---
 s = PZ['CARD_PATCH'](s)
 s = PZ['MATCH_ROWS'](s)

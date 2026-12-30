@@ -2827,13 +2827,13 @@ async function ocrScoreboard(env, fileId) {
   }
   const players = raw?.players;
   if (!Array.isArray(players)) throw new Error("no players in answer");
-  const num2 = /* @__PURE__ */ __name((v) => {
+  const num3 = /* @__PURE__ */ __name((v) => {
     const n = Math.round(Number(v));
     return Number.isFinite(n) && n >= 0 && n < 200 ? n : -1;
   }, "num");
-  const rows = players.map((p) => p).map((p) => ({ name: String(p.name ?? ""), k: num2(p.k), a: num2(p.a), d: num2(p.d) })).filter((p) => p.name && p.k >= 0 && p.a >= 0 && p.d >= 0);
+  const rows = players.map((p) => p).map((p) => ({ name: String(p.name ?? ""), k: num3(p.k), a: num3(p.a), d: num3(p.d) })).filter((p) => p.name && p.k >= 0 && p.a >= 0 && p.d >= 0);
   const sc = raw?.score;
-  const score = Array.isArray(sc) && sc.length === 2 ? sc.map((v) => num2(v)) : null;
+  const score = Array.isArray(sc) && sc.length === 2 ? sc.map((v) => num3(v)) : null;
   return { rows, score: score && score.every((n) => n >= 0 && n <= 40) ? [Math.max(score[0], score[1]), Math.min(score[0], score[1])] : null };
 }
 __name(ocrScoreboard, "ocrScoreboard");
@@ -5037,15 +5037,15 @@ var W_MAX = 1e3;
 var tag = /* @__PURE__ */ __name((b, i) => String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]), "tag");
 var u24 = /* @__PURE__ */ __name((b, i) => b[i] | b[i + 1] << 8 | b[i + 2] << 16, "u24");
 var u32 = /* @__PURE__ */ __name((b, i) => (b[i] | b[i + 1] << 8 | b[i + 2] << 16) + b[i + 3] * 16777216, "u32");
-function readUpload(b) {
-  const n = b.length > 60 ? u32(b, 4) + 8 : 0, big2 = n > 0 && n <= b.length ? readAnim(b.subarray(0, n)) : null, rest = b.subarray(n);
+function readUpload(b, min = 2) {
+  const n = b.length > 60 ? u32(b, 4) + 8 : 0, big2 = n > 0 && n <= b.length ? readAnim(b.subarray(0, n), min) : null, rest = b.subarray(n);
   if (!big2) return null;
   if (!rest.length) return { big: big2, mini: null };
-  const mini = rest.length <= AB_MINI ? readAnim(rest) : null;
+  const mini = rest.length <= AB_MINI ? readAnim(rest, min) : null;
   return mini && mini.w <= 480 && Math.abs(mini.ms - big2.ms) < 400 ? { big: big2, mini } : null;
 }
 __name(readUpload, "readUpload");
-function readAnim(b) {
+function readAnim(b, min = 2) {
   if (b.length < 60 || b.length > AB_MAX || tag(b, 0) !== "RIFF" || tag(b, 8) !== "WEBP" || tag(b, 12) !== "VP8X") return null;
   const end = Math.min(b.length, u32(b, 4) + 8), w = u24(b, 24) + 1, h = u24(b, 27) + 1;
   if (!(b[20] & 2) || w < W_MIN || w > W_MAX || Math.abs(w / h - 4) > 0.06) return null;
@@ -5064,7 +5064,7 @@ function readAnim(b) {
     } else if (t !== "ANIM") return null;
     i = s + n + (n & 1);
   }
-  return frames.length >= 2 && frames.length <= N_MAX && ms <= MS_MAX ? { w, h, ms, frames } : null;
+  return frames.length >= min && frames.length <= N_MAX && ms <= MS_MAX ? { w, h, ms, frames } : null;
 }
 __name(readAnim, "readAnim");
 function riff(parts) {
@@ -5109,18 +5109,39 @@ function writeAnim(a) {
   })]);
 }
 __name(writeAnim, "writeAnim");
+var packOf = /* @__PURE__ */ __name((a) => a.frames.length > 1 ? writeAnim(a) : stillOf(a.frames[0].vp8), "packOf");
 var coverOf = /* @__PURE__ */ __name((a) => stillOf(a.frames.reduce((x, f) => f.vp8.length > x.vp8.length ? f : x).vp8), "coverOf");
 var bannerUrl = /* @__PURE__ */ __name((host, i) => i >= AB ? `https://${host}/api/bn/${i - AB}s` : `https://${host}/img/banner${i}.webp`, "bannerUrl");
 var SHEET = { width: 1e3, height: 600, scale: 1.2 };
-function sheetHtml(host, id) {
-  const f = Array.from({ length: 8 }, (_, k) => `<img src="https://${host}/api/bn/${id}f${k}">`).join("");
-  const g = Array.from({ length: 4 }, (_, k) => `<img src="https://${host}/api/bn/${id}g${k}" style="height:60px">`).join("");
-  return `<!doctype html><html><body style="margin:0;width:${SHEET.width}px;height:${SHEET.height}px;background:#0B0B0C;padding:10px;box-sizing:border-box"><style>img{display:block;width:100%;height:120px;border-radius:10px;object-fit:cover}div{display:grid;gap:10px}</style><div style="grid-template-columns:1fr 1fr">${f}</div><div style="grid-template-columns:repeat(4,1fr);margin-top:10px">${g}</div></body></html>`;
+function sheetHtml(host, id, still = false) {
+  const pic = /* @__PURE__ */ __name((w, h) => `<img src="https://${host}/api/bn/${id}${w}" style="height:${h}px">`, "pic");
+  const L = still ? `<div>${pic("", 245)}</div><div style="margin-top:10px;width:480px">${pic("m", 120)}</div>` : `<div style="grid-template-columns:1fr 1fr">${Array.from({ length: 8 }, (_, k) => pic("f" + k, 120)).join("")}</div><div style="grid-template-columns:repeat(4,1fr);margin-top:10px">${Array.from({ length: 4 }, (_, k) => pic("g" + k, 60)).join("")}</div>`;
+  return `<!doctype html><html><body style="margin:0;width:${SHEET.width}px;height:${SHEET.height}px;background:#0B0B0C;padding:10px;box-sizing:border-box"><style>img{display:block;width:100%;border-radius:10px;object-fit:cover}div{display:grid;gap:10px}</style>${L}</body></html>`;
 }
 __name(sheetHtml, "sheetHtml");
-var bannerText = /* @__PURE__ */ __name((j) => head("\u{1F3AC} <b>\u0410\u043D\u0438\u043C\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u044B\u0439 \u0431\u0430\u043D\u043D\u0435\u0440</b>") + `<blockquote>\u{1F464} <b>\u0418\u0433\u0440\u043E\u043A:</b> ${who(j.nick, j.tg, j.user ?? void 0)}
+var BAN_RULE = "\u0443\u0436\u0435 \u0432\u0438\u0434\u0435\u043D \u0432\u0441\u0435\u043C. \u0415\u0441\u043B\u0438 \u043D\u0430 \u043D\u0451\u043C 18+, \u0440\u0435\u043A\u043B\u0430\u043C\u0430 \u0438\u043B\u0438 \u043E\u0441\u043A\u043E\u0440\u0431\u043B\u0435\u043D\u0438\u044F, \u0436\u043C\u0438 \xAB\u0421\u043D\u044F\u0442\u044C\xBB.";
+var bannerHead = /* @__PURE__ */ __name((clan) => head(clan ? "\u{1F3F0} <b>\u0411\u0430\u043D\u043D\u0435\u0440 \u043A\u043B\u0430\u043D\u0430</b>" : "\u{1F3AC} <b>\u0410\u043D\u0438\u043C\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u044B\u0439 \u0431\u0430\u043D\u043D\u0435\u0440</b>"), "bannerHead");
+var bannerText = /* @__PURE__ */ __name((j) => bannerHead(j.tg < 0) + (j.tg < 0 ? `<blockquote>\u{1F3F0} <b>\u041A\u043B\u0430\u043D:</b> ${esc(j.nick)}
+\u{1F464} <b>\u041F\u043E\u0441\u0442\u0430\u0432\u0438\u043B:</b> ${j.by ? who(j.by.nick, j.by.tg, j.by.user ?? void 0) : "\u2014"}
+\u{1F3AC} <b>\u0427\u0442\u043E \u044D\u0442\u043E:</b> ${j.ms ? `\u0432\u0438\u0434\u0435\u043E \u0438\u043B\u0438 \u0433\u0438\u0444\u043A\u0430, ${(j.ms / 1e3).toFixed(1).replace(".", ",")} \u0441` : "\u043A\u0430\u0440\u0442\u0438\u043D\u043A\u0430"}
+\u0411\u0430\u043D\u043D\u0435\u0440 ${BAN_RULE}</blockquote>` : `<blockquote>\u{1F464} <b>\u0418\u0433\u0440\u043E\u043A:</b> ${who(j.nick, j.tg, j.user ?? void 0)}
 \u23F1 <b>\u0414\u043B\u0438\u043D\u0430:</b> ${(j.ms / 1e3).toFixed(1).replace(".", ",")} \u0441
-\u0411\u0430\u043D\u043D\u0435\u0440 \u0443\u0436\u0435 \u0432\u0438\u0434\u0435\u043D \u0432\u0441\u0435\u043C. \u0415\u0441\u043B\u0438 \u043D\u0430 \u043D\u0451\u043C 18+, \u0440\u0435\u043A\u043B\u0430\u043C\u0430 \u0438\u043B\u0438 \u043E\u0441\u043A\u043E\u0440\u0431\u043B\u0435\u043D\u0438\u044F, \u0436\u043C\u0438 \xAB\u0421\u043D\u044F\u0442\u044C\xBB.</blockquote>`, "bannerText");
+\u0411\u0430\u043D\u043D\u0435\u0440 ${BAN_RULE}</blockquote>`), "bannerText");
+async function postClanAvatar(env, h, clan, by, dataUrl) {
+  const t = await staffTopic(h, "logs"), m = /^data:(image\/(jpeg|png|webp));base64,(.+)$/.exec(dataUrl);
+  if (!t || !env.BOT_TOKEN || !m) return;
+  const text = head("\u{1F3F0} <b>\u0410\u0432\u0430\u0442\u0430\u0440\u043A\u0430 \u043A\u043B\u0430\u043D\u0430</b>") + `<blockquote>\u{1F3F0} <b>\u041A\u043B\u0430\u043D:</b> ${esc(clan.name)}
+\u{1F464} <b>\u041F\u043E\u0441\u0442\u0430\u0432\u0438\u043B:</b> ${who(by.nick, by.tg, by.user)}
+\u041A\u0430\u0440\u0442\u0438\u043D\u043A\u0430 \u0443\u0436\u0435 \u0432\u0438\u0434\u043D\u0430 \u0432\u0441\u0435\u043C. \u0415\u0441\u043B\u0438 \u043D\u0430 \u043D\u0435\u0439 18+, \u0440\u0435\u043A\u043B\u0430\u043C\u0430 \u0438\u043B\u0438 \u043E\u0441\u043A\u043E\u0440\u0431\u043B\u0435\u043D\u0438\u044F, \u0436\u043C\u0438 \xAB\u0421\u043D\u044F\u0442\u044C\xBB.</blockquote>`;
+  const r = await botApiForm(
+    env.BOT_TOKEN,
+    "sendPhoto",
+    { chat_id: t.chat, message_thread_id: String(t.topic), caption: text, parse_mode: "HTML", reply_markup: JSON.stringify({ inline_keyboard: [[{ text: "\u274C \u0421\u043D\u044F\u0442\u044C", callback_data: `bn:c${clan.id}:${clan.av}` }]] }) },
+    { field: "photo", name: "clan." + (m[2] === "jpeg" ? "jpg" : m[2]), type: m[1], data: Uint8Array.from(atob(m[3]), (c) => c.charCodeAt(0)) }
+  );
+  if (!r.ok) console.warn("clan avatar log", r.description);
+}
+__name(postClanAvatar, "postClanAvatar");
 async function postBanner(env, h, host, j, img) {
   const t = await staffTopic(h, "logs");
   if (!t || !env.BOT_TOKEN) return null;
@@ -5141,20 +5162,34 @@ async function onBannerButton(env, h, host, cb, allowed, by) {
     await say3("\u0421\u043D\u0438\u043C\u0430\u0442\u044C \u0431\u0430\u043D\u043D\u0435\u0440\u044B \u043C\u043E\u0433\u0443\u0442 \u0432\u043B\u0430\u0434\u0435\u043B\u0435\u0446 \u0438 \u0430\u0434\u043C\u0438\u043D\u044B.", true);
     return;
   }
-  const id = Math.floor(Number(String(cb.data).slice(3))), r = await h.abOff(id, by.nick, by.tg, "");
-  const done = /* @__PURE__ */ __name(async (line2) => {
-    if (cb.message) await botApi(token, cb.message.photo ? "editMessageCaption" : "editMessageText", { chat_id: cb.message.chat.id, message_id: cb.message.message_id, [cb.message.photo ? "caption" : "text"]: head("\u{1F3AC} <b>\u0410\u043D\u0438\u043C\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u044B\u0439 \u0431\u0430\u043D\u043D\u0435\u0440</b>") + `<blockquote>${line2}</blockquote>`, parse_mode: "HTML", link_preview_options: { is_disabled: true } });
-  }, "done");
-  if (!r.ok) {
-    await say3("\u042D\u0442\u043E\u0433\u043E \u0431\u0430\u043D\u043D\u0435\u0440\u0430 \u0443\u0436\u0435 \u043D\u0435\u0442: \u0435\u0433\u043E \u0441\u043D\u044F\u043B\u0438 \u0438\u043B\u0438 \u0438\u0433\u0440\u043E\u043A \u043F\u043E\u0441\u0442\u0430\u0432\u0438\u043B \u0434\u0440\u0443\u0433\u043E\u0439.", true);
-    await done("\u0411\u0430\u043D\u043D\u0435\u0440\u0430 \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435\u0442: \u0435\u0433\u043E \u0443\u0436\u0435 \u0441\u043D\u044F\u043B\u0438, \u0438\u043B\u0438 \u0438\u0433\u0440\u043E\u043A \u043F\u043E\u0441\u0442\u0430\u0432\u0438\u043B \u0434\u0440\u0443\u0433\u043E\u0439.");
+  const edit = /* @__PURE__ */ __name(async (text) => {
+    if (cb.message) await botApi(token, cb.message.photo ? "editMessageCaption" : "editMessageText", { chat_id: cb.message.chat.id, message_id: cb.message.message_id, [cb.message.photo ? "caption" : "text"]: text, parse_mode: "HTML", link_preview_options: { is_disabled: true } });
+  }, "edit");
+  const av = /^bn:c(\d+):(\d+)$/.exec(String(cb.data));
+  if (av) {
+    const r2 = await h.clanAvOff(Number(av[1]), Number(av[2]), by.nick, by.tg), done = /* @__PURE__ */ __name((line2) => edit(head("\u{1F3F0} <b>\u0410\u0432\u0430\u0442\u0430\u0440\u043A\u0430 \u043A\u043B\u0430\u043D\u0430</b>") + `<blockquote>${line2}</blockquote>`), "done");
+    if (!r2.ok) {
+      await say3("\u042D\u0442\u043E\u0439 \u043A\u0430\u0440\u0442\u0438\u043D\u043A\u0438 \u0443\u0436\u0435 \u043D\u0435\u0442: \u0435\u0451 \u0441\u043D\u044F\u043B\u0438 \u0438\u043B\u0438 \u043A\u043B\u0430\u043D \u043F\u043E\u0441\u0442\u0430\u0432\u0438\u043B \u0434\u0440\u0443\u0433\u0443\u044E.", true);
+      await done("\u041A\u0430\u0440\u0442\u0438\u043D\u043A\u0438 \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435\u0442: \u0435\u0451 \u0443\u0436\u0435 \u0441\u043D\u044F\u043B\u0438, \u0438\u043B\u0438 \u043A\u043B\u0430\u043D \u043F\u043E\u0441\u0442\u0430\u0432\u0438\u043B \u0434\u0440\u0443\u0433\u0443\u044E.");
+      return;
+    }
+    await say3("\u041A\u0430\u0440\u0442\u0438\u043D\u043A\u0430 \u0441\u043D\u044F\u0442\u0430, \u043B\u0438\u0434\u0435\u0440\u0443 \u043D\u0430\u043F\u0438\u0441\u0430\u043B.");
+    await done(`\u{1F3F0} <b>\u041A\u043B\u0430\u043D:</b> ${esc(r2.clan)}
+\u274C <b>\u0421\u043D\u044F\u043B:</b> ${actor(by)}`);
     return;
   }
-  await say3("\u0411\u0430\u043D\u043D\u0435\u0440 \u0441\u043D\u044F\u0442, \u0438\u0433\u0440\u043E\u043A\u0443 \u043D\u0430\u043F\u0438\u0441\u0430\u043B.");
-  await done(`\u{1F464} <b>\u0418\u0433\u0440\u043E\u043A:</b> ${who(r.nick, r.tg, r.user ?? void 0)}
+  const id = Math.floor(Number(String(cb.data).slice(3))), r = await h.abOff(id, by.nick, by.tg, "");
+  if (!r.ok) {
+    await say3("\u042D\u0442\u043E\u0433\u043E \u0431\u0430\u043D\u043D\u0435\u0440\u0430 \u0443\u0436\u0435 \u043D\u0435\u0442: \u0435\u0433\u043E \u0441\u043D\u044F\u043B\u0438 \u0438\u043B\u0438 \u043F\u043E\u0441\u0442\u0430\u0432\u0438\u043B\u0438 \u0434\u0440\u0443\u0433\u043E\u0439.", true);
+    await edit(bannerHead(false) + "<blockquote>\u0411\u0430\u043D\u043D\u0435\u0440\u0430 \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435\u0442: \u0435\u0433\u043E \u0443\u0436\u0435 \u0441\u043D\u044F\u043B\u0438, \u0438\u043B\u0438 \u0441\u0442\u043E\u0438\u0442 \u0434\u0440\u0443\u0433\u043E\u0439.</blockquote>");
+    return;
+  }
+  const clan = r.tg < 0;
+  await say3(clan ? "\u0411\u0430\u043D\u043D\u0435\u0440 \u0441\u043D\u044F\u0442, \u043B\u0438\u0434\u0435\u0440\u0443 \u043D\u0430\u043F\u0438\u0441\u0430\u043B." : "\u0411\u0430\u043D\u043D\u0435\u0440 \u0441\u043D\u044F\u0442, \u0438\u0433\u0440\u043E\u043A\u0443 \u043D\u0430\u043F\u0438\u0441\u0430\u043B.");
+  await edit(bannerHead(clan) + `<blockquote>${clan ? `\u{1F3F0} <b>\u041A\u043B\u0430\u043D:</b> ${esc(r.nick)}` : `\u{1F464} <b>\u0418\u0433\u0440\u043E\u043A:</b> ${who(r.nick, r.tg, r.user ?? void 0)}`}
 \u274C <b>\u0421\u043D\u044F\u043B:</b> ${actor(by)}
-\u041D\u043E\u0432\u044B\u0439 \u0431\u0430\u043D\u043D\u0435\u0440 \u0438\u0433\u0440\u043E\u043A \u0441\u043C\u043E\u0436\u0435\u0442 \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044C \u0447\u0435\u0440\u0435\u0437 \u0441\u0443\u0442\u043A\u0438.`);
-  await tellOff(token, host, r.tg, "");
+\u041D\u043E\u0432\u044B\u0439 \u0431\u0430\u043D\u043D\u0435\u0440 ${clan ? "\u043A\u043B\u0430\u043D" : "\u0438\u0433\u0440\u043E\u043A"} \u0441\u043C\u043E\u0436\u0435\u0442 \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044C \u0447\u0435\u0440\u0435\u0437 \u0441\u0443\u0442\u043A\u0438.</blockquote>`);
+  if (!clan) await tellOff(token, host, r.tg, "");
 }
 __name(onBannerButton, "onBannerButton");
 async function tellOff(token, host, tg, reason) {
@@ -5536,7 +5571,7 @@ async function draw(env, h, page4) {
 __name(draw, "draw");
 async function runBanner(env, h, j, textOnly) {
   const host = await h.getSetting("app_host") || "app.clutchfaceit.com";
-  return postBanner(env, h, host, j, textOnly ? null : await draw(env, h, () => ({ html: sheetHtml(host, j.id), size: SHEET })));
+  return postBanner(env, h, host, j, textOnly ? null : await draw(env, h, () => ({ html: sheetHtml(host, j.id, !j.ms), size: SHEET })));
 }
 __name(runBanner, "runBanner");
 async function runPost(env, h, kind, raw, textOnly = false) {
@@ -6416,9 +6451,22 @@ var CLAN = {
   color: 1500,
   // one gradient for the tag, the clan keeps it forever
   descrMax: 120,
-  maxReqs: 5
+  maxReqs: 5,
   // open requests one player may have
+  deputies: 3,
+  // 30.12: helpers of the leader, they answer requests and invite
+  invDays: 7,
+  // an invitation waits this long
+  invPerDay: 40,
+  // invitations a clan may send in 24 hours
+  invAgain: 3 * 24 * 36e5
+  // after a refusal the same clan may not call him again for this long
 };
+var clanHelps = /* @__PURE__ */ __name((role) => role === "leader" || role === "deputy", "clanHelps");
+var clanCode = /* @__PURE__ */ __name(() => {
+  const b = crypto.getRandomValues(new Uint8Array(9));
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, "A").replace(/\//g, "B");
+}, "clanCode");
 var TAG_RE = /^[A-Za-z0-9]{2,5}$/;
 function cleanTag(v) {
   if (typeof v !== "string") return null;
@@ -7590,11 +7638,28 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     const b = new Uint8Array(x.b);
     if (what[0] !== "f" && what[0] !== "g") return b;
     const a = readAnim(b);
+    if (!a) return b;
     return a ? stillOf(a.frames[Math.min(a.frames.length - 1, Math.floor((Number(what.slice(1)) + 0.5) / of * a.frames.length))].vp8) : null;
   }
   /** The staff takes one off: the file is deleted, what was worn before comes back, no uploads for a day. */
   async abOff(id, byNick, by, reason) {
-    const x = this.sql.exec("SELECT tg_id FROM abanners WHERE id = ?", id).toArray()[0], r = x ? this.row(Number(x.tg_id)) : null;
+    const x = this.sql.exec("SELECT tg_id FROM abanners WHERE id = ?", id).toArray()[0];
+    if (x && Number(x.tg_id) < 0) {
+      const cid = -Number(x.tg_id), b = this.clanBrief(cid), name2 = b ? `[${b.tag}] ${b.name}` : `#${cid}`;
+      this.ctx.storage.transactionSync(() => {
+        this.sql.exec("DELETE FROM abanners WHERE tg_id = ?", -cid);
+        this.sql.exec("INSERT INTO ab_meta (tg_id, off_until) VALUES (?, ?) ON CONFLICT(tg_id) DO UPDATE SET off_until = excluded.off_until", -cid, Date.now() + AB_PAUSE);
+        this.sql.exec("UPDATE clans SET bn = -1 WHERE id = ? AND bn >= ?", cid, AB);
+        this.sql.exec("DELETE FROM post_queue WHERE kind = 'banner' AND data LIKE ?", `%"tg":${-cid},%`);
+      });
+      this.logAction(by, byNick, "clan", null, `${name2}: \u0431\u0430\u043D\u043D\u0435\u0440 \u0441\u043D\u044F\u0442`);
+      if (b) {
+        await this.notify(b.leader, "clan", `\u0411\u0430\u043D\u043D\u0435\u0440 \u043A\u043B\u0430\u043D\u0430 ${name2} \u0441\u043D\u044F\u0442`, "\u041D\u0430 \u043D\u0451\u043C \u043D\u0435\u043B\u044C\u0437\u044F 18+, \u0440\u0435\u043A\u043B\u0430\u043C\u0443 \u0438 \u043E\u0441\u043A\u043E\u0440\u0431\u043B\u0435\u043D\u0438\u044F. \u0421\u0432\u043E\u0439 \u043D\u043E\u0432\u044B\u0439 \u043C\u043E\u0436\u043D\u043E \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044C \u0447\u0435\u0440\u0435\u0437 24 \u0447\u0430\u0441\u0430.");
+        this.liveTell(b.leader);
+      }
+      return { ok: true, tg: -cid, nick: name2, user: null };
+    }
+    const r = x ? this.row(Number(x.tg_id)) : null;
     if (!x || !r) return { ok: false, error: "no_banner" };
     const tg = Number(x.tg_id), p = this.progOf(r), now = Date.now();
     this.ctx.storage.transactionSync(() => {
@@ -8613,15 +8678,15 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     } catch {
       p = {};
     }
-    const num2 = /* @__PURE__ */ __name((v, d, hi) => typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(hi, Math.round(v))) : d, "num");
+    const num3 = /* @__PURE__ */ __name((v, d, hi) => typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(hi, Math.round(v))) : d, "num");
     const had = r.progress != null;
     const now = Date.now();
     this.ctx.storage.transactionSync(() => {
       this.sql.exec(
         "UPDATE players SET bal = ?, spins = ?, free_open = ?, econ_init = 1 WHERE tg_id = ?",
-        had ? num2(p.bal, this.econCfg().startBal, C.importCap) : this.econCfg().startBal,
-        had ? num2(p.spins, C.startSpins, 20) : C.startSpins,
-        num2(p.freeOpen, 0, 10),
+        had ? num3(p.bal, this.econCfg().startBal, C.importCap) : this.econCfg().startBal,
+        had ? num3(p.spins, C.startSpins, 20) : C.startSpins,
+        num3(p.freeOpen, 0, 10),
         tg
       );
       const own2 = /* @__PURE__ */ __name((key, kind, max) => (Array.isArray(p[key]) ? p[key] : []).forEach((v, i) => {
@@ -8631,7 +8696,7 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
       own2("fOwn", "frame", C.frames.length);
       own2("bOwn", "banner", C.banners.length);
       (Array.isArray(p.sOwn) ? p.sOwn : []).forEach((v, i) => {
-        for (let k = 0; k < Math.min(3, num2(v, 0, 3)) && i < C.skins.length; k++)
+        for (let k = 0; k < Math.min(3, num3(v, 0, 3)) && i < C.skins.length; k++)
           this.sql.exec("INSERT INTO items (tg_id, kind, idx, src, legacy, at) VALUES (?, 'skin', ?, '\u041F\u0435\u0440\u0435\u043D\u0435\u0441\u0435\u043D\u043E \u0438\u0437 \u0441\u0442\u0430\u0440\u043E\u0439 \u0432\u0435\u0440\u0441\u0438\u0438', 1, ?)", tg, i, now);
       });
     });
@@ -9534,7 +9599,7 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     const m = this.memberOf(id), c = m ? this.clanBrief(m.clan) : null;
     return {
       ok: true,
-      clan: c ? { id: c.id, name: c.name, tag: c.tag, lead: c.leader === id, av: !!c.av } : null,
+      clan: c ? { id: c.id, name: c.name, tag: c.tag, lead: c.leader === id, av: !!c.av || c.bn >= 0 } : null,
       q: { on: qualOn(r), elo: Number(r.q_elo ?? 1e3), played: Number(r.q_played ?? 0), warns: this.activeWarns(id, "qwarn") },
       player: {
         ...row2,
@@ -9701,10 +9766,15 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
     this.sql.exec("CREATE TABLE IF NOT EXISTS clan_members (tg_id INTEGER PRIMARY KEY, clan_id INTEGER NOT NULL, role TEXT NOT NULL, joined_at INTEGER NOT NULL)");
     this.sql.exec("CREATE INDEX IF NOT EXISTS clan_members_clan ON clan_members (clan_id)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS clan_reqs (clan_id INTEGER NOT NULL, tg_id INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (clan_id, tg_id))");
+    const cols = new Set(this.sql.exec("PRAGMA table_info(clans)").toArray().map((c) => String(c.name)));
+    if (!cols.has("bn")) this.sql.exec("ALTER TABLE clans ADD COLUMN bn INTEGER NOT NULL DEFAULT -1");
+    if (!cols.has("code")) this.sql.exec("ALTER TABLE clans ADD COLUMN code TEXT");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS clan_invs (clan_id INTEGER NOT NULL, tg_id INTEGER NOT NULL, by_id INTEGER NOT NULL, st TEXT NOT NULL DEFAULT 'w', at INTEGER NOT NULL, PRIMARY KEY (clan_id, tg_id))");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS clan_invs_tg ON clan_invs (tg_id)");
   }
   /** Every clan with its members' ELO sum, best first (the clan top). */
   clanRows() {
-    return this.sql.exec(`SELECT c.id, c.name, c.tag, c.color, c.av_ver, c.slots, c.open, c.min_elo, c.leader,
+    return this.sql.exec(`SELECT c.id, c.name, c.tag, c.color, c.av_ver, c.slots, c.open, c.min_elo, c.leader, c.bn,
         COUNT(m.tg_id) AS n, COALESCE(SUM(p.elo), 0) AS s
       FROM clans c LEFT JOIN clan_members m ON m.clan_id = c.id LEFT JOIN players p ON p.tg_id = m.tg_id
       GROUP BY c.id ORDER BY s DESC, c.id ASC`).toArray().map((r, i) => ({
@@ -9719,7 +9789,8 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
       open: !!Number(r.open),
       minElo: Number(r.min_elo),
       rank: i + 1,
-      leader: Number(r.leader)
+      leader: Number(r.leader),
+      bn: Number(r.bn ?? -1)
     }));
   }
   clanBrief(id) {
@@ -9744,13 +9815,128 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
     });
     return out;
   }
-  /** My clan for the profile: the clan, my role, how many requests wait (leader), where I asked to join. */
+  /** My clan for the profile: the clan, my role, how many requests wait (leader and deputies), where I asked to join, who calls me. */
   myClan(tg) {
     const m = this.memberOf(tg);
     const asked = this.sql.exec("SELECT clan_id FROM clan_reqs WHERE tg_id = ?", tg).toArray().map((r) => Number(r.clan_id));
-    if (!m) return { clan: null, role: "", reqs: 0, asked };
-    const reqs = m.role === "leader" ? Number(this.sql.exec("SELECT COUNT(*) AS n FROM clan_reqs WHERE clan_id = ?", m.clan).one().n) : 0;
-    return { clan: this.clanBrief(m.clan), role: m.role, reqs, asked };
+    if (!m) return { clan: null, role: "", reqs: 0, asked, invs: this.clanInvs(tg) };
+    const reqs = clanHelps(m.role) ? Number(this.sql.exec("SELECT COUNT(*) AS n FROM clan_reqs WHERE clan_id = ?", m.clan).one().n) : 0;
+    return { clan: this.clanBrief(m.clan), role: m.role, reqs, asked, invs: [] };
+  }
+  /* invitations: from the page of a player (leader, deputies) or by the clan's link; both let in past the requests and the minimum ELO */
+  clanInvs(tg) {
+    const L = this.sql.exec("SELECT i.clan_id, i.by_id, p.nick FROM clan_invs i LEFT JOIN players p ON p.tg_id = i.by_id WHERE i.tg_id = ? AND i.st = 'w' AND i.at > ? ORDER BY i.at DESC LIMIT 10", tg, Date.now() - CLAN.invDays * DAY).toArray();
+    if (!L.length) return [];
+    const all = this.clanRows();
+    return L.flatMap((x) => {
+      const c = all.find((y) => y.id === Number(x.clan_id));
+      return c ? [{ id: c.id, name: c.name, tag: c.tag, color: c.color, av: c.av, bn: c.bn, members: c.members, slots: c.slots, elo: c.elo, rank: c.rank, by: x.nick == null ? "" : String(x.nick) }] : [];
+    });
+  }
+  clanInvited(clan, tg) {
+    return this.sql.exec("SELECT 1 FROM clan_invs WHERE clan_id = ? AND tg_id = ? AND st = 'w' AND at > ?", clan, tg, Date.now() - CLAN.invDays * DAY).toArray().length > 0;
+  }
+  /** The leader and the deputies hear about requests and newcomers. */
+  async clanTell(clan, title, text, but = 0) {
+    for (const r of this.sql.exec("SELECT tg_id FROM clan_members WHERE clan_id = ? AND role IN ('leader', 'deputy') AND tg_id != ?", clan, but).toArray()) {
+      await this.notify(Number(r.tg_id), "clan", title, text);
+      this.liveTell(Number(r.tg_id));
+    }
+  }
+  /** Puts a player into the clan: requests and invitations of his are over. */
+  clanAdd(clan, tg) {
+    this.sql.exec("INSERT INTO clan_members (tg_id, clan_id, role, joined_at) VALUES (?, ?, 'member', ?)", tg, clan, Date.now());
+    this.sql.exec("DELETE FROM clan_reqs WHERE tg_id = ?", tg);
+    this.sql.exec("DELETE FROM clan_invs WHERE tg_id = ?", tg);
+    this.achKick(tg);
+  }
+  /** Everything a clan leaves behind. */
+  clanWipe(id) {
+    this.ctx.storage.transactionSync(() => {
+      for (const q2 of ["DELETE FROM clan_members WHERE clan_id = ?", "DELETE FROM clan_reqs WHERE clan_id = ?", "DELETE FROM clan_invs WHERE clan_id = ?", "DELETE FROM clans WHERE id = ?"]) this.sql.exec(q2, id);
+      for (const q2 of ["DELETE FROM abanners WHERE tg_id = ?", "DELETE FROM ab_meta WHERE tg_id = ?"]) this.sql.exec(q2, -id);
+    });
+  }
+  async clanInvite(user, key) {
+    const m = this.memberOf(user.id);
+    if (!m || !clanHelps(m.role)) return { ok: false, error: "not_helper" };
+    const tg = this.targetOf(key), who2 = tg ? this.row(tg) : null, b = this.clanBrief(m.clan), now = Date.now();
+    if (!tg || !who2 || tg === user.id) return { ok: false, error: "no_player" };
+    const tm = this.memberOf(tg);
+    if (tm) return { ok: false, error: tm.clan === b.id ? "in_this_clan" : "in_other_clan" };
+    if (this.blockedBy(tg, user.id)) return { ok: false, error: "inv_closed" };
+    if (b.members >= b.slots) return { ok: false, error: "clan_full" };
+    const nick = String(this.row(user.id)?.nick ?? ""), name2 = `[${b.tag}] ${b.name}`;
+    if (this.sql.exec("SELECT 1 FROM clan_reqs WHERE clan_id = ? AND tg_id = ?", b.id, tg).toArray().length) {
+      this.clanAdd(b.id, tg);
+      await this.notify(tg, "clan", "\u0422\u044B \u0432 \u043A\u043B\u0430\u043D\u0435", `\u0422\u0435\u0431\u044F \u043F\u0440\u0438\u043D\u044F\u043B\u0438 \u0432 ${name2}.`);
+      this.liveTell(tg);
+      return { ok: true, joined: true, tell: null };
+    }
+    const old = this.sql.exec("SELECT st, at FROM clan_invs WHERE clan_id = ? AND tg_id = ?", b.id, tg).toArray()[0];
+    if (old && String(old.st) === "w" && Number(old.at) > now - CLAN.invDays * DAY) return { ok: false, error: "inv_waits" };
+    if (old && String(old.st) === "n" && Number(old.at) > now - CLAN.invAgain) return { ok: false, error: "inv_refused" };
+    if (Number(this.sql.exec("SELECT COUNT(*) AS n FROM clan_invs WHERE clan_id = ? AND by_id > 0 AND at > ?", b.id, now - DAY).one().n) >= CLAN.invPerDay) return { ok: false, error: "inv_day" };
+    this.sql.exec("INSERT INTO clan_invs (clan_id, tg_id, by_id, st, at) VALUES (?, ?, ?, 'w', ?) ON CONFLICT(clan_id, tg_id) DO UPDATE SET by_id = excluded.by_id, st = 'w', at = excluded.at", b.id, tg, user.id, now);
+    await this.notify(tg, "clan", "\u0422\u0435\u0431\u044F \u0437\u043E\u0432\u0443\u0442 \u0432 \u043A\u043B\u0430\u043D", `${nick} \u0437\u043E\u0432\u0451\u0442 \u0442\u0435\u0431\u044F \u0432 ${name2}. \u041E\u0442\u0432\u0435\u0442\u0438\u0442\u044C \u043C\u043E\u0436\u043D\u043E \u0432 \u0440\u0430\u0437\u0434\u0435\u043B\u0435 \xAB\u041A\u043B\u0430\u043D\xBB.`);
+    this.liveTell(tg);
+    return { ok: true, joined: false, tell: (await this.prefsOf(tg)).ntfFriends ? { tg, by: nick, clan: b } : null };
+  }
+  /** The invited player answers: in the app or under the bot's message. */
+  async clanAnswer(tg, id, yes) {
+    const cid = Number(id), b = Number.isSafeInteger(cid) ? this.clanBrief(cid) : null, r = this.row(tg);
+    if (!r) return { ok: false, error: "not_registered" };
+    if (!b) return { ok: false, error: "no_clan" };
+    const name2 = `[${b.tag}] ${b.name}`, m = this.memberOf(tg);
+    if (yes && m) return m.clan === b.id ? { ok: true, clan: name2 } : { ok: false, error: "in_clan" };
+    if (!this.clanInvited(b.id, tg)) return { ok: false, error: "no_inv" };
+    if (!yes) {
+      this.sql.exec("UPDATE clan_invs SET st = 'n', at = ? WHERE clan_id = ? AND tg_id = ?", Date.now(), b.id, tg);
+      return { ok: true, clan: name2 };
+    }
+    if (b.members >= b.slots) return { ok: false, error: "clan_full" };
+    this.clanAdd(b.id, tg);
+    await this.clanTell(b.id, "\u041D\u043E\u0432\u044B\u0439 \u0443\u0447\u0430\u0441\u0442\u043D\u0438\u043A \u043A\u043B\u0430\u043D\u0430", `${String(r.nick)} \u0432\u0441\u0442\u0443\u043F\u0438\u043B \u0432 ${name2} \u043F\u043E \u043F\u0440\u0438\u0433\u043B\u0430\u0448\u0435\u043D\u0438\u044E.`);
+    this.liveTell(tg);
+    return { ok: true, clan: name2 };
+  }
+  /** The code of the clan's link; reset = a new one, the old link stops working. */
+  async clanLink(tg, reset) {
+    const m = this.memberOf(tg);
+    if (!m || !clanHelps(m.role)) return { ok: false, error: "not_helper" };
+    let code = String(this.sql.exec("SELECT code FROM clans WHERE id = ?", m.clan).one().code ?? "");
+    if (!code || reset) {
+      code = clanCode();
+      this.sql.exec("UPDATE clans SET code = ? WHERE id = ?", code, m.clan);
+    }
+    return { ok: true, code };
+  }
+  /** Somebody opened the clan's link in the bot: an invitation waits for him, also before he has registered. */
+  async clanByCode(tg, code) {
+    const c = this.sql.exec("SELECT id FROM clans WHERE code = ?", code).toArray()[0], b = c ? this.clanBrief(Number(c.id)) : null;
+    if (!b) return { ok: false, error: "bad_link" };
+    const m = this.memberOf(tg);
+    if (m) return { ok: false, error: m.clan === b.id ? "in_this_clan" : "in_clan" };
+    if (b.members >= b.slots) return { ok: false, error: "clan_full" };
+    this.sql.exec("INSERT INTO clan_invs (clan_id, tg_id, by_id, st, at) VALUES (?, ?, 0, 'w', ?) ON CONFLICT(clan_id, tg_id) DO UPDATE SET st = 'w', at = excluded.at", b.id, tg, Date.now());
+    this.liveTell(tg);
+    return { ok: true, clan: b, reg: !!this.row(tg) };
+  }
+  /** What every member has won for the clan since Monday (МСК), counted from the day he joined. Calibration: matches, no ELO. */
+  clanWork(clan) {
+    const from = weekStart(Date.now()), out = {}, cal = /* @__PURE__ */ new Map();
+    for (const x of this.sql.exec("SELECT m.tg_id, (SELECT MAX(l.created_at) FROM elo_log l WHERE l.tg_id = m.tg_id) AS last FROM clan_members m WHERE m.clan_id = ?", clan).toArray()) out["u" + Number(x.tg_id)] = { d: 0, n: 0, w: 0, last: Number(x.last ?? 0) };
+    for (const x of this.sql.exec("SELECT l.tg_id, l.match_id, l.win, l.before, l.after, l.lg FROM clan_members m JOIN elo_log l ON l.tg_id = m.tg_id WHERE m.clan_id = ? AND l.created_at >= ? AND l.created_at >= m.joined_at", clan, from).toArray()) {
+      const tg = Number(x.tg_id), w = out["u" + tg];
+      w.n++;
+      w.w += Number(x.win);
+      if (!x.lg) {
+        if (!cal.has(tg)) cal.set(tg, this.calSet(tg));
+        if (cal.get(tg).has(Number(x.match_id))) continue;
+      }
+      w.d += Number(x.after) - Number(x.before);
+    }
+    return out;
   }
   async clanList(tg, q2) {
     const s = typeof q2 === "string" ? clanKey(q2.trim()).slice(0, 20) : "";
@@ -9774,9 +9960,20 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
     const members = this.players([...info.keys()]).map((p) => ({ ...p, ...info.get(Number(p.key.slice(1))) })).sort((a, b2) => b2.elo - a.elo);
     const my = info.get(tg);
     const leader = my?.role === "leader";
-    const reqs = leader ? this.players(this.sql.exec("SELECT tg_id FROM clan_reqs WHERE clan_id = ? ORDER BY at", cid).toArray().map((x) => Number(x.tg_id))) : [];
+    const reqs = clanHelps(my?.role) ? this.players(this.sql.exec("SELECT tg_id FROM clan_reqs WHERE clan_id = ? ORDER BY at", cid).toArray().map((x) => Number(x.tg_id))) : [];
     const asked = !!this.sql.exec("SELECT 1 FROM clan_reqs WHERE clan_id = ? AND tg_id = ?", cid, tg).toArray().length;
-    return { ok: true, clan: { ...b, descr: String(r.descr ?? ""), colors: leader ? colors : [] }, members, reqs, me: { role: my?.role ?? "", asked, key: "u" + tg }, cfg: CLAN, state: this.econState(tg) ?? void 0 };
+    return {
+      ok: true,
+      clan: { ...b, descr: String(r.descr ?? ""), colors: leader ? colors : [] },
+      members,
+      reqs,
+      me: { role: my?.role ?? "", asked, inv: !my && this.clanInvited(cid, tg), key: "u" + tg },
+      work: my ? this.clanWork(cid) : null,
+      week: weekStart(Date.now()),
+      own: leader ? this.abOf(-cid).id : 0,
+      cfg: CLAN,
+      state: this.econState(tg) ?? void 0
+    };
   }
   /** Takes coins for a clan action (inside a transaction). */
   clanPay(tg, price, detail) {
@@ -9819,33 +10016,32 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
       ).one().id);
       this.sql.exec("INSERT INTO clan_members (tg_id, clan_id, role, joined_at) VALUES (?, ?, ?, ?)", user.id, id, "leader", now);
       this.sql.exec("DELETE FROM clan_reqs WHERE tg_id = ?", user.id);
+      this.sql.exec("DELETE FROM clan_invs WHERE tg_id = ?", user.id);
     });
     if (paid) this.achKick(user.id);
     if (!paid) return { ok: false, error: "no_coins" };
     return { ok: true, id, state: this.econState(user.id) };
   }
-  /** Open recruiting: joins at once; closed: leaves a request for the leader. */
+  /** Open recruiting or an invitation: joins at once; closed: leaves a request for the leader and the deputies. */
   async clanJoin(user, id) {
     const r = this.row(user.id);
     if (!r) return { ok: false, error: "not_registered" };
     if (this.memberOf(user.id)) return { ok: false, error: "in_clan" };
     const b = this.clanBrief(Number(id));
     if (!b) return { ok: false, error: "no_clan" };
-    if (Number(r.elo ?? 1e3) < b.minElo) return { ok: false, error: "low_elo" };
+    const inv = this.clanInvited(b.id, user.id);
+    if (!inv && Number(r.elo ?? 1e3) < b.minElo) return { ok: false, error: "low_elo" };
     if (b.members >= b.slots) return { ok: false, error: "clan_full" };
     const nick = String(r.nick);
-    if (b.open) {
-      const now = Date.now();
-      this.sql.exec("INSERT INTO clan_members (tg_id, clan_id, role, joined_at) VALUES (?, ?, ?, ?)", user.id, b.id, "member", now);
-      this.sql.exec("DELETE FROM clan_reqs WHERE tg_id = ?", user.id);
-      this.achKick(user.id);
-      await this.notify(b.leader, "clan", "\u041D\u043E\u0432\u044B\u0439 \u0443\u0447\u0430\u0441\u0442\u043D\u0438\u043A \u043A\u043B\u0430\u043D\u0430", `${nick} \u0432\u0441\u0442\u0443\u043F\u0438\u043B \u0432 [${b.tag}] ${b.name}.`);
+    if (b.open || inv) {
+      this.clanAdd(b.id, user.id);
+      await this.clanTell(b.id, "\u041D\u043E\u0432\u044B\u0439 \u0443\u0447\u0430\u0441\u0442\u043D\u0438\u043A \u043A\u043B\u0430\u043D\u0430", `${nick} \u0432\u0441\u0442\u0443\u043F\u0438\u043B \u0432 [${b.tag}] ${b.name}${inv ? " \u043F\u043E \u043F\u0440\u0438\u0433\u043B\u0430\u0448\u0435\u043D\u0438\u044E" : ""}.`);
       return { ok: true, joined: true };
     }
     if (this.sql.exec("SELECT 1 FROM clan_reqs WHERE clan_id = ? AND tg_id = ?", b.id, user.id).toArray().length) return { ok: true, joined: false };
     if (Number(this.sql.exec("SELECT COUNT(*) AS n FROM clan_reqs WHERE tg_id = ?", user.id).one().n) >= CLAN.maxReqs) return { ok: false, error: "too_many_reqs" };
     this.sql.exec("INSERT INTO clan_reqs (clan_id, tg_id, at) VALUES (?, ?, ?)", b.id, user.id, Date.now());
-    await this.notify(b.leader, "clan", "\u0417\u0430\u044F\u0432\u043A\u0430 \u0432 \u043A\u043B\u0430\u043D", `${nick} \u0445\u043E\u0447\u0435\u0442 \u0432\u0441\u0442\u0443\u043F\u0438\u0442\u044C \u0432 [${b.tag}] ${b.name}. \u041E\u0442\u0432\u0435\u0442\u044C \u0432 \u043A\u043B\u0430\u043D\u0435 \u2192 \xAB\u0417\u0430\u044F\u0432\u043A\u0438\xBB.`);
+    await this.clanTell(b.id, "\u0417\u0430\u044F\u0432\u043A\u0430 \u0432 \u043A\u043B\u0430\u043D", `${nick} \u0445\u043E\u0447\u0435\u0442 \u0432\u0441\u0442\u0443\u043F\u0438\u0442\u044C \u0432 [${b.tag}] ${b.name}. \u041E\u0442\u0432\u0435\u0442\u044C \u0432 \u043A\u043B\u0430\u043D\u0435 \u2192 \xAB\u0417\u0430\u044F\u0432\u043A\u0438\xBB.`);
     return { ok: true, joined: false };
   }
   async clanUnask(user, id) {
@@ -9863,13 +10059,13 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
     const b = this.clanBrief(m.clan);
     this.sql.exec("DELETE FROM clan_members WHERE tg_id = ?", user.id);
     const nick = String(this.row(user.id)?.nick ?? "");
-    if (b) await this.notify(b.leader, "clan", "\u0423\u0447\u0430\u0441\u0442\u043D\u0438\u043A \u043F\u043E\u043A\u0438\u043D\u0443\u043B \u043A\u043B\u0430\u043D", `${nick} \u0432\u044B\u0448\u0435\u043B \u0438\u0437 [${b.tag}] ${b.name}.`);
+    if (b) await this.clanTell(b.id, "\u0423\u0447\u0430\u0441\u0442\u043D\u0438\u043A \u043F\u043E\u043A\u0438\u043D\u0443\u043B \u043A\u043B\u0430\u043D", `${nick} \u0432\u044B\u0448\u0435\u043B \u0438\u0437 [${b.tag}] ${b.name}.`);
     return { ok: true };
   }
-  /** Leader-only actions on one player: accept / decline a request, kick, give the leadership. */
+  /** Actions on one player. The leader and the deputies: accept / decline a request. The leader alone: kick, a deputy (dep / undep), the leadership. */
   async clanMember(user, act, key) {
     const m = this.memberOf(user.id);
-    if (!m || m.role !== "leader") return { ok: false, error: "not_leader" };
+    if (!m || !clanHelps(m.role)) return { ok: false, error: "not_leader" };
     const tg = this.targetOf(key);
     const b = this.clanBrief(m.clan);
     if (!tg || tg === user.id) return { ok: false, error: "no_player" };
@@ -9888,17 +10084,27 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
         return { ok: false, error: "in_other_clan" };
       }
       if (b.members >= b.slots) return { ok: false, error: "clan_full" };
-      this.sql.exec("INSERT INTO clan_members (tg_id, clan_id, role, joined_at) VALUES (?, ?, ?, ?)", tg, b.id, "member", Date.now());
-      this.sql.exec("DELETE FROM clan_reqs WHERE tg_id = ?", tg);
-      this.achKick(tg);
+      this.clanAdd(b.id, tg);
       await this.notify(tg, "clan", "\u0422\u044B \u0432 \u043A\u043B\u0430\u043D\u0435", `\u0422\u0435\u0431\u044F \u043F\u0440\u0438\u043D\u044F\u043B\u0438 \u0432 ${tagName}.`);
+      this.liveTell(tg);
       return { ok: true };
     }
+    if (m.role !== "leader") return { ok: false, error: "not_leader" };
     const tm = this.memberOf(tg);
     if (!tm || tm.clan !== b.id) return { ok: false, error: "not_member" };
     if (act === "kick") {
       this.sql.exec("DELETE FROM clan_members WHERE tg_id = ?", tg);
       await this.notify(tg, "clan", "\u0422\u044B \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435 \u0432 \u043A\u043B\u0430\u043D\u0435", `\u041B\u0438\u0434\u0435\u0440 \u0438\u0441\u043A\u043B\u044E\u0447\u0438\u043B \u0442\u0435\u0431\u044F \u0438\u0437 ${tagName}.`);
+      this.liveTell(tg);
+      return { ok: true };
+    }
+    if (act === "dep" || act === "undep") {
+      const on = act === "dep";
+      if (tm.role === "deputy" === on) return { ok: false, error: "same" };
+      if (on && Number(this.sql.exec("SELECT COUNT(*) AS n FROM clan_members WHERE clan_id = ? AND role = 'deputy'", b.id).one().n) >= CLAN.deputies) return { ok: false, error: "many_deputies" };
+      this.sql.exec("UPDATE clan_members SET role = ? WHERE tg_id = ?", on ? "deputy" : "member", tg);
+      await this.notify(tg, "clan", on ? "\u0422\u044B \u0437\u0430\u043C\u0435\u0441\u0442\u0438\u0442\u0435\u043B\u044C \u043B\u0438\u0434\u0435\u0440\u0430" : "\u0422\u044B \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435 \u0437\u0430\u043C\u0435\u0441\u0442\u0438\u0442\u0435\u043B\u044C", on ? `\u0422\u0435\u043F\u0435\u0440\u044C \u0442\u044B \u043C\u043E\u0436\u0435\u0448\u044C \u043F\u0440\u0438\u043D\u0438\u043C\u0430\u0442\u044C \u0437\u0430\u044F\u0432\u043A\u0438 \u0438 \u0437\u0432\u0430\u0442\u044C \u0438\u0433\u0440\u043E\u043A\u043E\u0432 \u0432 ${tagName}.` : `\u0412 \u043A\u043B\u0430\u043D\u0435 ${tagName} \u0442\u044B \u0441\u043D\u043E\u0432\u0430 \u043E\u0431\u044B\u0447\u043D\u044B\u0439 \u0443\u0447\u0430\u0441\u0442\u043D\u0438\u043A.`);
+      this.liveTell(tg);
       return { ok: true };
     }
     if (act === "lead") {
@@ -9908,11 +10114,12 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
         this.sql.exec("UPDATE clans SET leader = ? WHERE id = ?", tg, b.id);
       });
       await this.notify(tg, "clan", "\u0422\u044B \u043B\u0438\u0434\u0435\u0440 \u043A\u043B\u0430\u043D\u0430", `\u0422\u0435\u0431\u0435 \u043F\u0435\u0440\u0435\u0434\u0430\u043B\u0438 \u043B\u0438\u0434\u0435\u0440\u0441\u0442\u0432\u043E \u0432 ${tagName}.`);
+      this.liveTell(tg);
       return { ok: true };
     }
     return { ok: false, error: "bad_act" };
   }
-  /** Leader changes one setting. Free: avatar, description, recruiting, minimum ELO, an owned tag colour.
+  /** Leader changes one setting. Free: avatar, banner (a shop one here, an own file in clanBanner), description, recruiting, minimum ELO, an owned tag colour.
    *  Paid: name, tag (CLAN.rename each), a new tag colour (CLAN.color), places (CLAN.slot each). */
   async clanSet(user, b) {
     const m = this.memberOf(user.id);
@@ -9942,8 +10149,12 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
       if (v === "" || v == null) this.sql.exec("UPDATE clans SET avatar = NULL, av_ver = 0 WHERE id = ?", id);
       else {
         if (typeof v !== "string" || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) || v.length > MAX_AVATAR) return { ok: false, error: "bad_avatar" };
-        this.sql.exec("UPDATE clans SET avatar = ?, av_ver = av_ver + 1 WHERE id = ?", v, id);
+        this.sql.exec("UPDATE clans SET avatar = ?, av_ver = MAX(av_ver + 1, ?) WHERE id = ?", v, Math.floor(Date.now() / 1e3) - 179e7, id);
       }
+    } else if (f === "bn") {
+      const n = Math.floor(Number(v)), own2 = this.abOf(-id).id;
+      if (!(n === -1 || n >= 0 && n < C.banners.length || own2 > 0 && n === AB + own2)) return { ok: false, error: "bad_banner" };
+      this.sql.exec("UPDATE clans SET bn = ? WHERE id = ?", n, id);
     } else if (f === "name") {
       const n = cleanClanName(v);
       if (!n) return { ok: false, error: "bad_clan_name" };
@@ -9980,13 +10191,45 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
     if (!m || m.role !== "leader") return { ok: false, error: "not_leader" };
     const b = this.clanBrief(m.clan);
     const others = this.sql.exec("SELECT tg_id FROM clan_members WHERE clan_id = ? AND tg_id != ?", m.clan, user.id).toArray().map((r) => Number(r.tg_id));
-    this.ctx.storage.transactionSync(() => {
-      this.sql.exec("DELETE FROM clan_members WHERE clan_id = ?", m.clan);
-      this.sql.exec("DELETE FROM clan_reqs WHERE clan_id = ?", m.clan);
-      this.sql.exec("DELETE FROM clans WHERE id = ?", m.clan);
-    });
+    this.clanWipe(m.clan);
     for (const tg of others) await this.notify(tg, "clan", "\u041A\u043B\u0430\u043D \u0440\u0430\u0441\u043F\u0443\u0449\u0435\u043D", `\u041B\u0438\u0434\u0435\u0440 \u0440\u0430\u0441\u043F\u0443\u0441\u0442\u0438\u043B \u043A\u043B\u0430\u043D${b ? ` [${b.tag}] ${b.name}` : ""}.`);
     return { ok: true };
+  }
+  /** The clan's own banner: a picture, a GIF or a video, free. The file comes from the app like a player's one (abanner.ts). */
+  async clanBanner(user, raw) {
+    const m = this.memberOf(user.id), now = Date.now(), day2 = mskDay(now);
+    if (!m || m.role !== "leader") return { ok: false, error: "not_leader" };
+    const own2 = -m.clan, x = this.sql.exec("SELECT day, n, off_until FROM ab_meta WHERE tg_id = ?", own2).toArray()[0];
+    if (x && Number(x.off_until) > now) return { ok: false, error: "ab_off" };
+    const n = x && String(x.day) === day2 ? Number(x.n) : 0;
+    if (n >= AB_DAY) return { ok: false, error: "ab_day" };
+    const f = readUpload(raw, 1);
+    if (!f) return { ok: false, error: "bad_banner" };
+    const a = f.big, ms = a.frames.length > 1 ? a.ms : 0, buf = /* @__PURE__ */ __name((u) => u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength), "buf");
+    let id = 0;
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec("DELETE FROM abanners WHERE tg_id = ?", own2);
+      id = Number(this.sql.exec("INSERT INTO abanners (tg_id, data, still, mini, ms, at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id", own2, buf(packOf(a)), buf(coverOf(a)), f.mini ? buf(packOf(f.mini)) : null, ms, now).one().id);
+      this.sql.exec("INSERT INTO ab_meta (tg_id, day, n) VALUES (?, ?, 1) ON CONFLICT(tg_id) DO UPDATE SET day = excluded.day, n = ?", own2, day2, n + 1);
+      this.sql.exec("UPDATE clans SET bn = ? WHERE id = ?", AB + id, m.clan);
+    });
+    const b = this.clanBrief(m.clan), job = { id, tg: own2, nick: `[${b.tag}] ${b.name}`, user: null, ms, again: false, by: { nick: String(this.row(user.id)?.nick ?? ""), tg: user.id, user: user.username ?? null } };
+    this.sql.exec("DELETE FROM post_queue WHERE kind = 'banner' AND data LIKE ?", `%"tg":${own2},%`);
+    if (await this.getSetting("staff_logs")) this.sql.exec("INSERT INTO post_queue (kind, data, key, at) VALUES (?, ?, NULL, ?)", "banner", JSON.stringify(job), now);
+    await this.armAlarm();
+    return { ok: true, id };
+  }
+  /** «Снять» under the picture in the staff's logs. ver = the version that was posted: a newer picture is not touched. */
+  async clanAvOff(id, ver, byNick, by) {
+    const b = this.clanBrief(id);
+    if (!b || !b.av || b.av !== ver) return { ok: false, error: "no_avatar" };
+    this.sql.exec("UPDATE clans SET avatar = NULL WHERE id = ?", id);
+    this.sql.exec("UPDATE clans SET av_ver = 0 WHERE id = ?", id);
+    const name2 = `[${b.tag}] ${b.name}`;
+    this.logAction(by, byNick, "clan", null, `${name2}: \u0430\u0432\u0430\u0442\u0430\u0440\u043A\u0430 \u0441\u043D\u044F\u0442\u0430`);
+    await this.notify(b.leader, "clan", `\u0410\u0432\u0430\u0442\u0430\u0440\u043A\u0430 \u043A\u043B\u0430\u043D\u0430 ${name2} \u0441\u043D\u044F\u0442\u0430`, "\u041D\u0430 \u043D\u0435\u0439 \u043D\u0435\u043B\u044C\u0437\u044F 18+, \u0440\u0435\u043A\u043B\u0430\u043C\u0443 \u0438 \u043E\u0441\u043A\u043E\u0440\u0431\u043B\u0435\u043D\u0438\u044F. \u041C\u043E\u0436\u0435\u0448\u044C \u043F\u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C \u0434\u0440\u0443\u0433\u0443\u044E.");
+    this.liveTell(b.leader);
+    return { ok: true, clan: name2 };
   }
   clanAvatar(id) {
     const r = this.sql.exec("SELECT avatar FROM clans WHERE id = ?", id).toArray()[0];
@@ -10132,7 +10375,7 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
       return;
     }
     const L = this.liveGet(), me = "u" + a.tg, now = Date.now(), bots = await this.liveBotsOn();
-    const key = /* @__PURE__ */ __name((v) => String(v ?? "").slice(0, 24), "key"), num2 = /* @__PURE__ */ __name((v) => Math.floor(Number(v)) || 0, "num");
+    const key = /* @__PURE__ */ __name((v) => String(v ?? "").slice(0, 24), "key"), num3 = /* @__PURE__ */ __name((v) => Math.floor(Number(v)) || 0, "num");
     const nickOf = /* @__PURE__ */ __name(() => String(this.sql.exec("SELECT nick FROM players WHERE tg_id = ?", a.tg).toArray()[0]?.nick ?? "\u0418\u0433\u0440\u043E\u043A"), "nickOf");
     const err = /* @__PURE__ */ __name((e) => ws.send(JSON.stringify({ t: "err", e, q: m.q ?? null })), "err");
     const pun = await this.activePunish(a.tg);
@@ -10192,12 +10435,12 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
         r = bots ? addBotToParty(L, me, now) : { ok: false, error: "bots_off" };
         break;
       case "p_acc":
-        r = acceptInvite(L, me, num2(m.id), now, can2);
+        r = acceptInvite(L, me, num3(m.id), now, can2);
         break;
       case "p_dec": {
-        const lead2 = L.parties.find((x) => x.id === num2(m.id) && x.inv.some((i) => i.k === me))?.lead;
+        const lead2 = L.parties.find((x) => x.id === num3(m.id) && x.inv.some((i) => i.k === me))?.lead;
         if (lead2) this.sql.exec("UPDATE inv_log SET no = ? WHERE from_id = ? AND to_id = ? AND at > ?", now, Number(lead2.slice(1)), a.tg, now - LV.invTtl - 5e3);
-        r = declineInvite(L, me, num2(m.id));
+        r = declineInvite(L, me, num3(m.id));
         break;
       }
       case "p_kick":
@@ -10207,7 +10450,7 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
         r = leave(L, me);
         break;
       case "l_join":
-        r = join(L, me, num2(m.id), now, can2);
+        r = join(L, me, num3(m.id), now, can2);
         break;
       case "l_leave":
         r = leaveLobby(L, me);
@@ -10222,7 +10465,7 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
         r = pick(L, me, key(m.k), now);
         break;
       case "m_ban":
-        r = ban(L, me, num2(m.m), now);
+        r = ban(L, me, num3(m.m), now);
         break;
       case "m_chat":
         r = chat(L, me, String(m.t ?? ""), now);
@@ -10233,7 +10476,7 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
           r = { ok: false, error: "registered" };
           break;
         }
-        r = cancelVote(L, me, !!m.on, num2(m.r));
+        r = cancelVote(L, me, !!m.on, num3(m.r));
         if (r.ok && lob?.done === "cancel") this.ctx.waitUntil(this.liveCancelNote(lob.match, cancelReasons(lob)).catch((e) => console.error("cancel note", String(e))));
         break;
       }
@@ -11096,11 +11339,11 @@ ${escHtml(String(b.text))}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C
     await this.liveExpel(tg, false);
     const m = this.memberOf(tg);
     if (m && m.role === "leader") {
-      const next = this.sql.exec("SELECT m.tg_id FROM clan_members m JOIN players p ON p.tg_id = m.tg_id WHERE m.clan_id = ? AND m.tg_id != ? ORDER BY p.elo DESC LIMIT 1", m.clan, tg).toArray()[0];
+      const next = this.sql.exec("SELECT m.tg_id FROM clan_members m JOIN players p ON p.tg_id = m.tg_id WHERE m.clan_id = ? AND m.tg_id != ? ORDER BY m.role = 'deputy' DESC, p.elo DESC LIMIT 1", m.clan, tg).toArray()[0];
       if (next) {
         this.clanLead(m.clan, Number(next.tg_id));
         await this.notify(Number(next.tg_id), "clan", "\u0422\u044B \u043B\u0438\u0434\u0435\u0440 \u043A\u043B\u0430\u043D\u0430", "\u0410\u043A\u043A\u0430\u0443\u043D\u0442 \u043F\u0440\u0435\u0436\u043D\u0435\u0433\u043E \u043B\u0438\u0434\u0435\u0440\u0430 \u0443\u0434\u0430\u043B\u0451\u043D, \u043B\u0438\u0434\u0435\u0440\u0441\u0442\u0432\u043E \u043F\u0435\u0440\u0435\u0448\u043B\u043E \u043A \u0442\u0435\u0431\u0435.");
-      } else for (const q2 of ["DELETE FROM clan_reqs WHERE clan_id = ?", "DELETE FROM clans WHERE id = ?"]) this.sql.exec(q2, m.clan);
+      } else this.clanWipe(m.clan);
     }
     this.ctx.storage.transactionSync(() => {
       for (const [t, c] of [
@@ -11112,6 +11355,7 @@ ${escHtml(String(b.text))}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C
         ["blocks", "b"],
         ["clan_members", "tg_id"],
         ["clan_reqs", "tg_id"],
+        ["clan_invs", "tg_id"],
         ["items", "tg_id"],
         ["notifs", "tg_id"],
         ["ach_claims", "tg_id"],
@@ -11142,7 +11386,7 @@ ${escHtml(String(b.text))}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C
     return { ok: true, nick: String(r.nick) };
   }
   clanLead(clan, tg) {
-    this.sql.exec("UPDATE clan_members SET role = 'member' WHERE clan_id = ?", clan);
+    this.sql.exec("UPDATE clan_members SET role = 'member' WHERE clan_id = ? AND role = 'leader'", clan);
     this.sql.exec("UPDATE clan_members SET role = 'leader' WHERE tg_id = ? AND clan_id = ?", tg, clan);
     this.sql.exec("UPDATE clans SET leader = ? WHERE id = ?", tg, clan);
   }
@@ -11166,7 +11410,9 @@ ${escHtml(String(b.text))}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C
       text = `\u041D\u043E\u0432\u044B\u0439 \u0442\u0435\u0433: [${t}]`;
     } else if (act === "avatar") {
       this.sql.exec("UPDATE clans SET avatar = NULL, av_ver = 0, descr = '' WHERE id = ?", id);
-      text = "\u0410\u0432\u0430\u0442\u0430\u0440\u043A\u0430 \u0438 \u043E\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u0443\u0431\u0440\u0430\u043D\u044B";
+      this.sql.exec("UPDATE clans SET bn = -1 WHERE id = ?", id);
+      this.sql.exec("DELETE FROM abanners WHERE tg_id = ?", -id);
+      text = "\u0410\u0432\u0430\u0442\u0430\u0440\u043A\u0430, \u0431\u0430\u043D\u043D\u0435\u0440 \u0438 \u043E\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u0443\u0431\u0440\u0430\u043D\u044B";
     } else if (act === "leader") {
       const tg = this.targetOf(v);
       if (!tg || !all.includes(tg)) return { ok: false, error: "not_member" };
@@ -11175,9 +11421,7 @@ ${escHtml(String(b.text))}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C
       text = `\u041D\u043E\u0432\u044B\u0439 \u043B\u0438\u0434\u0435\u0440: ${String(this.row(tg)?.nick ?? tg)}`;
       tell2 = [b.leader, tg];
     } else if (act === "delete") {
-      this.ctx.storage.transactionSync(() => {
-        for (const q2 of ["DELETE FROM clan_members WHERE clan_id = ?", "DELETE FROM clan_reqs WHERE clan_id = ?", "DELETE FROM clans WHERE id = ?"]) this.sql.exec(q2, id);
-      });
+      this.clanWipe(id);
       text = "\u041A\u043B\u0430\u043D \u0443\u0434\u0430\u043B\u0451\u043D";
       tell2 = all;
     } else return { ok: false, error: "bad_act" };
@@ -11872,6 +12116,72 @@ function tgName(u) {
 }
 __name(tgName, "tgName");
 
+// src/clanbot.ts
+var num2 = /* @__PURE__ */ __name((n) => String(n).replace(/\B(?=(\d{3})+$)/g, " "), "num");
+var nameOf2 = /* @__PURE__ */ __name((c) => `<b>[${esc(c.tag)}] ${esc(c.name)}</b>`, "nameOf");
+function clanInvText(c, by) {
+  return `<blockquote>${em("clan")} <b>\u041F\u0420\u0418\u0413\u041B\u0410\u0428\u0415\u041D\u0418\u0415 \u0412 \u041A\u041B\u0410\u041D</b></blockquote>
+${by ? `<b>${esc(by)}</b> \u0437\u043E\u0432\u0451\u0442 \u0442\u0435\u0431\u044F \u0432 ${nameOf2(c)}` : `\u0422\u0435\u0431\u044F \u0437\u043E\u0432\u0443\u0442 \u0432 ${nameOf2(c)}`}
+
+${em("party")} \u0421\u043E\u0441\u0442\u0430\u0432: <b>${c.members} \u0438\u0437 ${c.slots}</b>
+${em("trophy")} \u041C\u0435\u0441\u0442\u043E \u0432 \u0442\u043E\u043F\u0435: <b>#${c.rank}</b>, <b>${num2(c.elo)}</b> ELO`;
+}
+__name(clanInvText, "clanInvText");
+async function sendClanInv(env, host, tg, c, by) {
+  const icon = /* @__PURE__ */ __name((k) => emId(k) ? { icon_custom_emoji_id: emId(k) } : {}, "icon");
+  const body = { chat_id: tg, text: clanInvText(c, by), parse_mode: "HTML", link_preview_options: { is_disabled: true } };
+  const kb = /* @__PURE__ */ __name((fancy) => ({ inline_keyboard: [
+    [{ text: "\u0412\u0441\u0442\u0443\u043F\u0438\u0442\u044C", callback_data: "ci:y:" + c.id, ...fancy ? icon("yes") : {} }, { text: "\u041E\u0442\u043A\u0430\u0437\u0430\u0442\u044C\u0441\u044F", callback_data: "ci:n:" + c.id, ...fancy ? icon("no") : {} }],
+    [{ text: "\u041F\u043E\u0441\u043C\u043E\u0442\u0440\u0435\u0442\u044C \u043A\u043B\u0430\u043D", web_app: { url: appUrl(host) }, ...fancy ? icon("clan") : {} }]
+  ] }), "kb");
+  const r = await botApi(env.BOT_TOKEN, "sendMessage", { ...body, reply_markup: kb(true) });
+  if (!r.ok && !/blocked|deactivated|chat not found/i.test(r.description || "")) await botApi(env.BOT_TOKEN, "sendMessage", { ...body, text: body.text.replace(/<\/?tg-emoji[^>]*>/g, ""), reply_markup: kb(false) });
+}
+__name(sendClanInv, "sendClanInv");
+var ERR = {
+  not_registered: "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u043F\u0440\u043E\u0439\u0434\u0438 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438, \u043F\u0440\u0438\u0433\u043B\u0430\u0448\u0435\u043D\u0438\u0435 \u043F\u043E\u0434\u043E\u0436\u0434\u0451\u0442.",
+  no_clan: "\u042D\u0442\u043E\u0433\u043E \u043A\u043B\u0430\u043D\u0430 \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435\u0442.",
+  in_clan: "\u0422\u044B \u0443\u0436\u0435 \u0432 \u0434\u0440\u0443\u0433\u043E\u043C \u043A\u043B\u0430\u043D\u0435. \u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0432\u044B\u0439\u0434\u0438 \u0438\u0437 \u043D\u0435\u0433\u043E.",
+  no_inv: "\u041F\u0440\u0438\u0433\u043B\u0430\u0448\u0435\u043D\u0438\u0435 \u0443\u0436\u0435 \u043D\u0435 \u0434\u0435\u0439\u0441\u0442\u0432\u0443\u0435\u0442.",
+  clan_full: "\u0412 \u043A\u043B\u0430\u043D\u0435 \u0441\u0435\u0439\u0447\u0430\u0441 \u043D\u0435\u0442 \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u044B\u0445 \u043C\u0435\u0441\u0442. \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439 \u043F\u043E\u0437\u0436\u0435."
+};
+async function onClanButton(env, h, host, cb) {
+  const token = env.BOT_TOKEN, m = /^ci:([yn]):(\d+)$/.exec(String(cb.data)), yes = m?.[1] === "y";
+  const say3 = /* @__PURE__ */ __name((text, show_alert = false) => botApi(token, "answerCallbackQuery", { callback_query_id: cb.id, text, show_alert }), "say");
+  if (!m) {
+    await say3("\u041A\u043D\u043E\u043F\u043A\u0430 \u0443\u0441\u0442\u0430\u0440\u0435\u043B\u0430");
+    return;
+  }
+  const r = await h.clanAnswer(cb.from.id, Number(m[2]), yes);
+  const over = /* @__PURE__ */ __name(async (text) => {
+    if (cb.message) await botApi(token, "editMessageText", { chat_id: cb.message.chat.id, message_id: cb.message.message_id, text, parse_mode: "HTML", reply_markup: { inline_keyboard: [[{ text: yes && r.ok ? "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u043A\u043B\u0430\u043D" : "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", web_app: { url: appUrl(host) } }]] } });
+  }, "over");
+  if (!r.ok) {
+    await say3(ERR[r.error] || "\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C, \u043F\u043E\u043F\u0440\u043E\u0431\u0443\u0439 \u0435\u0449\u0451 \u0440\u0430\u0437.", true);
+    if (r.error === "no_inv" || r.error === "no_clan") await over(`${em("hourglass")} ${ERR[r.error]}`);
+    return;
+  }
+  await say3(yes ? "\u0422\u044B \u0432 \u043A\u043B\u0430\u043D\u0435!" : "\u041F\u0440\u0438\u0433\u043B\u0430\u0448\u0435\u043D\u0438\u0435 \u043E\u0442\u043A\u043B\u043E\u043D\u0435\u043D\u043E");
+  await over(yes ? `${em("yes")} \u0422\u044B \u0432\u0441\u0442\u0443\u043F\u0438\u043B \u0432 \u043A\u043B\u0430\u043D <b>${esc(r.clan)}</b>. \u0423\u0434\u0430\u0447\u043D\u044B\u0445 \u0438\u0433\u0440!` : `${em("no")} \u0422\u044B \u043E\u0442\u043A\u0430\u0437\u0430\u043B\u0441\u044F \u043E\u0442 \u043F\u0440\u0438\u0433\u043B\u0430\u0448\u0435\u043D\u0438\u044F \u0432 <b>${esc(r.clan)}</b>.`);
+}
+__name(onClanButton, "onClanButton");
+async function clanStart(env, h, host, from, code) {
+  const r = await h.clanByCode(from.id, code), token = env.BOT_TOKEN;
+  if (!r.ok) {
+    const T = { bad_link: "\u042D\u0442\u0430 \u0441\u0441\u044B\u043B\u043A\u0430 \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442. \u041F\u043E\u043F\u0440\u043E\u0441\u0438 \u0432 \u043A\u043B\u0430\u043D\u0435 \u043D\u043E\u0432\u0443\u044E.", in_this_clan: "\u0422\u044B \u0443\u0436\u0435 \u0432 \u044D\u0442\u043E\u043C \u043A\u043B\u0430\u043D\u0435." };
+    await dm(token, host, from.id, `${em("clan")} ${T[r.error] || ERR[r.error] || "\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C, \u043F\u043E\u043F\u0440\u043E\u0431\u0443\u0439 \u0435\u0449\u0451 \u0440\u0430\u0437."}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", icon: "game" });
+    return;
+  }
+  if (r.reg) {
+    await sendClanInv(env, host, from.id, r.clan, "");
+    return;
+  }
+  await dm(token, host, from.id, clanInvText(r.clan, "") + `
+
+\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u043F\u0440\u043E\u0439\u0434\u0438 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E, \u044D\u0442\u043E \u043F\u0430\u0440\u0430 \u043C\u0438\u043D\u0443\u0442. \u041F\u0440\u0438\u0433\u043B\u0430\u0448\u0435\u043D\u0438\u0435 \u043F\u043E\u0434\u043E\u0436\u0434\u0451\u0442 \u0442\u0435\u0431\u044F \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 ${em("down")}`, { text: "\u041F\u0440\u043E\u0439\u0442\u0438 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044E", icon: "shield" });
+}
+__name(clanStart, "clanStart");
+
 // src/worker.ts
 var MAX_BODY = 3e5;
 var SUB_CHATS = ["@clutchfaceit", "@clutchhubwx"];
@@ -11978,10 +12288,10 @@ async function handleApi(req, env, url, ctx) {
   if (req.method !== "POST") return json2({ ok: false, error: "not_found" }, 404);
   const pun = await h.activePunish(user.id);
   if (pun.ban && !["ticket", "ticket/say", "ticket/close", "notifs/read", "prefs", "check/ready", "check/join"].includes(route)) return json2({ ok: false, error: "banned" }, 403);
-  if (route === "banner") {
+  if (route === "banner" || route === "clan/banner") {
     if (Number(req.headers.get("Content-Length") || 0) > AB_MAX + AB_MINI) return json2({ ok: false, error: "bad_banner" }, 413);
     const raw = new Uint8Array(await req.arrayBuffer());
-    const r = raw.length > AB_MAX + AB_MINI ? { ok: false, error: "bad_banner" } : await h.abSet(user, raw);
+    const r = raw.length > AB_MAX + AB_MINI ? { ok: false, error: "bad_banner" } : route === "banner" ? await h.abSet(user, raw) : await h.clanBanner(user, raw);
     return json2(r.ok ? { ok: true, id: r.id } : r);
   }
   if (route === "match/result") {
@@ -12041,8 +12351,25 @@ async function handleApi(req, env, url, ctx) {
       return json2(await h.clanLeave(user));
     case "clan/member":
       return json2(await h.clanMember(user, body.act, body.key));
-    case "clan/set":
-      return json2(await h.clanSet(user, body));
+    case "clan/invite": {
+      const r = await h.clanInvite(user, body.key), t = r.ok ? r.tell : null;
+      if (t) ctx.waitUntil(sendClanInv(env, url.host, t.tg, t.clan, t.by).catch((e) => console.error("clan invite", String(e))));
+      return json2(r.ok ? { ok: true, joined: r.joined } : r);
+    }
+    case "clan/answer":
+      return json2(await h.clanAnswer(user.id, body.id, body.yes === true));
+    case "clan/link": {
+      const r = await h.clanLink(user.id, body.reset === true), bot = r.ok ? await botName(env) : "";
+      return json2(r.ok ? { ok: !!bot, link: `https://t.me/${bot}?start=clan_${r.code}`, error: bot ? void 0 : "network" } : r);
+    }
+    case "clan/set": {
+      const r = await h.clanSet(user, body);
+      if (r.ok && body.f === "avatar" && body.v) ctx.waitUntil((async () => {
+        const mine = await h.myClan(user.id), c = mine.clan, me = await h.reporter(user);
+        if (c) await postClanAvatar(env, h, { id: c.id, name: `[${c.tag}] ${c.name}`, av: c.av }, { nick: me?.nick || String(user.id), tg: user.id, user: user.username }, String(body.v));
+      })().catch((e) => console.error("clan avatar log", String(e))));
+      return json2(r);
+    }
     case "clan/delete":
       return json2(await h.clanDelete(user));
     case "ping":
@@ -12434,6 +12761,14 @@ async function handleWebhook(req, env, url, ctx) {
     }
     return new Response("ok");
   }
+  if (cb && String(cb.data || "").startsWith("ci:")) {
+    try {
+      await onClanButton(env, hub(env), url.host, cb);
+    } catch (e) {
+      console.error("clan button failed", cb.data, String(e));
+    }
+    return new Response("ok");
+  }
   if (cb && /^c[kp]:/.test(String(cb.data || ""))) {
     try {
       await (String(cb.data).startsWith("ck:") ? onCheckButton : onPlayerButton)(env, hub(env), cb);
@@ -12504,6 +12839,11 @@ async function handleWebhook(req, env, url, ctx) {
       const promo = /^\/start\s+promo_([A-Za-z0-9_-]{3,24})/.exec(text);
       if (promo) {
         await promoFromBot(env, url, from, promo[1]);
+        return;
+      }
+      const cl = /^\/start\s+clan_([A-Za-z0-9]{8,20})/.exec(text);
+      if (cl) {
+        await clanStart(env, hub(env), url.host, from, cl[1]);
         return;
       }
       const emo = /^\/emoji(?:@\w+)?(?:\s+(.*))?$/i.exec(text);

@@ -387,7 +387,7 @@
     o.myPr = (pr.st && pr.st.pr) || 0; o.myPrNc = (pr.st && pr.st.nc) || ''; o.myYt = (pr.st && pr.st.y) || ''; o.myTt = (pr.st && pr.st.t) || '';
     // Clan: always set, so the canvas demo clans never show in a real account.
     var cl = m.clan || {};
-    o.myClan = cl.clan || null; o.myClR = cl.role || ''; o.myClReq = cl.reqs || 0; o.clAsked = cl.asked || [];
+    o.myClan = cl.clan || null; o.myClR = cl.role || ''; o.myClReq = cl.reqs || 0; o.clAsked = cl.asked || []; o.clInv = cl.invs || [];
     if (m.clanCfg) o.clCfg = m.clanCfg;
     o.lvBotsOn = !!m.liveBots;
     o.abI = m.ab ? m.ab.id : 0; o.abOff = m.ab ? m.ab.off : 0; // my animated banner; no uploads until
@@ -405,7 +405,7 @@
   var MATCH_KEYS = ['mLive', 'M', 'tA', 'tB', 'caps', 'mMap', 'mId', 'mHost', 'mSid', 'cnV', 'cnMy', 'mCan', 'chat'];
 
   // State keys whose change slides a whole screen (tabs, Play, shop pages, friends, profile).
-  var SLIDE_KEYS = ['tab', 'pl', 'plv', 'cs', 'fs', 'bs', 'fr', 'pf', 'co', 'free', 'pa', 'nk', 'sv', 'bag', 'pb', 'mv', 'ap', 'pe', 'thm', 'cln', 'clc', 'clf', 'ach', 'pts', 'mh', 'mz', 'mp', 'abO'];
+  var SLIDE_KEYS = ['tab', 'pl', 'plv', 'cs', 'fs', 'bs', 'fr', 'pf', 'co', 'free', 'pa', 'nk', 'sv', 'bag', 'pb', 'mv', 'ap', 'pe', 'thm', 'cln', 'clc', 'clf', 'cli', 'ach', 'pts', 'mh', 'mz', 'mp', 'abO'];
   // Telegram's own «Назад»: shown while there is a page to close or a main screen to go back from.
   var backOn = false, BB = tg && tg.BackButton;
   function backSync() {
@@ -628,8 +628,8 @@
         }
         return this.abLibP_;
       }
-      abSend_(bytes) {
-        return fetch('/api/banner', { method: 'POST', headers: { 'Content-Type': 'image/webp', 'X-Init-Data': initData }, body: bytes }).then(function (r) {
+      abSend_(bytes, clan) {
+        return fetch(clan ? '/api/clan/banner' : '/api/banner', { method: 'POST', headers: { 'Content-Type': 'image/webp', 'X-Init-Data': initData }, body: bytes }).then(function (r) {
           return r.json().catch(function () { return { ok: false, error: 'http_' + r.status }; });
         }).catch(function () { return { ok: false, error: 'network' }; });
       }

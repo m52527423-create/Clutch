@@ -11,6 +11,10 @@ export const CLAN = {
   color: 1500, // one gradient for the tag, the clan keeps it forever
   descrMax: 120,
   maxReqs: 5, // open requests one player may have
+  deputies: 3, // 30.12: helpers of the leader, they answer requests and invite
+  invDays: 7, // an invitation waits this long
+  invPerDay: 40, // invitations a clan may send in 24 hours
+  invAgain: 3 * 24 * 3600_000, // after a refusal the same clan may not call him again for this long
 } as const;
 
 export interface ClanBrief {
@@ -26,7 +30,17 @@ export interface ClanBrief {
   minElo: number;
   rank: number;
   leader: number;
+  bn: number; // banner: -1 = none, one of the shop's, or AB + id = the clan's own picture or film (abanner.ts)
 }
+/** An invitation as the invited player sees it. */
+export type ClanInv = Pick<ClanBrief, 'id' | 'name' | 'tag' | 'color' | 'av' | 'bn' | 'members' | 'slots' | 'elo' | 'rank'> & { by: string };
+/** What a member has done for the clan this week (Monday to Sunday, МСК) since joining it. */
+export interface ClanWork { d: number; n: number; w: number; last: number }
+
+/** Who may answer requests and invite. Everything else is the leader's alone. */
+export const clanHelps = (role: string | undefined): boolean => role === 'leader' || role === 'deputy';
+/** The secret part of the clan's link: t.me/<bot>?start=clan_<code>. */
+export const clanCode = (): string => { const b = crypto.getRandomValues(new Uint8Array(9)); return btoa(String.fromCharCode(...b)).replace(/\+/g, 'A').replace(/\//g, 'B'); };
 
 const TAG_RE = /^[A-Za-z0-9]{2,5}$/;
 

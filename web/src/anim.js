@@ -2,12 +2,13 @@
  * Animated banners: turns the player's GIF or video into an animated WebP on the phone itself (nothing but the result is sent).
  * Loaded only when a file is picked. open(stage, file) shows the file on the stage with the banner's window in the middle
  * (drag, pinch, setZoom, setStart), make() cuts the window out of every picture and packs them, 4:1, at most 6 seconds.
+ * A clan's banner may also be a still picture (opt.still): the same window, one picture.
  * WebP comes from the browser itself where it can write it (Android); iPhones can't, they load libwebp (web/vendor/webp).
  */
 import webpFactory from '../vendor/webp/webp_enc.js';
 
 window.__webpUrl = document.baseURI; // where libwebp's loader thinks it lives (its file itself comes from opt.wasm)
-const MAX_S = 6, W_OUT = 800, W_LOW = 480, W_MINI = 400, MINI = 300000, BUDGET = 950000, HARD = 1350000, N_MAX = 96, FPS = [15, 12]; // up to 4 s, longer
+const MAX_S = 6, W_OUT = 800, W_PIC = 1000, W_LOW = 480, W_MINI = 400, MINI = 300000, BUDGET = 950000, HARD = 1350000, N_MAX = 96, FPS = [15, 12]; // up to 4 s, longer
 const RATIO = 4;
 const err = (code) => Object.assign(new Error(code), { code });
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -129,9 +130,9 @@ function readFile(file) { return new Promise((res, rej) => { const r = new FileR
 const once = (el, ok, ms) => new Promise((res, rej) => { const t = setTimeout(() => end(rej, err('video')), ms), a = () => end(res), b = () => end(rej, err('video')), end = (f, x) => { clearTimeout(t); el.removeEventListener(ok, a); el.removeEventListener('error', b); f(x); }; el.addEventListener(ok, a); el.addEventListener('error', b); });
 
 async function open(stage, file, opt = {}) {
-  const head = await readFile(file.slice(0, 16)), sig = String.fromCharCode(...head.slice(0, 4)), gif = sig === 'GIF8';
-  if (!gif && (/^image\//.test(file.type) || sig === 'RIFF' && head[8] === 0x57 || head[0] === 0xff && head[1] === 0xd8 || head[0] === 0x89 && head[1] === 0x50)) throw err('still');
-  if (file.size > (gif ? 40e6 : 300e6)) throw err('heavy');
+  const head = await readFile(file.slice(0, 16)), sig = String.fromCharCode(...head.slice(0, 4)); let gif = sig === 'GIF8', pic = false;
+  if (!gif && (/^image\//.test(file.type) || sig === 'RIFF' && head[8] === 0x57 || head[0] === 0xff && head[1] === 0xd8 || head[0] === 0x89 && head[1] === 0x50)) { if (!opt.still) throw err('still'); pic = true; }
+  if (file.size > (gif || pic ? 40e6 : 300e6)) throw err('heavy');
   const url = URL.createObjectURL(file); let el, G = null, mw, mh, dur, dead = false;
   const drop = () => { if (dead) return; dead = true; if (el) { if (el.pause) { el.pause(); el.removeAttribute('src'); el.load(); } el.remove(); } URL.revokeObjectURL(url); stage.removeEventListener('pointerdown', down); stage.removeEventListener('pointermove', move); ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => stage.removeEventListener(t, up)); };
   const fingers = new Map(); let gap = 0;
@@ -154,17 +155,23 @@ async function open(stage, file, opt = {}) {
   function up(e) { fingers.delete(e.pointerId); gap = 0; }
   const api = {
     setZoom(z) { st.z = Math.max(1, Math.min(4, z)); place(); },
-    setStart(t) { st.start = Math.max(0, Math.min(Math.max(0, dur - 1), t)); if (!gif && !st.busy) { try { el.currentTime = st.start; } catch (e) { /* not ready */ } } },
+    setStart(t) { st.start = Math.max(0, Math.min(Math.max(0, dur - 1), t)); if (!gif && !pic && !st.busy) { try { el.currentTime = st.start; } catch (e) { /* not ready */ } } },
     close: drop,
     async make(onStep) {
       if (st.busy || dead) throw err('busy');
       st.busy = true;
-      try { return await make(onStep || (() => {})); } finally { st.busy = false; if (!gif && !dead) el.play().catch(() => {}); }
+      try { return await make(onStep || (() => {})); } finally { st.busy = false; if (!gif && !pic && !dead) el.play().catch(() => {}); }
     },
   };
   try {
     if (gif) {
-      G = gifOpen(await readFile(file)); if (G.frames.length < 2) throw err(G.frames.length ? 'still' : 'broken');
+      G = gifOpen(await readFile(file)); if (G.frames.length === 1 && opt.still) { gif = false; pic = true; }
+      else if (G.frames.length < 2) throw err(G.frames.length ? 'still' : 'broken');
+    }
+    if (pic) {
+      el = document.createElement('img'); el.alt = ''; const ok = once(el, 'load', 20000); el.src = url; await ok.catch(() => { throw err('broken'); });
+      mw = el.naturalWidth; mh = el.naturalHeight; dur = 0; if (!mw || !mh) throw err('broken');
+    } else if (gif) {
       if (G.w * G.h > 4e6) throw err('heavy');
       mw = G.w; mh = G.h; dur = G.frames.reduce((a, f) => a + f.ms, 0) / 1000;
       el = document.createElement('img'); el.alt = ''; const ok = once(el, 'load', 15000); el.src = url; await ok.catch(() => { throw err('broken'); });
@@ -181,23 +188,23 @@ async function open(stage, file, opt = {}) {
     if (Math.min(mw, mh) < 40) throw err('small');
   } catch (e) { drop(); throw e; }
   if (opt.gone && opt.gone()) { drop(); throw err('busy'); }
-  el.draggable = false; el.style.cssText = 'position:absolute;max-width:none;pointer-events:none;display:block'; if (el.parentNode !== stage) stage.insertBefore(el, stage.firstChild); place(); if (!gif) el.play().catch(() => {});
+  el.draggable = false; el.style.cssText = 'position:absolute;max-width:none;pointer-events:none;display:block'; if (el.parentNode !== stage) stage.insertBefore(el, stage.firstChild); place(); if (!gif && !pic) el.play().catch(() => {});
   stage.style.touchAction = 'none'; stage.addEventListener('pointerdown', down); stage.addEventListener('pointermove', move); ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => stage.addEventListener(t, up));
-  api.info = { gif, w: mw, h: mh, dur, max: MAX_S };
+  api.info = { gif, pic, w: mw, h: mh, dur, max: MAX_S };
   return api;
 
   async function make(step) {
     const C = await getCoder(opt.wasm, opt.forceWasm);
     const r = place(), k = r.w / mw, sw = r.W / k, sh = r.wh / k, sx = st.x * mw - sw / 2, sy = st.y * mh - sh / 2; // the window in the file's own pixels
-    const w = Math.max(W_LOW, Math.min(W_OUT, Math.round(sw / 8) * 8)), h = w / RATIO, len = Math.min(MAX_S, dur - st.start), gapS = 1 / FPS[len <= 4 ? 0 : 1];
+    const w = Math.max(W_LOW, Math.min(pic ? W_PIC : W_OUT, Math.round(sw / 8) * 8)), h = w / RATIO, len = Math.min(MAX_S, dur - st.start), gapS = 1 / FPS[len <= 4 ? 0 : 1];
     const c = document.createElement('canvas'); c.width = w; c.height = h; const ctx = c.getContext('2d', { alpha: false, willReadFrequently: true }); ctx.imageSmoothingQuality = 'high';
     const shot = (src) => { ctx.fillStyle = '#0B0B0C'; ctx.fillRect(0, 0, w, h); ctx.drawImage(src, sx, sy, sw, sh, 0, 0, w, h); return ctx.getImageData(0, 0, w, h); };
-    const F = gif ? await gifFrames(shot, len, gapS, step) : await videoFrames(shot, len, gapS, step);
+    const F = pic ? [{ im: shot(el), ms: 1000 }] : gif ? await gifFrames(shot, len, gapS, step) : await videoFrames(shot, len, gapS, step);
     if (dead) throw err('busy');
-    if (F.length < 2) throw err('video');
+    if (F.length < 2 && !pic) throw err('video');
     // The quality that fits: tried on four pictures, then every picture goes with it.
-    const probe = [0.1, 0.37, 0.63, 0.9].map((x) => F[Math.min(F.length - 1, Math.floor(x * F.length))]); let q = 72, out = null;
-    for (; q > 24; q -= 12) { let sum = 0; for (const f of probe) sum += (await C.enc(f.im, q)).length; if (sum / probe.length * F.length <= BUDGET) break; }
+    const probe = [0.1, 0.37, 0.63, 0.9].map((x) => F[Math.min(F.length - 1, Math.floor(x * F.length))]); let q = pic ? 90 : 72, out = null;
+    for (; q > 24 && !pic; q -= 12) { let sum = 0; for (const f of probe) sum += (await C.enc(f.im, q)).length; if (sum / probe.length * F.length <= BUDGET) break; }
     for (;;) {
       const L = []; let size = 0;
       for (let i = 0; i < F.length && size < HARD; i++) { const d = vp8Of(await C.enc(F[i].im, q)); if (!d) throw err('encode'); L.push({ d, ms: F[i].ms }); size += d.length + 34; step(55 + 45 * (i + 1) / F.length); if (dead) throw err('busy'); }
@@ -208,7 +215,7 @@ async function open(stage, file, opt = {}) {
     const mc = document.createElement('canvas'); mc.width = W_MINI; mc.height = W_MINI / RATIO; const mx = mc.getContext('2d', { alpha: false, willReadFrequently: true }); mx.imageSmoothingQuality = 'high';
     const M = []; for (const f of F) { const l = M[M.length - 1]; if (l && l.ms < 95) { l.ms += f.ms; continue; } ctx.putImageData(f.im, 0, 0); mx.drawImage(c, 0, 0, mc.width, mc.height); M.push({ im: mx.getImageData(0, 0, mc.width, mc.height), ms: f.ms }); }
     let mini = null;
-    for (let mq = 62; M.length > 1; mq -= 14) { const L = []; let size = 0; for (const f of M) { const d = vp8Of(await C.enc(f.im, mq)); if (!d) throw err('encode'); L.push({ d, ms: f.ms }); size += d.length + 34; if (dead) throw err('busy'); } if (size < MINI) { mini = mux(mc.width, mc.height, L); break; } if (mq <= 10) break; }
+    for (let mq = pic ? 80 : 62; M.length > 1 || pic; mq -= 14) { const L = []; let size = 0; for (const f of M) { const d = vp8Of(await C.enc(f.im, mq)); if (!d) throw err('encode'); L.push({ d, ms: f.ms }); size += d.length + 34; if (dead) throw err('busy'); } if (size < MINI) { mini = mux(mc.width, mc.height, L); break; } if (mq <= 10) break; }
     const both = mini ? new Uint8Array(out.length + mini.length) : out; if (mini) { both.set(out); both.set(mini, out.length); }
     return { bytes: both, big: out.length, mini: mini ? mini.length : 0, w, h, n: F.length, ms: F.reduce((a, f) => a + f.ms, 0), q, own: C.own };
   }

@@ -15,12 +15,12 @@ import { buildRanked, foundText, inviteText, readyText, achDmText, appHost, draw
 import { dm, dmPhoto } from './botui';
 import { botApi, waitAsked } from './telegram';
 import { logBroadcastDone, logWeek, plainHtml, postPicks, staffSend, type PickRow } from './staff';
-import { CLAN, cleanTag, cleanClanName, cleanDescr, cleanColor, clanKey, type ClanBrief } from './clans';
+import { CLAN, cleanTag, cleanClanName, cleanDescr, cleanColor, clanCode, clanHelps, clanKey, type ClanBrief, type ClanInv, type ClanWork } from './clans';
 import { WEEK, WEEK_STEPS, dayOf, postWeek, weekDates, weekDm, weekKey, weekOut, weekPage, weekSoon, weekStart, type WeekData } from './weekly';
 import type { WeekFace } from './weekcard';
 import { BANNERS_TOTAL, LEVEL_ALL, LEVEL_TEN, LEVEL_SET, levelBanner, isLevelBanner, achList, PATCHES, longestRun, mskDayNo, mskHour, type AchStats, type AchState, type AchItem } from './ach';
 import { mapSlug, ratingOf as cardRating } from './cards';
-import { AB, AB_DAY, AB_PAUSE, coverOf, readAnim, readUpload, stillOf, writeAnim, type BannerJob } from './abanner';
+import { AB, AB_DAY, AB_PAUSE, coverOf, packOf, readAnim, readUpload, stillOf, writeAnim, type BannerJob } from './abanner';
 import { levelOf, CALIB_MATCHES, START_ELO } from './elo';
 import { cleanNick, nickKey, nickProblem, skeleton } from './names';
 import { regSweep } from './matchreg';
@@ -761,12 +761,26 @@ export class Hub extends DurableObject<Env> {
     const b = new Uint8Array(x.b as ArrayBuffer);
     if (what[0] !== 'f' && what[0] !== 'g') return b;
     const a = readAnim(b);
+    if (!a) return b; // a still picture
     return a ? stillOf(a.frames[Math.min(a.frames.length - 1, Math.floor((Number(what.slice(1)) + 0.5) / of * a.frames.length))].vp8) : null;
   }
 
   /** The staff takes one off: the file is deleted, what was worn before comes back, no uploads for a day. */
   async abOff(id: number, byNick: string, by: number, reason: string): Promise<Res<{ tg: number; nick: string; user: string | null }>> {
-    const x = this.sql.exec('SELECT tg_id FROM abanners WHERE id = ?', id).toArray()[0], r = x ? this.row(Number(x.tg_id)) : null;
+    const x = this.sql.exec('SELECT tg_id FROM abanners WHERE id = ?', id).toArray()[0];
+    if (x && Number(x.tg_id) < 0) { // a clan's
+      const cid = -Number(x.tg_id), b = this.clanBrief(cid), name = b ? `[${b.tag}] ${b.name}` : `#${cid}`;
+      this.ctx.storage.transactionSync(() => {
+        this.sql.exec('DELETE FROM abanners WHERE tg_id = ?', -cid);
+        this.sql.exec('INSERT INTO ab_meta (tg_id, off_until) VALUES (?, ?) ON CONFLICT(tg_id) DO UPDATE SET off_until = excluded.off_until', -cid, Date.now() + AB_PAUSE);
+        this.sql.exec('UPDATE clans SET bn = -1 WHERE id = ? AND bn >= ?', cid, AB);
+        this.sql.exec("DELETE FROM post_queue WHERE kind = 'banner' AND data LIKE ?", `%"tg":${-cid},%`);
+      });
+      this.logAction(by, byNick, 'clan', null, `${name}: баннер снят`);
+      if (b) { await this.notify(b.leader, 'clan', `Баннер клана ${name} снят`, 'На нём нельзя 18+, рекламу и оскорбления. Свой новый можно загрузить через 24 часа.'); this.liveTell(b.leader); }
+      return { ok: true, tg: -cid, nick: name, user: null };
+    }
+    const r = x ? this.row(Number(x.tg_id)) : null;
     if (!x || !r) return { ok: false, error: 'no_banner' };
     const tg = Number(x.tg_id), p = this.progOf(r), now = Date.now();
     this.ctx.storage.transactionSync(() => {
@@ -2586,7 +2600,7 @@ export class Hub extends DurableObject<Env> {
     const m = this.memberOf(id), c = m ? this.clanBrief(m.clan) : null;
     return {
       ok: true,
-      clan: c ? { id: c.id, name: c.name, tag: c.tag, lead: c.leader === id, av: !!c.av } : null,
+      clan: c ? { id: c.id, name: c.name, tag: c.tag, lead: c.leader === id, av: !!c.av || c.bn >= 0 } : null,
       q: { on: qualOn(r), elo: Number(r.q_elo ?? 1000), played: Number(r.q_played ?? 0), warns: this.activeWarns(id, 'qwarn') },
       player: { ...row, st: this.stOf(r), ab: this.abOf(id).id, name: String(r.tg_name ?? ''), device: String(r.device), created: Number(r.created_at), seen: Number(r.seen_at), wins: Number(r.wins), kills: Number(r.kills), deaths: Number(r.deaths),
         refBy: r.ref_by == null ? null : Number(r.ref_by), invited: Number(this.sql.exec('SELECT COUNT(*) AS n FROM players WHERE ref_by = ?', id).one().n) },
@@ -2736,16 +2750,22 @@ export class Hub extends DurableObject<Env> {
     this.sql.exec('CREATE TABLE IF NOT EXISTS clan_members (tg_id INTEGER PRIMARY KEY, clan_id INTEGER NOT NULL, role TEXT NOT NULL, joined_at INTEGER NOT NULL)');
     this.sql.exec('CREATE INDEX IF NOT EXISTS clan_members_clan ON clan_members (clan_id)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS clan_reqs (clan_id INTEGER NOT NULL, tg_id INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (clan_id, tg_id))');
+    // 30.12: the banner (-1 = none, a shop one, AB + id = its own, kept in abanners with tg_id = -clan), the link's code, invitations (st: 'w' waits, 'n' refused)
+    const cols = new Set(this.sql.exec('PRAGMA table_info(clans)').toArray().map((c) => String(c.name)));
+    if (!cols.has('bn')) this.sql.exec('ALTER TABLE clans ADD COLUMN bn INTEGER NOT NULL DEFAULT -1');
+    if (!cols.has('code')) this.sql.exec('ALTER TABLE clans ADD COLUMN code TEXT');
+    this.sql.exec("CREATE TABLE IF NOT EXISTS clan_invs (clan_id INTEGER NOT NULL, tg_id INTEGER NOT NULL, by_id INTEGER NOT NULL, st TEXT NOT NULL DEFAULT 'w', at INTEGER NOT NULL, PRIMARY KEY (clan_id, tg_id))");
+    this.sql.exec('CREATE INDEX IF NOT EXISTS clan_invs_tg ON clan_invs (tg_id)');
   }
 
   /** Every clan with its members' ELO sum, best first (the clan top). */
   private clanRows(): ClanBrief[] {
-    return this.sql.exec(`SELECT c.id, c.name, c.tag, c.color, c.av_ver, c.slots, c.open, c.min_elo, c.leader,
+    return this.sql.exec(`SELECT c.id, c.name, c.tag, c.color, c.av_ver, c.slots, c.open, c.min_elo, c.leader, c.bn,
         COUNT(m.tg_id) AS n, COALESCE(SUM(p.elo), 0) AS s
       FROM clans c LEFT JOIN clan_members m ON m.clan_id = c.id LEFT JOIN players p ON p.tg_id = m.tg_id
       GROUP BY c.id ORDER BY s DESC, c.id ASC`).toArray().map((r, i) => ({
       id: Number(r.id), name: String(r.name), tag: String(r.tag), color: String(r.color ?? ''), av: Number(r.av_ver ?? 0),
-      members: Number(r.n), slots: Number(r.slots), elo: Number(r.s), open: !!Number(r.open), minElo: Number(r.min_elo), rank: i + 1, leader: Number(r.leader),
+      members: Number(r.n), slots: Number(r.slots), elo: Number(r.s), open: !!Number(r.open), minElo: Number(r.min_elo), rank: i + 1, leader: Number(r.leader), bn: Number(r.bn ?? -1),
     }));
   }
 
@@ -2774,13 +2794,114 @@ export class Hub extends DurableObject<Env> {
     return out;
   }
 
-  /** My clan for the profile: the clan, my role, how many requests wait (leader), where I asked to join. */
-  myClan(tg: number): { clan: ClanBrief | null; role: string; reqs: number; asked: number[] } {
+  /** My clan for the profile: the clan, my role, how many requests wait (leader and deputies), where I asked to join, who calls me. */
+  myClan(tg: number): { clan: ClanBrief | null; role: string; reqs: number; asked: number[]; invs: ClanInv[] } {
     const m = this.memberOf(tg);
     const asked = this.sql.exec('SELECT clan_id FROM clan_reqs WHERE tg_id = ?', tg).toArray().map((r) => Number(r.clan_id));
-    if (!m) return { clan: null, role: '', reqs: 0, asked };
-    const reqs = m.role === 'leader' ? Number(this.sql.exec('SELECT COUNT(*) AS n FROM clan_reqs WHERE clan_id = ?', m.clan).one().n) : 0;
-    return { clan: this.clanBrief(m.clan), role: m.role, reqs, asked };
+    if (!m) return { clan: null, role: '', reqs: 0, asked, invs: this.clanInvs(tg) };
+    const reqs = clanHelps(m.role) ? Number(this.sql.exec('SELECT COUNT(*) AS n FROM clan_reqs WHERE clan_id = ?', m.clan).one().n) : 0;
+    return { clan: this.clanBrief(m.clan), role: m.role, reqs, asked, invs: [] };
+  }
+
+  /* invitations: from the page of a player (leader, deputies) or by the clan's link; both let in past the requests and the minimum ELO */
+  private clanInvs(tg: number): ClanInv[] {
+    const L = this.sql.exec("SELECT i.clan_id, i.by_id, p.nick FROM clan_invs i LEFT JOIN players p ON p.tg_id = i.by_id WHERE i.tg_id = ? AND i.st = 'w' AND i.at > ? ORDER BY i.at DESC LIMIT 10", tg, Date.now() - CLAN.invDays * DAY).toArray();
+    if (!L.length) return [];
+    const all = this.clanRows();
+    return L.flatMap((x) => { const c = all.find((y) => y.id === Number(x.clan_id)); return c ? [{ id: c.id, name: c.name, tag: c.tag, color: c.color, av: c.av, bn: c.bn, members: c.members, slots: c.slots, elo: c.elo, rank: c.rank, by: x.nick == null ? '' : String(x.nick) }] : []; });
+  }
+  private clanInvited(clan: number, tg: number): boolean {
+    return this.sql.exec("SELECT 1 FROM clan_invs WHERE clan_id = ? AND tg_id = ? AND st = 'w' AND at > ?", clan, tg, Date.now() - CLAN.invDays * DAY).toArray().length > 0;
+  }
+  /** The leader and the deputies hear about requests and newcomers. */
+  private async clanTell(clan: number, title: string, text: string, but = 0): Promise<void> {
+    for (const r of this.sql.exec("SELECT tg_id FROM clan_members WHERE clan_id = ? AND role IN ('leader', 'deputy') AND tg_id != ?", clan, but).toArray()) { await this.notify(Number(r.tg_id), 'clan', title, text); this.liveTell(Number(r.tg_id)); }
+  }
+  /** Puts a player into the clan: requests and invitations of his are over. */
+  private clanAdd(clan: number, tg: number): void {
+    this.sql.exec("INSERT INTO clan_members (tg_id, clan_id, role, joined_at) VALUES (?, ?, 'member', ?)", tg, clan, Date.now());
+    this.sql.exec('DELETE FROM clan_reqs WHERE tg_id = ?', tg);
+    this.sql.exec('DELETE FROM clan_invs WHERE tg_id = ?', tg);
+    this.achKick(tg);
+  }
+  /** Everything a clan leaves behind. */
+  private clanWipe(id: number): void {
+    this.ctx.storage.transactionSync(() => {
+      for (const q of ['DELETE FROM clan_members WHERE clan_id = ?', 'DELETE FROM clan_reqs WHERE clan_id = ?', 'DELETE FROM clan_invs WHERE clan_id = ?', 'DELETE FROM clans WHERE id = ?']) this.sql.exec(q, id);
+      for (const q of ['DELETE FROM abanners WHERE tg_id = ?', 'DELETE FROM ab_meta WHERE tg_id = ?']) this.sql.exec(q, -id);
+    });
+  }
+
+  async clanInvite(user: TgUser, key: unknown): Promise<Res<{ joined: boolean; tell: { tg: number; by: string; clan: ClanBrief } | null }>> {
+    const m = this.memberOf(user.id);
+    if (!m || !clanHelps(m.role)) return { ok: false, error: 'not_helper' };
+    const tg = this.targetOf(key), who = tg ? this.row(tg) : null, b = this.clanBrief(m.clan)!, now = Date.now();
+    if (!tg || !who || tg === user.id) return { ok: false, error: 'no_player' };
+    const tm = this.memberOf(tg);
+    if (tm) return { ok: false, error: tm.clan === b.id ? 'in_this_clan' : 'in_other_clan' };
+    if (this.blockedBy(tg, user.id)) return { ok: false, error: 'inv_closed' };
+    if (b.members >= b.slots) return { ok: false, error: 'clan_full' };
+    const nick = String(this.row(user.id)?.nick ?? ''), name = `[${b.tag}] ${b.name}`;
+    if (this.sql.exec('SELECT 1 FROM clan_reqs WHERE clan_id = ? AND tg_id = ?', b.id, tg).toArray().length) { // he has asked himself: the answer is yes
+      this.clanAdd(b.id, tg); await this.notify(tg, 'clan', 'Ты в клане', `Тебя приняли в ${name}.`); this.liveTell(tg);
+      return { ok: true, joined: true, tell: null };
+    }
+    const old = this.sql.exec('SELECT st, at FROM clan_invs WHERE clan_id = ? AND tg_id = ?', b.id, tg).toArray()[0];
+    if (old && String(old.st) === 'w' && Number(old.at) > now - CLAN.invDays * DAY) return { ok: false, error: 'inv_waits' };
+    if (old && String(old.st) === 'n' && Number(old.at) > now - CLAN.invAgain) return { ok: false, error: 'inv_refused' };
+    if (Number(this.sql.exec('SELECT COUNT(*) AS n FROM clan_invs WHERE clan_id = ? AND by_id > 0 AND at > ?', b.id, now - DAY).one().n) >= CLAN.invPerDay) return { ok: false, error: 'inv_day' };
+    this.sql.exec("INSERT INTO clan_invs (clan_id, tg_id, by_id, st, at) VALUES (?, ?, ?, 'w', ?) ON CONFLICT(clan_id, tg_id) DO UPDATE SET by_id = excluded.by_id, st = 'w', at = excluded.at", b.id, tg, user.id, now);
+    await this.notify(tg, 'clan', 'Тебя зовут в клан', `${nick} зовёт тебя в ${name}. Ответить можно в разделе «Клан».`);
+    this.liveTell(tg);
+    return { ok: true, joined: false, tell: (await this.prefsOf(tg)).ntfFriends ? { tg, by: nick, clan: b } : null };
+  }
+
+  /** The invited player answers: in the app or under the bot's message. */
+  async clanAnswer(tg: number, id: unknown, yes: boolean): Promise<Res<{ clan: string }>> {
+    const cid = Number(id), b = Number.isSafeInteger(cid) ? this.clanBrief(cid) : null, r = this.row(tg);
+    if (!r) return { ok: false, error: 'not_registered' };
+    if (!b) return { ok: false, error: 'no_clan' };
+    const name = `[${b.tag}] ${b.name}`, m = this.memberOf(tg);
+    if (yes && m) return m.clan === b.id ? { ok: true, clan: name } : { ok: false, error: 'in_clan' };
+    if (!this.clanInvited(b.id, tg)) return { ok: false, error: 'no_inv' };
+    if (!yes) { this.sql.exec("UPDATE clan_invs SET st = 'n', at = ? WHERE clan_id = ? AND tg_id = ?", Date.now(), b.id, tg); return { ok: true, clan: name }; }
+    if (b.members >= b.slots) return { ok: false, error: 'clan_full' };
+    this.clanAdd(b.id, tg);
+    await this.clanTell(b.id, 'Новый участник клана', `${String(r.nick)} вступил в ${name} по приглашению.`);
+    this.liveTell(tg);
+    return { ok: true, clan: name };
+  }
+
+  /** The code of the clan's link; reset = a new one, the old link stops working. */
+  async clanLink(tg: number, reset: boolean): Promise<Res<{ code: string }>> {
+    const m = this.memberOf(tg);
+    if (!m || !clanHelps(m.role)) return { ok: false, error: 'not_helper' };
+    let code = String(this.sql.exec('SELECT code FROM clans WHERE id = ?', m.clan).one().code ?? '');
+    if (!code || reset) { code = clanCode(); this.sql.exec('UPDATE clans SET code = ? WHERE id = ?', code, m.clan); }
+    return { ok: true, code };
+  }
+  /** Somebody opened the clan's link in the bot: an invitation waits for him, also before he has registered. */
+  async clanByCode(tg: number, code: string): Promise<Res<{ clan: ClanBrief; reg: boolean }>> {
+    const c = this.sql.exec('SELECT id FROM clans WHERE code = ?', code).toArray()[0], b = c ? this.clanBrief(Number(c.id)) : null;
+    if (!b) return { ok: false, error: 'bad_link' };
+    const m = this.memberOf(tg);
+    if (m) return { ok: false, error: m.clan === b.id ? 'in_this_clan' : 'in_clan' };
+    if (b.members >= b.slots) return { ok: false, error: 'clan_full' };
+    this.sql.exec("INSERT INTO clan_invs (clan_id, tg_id, by_id, st, at) VALUES (?, ?, 0, 'w', ?) ON CONFLICT(clan_id, tg_id) DO UPDATE SET st = 'w', at = excluded.at", b.id, tg, Date.now());
+    this.liveTell(tg);
+    return { ok: true, clan: b, reg: !!this.row(tg) };
+  }
+
+  /** What every member has won for the clan since Monday (МСК), counted from the day he joined. Calibration: matches, no ELO. */
+  private clanWork(clan: number): Record<string, ClanWork> {
+    const from = weekStart(Date.now()), out: Record<string, ClanWork> = {}, cal = new Map<number, Set<number>>();
+    for (const x of this.sql.exec('SELECT m.tg_id, (SELECT MAX(l.created_at) FROM elo_log l WHERE l.tg_id = m.tg_id) AS last FROM clan_members m WHERE m.clan_id = ?', clan).toArray()) out['u' + Number(x.tg_id)] = { d: 0, n: 0, w: 0, last: Number(x.last ?? 0) };
+    for (const x of this.sql.exec('SELECT l.tg_id, l.match_id, l.win, l.before, l.after, l.lg FROM clan_members m JOIN elo_log l ON l.tg_id = m.tg_id WHERE m.clan_id = ? AND l.created_at >= ? AND l.created_at >= m.joined_at', clan, from).toArray()) {
+      const tg = Number(x.tg_id), w = out['u' + tg]; w.n++; w.w += Number(x.win);
+      if (!x.lg) { if (!cal.has(tg)) cal.set(tg, this.calSet(tg)); if (cal.get(tg)!.has(Number(x.match_id))) continue; }
+      w.d += Number(x.after) - Number(x.before);
+    }
+    return out;
   }
 
   async clanList(tg: number, q: unknown): Promise<Res<{ list: ClanBrief[]; cfg: typeof CLAN; mine: ReturnType<Hub['myClan']> }>> {
@@ -2790,7 +2911,7 @@ export class Hub extends DurableObject<Env> {
     return { ok: true, list: list.slice(0, 100), cfg: CLAN, mine: this.myClan(tg) };
   }
 
-  async clanGet(tg: number, id: unknown): Promise<Res<{ clan: ClanBrief & { descr: string; colors: string[] }; members: (PublicPlayer & { role: string; joined: number })[]; reqs: PublicPlayer[]; me: { role: string; asked: boolean; key: string }; cfg: typeof CLAN; state?: EconState }>> {
+  async clanGet(tg: number, id: unknown): Promise<Res<{ clan: ClanBrief & { descr: string; colors: string[] }; members: (PublicPlayer & { role: string; joined: number })[]; reqs: PublicPlayer[]; me: { role: string; asked: boolean; inv: boolean; key: string }; work: Record<string, ClanWork> | null; week: number; own: number; cfg: typeof CLAN; state?: EconState }>> {
     const cid = Number(id);
     const b = Number.isSafeInteger(cid) ? this.clanBrief(cid) : null;
     if (!b) return { ok: false, error: 'no_clan' };
@@ -2803,9 +2924,10 @@ export class Hub extends DurableObject<Env> {
       .sort((a, b2) => b2.elo - a.elo);
     const my = info.get(tg);
     const leader = my?.role === 'leader';
-    const reqs = leader ? this.players(this.sql.exec('SELECT tg_id FROM clan_reqs WHERE clan_id = ? ORDER BY at', cid).toArray().map((x) => Number(x.tg_id))) : [];
+    const reqs = clanHelps(my?.role) ? this.players(this.sql.exec('SELECT tg_id FROM clan_reqs WHERE clan_id = ? ORDER BY at', cid).toArray().map((x) => Number(x.tg_id))) : [];
     const asked = !!this.sql.exec('SELECT 1 FROM clan_reqs WHERE clan_id = ? AND tg_id = ?', cid, tg).toArray().length;
-    return { ok: true, clan: { ...b, descr: String(r.descr ?? ''), colors: leader ? colors : [] }, members, reqs, me: { role: my?.role ?? '', asked, key: 'u' + tg }, cfg: CLAN, state: this.econState(tg) ?? undefined };
+    return { ok: true, clan: { ...b, descr: String(r.descr ?? ''), colors: leader ? colors : [] }, members, reqs, me: { role: my?.role ?? '', asked, inv: !my && this.clanInvited(cid, tg), key: 'u' + tg },
+      work: my ? this.clanWork(cid) : null, week: weekStart(Date.now()), own: leader ? this.abOf(-cid).id : 0, cfg: CLAN, state: this.econState(tg) ?? undefined };
   }
 
   /** Takes coins for a clan action (inside a transaction). */
@@ -2840,34 +2962,33 @@ export class Hub extends DurableObject<Env> {
         name, clanKey(name), tag, clanKey(tag), user.id, CLAN.startSlots, color, JSON.stringify(color ? [color] : []), now).one().id);
       this.sql.exec('INSERT INTO clan_members (tg_id, clan_id, role, joined_at) VALUES (?, ?, ?, ?)', user.id, id, 'leader', now);
       this.sql.exec('DELETE FROM clan_reqs WHERE tg_id = ?', user.id);
+      this.sql.exec('DELETE FROM clan_invs WHERE tg_id = ?', user.id);
     });
     if (paid) this.achKick(user.id);
     if (!paid) return { ok: false, error: 'no_coins' };
     return { ok: true, id, state: this.econState(user.id)! };
   }
 
-  /** Open recruiting: joins at once; closed: leaves a request for the leader. */
+  /** Open recruiting or an invitation: joins at once; closed: leaves a request for the leader and the deputies. */
   async clanJoin(user: TgUser, id: unknown): Promise<Res<{ joined: boolean }>> {
     const r = this.row(user.id);
     if (!r) return { ok: false, error: 'not_registered' };
     if (this.memberOf(user.id)) return { ok: false, error: 'in_clan' };
     const b = this.clanBrief(Number(id));
     if (!b) return { ok: false, error: 'no_clan' };
-    if (Number(r.elo ?? 1000) < b.minElo) return { ok: false, error: 'low_elo' };
+    const inv = this.clanInvited(b.id, user.id);
+    if (!inv && Number(r.elo ?? 1000) < b.minElo) return { ok: false, error: 'low_elo' };
     if (b.members >= b.slots) return { ok: false, error: 'clan_full' };
     const nick = String(r.nick);
-    if (b.open) {
-      const now = Date.now();
-      this.sql.exec('INSERT INTO clan_members (tg_id, clan_id, role, joined_at) VALUES (?, ?, ?, ?)', user.id, b.id, 'member', now);
-      this.sql.exec('DELETE FROM clan_reqs WHERE tg_id = ?', user.id);
-      this.achKick(user.id);
-      await this.notify(b.leader, 'clan', 'Новый участник клана', `${nick} вступил в [${b.tag}] ${b.name}.`);
+    if (b.open || inv) {
+      this.clanAdd(b.id, user.id);
+      await this.clanTell(b.id, 'Новый участник клана', `${nick} вступил в [${b.tag}] ${b.name}${inv ? ' по приглашению' : ''}.`);
       return { ok: true, joined: true };
     }
     if (this.sql.exec('SELECT 1 FROM clan_reqs WHERE clan_id = ? AND tg_id = ?', b.id, user.id).toArray().length) return { ok: true, joined: false };
     if (Number(this.sql.exec('SELECT COUNT(*) AS n FROM clan_reqs WHERE tg_id = ?', user.id).one().n) >= CLAN.maxReqs) return { ok: false, error: 'too_many_reqs' };
     this.sql.exec('INSERT INTO clan_reqs (clan_id, tg_id, at) VALUES (?, ?, ?)', b.id, user.id, Date.now());
-    await this.notify(b.leader, 'clan', 'Заявка в клан', `${nick} хочет вступить в [${b.tag}] ${b.name}. Ответь в клане → «Заявки».`);
+    await this.clanTell(b.id, 'Заявка в клан', `${nick} хочет вступить в [${b.tag}] ${b.name}. Ответь в клане → «Заявки».`);
     return { ok: true, joined: false };
   }
 
@@ -2887,14 +3008,14 @@ export class Hub extends DurableObject<Env> {
     const b = this.clanBrief(m.clan);
     this.sql.exec('DELETE FROM clan_members WHERE tg_id = ?', user.id);
     const nick = String(this.row(user.id)?.nick ?? '');
-    if (b) await this.notify(b.leader, 'clan', 'Участник покинул клан', `${nick} вышел из [${b.tag}] ${b.name}.`);
+    if (b) await this.clanTell(b.id, 'Участник покинул клан', `${nick} вышел из [${b.tag}] ${b.name}.`);
     return { ok: true };
   }
 
-  /** Leader-only actions on one player: accept / decline a request, kick, give the leadership. */
+  /** Actions on one player. The leader and the deputies: accept / decline a request. The leader alone: kick, a deputy (dep / undep), the leadership. */
   async clanMember(user: TgUser, act: unknown, key: unknown): Promise<Res> {
     const m = this.memberOf(user.id);
-    if (!m || m.role !== 'leader') return { ok: false, error: 'not_leader' };
+    if (!m || !clanHelps(m.role)) return { ok: false, error: 'not_leader' };
     const tg = this.targetOf(key);
     const b = this.clanBrief(m.clan)!;
     if (!tg || tg === user.id) return { ok: false, error: 'no_player' };
@@ -2910,17 +3031,27 @@ export class Hub extends DurableObject<Env> {
       }
       if (this.memberOf(tg)) { this.sql.exec('DELETE FROM clan_reqs WHERE tg_id = ?', tg); return { ok: false, error: 'in_other_clan' }; }
       if (b.members >= b.slots) return { ok: false, error: 'clan_full' };
-      this.sql.exec('INSERT INTO clan_members (tg_id, clan_id, role, joined_at) VALUES (?, ?, ?, ?)', tg, b.id, 'member', Date.now());
-      this.sql.exec('DELETE FROM clan_reqs WHERE tg_id = ?', tg);
-      this.achKick(tg);
+      this.clanAdd(b.id, tg);
       await this.notify(tg, 'clan', 'Ты в клане', `Тебя приняли в ${tagName}.`);
+      this.liveTell(tg);
       return { ok: true };
     }
+    if (m.role !== 'leader') return { ok: false, error: 'not_leader' };
     const tm = this.memberOf(tg);
     if (!tm || tm.clan !== b.id) return { ok: false, error: 'not_member' };
     if (act === 'kick') {
       this.sql.exec('DELETE FROM clan_members WHERE tg_id = ?', tg);
       await this.notify(tg, 'clan', 'Ты больше не в клане', `Лидер исключил тебя из ${tagName}.`);
+      this.liveTell(tg);
+      return { ok: true };
+    }
+    if (act === 'dep' || act === 'undep') {
+      const on = act === 'dep';
+      if ((tm.role === 'deputy') === on) return { ok: false, error: 'same' };
+      if (on && Number(this.sql.exec("SELECT COUNT(*) AS n FROM clan_members WHERE clan_id = ? AND role = 'deputy'", b.id).one().n) >= CLAN.deputies) return { ok: false, error: 'many_deputies' };
+      this.sql.exec('UPDATE clan_members SET role = ? WHERE tg_id = ?', on ? 'deputy' : 'member', tg);
+      await this.notify(tg, 'clan', on ? 'Ты заместитель лидера' : 'Ты больше не заместитель', on ? `Теперь ты можешь принимать заявки и звать игроков в ${tagName}.` : `В клане ${tagName} ты снова обычный участник.`);
+      this.liveTell(tg);
       return { ok: true };
     }
     if (act === 'lead') {
@@ -2930,12 +3061,13 @@ export class Hub extends DurableObject<Env> {
         this.sql.exec('UPDATE clans SET leader = ? WHERE id = ?', tg, b.id);
       });
       await this.notify(tg, 'clan', 'Ты лидер клана', `Тебе передали лидерство в ${tagName}.`);
+      this.liveTell(tg);
       return { ok: true };
     }
     return { ok: false, error: 'bad_act' };
   }
 
-  /** Leader changes one setting. Free: avatar, description, recruiting, minimum ELO, an owned tag colour.
+  /** Leader changes one setting. Free: avatar, banner (a shop one here, an own file in clanBanner), description, recruiting, minimum ELO, an owned tag colour.
    *  Paid: name, tag (CLAN.rename each), a new tag colour (CLAN.color), places (CLAN.slot each). */
   async clanSet(user: TgUser, b: Record<string, unknown>): Promise<Res<{ state: EconState }>> {
     const m = this.memberOf(user.id);
@@ -2953,8 +3085,12 @@ export class Hub extends DurableObject<Env> {
       if (v === '' || v == null) this.sql.exec('UPDATE clans SET avatar = NULL, av_ver = 0 WHERE id = ?', id);
       else {
         if (typeof v !== 'string' || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) || v.length > MAX_AVATAR) return { ok: false, error: 'bad_avatar' };
-        this.sql.exec('UPDATE clans SET avatar = ?, av_ver = av_ver + 1 WHERE id = ?', v, id);
+        this.sql.exec('UPDATE clans SET avatar = ?, av_ver = MAX(av_ver + 1, ?) WHERE id = ?', v, Math.floor(Date.now() / 1000) - 1_790_000_000, id);
       }
+    } else if (f === 'bn') { // -1 = none, 0… = one of the shop's, AB + id = the clan's own that is kept
+      const n = Math.floor(Number(v)), own = this.abOf(-id).id;
+      if (!(n === -1 || (n >= 0 && n < CAT.banners.length) || (own > 0 && n === AB + own))) return { ok: false, error: 'bad_banner' };
+      this.sql.exec('UPDATE clans SET bn = ? WHERE id = ?', n, id);
     } else if (f === 'name') {
       const n = cleanClanName(v);
       if (!n) return { ok: false, error: 'bad_clan_name' };
@@ -2988,13 +3124,45 @@ export class Hub extends DurableObject<Env> {
     if (!m || m.role !== 'leader') return { ok: false, error: 'not_leader' };
     const b = this.clanBrief(m.clan);
     const others = this.sql.exec('SELECT tg_id FROM clan_members WHERE clan_id = ? AND tg_id != ?', m.clan, user.id).toArray().map((r) => Number(r.tg_id));
-    this.ctx.storage.transactionSync(() => {
-      this.sql.exec('DELETE FROM clan_members WHERE clan_id = ?', m.clan);
-      this.sql.exec('DELETE FROM clan_reqs WHERE clan_id = ?', m.clan);
-      this.sql.exec('DELETE FROM clans WHERE id = ?', m.clan);
-    });
+    this.clanWipe(m.clan);
     for (const tg of others) await this.notify(tg, 'clan', 'Клан распущен', `Лидер распустил клан${b ? ` [${b.tag}] ${b.name}` : ''}.`);
     return { ok: true };
+  }
+
+  /** The clan's own banner: a picture, a GIF or a video, free. The file comes from the app like a player's one (abanner.ts). */
+  async clanBanner(user: TgUser, raw: Uint8Array): Promise<Res<{ id: number }>> {
+    const m = this.memberOf(user.id), now = Date.now(), day = mskDay(now);
+    if (!m || m.role !== 'leader') return { ok: false, error: 'not_leader' };
+    const own = -m.clan, x = this.sql.exec('SELECT day, n, off_until FROM ab_meta WHERE tg_id = ?', own).toArray()[0];
+    if (x && Number(x.off_until) > now) return { ok: false, error: 'ab_off' };
+    const n = x && String(x.day) === day ? Number(x.n) : 0;
+    if (n >= AB_DAY) return { ok: false, error: 'ab_day' };
+    const f = readUpload(raw, 1);
+    if (!f) return { ok: false, error: 'bad_banner' };
+    const a = f.big, ms = a.frames.length > 1 ? a.ms : 0, buf = (u: Uint8Array) => u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer;
+    let id = 0;
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec('DELETE FROM abanners WHERE tg_id = ?', own);
+      id = Number(this.sql.exec('INSERT INTO abanners (tg_id, data, still, mini, ms, at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id', own, buf(packOf(a)), buf(coverOf(a)), f.mini ? buf(packOf(f.mini)) : null, ms, now).one().id);
+      this.sql.exec('INSERT INTO ab_meta (tg_id, day, n) VALUES (?, ?, 1) ON CONFLICT(tg_id) DO UPDATE SET day = excluded.day, n = ?', own, day, n + 1);
+      this.sql.exec('UPDATE clans SET bn = ? WHERE id = ?', AB + id, m.clan);
+    });
+    const b = this.clanBrief(m.clan)!, job: BannerJob = { id, tg: own, nick: `[${b.tag}] ${b.name}`, user: null, ms, again: false, by: { nick: String(this.row(user.id)?.nick ?? ''), tg: user.id, user: user.username ?? null } };
+    this.sql.exec("DELETE FROM post_queue WHERE kind = 'banner' AND data LIKE ?", `%"tg":${own},%`);
+    if (await this.getSetting('staff_logs')) this.sql.exec('INSERT INTO post_queue (kind, data, key, at) VALUES (?, ?, NULL, ?)', 'banner', JSON.stringify(job), now);
+    await this.armAlarm();
+    return { ok: true, id };
+  }
+  /** «Снять» under the picture in the staff's logs. ver = the version that was posted: a newer picture is not touched. */
+  async clanAvOff(id: number, ver: number, byNick: string, by: number): Promise<Res<{ clan: string }>> {
+    const b = this.clanBrief(id);
+    if (!b || !b.av || b.av !== ver) return { ok: false, error: 'no_avatar' };
+    this.sql.exec('UPDATE clans SET avatar = NULL WHERE id = ?', id); this.sql.exec('UPDATE clans SET av_ver = 0 WHERE id = ?', id);
+    const name = `[${b.tag}] ${b.name}`;
+    this.logAction(by, byNick, 'clan', null, `${name}: аватарка снята`);
+    await this.notify(b.leader, 'clan', `Аватарка клана ${name} снята`, 'На ней нельзя 18+, рекламу и оскорбления. Можешь поставить другую.');
+    this.liveTell(b.leader);
+    return { ok: true, clan: name };
   }
 
   clanAvatar(id: number): string | null {
@@ -3840,13 +4008,13 @@ export class Hub extends DurableObject<Env> {
     if (l && l.st !== 'wait') return { ok: false, error: 'in_match' };
     await this.liveExpel(tg, false);
     const m = this.memberOf(tg);
-    if (m && m.role === 'leader') { // the clan goes to its strongest member, or away with the leader
-      const next = this.sql.exec('SELECT m.tg_id FROM clan_members m JOIN players p ON p.tg_id = m.tg_id WHERE m.clan_id = ? AND m.tg_id != ? ORDER BY p.elo DESC LIMIT 1', m.clan, tg).toArray()[0];
+    if (m && m.role === 'leader') { // the clan goes to a deputy or its strongest member, or away with the leader
+      const next = this.sql.exec('SELECT m.tg_id FROM clan_members m JOIN players p ON p.tg_id = m.tg_id WHERE m.clan_id = ? AND m.tg_id != ? ORDER BY m.role = \'deputy\' DESC, p.elo DESC LIMIT 1', m.clan, tg).toArray()[0];
       if (next) { this.clanLead(m.clan, Number(next.tg_id)); await this.notify(Number(next.tg_id), 'clan', 'Ты лидер клана', 'Аккаунт прежнего лидера удалён, лидерство перешло к тебе.'); }
-      else for (const q of ['DELETE FROM clan_reqs WHERE clan_id = ?', 'DELETE FROM clans WHERE id = ?']) this.sql.exec(q, m.clan);
+      else this.clanWipe(m.clan);
     }
     this.ctx.storage.transactionSync(() => {
-      for (const [t, c] of [['friends', 'a'], ['friends', 'b'], ['friend_reqs', 'from_id'], ['friend_reqs', 'to_id'], ['blocks', 'a'], ['blocks', 'b'], ['clan_members', 'tg_id'], ['clan_reqs', 'tg_id'], ['items', 'tg_id'], ['notifs', 'tg_id'],
+      for (const [t, c] of [['friends', 'a'], ['friends', 'b'], ['friend_reqs', 'from_id'], ['friend_reqs', 'to_id'], ['blocks', 'a'], ['blocks', 'b'], ['clan_members', 'tg_id'], ['clan_reqs', 'tg_id'], ['clan_invs', 'tg_id'], ['items', 'tg_id'], ['notifs', 'tg_id'],
         ['ach_claims', 'tg_id'], ['ach_seen', 'tg_id'], ['elo_log', 'tg_id'], ['match_meta', 'tg_id'], ['match_rej', 'tg_id'], ['roles', 'tg_id'], ['econ_log', 'tg_id'], ['checks', 'tg_id'], ['cheat_reps', 'tg_id'], ['abanners', 'tg_id'], ['ab_meta', 'tg_id'], ['players', 'tg_id']]) this.sql.exec(`DELETE FROM ${t} WHERE ${c} = ?`, tg);
       this.sql.exec("UPDATE tickets SET status = 'closed' WHERE tg_id = ?", tg);
       this.sql.exec('UPDATE players SET ref_by = NULL WHERE ref_by = ?', tg);
@@ -3859,7 +4027,7 @@ export class Hub extends DurableObject<Env> {
   }
 
   private clanLead(clan: number, tg: number): void {
-    this.sql.exec("UPDATE clan_members SET role = 'member' WHERE clan_id = ?", clan);
+    this.sql.exec("UPDATE clan_members SET role = 'member' WHERE clan_id = ? AND role = 'leader'", clan);
     this.sql.exec("UPDATE clan_members SET role = 'leader' WHERE tg_id = ? AND clan_id = ?", tg, clan);
     this.sql.exec('UPDATE clans SET leader = ? WHERE id = ?', tg, clan);
   }
@@ -3879,14 +4047,14 @@ export class Hub extends DurableObject<Env> {
       if (!t) return { ok: false, error: 'bad_tag' };
       if (this.sql.exec('SELECT 1 FROM clans WHERE tag_key = ? AND id != ?', clanKey(t), id).toArray().length) return { ok: false, error: 'tag_taken' };
       this.sql.exec('UPDATE clans SET tag = ?, tag_key = ? WHERE id = ?', t, clanKey(t), id); text = `Новый тег: [${t}]`;
-    } else if (act === 'avatar') { this.sql.exec("UPDATE clans SET avatar = NULL, av_ver = 0, descr = '' WHERE id = ?", id); text = 'Аватарка и описание убраны'; }
+    } else if (act === 'avatar') { this.sql.exec("UPDATE clans SET avatar = NULL, av_ver = 0, descr = '' WHERE id = ?", id); this.sql.exec('UPDATE clans SET bn = -1 WHERE id = ?', id); this.sql.exec('DELETE FROM abanners WHERE tg_id = ?', -id); text = 'Аватарка, баннер и описание убраны'; }
     else if (act === 'leader') {
       const tg = this.targetOf(v);
       if (!tg || !all.includes(tg)) return { ok: false, error: 'not_member' };
       if (tg === b.leader) return { ok: false, error: 'same' };
       this.clanLead(id, tg); text = `Новый лидер: ${String(this.row(tg)?.nick ?? tg)}`; tell = [b.leader, tg];
     } else if (act === 'delete') {
-      this.ctx.storage.transactionSync(() => { for (const q of ['DELETE FROM clan_members WHERE clan_id = ?', 'DELETE FROM clan_reqs WHERE clan_id = ?', 'DELETE FROM clans WHERE id = ?']) this.sql.exec(q, id); });
+      this.clanWipe(id);
       text = 'Клан удалён'; tell = all;
     } else return { ok: false, error: 'bad_act' };
     this.logAction(by, byNick, 'clan', null, `${name}: ${text} · ${reason}`);

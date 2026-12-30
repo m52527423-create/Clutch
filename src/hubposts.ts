@@ -345,7 +345,7 @@ export async function draw(env: Env, h: HubLike, page: () => { html: string; siz
 /** A new animated banner for the staff: eight pictures of it and the button «Снять». */
 export async function runBanner(env: Env, h: HubLike, j: BannerJob, textOnly: boolean): Promise<{ chat: string; msg: number; text?: boolean } | null> {
   const host = (await h.getSetting('app_host')) || 'app.clutchfaceit.com';
-  return postBanner(env, h, host, j, textOnly ? null : await draw(env, h, () => ({ html: sheetHtml(host, j.id), size: SHEET })));
+  return postBanner(env, h, host, j, textOnly ? null : await draw(env, h, () => ({ html: sheetHtml(host, j.id, !j.ms), size: SHEET })));
 }
 
 /** Posts one card. Returns the message id, or throws to be retried. */

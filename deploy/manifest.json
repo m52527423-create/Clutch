@@ -1,28 +1,28 @@
 {
  "worker": "dist/worker.js",
- "worker_sha": "a1e3d6d11dc0be60",
+ "worker_sha": "d0d455897c6e5f1a",
  "headers": "public/_headers",
  "files": [
   {
-   "path": "/anim-3f50c837ab.js",
-   "src": "public/anim-3f50c837ab.js",
-   "hash": "4b56740ef2e14802a34df209274b8de9",
-   "size": 33355,
+   "path": "/anim-74035aa234.js",
+   "src": "public/anim-74035aa234.js",
+   "hash": "d0d0736239ec4336312191f5bc65f52e",
+   "size": 33703,
    "type": "application/javascript",
    "binary": false
   },
   {
-   "path": "/app-003fa1d82b.js",
-   "src": "public/app-003fa1d82b.js",
-   "hash": "5aa553d9518663fb0960720098ae264b",
-   "size": 53385,
+   "path": "/app-e3c0c1a038.js",
+   "src": "public/app-e3c0c1a038.js",
+   "hash": "28c16707d4df7d8060b05768e291ba36",
+   "size": 53451,
    "type": "application/javascript",
    "binary": false
   },
   {
    "path": "/index.html",
    "src": "public/index.html",
-   "hash": "d3589a92b57aebf9c50810d67ef3c980",
+   "hash": "1772b56f117d7f53c08b5dd115ebbbc8",
    "size": 1546,
    "type": "text/html",
    "binary": false
@@ -36,10 +36,10 @@
    "binary": false
   },
   {
-   "path": "/screen-8adf0a21cd.html",
-   "src": "public/screen-8adf0a21cd.html",
-   "hash": "6189d313f80c32eaec1f8f03dad2810b",
-   "size": 2724782,
+   "path": "/screen-76cc243506.html",
+   "src": "public/screen-76cc243506.html",
+   "hash": "6ddf797dd91e03d1deac313ea68073cb",
+   "size": 2764543,
    "type": "text/html",
    "binary": false
   },
@@ -54,7 +54,7 @@
   {
    "path": "/version.json",
    "src": "public/version.json",
-   "hash": "90c19542a285ad915b7b80d38d8171b5",
+   "hash": "3cc34a75173b32584bbf63e0f8d12776",
    "size": 24,
    "type": "application/json",
    "binary": false

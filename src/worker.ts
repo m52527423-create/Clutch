@@ -13,7 +13,8 @@ import { onPaid, onPreCheckout, prices, shopBuy, sweepOrders, type Paid, type Pr
 import { HELLO, newcomers } from './hello';
 import { onCron, postRegistration, staffCommand, staffSend, mskFull, personLink, logPromoUse, logOwnPay, logGidClaim } from './staff';
 import { onDropButton } from './airdrop';
-import { AB_MAX, AB_MINI, onBannerButton } from './abanner';
+import { AB_MAX, AB_MINI, onBannerButton, postClanAvatar } from './abanner';
+import { clanStart, onClanButton, sendClanInv } from './clanbot';
 import { askLater, joinCheck, onCheckButton, onCheckText, onPlayerButton, postComplaint, readyCheck, relayFromPlayer, seenCheck, type AcMessage } from './anticheat';
 import { C as ECON, RARITY_RU, type Drop, type EconCfg } from './econ';
 
@@ -141,10 +142,10 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
   if (req.method !== 'POST') return json({ ok: false, error: 'not_found' }, 404);
   const pun = await h.activePunish(user.id);
   if (pun.ban && !['ticket', 'ticket/say', 'ticket/close', 'notifs/read', 'prefs', 'check/ready', 'check/join'].includes(route)) return json({ ok: false, error: 'banned' }, 403);
-  if (route === 'banner') { // the picture itself, not JSON
+  if (route === 'banner' || route === 'clan/banner') { // the picture itself, not JSON
     if (Number(req.headers.get('Content-Length') || 0) > AB_MAX + AB_MINI) return json({ ok: false, error: 'bad_banner' }, 413);
     const raw = new Uint8Array(await req.arrayBuffer());
-    const r = raw.length > AB_MAX + AB_MINI ? { ok: false as const, error: 'bad_banner' } : await h.abSet(user, raw);
+    const r = raw.length > AB_MAX + AB_MINI ? { ok: false as const, error: 'bad_banner' } : route === 'banner' ? await h.abSet(user, raw) : await h.clanBanner(user, raw);
     return json(r.ok ? { ok: true, id: r.id } : r);
   }
   if (route === 'match/result') {
@@ -204,8 +205,22 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
       return json(await h.clanLeave(user));
     case 'clan/member':
       return json(await h.clanMember(user, body.act, body.key));
-    case 'clan/set':
-      return json(await h.clanSet(user, body));
+    case 'clan/invite': {
+      const r = await h.clanInvite(user, body.key), t = r.ok ? r.tell : null;
+      if (t) ctx.waitUntil(sendClanInv(env, url.host, t.tg, t.clan, t.by).catch((e) => console.error('clan invite', String(e))));
+      return json(r.ok ? { ok: true, joined: r.joined } : r);
+    }
+    case 'clan/answer':
+      return json(await h.clanAnswer(user.id, body.id, body.yes === true));
+    case 'clan/link': {
+      const r = await h.clanLink(user.id, body.reset === true), bot = r.ok ? await botName(env) : '';
+      return json(r.ok ? { ok: !!bot, link: `https://t.me/${bot}?start=clan_${r.code}`, error: bot ? undefined : 'network' } : r);
+    }
+    case 'clan/set': {
+      const r = await h.clanSet(user, body);
+      if (r.ok && body.f === 'avatar' && body.v) ctx.waitUntil((async () => { const mine = await h.myClan(user.id), c = mine.clan, me = await h.reporter(user); if (c) await postClanAvatar(env, h, { id: c.id, name: `[${c.tag}] ${c.name}`, av: c.av }, { nick: me?.nick || String(user.id), tg: user.id, user: user.username }, String(body.v)); })().catch((e) => console.error('clan avatar log', String(e))));
+      return json(r);
+    }
     case 'clan/delete':
       return json(await h.clanDelete(user));
     case 'ping':
@@ -563,6 +578,10 @@ async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionCon
     try { const h = hub(env), me = await h.reporter(cb.from as TgUser), role = await roleFor(env, h, cb.from.id); await onBannerButton(env, h, url.host, cb as Parameters<typeof onBannerButton>[3], can(role, 'edit'), { nick: me ? me.nick : cb.from.first_name || String(cb.from.id), tg: cb.from.id, user: cb.from.username }); } catch (e) { console.error('banner button failed', cb.data, String(e)); }
     return new Response('ok');
   }
+  if (cb && String(cb.data || '').startsWith('ci:')) {
+    try { await onClanButton(env, hub(env), url.host, cb as CbQuery); } catch (e) { console.error('clan button failed', cb.data, String(e)); }
+    return new Response('ok');
+  }
   if (cb && /^c[kp]:/.test(String(cb.data || ''))) {
     try { await (String(cb.data).startsWith('ck:') ? onCheckButton : onPlayerButton)(env, hub(env), cb as CbQuery); } catch (e) { console.error('check button failed', cb.data, String(e)); }
     return new Response('ok');
@@ -619,6 +638,8 @@ async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionCon
       // t.me/<bot>?start=promo_CODE: the code is activated right in the chat.
       const promo = /^\/start\s+promo_([A-Za-z0-9_-]{3,24})/.exec(text);
       if (promo) { await promoFromBot(env, url, from, promo[1]); return; }
+      const cl = /^\/start\s+clan_([A-Za-z0-9]{8,20})/.exec(text);
+      if (cl) { await clanStart(env, hub(env), url.host, from, cl[1]); return; }
       const emo = /^\/emoji(?:@\w+)?(?:\s+(.*))?$/i.exec(text);
       if (emo && (await roleFor(env, hub(env), from.id)) === 'owner') { await emojiCommand(env, hub(env), url.origin, from.id, emo[1] || ''); return; }
       if (await botInfo(env, url, from, text)) return;
