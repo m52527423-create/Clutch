@@ -370,7 +370,7 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
 /* ---------------- economy: drops to «Выигрыши», withdrawals to the staff group ---------------- */
 
 async function postWin(env: Env, h: ReturnType<typeof hub>, user: TgUser, src: 'case' | 'wheel', drop: Drop, ci: number): Promise<void> {
-  if (!['coin', 'frame', 'banner', 'skin'].includes(drop[0])) return;
+  if (!['coin', 'frame', 'banner', 'skin', 'prem'].includes(drop[0])) return;
   const me = await h.cardStats(user.id);
   const card = me && buildWin(user, tagNick(me.nick, me.tag), { src, kind: drop[0], idx: drop[0] === 'coin' ? 0 : drop[1], amt: drop[0] === 'coin' ? drop[1] : 0, rar: drop[2], ci });
   if (!card || !(await h.winAllowed(user.id))) return;

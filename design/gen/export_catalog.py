@@ -7,7 +7,7 @@ _SKINS = [[s[0], s[1], s[3]] for s in SKINS]
 _CASES = [list(c) for c in CASE_LIST]
 _PACKS = [list(p) for p in [(1000, 100, ""), (5500, 450, "+10%"), (12000, 900, "+20%"), (32000, 2200, "ВЫГОДНО")]]
 _cat = {
-  "frames": _FRAMES, "banners": _BANNERS, "skins": _SKINS, "cases": _CASES, "named": sorted(NAMED.keys()), "noCase": {"frames": FRAME_NOCASE}, "gone": {"frames": FRAME_GONE}, "premFrame": FRAME_PREM, "bannerFocus": BFOC[:len(CAT_BANNERS)],
+  "frames": _FRAMES, "banners": _BANNERS, "skins": _SKINS, "cases": _CASES, "named": sorted(NAMED.keys()), "noCase": {"frames": FRAME_NOCASE}, "gone": {"frames": FRAME_GONE}, "premFrame": FRAME_PREM, "week": {"case": WEEK_CASE, "frame": FRAME_WEEK, "banner": WEEK_BANNER, "prizes": WK_PRIZES, "weights": WK_W}, "bannerFocus": BFOC[:len(CAT_BANNERS)],
   "rarityWeights": {"common": 55, "rare": 28, "epic": 13, "legend": 4},
   "coinMult": {"common": 0.3, "rare": 0.7, "epic": 1.4, "legend": 3},
   "dupCoins": 2000,

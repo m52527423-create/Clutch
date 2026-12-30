@@ -1,6 +1,6 @@
 // Limits against spam and floods (30.12, the owner: «кулдаун везде, где недоброжелатели могут задудосить»). Four walls, from the outside in:
-//  1. Cloudflare, before the Worker: the zone's rate limiting rule for /api/* without pictures (tools/edge_rule.json, per IP). The address
-//     workers.dev is closed, otherwise it goes round the rule.
+//  1. Cloudflare, before the Worker: the zone's rate limiting rule for /api/* (tools/edge_rule.json, per IP). The address workers.dev
+//     has to be closed, otherwise it goes round the rule.
 //  2. The Worker's own limiters (bindings RL_*, approximate, per Cloudflare location): all requests of a player, his heavy reads, pictures
 //     and strangers per IP, the bot's private chat. A request stopped here never reaches the Hub.
 //  3. The Hub's exact cooldowns by action (RULES, in memory) for POST requests and for the live socket.

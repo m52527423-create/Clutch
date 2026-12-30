@@ -1,0 +1,12 @@
+{
+  "_": "The zone's rate limiting rule (30.12): PUT /zones/<zone>/rulesets/phases/http_ratelimit/entrypoint. The free plan allows one rule, a period and a block of 10 s, counted per IP and location. Needs the owner's yes, like every change on the live site. 300 = a phone that opens the rating (100 avatars and banners) three times in 10 s; mobile operators put many players behind one address.",
+  "rules": [
+    {
+      "ref": "clutch_api_flood",
+      "description": "Clutch: a flood of /api from one IP",
+      "expression": "starts_with(http.request.uri.path, \"/api/\")",
+      "action": "block",
+      "ratelimit": { "characteristics": ["cf.colo.id", "ip.src"], "period": 10, "requests_per_period": 300, "mitigation_timeout": 10 }
+    }
+  ]
+}

@@ -14,10 +14,10 @@ def dcell(d, amt):
 <span style="opacity: {H(p+"CoinOp")}; transition: opacity 0.4s ease">{coin(36)}</span>
 <span style="{SA}; font-size: 18px; line-height: 1; color: {H(p+"AmtC")}">{H(p+"Amt")}</span>
 <span style="{FC}; font-size: 10px; font-weight: 700; letter-spacing: 1px; color: {H(p+"BotC")}; background: {H(p+"BotBg")}; border-radius: 6px; padding: 2px 7px; white-space: nowrap">{H(p+"Bot")}</span></div>'''
-DAY7 = f'''<div style="grid-column: span 2; position: relative; overflow: hidden; height: 112px; border-radius: 16px; background: radial-gradient(circle at 25% 50%, rgba(255,197,61,0.25), rgba(255,197,61,0) 60%), linear-gradient(120deg, #1E1406, #0F0F11); border: {H("d7Bd")}; box-shadow: {H("d7Sh")}; display: flex; align-items: center; gap: 10px; padding: 0 12px">
-<span style="position: absolute; top: 7px; right: 8px; opacity: {H("d7LockOp")}">{LOCK}</span>
-<span style="opacity: {H("d7ArtOp")}">{case_art(70)}</span>
-<div style="display: flex; flex-direction: column; gap: 3px"><span style="{FC}; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; color: {H("d7LabC")}">{H("d7Lab")}</span><span style="{RU}; font-size: 18px; color: #FFFFFF; letter-spacing: 1px">КЕЙС</span><span style="font-size: 11px; color: rgba(255,255,255,0.5)">{H("d7Sub")}</span></div></div>'''
+DAY7 = f'''<button type="button" onClick="{H("openWeek")}" aria-label="Кейс недели: что внутри" style="grid-column: span 2; position: relative; overflow: hidden; min-height: 112px; box-sizing: border-box; border-radius: 16px; background: radial-gradient(circle at 26% 52%, rgb(255 197 61 / 0.22), rgb(255 197 61 / 0) 62%), linear-gradient(120deg, #1E1406, #0F0F11); border: {H("d7Bd")}; box-shadow: {H("d7Sh")}; display: flex; align-items: center; gap: 5px; padding: 8px 6px 8px 4px; font-family: inherit; text-align: left">
+<span style="position: absolute; top: 8px; right: 8px; opacity: {H("d7LockOp")}">{LOCK}</span>
+<span style="opacity: {H("d7ArtOp")}; flex-shrink: 0; line-height: 0">{week_case(82)}</span>
+<span style="display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0"><span style="{FC}; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; color: {H("d7LabC")}; white-space: nowrap">{H("d7Lab")}</span><span style="{RU}; font-size: 15.5px; line-height: 1.08; color: #FFFFFF">КЕЙС<br>НЕДЕЛИ</span><span style="margin-top: 2px; padding: 3px 6px; border-radius: 7px; background: {H("d7SBg")}; font-size: 10px; font-weight: 600; color: {H("d7SC")}; white-space: nowrap">{H("d7Sub")}</span></span></button>'''
 DAILY_NEW = '<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px">' + "".join(dcell(i + 1, a) for i, a in enumerate(AMT_D)) + DAY7 + '</div>'
 assert OVERLAYS.count(DAILY) == 1, 'daily grid'
 OVERLAYS = OVERLAYS.replace(DAILY, DAILY_NEW)
@@ -102,7 +102,8 @@ _swap("grant(item, from, where) {", r"""grant(item, from, where, dup) { const [k
   if (kind === 'coin') { this.showReveal({ rvKind: 'coin', rvAmt: v, rvRar: rar, rvFrom: from }); return; }
   if (kind === 'frame') { const own = s.fOwn.slice(), d = srv ? dup : own[v]; if (!srv) { own[v] = true; this.setState({ fOwn: own }); } this.showReveal({ rvKind: 'frame', rvIdx: v, rvRar: this.FR[v][2], rvFrom: from, rvDup: d }); return; }
   if (kind === 'banner') { const own = s.bOwn.slice(), d = srv ? dup : own[v]; if (!srv) { own[v] = true; this.setState({ bOwn: own }); } this.showReveal({ rvKind: 'banner', rvIdx: v, rvRar: this.BN[v][2], rvFrom: from, rvDup: d }); return; }
-  if (kind === 'case') { if (!srv) this.setState({ freeOpen: s.freeOpen + 1 }); this.showReveal({ rvKind: 'case', rvRar: 'epic', rvFrom: from }); return; }
+  if (kind === 'case') { if (!srv) this.setState({ freeOpen: s.freeOpen + 1 }); this.showReveal({ rvKind: 'case', rvIdx: v, rvRar: v === this.WKC ? rar : 'epic', rvFrom: from }); return; }
+  if (kind === 'prem' || kind === 'nc') { if (this.shRefresh_) this.shRefresh_(); this.showReveal({ rvKind: kind, rvAmt: v, rvRar: rar, rvFrom: from }); return; }
   if (kind === 'skin') { if (!srv) { const own = (s.sOwn || []).slice(); own[v] = (own[v] || 0) + 1; this.setState({ sOwn: own }); } this.showReveal({ rvKind: 'skin', rvIdx: v, rvRar: this.SK[v][1], rvFrom: from }); return; }
   if (kind === 'spins') { if (!srv) this.setState({ spins: s.spins + v }); this.showReveal({ rvKind: 'spins', rvAmt: v, rvRar: 'rare', rvFrom: from }); } }""")
 
@@ -131,7 +132,7 @@ _swap("claim = () => {", r"""claim = () => { const s = this.state; if (s.claimed
   this.srv_('daily/claim', {}).then(r => { this.clBusy_ = false;
     if (!r || !r.ok) { if (r && r.error === 'already') { this.setState({ claimed: true }); this.showToast('Награда дня уже забрана — приходи завтра'); } else this.showToast(this.ECE[r && r.error] || 'Не получилось, попробуй ещё раз'); return; }
     this.econApply_(r.state, r.credit); this.rvWhere_ = 'daily';
-    if (r.drop[0] === 'case') this.showReveal({ rvKind: 'case', rvRar: 'epic', rvFrom: 'Награда дня · день 7' });
+    if (r.drop[0] === 'case') this.showReveal({ rvKind: 'case', rvIdx: r.drop[1], rvRar: 'epic', rvFrom: 'Награда дня · день 7' });
     else this.showReveal({ rvKind: 'coin', rvAmt: r.drop[1], rvRar: 'common', rvFrom: 'Награда дня · день ' + r.n }); }); };""")
 
 _swap("buyOrEquip(kind) {", r"""buyOrEquip(kind) { const s = this.state, isF = kind === 'f', sel = isF ? s.fSel : s.bSel, own = isF ? s.fOwn : s.bOwn, eq = isF ? s.fEq : s.bEq, item = (isF ? this.FR : this.BN)[sel];
@@ -156,7 +157,7 @@ JS_ADD = JS_ADD.replace(_d, _d + "  if (/^(econ\\/|daily\\/claim)/.test(path)) r
 
 JS_ADD = JS_ADD + "\nAMTD = " + _ej.dumps(AMT_D) + ";\nWHW = " + _ej.dumps(WHEEL_W) + ";\n" + r"""
 /* ---------- economy (server) ---------- */
-ECE = { no_coins: 'Не хватает монет — пополни в магазине', no_spins: 'Попыток пока нет — бесплатная раз в 24 часа', already: 'Награда дня уже забрана', owned: 'Уже куплено', pending: 'Заявка уже у администрации', not_registered: 'Сначала пройди регистрацию', banned: 'Аккаунт заблокирован', network: 'Нет связи с сервером' };
+ECE = { no_coins: 'Не хватает монет — пополни в магазине', week_key: 'Кейс недели открывается за 7 дней подряд', week_only: 'Эта рамка только из кейса недели', no_spins: 'Попыток пока нет — бесплатная раз в 24 часа', already: 'Награда дня уже забрана', owned: 'Уже куплено', pending: 'Заявка уже у администрации', not_registered: 'Сначала пройди регистрацию', banned: 'Аккаунт заблокирован', network: 'Нет связи с сервером' };
 /* The free spin comes back 24 hours after the last one: the server tells how long is left, the app counts down while the tab is open. */
 spLeft_() { return Math.max(0, (this.state.spNx || 0) - Date.now()); }
 spTry_(s) { if (s.spins > 0 || s.spinning) return 'Попытки: ' + s.spins; const t = Math.ceil(this.spLeft_() / 1000); if (!s.spNx) return 'Попытки: 0'; const p = (n) => String(n).padStart(2, '0'); return 'Следующая прокрутка через ' + p(Math.floor(t / 3600)) + ':' + p(Math.floor(t / 60) % 60) + ':' + p(t % 60); }
@@ -166,15 +167,16 @@ econLoad_(credit) { this.srv_('econ').then(r => { if (r && r.ok && r.state && !t
 /* Canvas demo: the same rules, worked out here. */
 econDemo_(path, b) {
   const s = this.state, D = Date.now(); let spinIn = this.spLeft_(), bal = s.bal, spins = s.spins, keys = this.CASES.map((c, i) => (s.ckeys || [])[i] || 0), vouch = Object.assign({}, s.vch || {}), fOwn = s.fOwn.slice(), bOwn = s.bOwn.slice(), inv = (s.bagL || []).slice(), daily = { n: s.dayN || 1, claimed: !!s.claimed };
-  const give = (d, src) => { const [k, v] = d; if (k === 'coin') { bal += v; return { dup: false, credit: v }; } if (k === 'case') { keys[0]++; return { dup: false, credit: 0 }; } if (k === 'spins') { spins += v; return { dup: false, credit: 0 }; }
+  const give = (d, src) => { const [k, v] = d; if (k === 'coin') { bal += v; return { dup: false, credit: v }; } if (k === 'case') { keys[v]++; return { dup: false, credit: 0 }; } if (k === 'spins') { spins += v; return { dup: false, credit: 0 }; }
     if (k === 'frame' || k === 'banner') { const o = k === 'frame' ? fOwn : bOwn; if (o[v]) { bal += 2000; return { dup: true, credit: 2000 }; } o[v] = true; return { dup: false, credit: 0 }; }
+    if (k === 'prem') this.setState({ myPr: Math.max(D, s.myPr || 0) + v * 864e5 }); if (k === 'nc') this.setState({ myNc: s.myNc || 'fire', myNcSel: s.myNc || 'fire', myNcUntil: Math.max(D, s.myNcUntil || 0) + v * 864e5 });
     if (k === 'skin') inv.unshift({ id: D, idx: v, src, at: D, status: 'own', legacy: false }); return { dup: false, credit: 0 }; };
   const st = () => ({ bal, spins, spinIn, freeOpen: keys[0], keys, vouch, fOwn, bOwn, inv, daily, sOwn: this.SK.map((x, i) => inv.filter(it => it.idx === i && it.status !== 'paid').length) });
   const done = (o) => new Promise(res => setTimeout(() => res(Object.assign({ ok: true }, o, { state: st() })), 280));
   if (path === 'econ/case') { const C = this.CASES[b.ci] || this.CASES[0], free = keys[b.ci] > 0; if (!free && bal < C[2]) return done({ ok: false, error: 'no_coins' }); if (free) keys[b.ci]--; else bal -= C[2]; const drop = this.pickItem(b.ci); return done(Object.assign({ drop, free }, give(drop, 'Кейс ' + C[1]))); }
   if (path === 'econ/spin') { if (spins <= 0) return done({ ok: false, error: 'no_spins' }); spins--; if (!spinIn) spinIn = 86400000; let r = Math.random() * 100, k = 4; for (let i = 0; i < this.WHW.length; i++) { if (r < this.WHW[i]) { k = i; break; } r -= this.WHW[i]; } const p = this.PRZ[k].slice(); return done(Object.assign({ k, drop: p }, give(p, 'Колесо призов'))); }
   if (path === 'econ/buy') { const L = b.kind === 'frame' ? this.FR : this.BN, o = b.kind === 'frame' ? fOwn : bOwn, it = L[b.idx]; if (!it || o[b.idx]) return done({ ok: false, error: 'owned' }); if (bal < it[3]) return done({ ok: false, error: 'no_coins' }); bal -= it[3]; o[b.idx] = true; return done({}); }
-  if (path === 'daily/claim') { if (daily.claimed) return done({ ok: false, error: 'already' }); const n = daily.n, drop = n >= 7 ? ['case', 0, 'epic'] : ['coin', this.AMTD[n - 1], 'common']; daily = { n, claimed: true }; return done(Object.assign({ n, drop }, give(drop, 'Награда дня'))); }
+  if (path === 'daily/claim') { if (daily.claimed) return done({ ok: false, error: 'already' }); const n = daily.n, drop = n >= 7 ? ['case', this.WKC, 'epic'] : ['coin', this.AMTD[n - 1], 'common']; daily = { n, claimed: true }; return done(Object.assign({ n, drop }, give(drop, 'Награда дня'))); }
   if (path === 'econ/withdraw') { const it = inv.find(x => x.id === b.id); if (!it || it.status !== 'own') return done({ ok: false, error: 'pending' }); it.status = 'pending'; return done({}); }
   return done({});
 }
@@ -199,7 +201,7 @@ econVals(s) {
     v[p + 'Amt'] = '+' + this.fmt(this.AMTD[d - 1]); v[p + 'Bot'] = done ? '✓ ЗАБРАНО' : (today ? 'ЗАБРАТЬ' : 'СКОРО'); v[p + 'BotC'] = done ? '#2BD46A' : (today ? '#0B0B0C' : 'rgba(255,255,255,0.35)'); v[p + 'BotBg'] = today ? '#FF5500' : 'transparent'; }
   const t7 = n === 7 && !cl, d7 = n === 7 && cl;
   v.d7Bd = t7 ? '1.5px solid #FFC53D' : '1px solid rgba(255,197,61,0.5)'; v.d7Sh = t7 ? '0 0 26px rgba(255,197,61,0.35)' : 'none'; v.d7LockOp = t7 || d7 ? 0 : 1; v.d7ArtOp = d7 ? 0.45 : 1;
-  v.d7Lab = t7 ? 'СЕГОДНЯ · ДЕНЬ 7' : (d7 ? '✓ ЗАБРАНО' : 'ДЕНЬ 7'); v.d7LabC = d7 ? '#2BD46A' : '#FFC53D'; v.d7Sub = t7 ? 'Забирай — откроешь бесплатно' : 'Главный приз недели';
+  v.d7SBg = t7 ? '#FFC53D' : 'rgb(255 197 61 / 0.14)'; v.d7SC = t7 ? '#1E1406' : '#FFD66B'; v.d7Lab = t7 ? 'СЕГОДНЯ' : (d7 ? '✓ ЗАБРАНО' : 'ДЕНЬ 7'); v.d7LabC = d7 ? '#2BD46A' : '#FFC53D'; v.d7Sub = 'Что внутри ›';
   const ser = cl ? n : n - 1; v.dSer = ser > 0 ? 'СЕРИЯ ' + ser + ' ' + (ser === 1 ? 'ДЕНЬ' : ser < 5 ? 'ДНЯ' : 'ДНЕЙ') : 'НОВАЯ СЕРИЯ';
   // inventory
   v.bgX = s.bag ? '0%' : '105%'; v.bgPe = s.bag ? 'auto' : 'none'; v.openBag = this.openBag; v.closeBag = this.closeBag; v.bgBal = f(s.bal);

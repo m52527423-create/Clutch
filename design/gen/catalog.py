@@ -12,12 +12,14 @@ CAT_FRAMES=[ # url, name, rarity, price
 ("/_blob/b5aee1dd51e650d1ac37c5845ffad97c","Неон","rare",9000),
 ("/_blob/0220b1d66cf14501c75eebf643f134cc","DOX","legend",20000),
 ("/_blob/f1c12a9f2919a8a6b11afa891156e28b","Premium","legend",0), # not sold: worn while Premium is active
+("/_blob/dd2e34669617070c41a1946fd4e5bb7b","Оковы","epic",0), # only from the weekly case (30.12), made for the banner «В цепях»: design/blender/chains
 ]
 # frames that are no more: not in the shop, cases, gifts, inventory (the server gave their owners the coins back)
 FRAME_GONE=[5]
 # frames sold only in the shop: never dropped by cases
-FRAME_NOCASE=[5,10,11]
+FRAME_NOCASE=[5,10,11,12]
 FRAME_PREM=11
+FRAME_WEEK=12
 FRAMES_ON=[i for i in range(len(CAT_FRAMES)) if i not in FRAME_GONE]
 CAT_BANNERS=[ # 1600x400, upscaled x4 (Real-ESRGAN), subject on the right
 ("/_blob/f46e60b12adee3bea05fdc9a65ede604","Глубина","rare",9000),
@@ -38,7 +40,7 @@ RAR={"common":("ОБЫЧНАЯ","#A8B0C0"),"rare":("РЕДКАЯ","#4A8CFF"),"ep
 # How a frame sits on the avatar (owner, 27.12: small, like the competitor's, the bars lie on the avatar's edge, only the ornaments stick out).
 # In the 360x360 picture: side of the avatar's square, its centre x and y, the avatar's corner radius in % of the side. The picture is 360/side times the avatar: 1.2–1.35.
 # Frames 1, 2, 3, 6, 7, 8 are measured on the competitor's screenshot; the others follow the same rule.
-FRFIT=[[288,180,180.5,10],[298,180.5,180.5,10],[283,180,180,10],[281,180.5,181,10],[270,178.5,181,10],[281,180,180,10],[280,175.5,187,10],[279,180.3,179.5,10],[290,180.5,180.5,10],[274,180,176,26],[286,180,190,10],[292,183,183,10]]
+FRFIT=[[288,180,180.5,10],[298,180.5,180.5,10],[283,180,180,10],[281,180.5,181,10],[270,178.5,181,10],[281,180,180,10],[280,175.5,187,10],[279,180.3,179.5,10],[290,180.5,180.5,10],[274,180,176,26],[286,180,190,10],[292,183,183,10],[286,180,180,7]]
 # horizontal focus of each banner (object-position x %)
 BFOC=[75,75,55,70,65,45,65,85,60,88,70,85,80]
 # achievement and level banners (src/achievements.json): given by tasks, never sold or dropped
@@ -62,3 +64,13 @@ def frame_on(i,A):
     return f'<div style="position: relative; width: {A}px; height: {A}px"><div style="position: absolute; inset: 0; border-radius: {frame_rad(i,A)}; overflow: hidden; background: linear-gradient(160deg, #2A2A30, #141416)"><img src="{{{{avShow}}}}" alt="" style="display: block; width: 100%; height: 100%; object-fit: cover"></div>{frame_img(i,A)}</div>'
 def banner_style(i):
     return f"object-fit: cover; object-position: {BFOC[i]}% center"
+
+# ---- the case of the 7th day (30.12, the owner's list): never sold, prizes and chances (%) of its own; the owner changes the chances in the settings ----
+WEEK_CASE=9
+WEEK_BANNER=62
+WK_PRIZES=[["prem",30,"legend"],["banner",WEEK_BANNER,"epic"],["frame",FRAME_WEEK,"epic"],["nc",30,"epic"],["coin",1000,"rare"],["coin",500,"rare"],["coin",300,"common"],["case",WEEK_CASE,"common"]]
+WK_W=[5,8,7,10,10,18,27,15]
+assert sum(WK_W)==100
+WK_ART="/_blob/497655b3131a7ddd220ac239a4449f62"
+WK_CROWN="/_blob/297a7933ad7c115fece170ab5f3fe311"
+WK_NICK="/_blob/376b23caf5b9eb65c129c56a641eb022"

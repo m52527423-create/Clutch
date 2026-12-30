@@ -5,8 +5,8 @@ import { bannerInfo } from './ach';
 import CAT from './catalog.json';
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legend';
-export type ItemKind = 'coin' | 'frame' | 'banner' | 'skin' | 'case' | 'spins';
-/** [kind, index or coin amount, rarity] — the same shape the app uses. */
+export type ItemKind = 'coin' | 'frame' | 'banner' | 'skin' | 'case' | 'spins' | 'prem' | 'nc';
+/** [kind, index or coin amount (prem, nc: days; case: which one opens for free), rarity] — the same shape the app uses. */
 export type Drop = [ItemKind, number, Rarity];
 
 interface Catalog {
@@ -19,9 +19,12 @@ interface Catalog {
   gone?: { frames: number[] }; // taken out of the project: the slot stays, nobody can get or wear it
   bannerFocus: number[]; // horizontal focus (%) of the shop banners' pictures
   premFrame: number; // comes with Premium, never sold or dropped
+  week: { case: number; frame: number; banner: number; prizes: Drop[]; weights: number[] }; // the case of the 7th day: never sold, prizes and chances of its own
 }
 export const C = CAT as unknown as Catalog;
 export const goneFrame = (i: unknown): boolean => ((C.gone && C.gone.frames) || []).includes(Number(i));
+/** The case of the 7th day of the daily reward (30.12), and what only it gives. */
+export const WCASE = C.week;
 /** The banner only the prize wheel gives. */
 export const WHEEL_BANNER = C.wheel.prizes.find((p) => p[0] === 'banner')?.[1] ?? -1;
 
@@ -48,6 +51,7 @@ export const premCfg = (c: EconCfg): EconCfg => {
 export interface EconCfg {
   frames: number[]; banners: number[]; cases: number[]; themes: number[];
   weights: Record<Rarity, number>;
+  week: number[]; // chances of the prizes of the weekly case, %
   daily: number[]; dupCoins: number; startBal: number;
   matchCoins: number; killCoins: number; // coins for a registered match and for every kill in it
   weekP: number; weekT: number; // the player of the week; each member of the party of the week (weekly.ts)
@@ -58,7 +62,7 @@ export interface EconCfg {
 export function defaultCfg(): EconCfg {
   return {
     frames: C.frames.map((f) => f[2]), banners: C.banners.map((b) => b[2]), cases: C.cases.map((c) => c[2]), themes: THEME_PRICES.slice(),
-    weights: { ...C.rarityWeights }, daily: C.daily.slice(), dupCoins: C.dupCoins, startBal: C.startBal, matchCoins: 20, killCoins: 1, weekP: 5000, weekT: 3000,
+    weights: { ...C.rarityWeights }, week: C.week.weights.slice(), daily: C.daily.slice(), dupCoins: C.dupCoins, startBal: C.startBal, matchCoins: 20, killCoins: 1, weekP: 5000, weekT: 3000,
     stars: { nick: 29, nc30: 29, nc90: 69, unwarn: 35, reset: 99, pr30: 100, pr90: 250, pr180: 450, ql30: 300 },
     packs: C.packs.map((p) => [p[0], p[1]] as [number, number]),
   };
@@ -83,7 +87,7 @@ export function validateCfg(raw: unknown, lenient = false): { ok: true; cfg: Eco
   const list = (key: 'frames' | 'banners' | 'cases' | 'daily' | 'themes', lo: number, hi: number): number[] | string => {
     const a = Array.isArray(o[key]) ? (o[key] as unknown[]) : null;
     // A list added later (themes) may be missing in older saved settings: the defaults fill it.
-    return d[key].map((def, i) => { const n = a ? int(a[i], lo, hi) : null; if (n === null && !lenient && (a || key !== 'themes')) throw key; return n ?? def; });
+    return d[key].map((def, i) => { const n = a ? (i < a.length ? int(a[i], lo, hi) : def) : null; if (n === null && !lenient && (a || key !== 'themes')) throw key; return n ?? def; });
   };
   try {
     const frames = list('frames', 0, 10_000_000) as number[], banners = list('banners', 0, 10_000_000) as number[];
@@ -93,6 +97,10 @@ export function validateCfg(raw: unknown, lenient = false): { ok: true; cfg: Eco
     const weights = {} as Record<Rarity, number>;
     for (const r of ['common', 'rare', 'epic', 'legend'] as Rarity[]) { const n = int(w[r], 0, 100); if (n === null && !lenient) throw 'weights'; weights[r] = n ?? d.weights[r]; }
     if (weights.common + weights.rare + weights.epic + weights.legend !== 100) { if (!lenient) throw 'weights_sum'; Object.assign(weights, d.weights); }
+    // The weekly case came later (30.12): settings saved before it have no chances of it.
+    const wk = Array.isArray(o.week) ? (o.week as unknown[]) : null;
+    let week = d.week.map((def, i) => { const n = wk ? int(wk[i], 0, 100) : def; if (n === null && !lenient) throw 'week'; return n ?? def; });
+    if (week.reduce((a, b) => a + b, 0) !== 100) { if (!lenient) throw 'week_sum'; week = d.week.slice(); }
     const one = (key: 'dupCoins' | 'startBal' | 'matchCoins' | 'killCoins' | 'weekP' | 'weekT', lo: number, hi: number) => { const n = int(o[key], lo, hi); if (n === null && !lenient) throw key; return n ?? d[key]; };
     const st = (o.stars && typeof o.stars === 'object' ? o.stars : {}) as Record<string, unknown>;
     const stars = {} as Record<ServiceId, number>;
@@ -104,7 +112,7 @@ export function validateCfg(raw: unknown, lenient = false): { ok: true; cfg: Eco
       if ((c === null || s === null) && !lenient) throw 'packs';
       return [c ?? def[0], s ?? def[1]] as [number, number];
     });
-    return { ok: true, cfg: { frames, banners, cases, themes, weights, daily, dupCoins: one('dupCoins', 0, 1_000_000), startBal: one('startBal', 0, 1_000_000), matchCoins: one('matchCoins', 0, 100_000), killCoins: one('killCoins', 0, 10_000), weekP: one('weekP', 0, 1_000_000), weekT: one('weekT', 0, 1_000_000), stars, packs } };
+    return { ok: true, cfg: { frames, banners, cases, themes, weights, week, daily, dupCoins: one('dupCoins', 0, 1_000_000), startBal: one('startBal', 0, 1_000_000), matchCoins: one('matchCoins', 0, 100_000), killCoins: one('killCoins', 0, 10_000), weekP: one('weekP', 0, 1_000_000), weekT: one('weekT', 0, 1_000_000), stars, packs } };
   } catch (e) {
     return { ok: false, error: 'bad_' + String(e) };
   }
@@ -112,6 +120,7 @@ export function validateCfg(raw: unknown, lenient = false): { ok: true; cfg: Eco
 
 /** A case drop: rarity first, then an item of that rarity (or coins). Same rules as the app showed before. */
 export function rollCase(ci: number, cfg: EconCfg, rnd: () => number = Math.random): Drop {
+  if (ci === WCASE.case) return WCASE.prizes[pickWeighted(cfg.week, rnd)].slice() as Drop;
   const [key] = C.cases[ci], price = cfg.cases[ci];
   const named = C.named.includes(key);
   const rars: Rarity[] = ['common', 'rare', 'epic', 'legend'];
@@ -135,9 +144,9 @@ export function rollWheel(rnd: () => number = Math.random): { k: number; drop: D
 /** The free spin comes back this long after the last free one. */
 export const SPIN_FREE_MS = 86_400_000;
 
-/** Daily reward for day n of the 7-day cycle: coins on days 1–6, a free case on day 7. */
+/** Daily reward for day n of the 7-day cycle: coins on days 1–6, the weekly case on day 7. */
 export function dailyReward(n: number, cfg: EconCfg): Drop {
-  return n >= 7 ? ['case', 0, 'epic'] : ['coin', cfg.daily[Math.max(1, n) - 1], 'common'];
+  return n >= 7 ? ['case', WCASE.case, 'epic'] : ['coin', cfg.daily[Math.max(1, n) - 1], 'common'];
 }
 
 export function itemName(kind: ItemKind, idx: number): string {

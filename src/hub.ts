@@ -31,7 +31,7 @@ import { VOICE, dropVoice, makeVoice, voiceText, type Side, type VoiceData, type
 import { DC_ERR, addLink, fatal, findServer, type DcServer } from './discord';
 import { HELLO, HELLO_SIZE, dropLine, giveRole, headCount, helloCard, helloSetup, postHello, type HelloCfg, type HelloCheck, type Join } from './hello';
 import { QUAL, DAY, stdFrom, stdOk, type League, type QualProfile, type QualStd } from './qual';
-import { C as CAT, SPIN_FREE_MS, THEMES, rollCase, rollWheel, dailyReward, mergeCfg, validateCfg, defaultCfg, cleanReward, rewardText, itemName, goneFrame, VOUCHERS, type Drop, type EconCfg, type Reward, PREM, premCfg } from './econ';
+import { C as CAT, SPIN_FREE_MS, THEMES, rollCase, WCASE, rollWheel, dailyReward, mergeCfg, validateCfg, defaultCfg, cleanReward, rewardText, itemName, goneFrame, VOUCHERS, type Drop, type EconCfg, type Reward, PREM, premCfg } from './econ';
 
 export interface Profile {
   nick: string;
@@ -72,13 +72,19 @@ export interface EconState {
 const mskDay = (ts: number) => new Date(ts + 3 * 3600_000).toISOString().slice(0, 10);
 
 const ncName = (id: string) => ncById(id)?.name ?? id;
+/** A line of the weekly case in words. */
+function weekPrize(i: number): string {
+  const [k, v] = WCASE.prizes[i];
+  return k === 'coin' ? `${v} монет` : k === 'prem' ? `Premium на ${v} дней` : k === 'nc' ? `цветной ник на ${v} дней` : k === 'case' ? 'ещё одно открытие' : itemName(k, v);
+}
 /** Human list of what changed in the settings («Кейс Gold: 25000 → 30000»). */
 function cfgDiff(a: EconCfg, b: EconCfg): string[] {
   const out: string[] = [];
   const RAR: Record<string, string> = { common: 'обычная', rare: 'редкая', epic: 'эпическая', legend: 'легендарная' };
-  a.cases.forEach((v, i) => { if (v !== b.cases[i]) out.push(`Кейс ${CAT.cases[i][1]}: ${v} → ${b.cases[i]}`); });
+  a.week.forEach((v, i) => { if (v !== b.week[i]) out.push(`Кейс недели, ${weekPrize(i)}: ${v}% → ${b.week[i]}%`); });
+  a.cases.forEach((v, i) => { if (v !== b.cases[i] && i !== WCASE.case) out.push(`Кейс ${CAT.cases[i][1]}: ${v} → ${b.cases[i]}`); });
   a.themes.forEach((v, i) => { if (v !== b.themes[i]) out.push(`Цвет «${THEMES[i][1]}»: ${v} → ${b.themes[i]}`); });
-  a.frames.forEach((v, i) => { if (v !== b.frames[i] && i !== CAT.premFrame && !goneFrame(i)) out.push(`Рамка «${CAT.frames[i][0]}»: ${v} → ${b.frames[i]}`); });
+  a.frames.forEach((v, i) => { if (v !== b.frames[i] && i !== CAT.premFrame && i !== WCASE.frame && !goneFrame(i)) out.push(`Рамка «${CAT.frames[i][0]}»: ${v} → ${b.frames[i]}`); });
   a.banners.forEach((v, i) => { if (v !== b.banners[i]) out.push(`Баннер «${CAT.banners[i][0]}»: ${v} → ${b.banners[i]}`); });
   for (const k of Object.keys(a.weights) as (keyof EconCfg['weights'])[]) if (a.weights[k] !== b.weights[k]) out.push(`Шанс (${RAR[k]}): ${a.weights[k]}% → ${b.weights[k]}%`);
   a.daily.forEach((v, i) => { if (v !== b.daily[i]) out.push(`Награда дня ${i + 1}: ${v} → ${b.daily[i]}`); });
@@ -1827,7 +1833,15 @@ export class Hub extends DurableObject<Env> {
   private give(tg: number, d: Drop, src: string): { dup: boolean; credit: number; item?: number } {
     const [kind, v] = d;
     if (kind === 'coin') { this.sql.exec('UPDATE players SET bal = bal + ? WHERE tg_id = ?', v, tg); return { dup: false, credit: v }; }
-    if (kind === 'case') { this.sql.exec('UPDATE players SET free_open = free_open + 1 WHERE tg_id = ?', tg); return { dup: false, credit: 0 }; }
+    if (kind === 'case') { if (v) this.setKeys(tg, (a) => { a[v]++; }); else this.sql.exec('UPDATE players SET free_open = free_open + 1 WHERE tg_id = ?', tg); return { dup: false, credit: 0 }; }
+    if (kind === 'prem') {
+      const now = Date.now(), was = Number(this.row(tg)!.st_pr ?? 0), until = Math.max(now, was) + v * 86_400_000;
+      this.sql.exec('UPDATE players SET st_pr = ?, updated_at = ? WHERE tg_id = ?', until, now, tg);
+      if (was <= now) this.sql.exec('UPDATE players SET pr_nc = NULL WHERE tg_id = ?', tg); // a new term: the colour of the nick is picked again
+      this.sql.exec("INSERT INTO notifs (tg_id, kind, title, body, at) VALUES (?, 'shop', ?, ?, ?)", tg, `Premium на ${v} дней`, `${src}. Работает до ${msk(until)}.`, now);
+      return { dup: false, credit: 0 };
+    }
+    if (kind === 'nc') { this.ncAdd(tg, v); return { dup: false, credit: 0 }; }
     if ((kind === 'frame' || kind === 'banner') && this.ownsItem(tg, kind, v)) {
       const dup = this.econCfg().dupCoins;
       this.sql.exec('UPDATE players SET bal = bal + ? WHERE tg_id = ?', dup, tg);
@@ -1848,6 +1862,7 @@ export class Hub extends DurableObject<Env> {
     if (!r) return { ok: false, error: 'not_registered' };
     const cfg = this.econCfg(), name = CAT.cases[ci][1], price = this.cfgFor(r).cases[ci];
     const keys = this.keysOf(r), free = keys[ci] > 0;
+    if (!free && ci === WCASE.case) return { ok: false, error: 'week_key' }; // never sold
     if (!free && Number(r.bal) < price) return { ok: false, error: 'no_coins' };
     const drop = rollCase(ci, cfg);
     let got = { dup: false, credit: 0 };
@@ -1859,6 +1874,7 @@ export class Hub extends DurableObject<Env> {
       this.elog(tg, 'case', (free ? 0 : -price) + got.credit, `Кейс ${name}${free ? ' (бесплатно)' : ''} → ${this.dropText(drop, got.dup)}`);
     });
     this.achKick(tg);
+    if (drop[0] === 'prem' || drop[0] === 'nc') this.liveBroadcast(); // the crown and the colour show at once
     return { ok: true, drop, dup: got.dup, credit: got.credit, free, state: this.econState(tg)! };
   }
 
@@ -1887,6 +1903,7 @@ export class Hub extends DurableObject<Env> {
     const r = this.row(tg);
     if (!r) return { ok: false, error: 'not_registered' };
     if (kind === 'frame' && idx === CAT.premFrame) return { ok: false, error: 'prem_only' };
+    if (kind === 'frame' && idx === WCASE.frame) return { ok: false, error: 'week_only' };
     if (this.ownsItem(tg, kind, idx)) return { ok: false, error: 'owned' };
     const price = (kind === 'frame' ? this.cfgFor(r).frames : kind === 'banner' ? this.cfgFor(r).banners : this.cfgFor(r).themes)[idx];
     if (Number(r.bal) < price) return { ok: false, error: 'no_coins' };
@@ -2017,8 +2034,19 @@ export class Hub extends DurableObject<Env> {
     this.sql.exec('INSERT INTO econ_log (tg_id, kind, coins, detail, at) VALUES (?, ?, ?, ?, ?)', tg, kind, Math.round(coins), detail.slice(0, 200), Date.now());
   }
 
+  /** Days of the coloured nick: they add up; without a colour the old one stays (the player changes it in the shop for free). */
+  private ncAdd(tg: number, days: number, g?: string): { id: string; until: number } {
+    const p = this.row(tg)!, now = Date.now(), id = g && ncById(g) ? g : ncById(p.nc) ? String(p.nc) : NICK_COLORS[0].id;
+    const until = Math.max(now, Number(p.nc_until ?? 0)) + days * 86_400_000;
+    this.sql.exec('UPDATE players SET nc = ?, nc_until = ?, updated_at = ? WHERE tg_id = ?', id, until, now, tg);
+    return { id, until };
+  }
+
   private dropText(d: Drop, dup: boolean): string {
     const [k, v] = d;
+    if (k === 'prem') return `Premium на ${v} дней`;
+    if (k === 'nc') return `цветной ник на ${v} дней`;
+    if (k === 'case' && v === WCASE.case) return 'ещё одно бесплатное открытие';
     if (k === 'coin') return `${v} монет`;
     if (k === 'case') return 'бесплатный кейс';
     if (k === 'spins') return `${v} прокрутки рулетки`;
@@ -2040,12 +2068,7 @@ export class Hub extends DurableObject<Env> {
         coins += g.credit;
         out.push({ r, dup: g.dup });
       } else if (r.t === 'nc') {
-        const p = this.row(tg)!;
-        const active = Number(p.nc_until ?? 0) > now;
-        const id = r.g && ncById(r.g) ? r.g : active && ncById(p.nc) ? String(p.nc) : ncById(p.nc) ? String(p.nc) : NICK_COLORS[0].id;
-        const until = Math.max(now, Number(p.nc_until ?? 0)) + r.days! * 86_400_000;
-        this.sql.exec('UPDATE players SET nc = ?, nc_until = ?, updated_at = ? WHERE tg_id = ?', id, until, now, tg);
-        out.push({ r, nc: { id, until } });
+        out.push({ r, nc: this.ncAdd(tg, r.days!, r.g) });
       } else if (r.t in VOUCHERS) {
         const p = this.row(tg)!, v = this.vouchOf(p), k = VOUCHERS[r.t];
         v[k] = (v[k] || 0) + r.n!;

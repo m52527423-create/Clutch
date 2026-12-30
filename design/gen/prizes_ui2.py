@@ -64,7 +64,7 @@ FTILES='<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1f
 <div style="position: relative; width: 82px; height: 80px; display: flex; align-items: center; justify-content: center">{frame_on(i,round(76*FRFIT[i][0]/360))}</div>
 <span style="font-size: 11.5px; font-weight: 600; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%">{n}</span>
 <span style="{SA}; font-size: 13px; color: {H("fTC"+str(i))}">{H("fTP"+str(i))}</span></button>''' for i,(u,n,r,pr) in enumerate(CAT_FRAMES) if i not in FRAME_GONE)+'</div>'
-FRAMES_OV=overlay("fsX","fsPe",52,f'''{hdr("Рамки",f"{len(FRAMES_ON) - 1} рамок · за монеты","closeFS")}{mini_profile("pvBan","pvBanOp","fsPrev","fsPrevOp")}{selinfo("fs")}{sec("ВСЕ РАМКИ")}{FTILES}''')
+FRAMES_OV=overlay("fsX","fsPe",52,f'''{hdr("Рамки",f"{len(FRAMES_ON) - 2} рамок · за монеты","closeFS")}{mini_profile("pvBan","pvBanOp","fsPrev","fsPrevOp")}{selinfo("fs")}{sec("ВСЕ РАМКИ")}{FTILES}''')
 BTILES='<div style="display: flex; flex-direction: column; gap: 8px">'+"".join(f'''<button type="button" onClick="{H("sb"+str(i))}" style="position: relative; overflow: hidden; height: 78px; border-radius: 16px; padding: 0; background: #101012; border: 1.5px solid {H("bTB"+str(i))}; font-family: inherit; text-align: left">
 <img src="{u}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; {banner_style(i)}">
 <span aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(90deg, rgba(7,7,9,0.88), rgba(7,7,9,0.62) 30%, rgba(7,7,9,0) 62%), linear-gradient(0deg, rgba(7,7,9,0.55), rgba(7,7,9,0) 45%)"></span>
@@ -73,7 +73,9 @@ BTILES='<div style="display: flex; flex-direction: column; gap: 8px">'+"".join(f
 <span style="position: absolute; right: 10px; bottom: 8px; {SA}; font-size: 13px; color: {H("bTC"+str(i))}; background: rgba(0,0,0,0.55); border-radius: 7px; padding: 2px 8px">{H("bTP"+str(i))}</span></button>''' for i,(u,n,r,pr) in enumerate(CAT_BANNERS))+'</div>'
 BANNERS_OV=overlay("bsX","bsPe",52,f'''{hdr("Баннеры",f"{len(CAT_BANNERS)} баннеров · за монеты","closeBS")}{mini_profile("bsPrev","bsPrevOp","pvFr","pvFrOp")}{selinfo("bs")}{sec("ВСЕ БАННЕРЫ")}{BTILES}''')
 # ---------------- cases ----------------
-CASE_LIST=[("crimson","Crimson",5000),("emerald","Emerald",5000),("cobalt","Cobalt",7500),("violet","Violet",9000),("onyx","Onyx",12000),("ember","Ember",15000),("gold","Gold",25000),("jack","Jack",25000),("wtfbob","WTFBOB",25000)]
+CASE_LIST=[("crimson","Crimson",5000),("emerald","Emerald",5000),("cobalt","Cobalt",7500),("violet","Violet",9000),("onyx","Onyx",12000),("ember","Ember",15000),("gold","Gold",25000),("jack","Jack",25000),("wtfbob","WTFBOB",25000),("week","недели",0)] # the last one is the case of the 7th day (catalog.py WEEK_CASE)
+assert CASE_LIST[WEEK_CASE][0]=="week"
+def week_case(z): return f'<img src="{WK_ART}" alt="Кейс недели" style="display: block; width: {z}px; height: {z}px; object-fit: contain">'
 NAMED={"jack":("/_blob/c8bb632928c637701fa26087ee30935e","#3D6BFF"),"wtfbob":("/_blob/2f304e5b85ac9964016ba904c7931b04","#19D3B0")}
 exec(open("/home/claude/gen/skins.py").read())
 exec(open("/home/claude/gen/named_cases.py").read())
@@ -104,7 +106,7 @@ SLOTS="".join(f'''<div style="position: relative; box-sizing: border-box; width:
 <div style="position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); opacity: {H("rc"+str(j))}">{coin(48)}</div>
 <span style="position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; {SA}; font-size: 12px; color: #FFFFFF">{H("rl"+str(j))}</span>
 <span style="position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: {H("rb"+str(j))}"></span></div>''' for j in range(NSLOT))
-CASE_ARTS="".join((f'<div style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: {H("ca"+str(i))}; transition: opacity 0.2s ease"><span class="floatcase" style="display: block; line-height: 0">{case3d(230,k)}</span></div>' if k not in NAMED else f'<div style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: {H("ca"+str(i))}; transition: opacity 0.2s ease"><span class="floatcase" style="display: block; line-height: 0">{named_case(230,k)}</span></div>') for i,(k,n,p) in enumerate(CASE_LIST))
+CASE_ARTS="".join(f'<div style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: {H("ca"+str(i))}; transition: opacity 0.2s ease"><span class="floatcase" style="display: block; line-height: 0">{week_case(214)}</span></div>' if k=="week" else (f'<div style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: {H("ca"+str(i))}; transition: opacity 0.2s ease"><span class="floatcase" style="display: block; line-height: 0">{case3d(230,k)}</span></div>' if k not in NAMED else f'<div style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: {H("ca"+str(i))}; transition: opacity 0.2s ease"><span class="floatcase" style="display: block; line-height: 0">{named_case(230,k)}</span></div>') for i,(k,n,p) in enumerate(CASE_LIST))
 RARROW='<div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px">'+"".join(f'<div style="padding: 9px 4px; border-radius: 12px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-top: 2px solid {RAR[r][1]}; text-align: center"><div style="{FC}; font-size: 9.5px; font-weight: 700; letter-spacing: 1px; color: {RAR[r][1]}">{RAR[r][0]}</div><div style="{FM}; font-size: 13px; color: #FFFFFF; margin-top: 2px">{pc}</div></div>' for r,pc in [("common","55%"),("rare","28%"),("epic","13%"),("legend","4%")])+'</div>'
 
 def dtile(j):
@@ -155,15 +157,15 @@ def flyart(kind,html):
     return f'<div style="position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); opacity: {H("rk_"+kind)}; display: {H("rkd_"+kind)}; line-height: 0">{html}</div>'
 REVEAL=f'''<div role="dialog" aria-modal="true" aria-label="Получен приз" style="position: absolute; inset: 0; z-index: 95; background: rgba(5,5,6,0.95); opacity: {H("rvOp")}; pointer-events: {H("rvPe")}; transition: opacity 0.25s ease">
 <div style="position: absolute; left: 0; right: 0; top: 150px; display: flex; flex-direction: column; align-items: center; gap: 8px; opacity: {H("rvTxOp")}; transform: translateY({H("rvTxY")}); transition: opacity 0.35s ease 0.35s, transform 0.35s ease 0.35s"><span style="{FC}; font-size: 16px; font-weight: 700; letter-spacing: 5px; color: #FFFFFF">{H("rvTitle")}</span><span style="font-size: 13px; color: rgba(255,255,255,0.5)">{H("rvHead")}</span></div>
-<div style="position: absolute; left: 50%; top: 370px; width: 0; height: 0; transform: translate({H("rvFx")}, {H("rvFy")}) scale({H("rvSc")}); opacity: {H("rvItOp")}; transition: {H("rvTr")}; will-change: transform, opacity">
-{flyart("coin",coin(170))}{flyart("frame",FLY_FRAME)}{flyart("banner",FLY_BANNER)}{flyart("case",case3d(230,"crimson"))}{flyart("spins",FLY_SPINS)}{flyart("skin",'<img src="'+H("rvSkin")+'" alt="" style="width: 300px; height: 150px; filter: drop-shadow(0 12px 30px rgba(0,0,0,0.7))">')}</div>
-<div style="position: absolute; left: 24px; right: 24px; top: 500px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; opacity: {H("rvTxOp")}; transform: translateY({H("rvTxY")}); transition: opacity 0.35s ease 0.5s, transform 0.35s ease 0.5s"><span style="{RU}; font-size: {H("rvNameFs")}; line-height: 1.05; color: #FFFFFF">{H("rvName")}</span><span style="{FC}; font-size: 13px; font-weight: 700; letter-spacing: 2px; color: {H("rvRarC")}">{H("rvSub")}</span></div>
+<div style="position: absolute; left: 50%; top: min(370px, calc(100% - 352px)); width: 0; height: 0; transform: translate({H("rvFx")}, {H("rvFy")}) scale({H("rvSc")}); opacity: {H("rvItOp")}; transition: {H("rvTr")}; will-change: transform, opacity">
+{flyart("coin",coin(170))}{flyart("frame",FLY_FRAME)}{flyart("banner",FLY_BANNER)}{flyart("case",f'<span style="display: {H("rvCaA")}">{case3d(230,"crimson")}</span><span style="display: {H("rvCaW")}">{week_case(236)}</span>')}{flyart("prem",f'<img src="{WK_CROWN}" alt="" style="display: block; width: 214px; height: auto; filter: drop-shadow(0 14px 30px rgba(0,0,0,0.7))">')}{flyart("nc",f'<img src="{WK_NICK}" alt="" style="display: block; width: 280px; height: auto">')}{flyart("spins",FLY_SPINS)}{flyart("skin",'<img src="'+H("rvSkin")+'" alt="" style="width: 300px; height: 150px; filter: drop-shadow(0 12px 30px rgba(0,0,0,0.7))">')}</div>
+<div style="position: absolute; left: 24px; right: 24px; top: min(500px, calc(100% - 226px)); display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; opacity: {H("rvTxOp")}; transform: translateY({H("rvTxY")}); transition: opacity 0.35s ease 0.5s, transform 0.35s ease 0.5s"><span style="{RU}; font-size: {H("rvNameFs")}; line-height: 1.05; color: #FFFFFF">{H("rvName")}</span><span style="{FC}; font-size: 13px; font-weight: 700; letter-spacing: 2px; color: {H("rvRarC")}">{H("rvSub")}</span></div>
 <div style="position: absolute; left: 24px; right: 24px; bottom: 40px; display: flex; flex-direction: column; gap: 8px; opacity: {H("rvTxOp")}; transition: opacity 0.3s ease 0.7s">
 <button type="button" onClick="{H("rvMain")}" style="height: 56px; border-radius: 16px; border: 0; background: #FF5500; color: #0B0B0C; {FC}; font-size: 16px; font-weight: 700; letter-spacing: 1.5px">{H("rvB1")}</button>
 <button type="button" onClick="{H("rvAlt")}" style="height: 48px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.12); background: transparent; color: rgba(255,255,255,0.8); {FC}; font-size: 14px; font-weight: 700; letter-spacing: 1px; display: {H("rvB2D")}">{H("rvB2")}</button></div></div>'''
 TOPLAYER=REVEAL+"\n"+PAY
 import json as _j
-JS_DATA="NOCASE = "+_j.dumps(FRAME_NOCASE)+";\nFRG = "+_j.dumps(FRAME_GONE)+"; // frames taken out of the project\nFR = "+_j.dumps([[u,n,r,p] for u,n,r,p in CAT_FRAMES],ensure_ascii=False)+";\nBN = "+_j.dumps([[u,n,r,p] for u,n,r,p in ALL_BANNERS],ensure_ascii=False)+";\nNBS = "+str(len(CAT_BANNERS))+";\nRAR = "+_j.dumps(RAR,ensure_ascii=False)+";\nFRFIT = "+_j.dumps(FRFIT)+";\nBFOC = "+_j.dumps(BFOC)+";\nCASES = "+_j.dumps(CASE_LIST)+";\nSK = "+_j.dumps([[a,b,c,d] for a,b,c,d in SKINS],ensure_ascii=False)+";\nNAMEDK = "+_j.dumps({k:1 for k in NAMED})+";\nPACKS = [[1000, 100], [5500, 450], [12000, 900], [32000, 2200]];\n"
+JS_DATA="NOCASE = "+_j.dumps(FRAME_NOCASE)+";\nFRG = "+_j.dumps(FRAME_GONE)+"; // frames taken out of the project\nFR = "+_j.dumps([[u,n,r,p] for u,n,r,p in CAT_FRAMES],ensure_ascii=False)+";\nBN = "+_j.dumps([[u,n,r,p] for u,n,r,p in ALL_BANNERS],ensure_ascii=False)+";\nNBS = "+str(len(CAT_BANNERS))+";\nRAR = "+_j.dumps(RAR,ensure_ascii=False)+";\nFRFIT = "+_j.dumps(FRFIT)+";\nBFOC = "+_j.dumps(BFOC)+";\nCASES = "+_j.dumps(CASE_LIST)+";\nSK = "+_j.dumps([[a,b,c,d] for a,b,c,d in SKINS],ensure_ascii=False)+";\nNAMEDK = "+_j.dumps({k:1 for k in NAMED})+";\nWKC = "+str(WEEK_CASE)+";\nWKF = "+str(FRAME_WEEK)+";\nWKB_ = "+str(WEEK_BANNER)+";\nWKP = "+_j.dumps(WK_PRIZES)+";\nWKW = "+_j.dumps(WK_W)+";\nWKI = "+_j.dumps({'prem': WK_CROWN, 'nc': WK_NICK, 'case': WK_ART})+";\nPACKS = [[1000, 100], [5500, 450], [12000, 900], [32000, 2200]];\n"
 STATE_ADD="sOwn: [0, 0, 0, 0], free: false, ptab: 0, claimed: false, bal: 5853, spins: 1, wRot: 0, wDur: 0, spinning: false, fs: false, bs: false, cs: false, co: false, fOwn: ["+",".join(["false"]*len(CAT_FRAMES))+"], bOwn: ["+",".join(["false"]*len(CAT_BANNERS))+"], fEq: -1, bEq: -1, fSel: 0, bSel: 0, coIdx: 0, slots: [], reelX: 0, reelDur: 0, opening: false, freeOpen: 0, rv: false, rvShow: false, rvWhere: '', coWin: false, fly: 0, rvKind: 'coin', rvIdx: 0, rvAmt: 0, rvSrc: '', pa: false, paIdx: 0, "
 JS_ADD=JS_DATA+r"""
 fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
@@ -182,7 +184,8 @@ closeCS = () => { this.click(); this.swipe(); this.setState({ cs: false }); };
 closeCO = () => { if (this.state.opening) return; this.click(); this.swipe(); this.setState({ co: false, rv: false, rvShow: false, coWin: false }); };
 openCase(i) { this.click(); this.swipe(); this.setState({ co: true, coIdx: i, slots: this.mkSlots(i, null), reelDur: 0, reelX: this.reelStart() }); }
 reelStart() { const W = (typeof window !== 'undefined' && window.__W) || 390; return -48 - Math.max(2, Math.ceil((W / 2 - 48) / 104)) * 104; }
-pickItem(ci) { const w = { common: 55, rare: 28, epic: 13, legend: 4 }; let r = Math.random() * 100, rar = 'legend'; for (const k of ['common', 'rare', 'epic', 'legend']) { if (r < w[k]) { rar = k; break; } r -= w[k]; }
+wkPick_() { let r = Math.random() * 100; for (let i = 0; i < this.WKP.length; i++) { if (r < this.WKW[i]) return this.WKP[i].slice(); r -= this.WKW[i]; } return this.WKP[this.WKP.length - 1].slice(); }
+pickItem(ci) { if (ci === this.WKC) return this.wkPick_(); const w = { common: 55, rare: 28, epic: 13, legend: 4 }; let r = Math.random() * 100, rar = 'legend'; for (const k of ['common', 'rare', 'epic', 'legend']) { if (r < w[k]) { rar = k; break; } r -= w[k]; }
   const ck = this.CASES[ci][0], named = !!this.NAMEDK[ck], pool = []; if (!named) this.FR.forEach((f, i) => { if (f[2] === rar && this.NOCASE.indexOf(i) < 0) pool.push(['frame', i]); }); this.BN.forEach((b, i) => { if (b[2] === rar && i < this.NBS) pool.push(['banner', i]); }); this.SK.forEach((k, i) => { if (k[3] === ck && k[1] === rar) { pool.push(['skin', i]); pool.push(['skin', i]); } });
   if (rar === 'common' || pool.length === 0 || Math.random() < 0.35) { const base = this.CASES[ci][2]; const mult = { common: 0.3, rare: 0.7, epic: 1.4, legend: 3 }[rar]; return ['coin', Math.round(base * mult / 100) * 100, rar]; }
   const p = pool[Math.floor(Math.random() * pool.length)]; return [p[0], p[1], rar]; }
@@ -202,7 +205,7 @@ grant(item, from, where) { const [kind, v, rar] = item; const s = this.state; th
   if (kind === 'case') { this.setState({ freeOpen: s.freeOpen + 1 }); this.showReveal({ rvKind: 'case', rvRar: 'epic', rvFrom: from }); return; }
   if (kind === 'skin') { const own = (s.sOwn || []).slice(); own[v] = (own[v] || 0) + 1; this.setState({ sOwn: own }); this.showReveal({ rvKind: 'skin', rvIdx: v, rvRar: this.SK[v][1], rvFrom: from }); return; }
   if (kind === 'spins') { this.setState({ spins: s.spins + v }); this.showReveal({ rvKind: 'spins', rvAmt: v, rvRar: 'rare', rvFrom: from }); } }
-caseDrops_(ci) { const C = this.CASES[ci] || this.CASES[0], k = C[0], named = !!this.NAMEDK[k], L = []; this.SK.forEach((x, i) => { if (x[3] === k) L.push(['skin', i, x[1]]); }); if (!named) this.FR.forEach((x, i) => { if (this.NOCASE.indexOf(i) < 0) L.push(['frame', i, x[2]]); }); this.BN.forEach((x, i) => { if (i < this.NBS) L.push(['banner', i, x[2]]); });
+caseDrops_(ci) { if (ci === this.WKC) return this.WKP; const C = this.CASES[ci] || this.CASES[0], k = C[0], named = !!this.NAMEDK[k], L = []; this.SK.forEach((x, i) => { if (x[3] === k) L.push(['skin', i, x[1]]); }); if (!named) this.FR.forEach((x, i) => { if (this.NOCASE.indexOf(i) < 0) L.push(['frame', i, x[2]]); }); this.BN.forEach((x, i) => { if (i < this.NBS) L.push(['banner', i, x[2]]); });
   [['legend', 3], ['epic', 1.4], ['rare', 0.7], ['common', 0.3]].forEach(([r, m]) => L.push(['coin', Math.round(C[2] * m / 100) * 100, r])); const o = { legend: 0, epic: 1, rare: 2, common: 3 }; return L.sort((a, b) => o[a[2]] - o[b[2]]); }
 showReveal(o) { this.whoosh(); this.later_(() => this.beep(392, 784, 0.35, 0.05, 'triangle'), 380); this.setState(Object.assign({ rv: true, rvShow: false, rvDup: false, rvWhere: this.rvWhere_ || 'case' }, o)); this.later_(() => this.setState({ rvShow: true }), 50); }
 rvMain = () => { const s = this.state; this.click(); this.setState({ rv: false, rvShow: false, coWin: false });
@@ -210,6 +213,9 @@ rvMain = () => { const s = this.state; this.click(); this.setState({ rv: false, 
   else if ((s.rvKind === 'frame' || s.rvKind === 'banner') && s.rvDup) this.countUp(s.bal, s.bal + 2000);
   else if (s.rvKind === 'frame') { this.setState({ fEq: s.rvIdx }); this.showToast('Рамка надета'); }
   else if (s.rvKind === 'banner') { this.setState({ bEq: s.rvIdx }); this.showToast('Баннер надет'); }
+  else if (s.rvKind === 'prem') this.prOpen();
+  else if (s.rvKind === 'nc') { this.setState({ co: false, cs: false, free: false, bag: false }); this.openNick(); }
+  else if (s.rvKind === 'case' && s.rvIdx === this.WKC) { if (s.co && s.coIdx === this.WKC) { if (s.rvWhere === 'case') this.openIt(); } else this.openCase(this.WKC); }
   else if (s.rvKind === 'case') { this.setState(Object.assign(this.closeAll(), { cs: true })); this.later_(() => this.openCase(0), 400); }
   else if (s.rvKind === 'skin') this.showToast('Скин добавлен в инвентарь'); };
 rvAlt = () => { this.click(); this.setState({ rv: false, rvShow: false, coWin: false }); };
@@ -258,13 +264,16 @@ cosmVals(s) {
   B.forEach((x, i) => { v['sb' + i] = this['sb' + i]; v['bTB' + i] = s.bSel === i ? '#FF5500' : 'rgba(255,255,255,0.07)'; v['bTP' + i] = s.bEq === i ? 'НАДЕТО' : (s.bOwn[i] ? 'КУПЛЕНО' : f(x[3])); v['bTC' + i] = s.bEq === i ? '#FF7A33' : (s.bOwn[i] ? '#2BD46A' : '#FFFFFF'); });
   for (let i = 0; i < this.CASES.length; i++) { v['oc' + i] = this['oc' + i]; v['ca' + i] = s.coIdx === i ? 1 : 0; }
   for (let i = 0; i < 4; i++) v['buyPack' + i] = this['buyPack' + i];
-  const C = this.CASES[s.coIdx]; v.coName = 'Кейс ' + C[1]; v.coSub = this.NAMEDK[C[0]] ? 'Именной · скины · баннеры · монеты' : 'Рамки · баннеры · монеты';
+  const C = this.CASES[s.coIdx]; v.coName = 'Кейс ' + C[1]; v.coSub = s.coIdx === this.WKC ? 'Награда 7-го дня, купить нельзя' : this.NAMEDK[C[0]] ? 'Именной · скины · баннеры · монеты' : 'Рамки · баннеры · монеты';
   { const D = this.caseDrops_(s.coIdx); v.dpCnt = D.length + ' предметов'; for (let j = 0; j < 32; j++) { const it = D[j], p = 'dp' + j; v[p + 'D'] = it ? 'flex' : 'none'; const rr2 = R[it ? it[2] : 'common']; v[p + 'C'] = rr2[1]; v[p + 'T'] = rr2[0]; v[p + 'P'] = '50%'; v[p + 'IO'] = 1; v[p + 'CD'] = 'none';
     if (!it) { v[p + 'I'] = F[0][0]; v[p + 'W'] = '1px'; v[p + 'H'] = '1px'; v[p + 'R'] = '0px'; v[p + 'N'] = ''; continue; }
     if (it[0] === 'frame') { v[p + 'I'] = F[it[1]][0]; v[p + 'W'] = '56px'; v[p + 'H'] = '56px'; v[p + 'R'] = '0px'; v[p + 'N'] = F[it[1]][1]; }
     else if (it[0] === 'banner') { v[p + 'I'] = B[it[1]][0]; v[p + 'W'] = '92px'; v[p + 'H'] = '50px'; v[p + 'R'] = '8px'; v[p + 'P'] = this.BFOC[it[1]] + '%'; v[p + 'N'] = B[it[1]][1]; }
     else if (it[0] === 'skin') { v[p + 'I'] = this.SK[it[1]][2]; v[p + 'W'] = '104px'; v[p + 'H'] = '52px'; v[p + 'R'] = '0px'; v[p + 'N'] = this.SK[it[1]][0]; }
-    else { v[p + 'I'] = F[0][0]; v[p + 'W'] = '1px'; v[p + 'H'] = '1px'; v[p + 'R'] = '0px'; v[p + 'IO'] = 0; v[p + 'CD'] = 'flex'; v[p + 'N'] = f(it[1]) + ' монет'; } } } v.coArtOp = s.coWin ? 0.12 : (s.opening ? 0.35 : 1);
+    else if (this.WKI[it[0]]) { v[p + 'I'] = this.WKI[it[0]]; v[p + 'W'] = it[0] === 'case' ? '62px' : '84px'; v[p + 'H'] = it[0] === 'case' ? '62px' : '52px'; v[p + 'R'] = '0px'; v[p + 'N'] = { prem: 'Premium, ' + it[1] + ' дн.', nc: 'Цветной ник', case: 'Ещё прокрут' }[it[0]]; }
+    else { v[p + 'I'] = F[0][0]; v[p + 'W'] = '1px'; v[p + 'H'] = '1px'; v[p + 'R'] = '0px'; v[p + 'IO'] = 0; v[p + 'CD'] = 'flex'; v[p + 'N'] = f(it[1]) + ' монет'; } } }
+  if (s.coIdx === this.WKC) { v.dpCnt = this.WKP.length + ' призов'; this.WKP.forEach((it, j) => { v['dp' + j + 'T'] = this.RAR[it[2]][0] + ' · ' + this.WKW[j] + '%'; }); }
+  v.coArtOp = s.coWin ? 0.12 : (s.opening ? 0.35 : 1);
   const free = s.freeOpen > 0 && s.coIdx === 0;
   v.oiLbl = s.opening ? 'ОТКРЫВАЕТСЯ…' : (free ? 'ОТКРЫТЬ БЕСПЛАТНО' : 'ОТКРЫТЬ · ' + f(C[2])); v.oiCoinD = s.opening || free ? 'none' : 'inline-block';
   v.oiBg = s.opening ? '#1C1C20' : 'linear-gradient(180deg, #FF7A33, #FF5500)'; v.oiFg = s.opening ? '#6E6E75' : '#0B0B0C'; v.oiSh = s.opening ? 'none' : '0 8px 24px rgba(255,85,0,0.3)';
@@ -274,12 +283,13 @@ cosmVals(s) {
     if (it[0] === 'frame') { v['ri' + j] = F[it[1]][0]; v['rw' + j] = '86px'; v['rh' + j] = '86px'; v['rr' + j] = '0px'; v['ro' + j] = 1; v['rc' + j] = 0; v['rl' + j] = ''; }
     else if (it[0] === 'banner') { v['ri' + j] = B[it[1]][0]; v['rw' + j] = '84px'; v['rh' + j] = '52px'; v['rr' + j] = '8px'; v['ro' + j] = 1; v['rc' + j] = 0; v['rl' + j] = ''; }
     else if (it[0] === 'skin') { v['ri' + j] = this.SK[it[1]][2]; v['rw' + j] = '88px'; v['rh' + j] = '44px'; v['rr' + j] = '0px'; v['ro' + j] = 1; v['rc' + j] = 0; v['rl' + j] = ''; }
+    else if (this.WKI[it[0]]) { const cs = it[0] === 'case'; v['ri' + j] = this.WKI[it[0]]; v['rw' + j] = cs ? '66px' : '82px'; v['rh' + j] = cs ? '66px' : '50px'; v['rr' + j] = '0px'; v['ro' + j] = 1; v['rc' + j] = 0; v['rl' + j] = cs ? 'ЕЩЁ РАЗ' : it[1] + ' ДНЕЙ'; }
     else { v['ri' + j] = F[0][0]; v['rw' + j] = '10px'; v['rh' + j] = '10px'; v['rr' + j] = '0px'; v['ro' + j] = 0; v['rc' + j] = 1; v['rl' + j] = f(it[1]); } }
   // reveal
   const rr = R[s.rvRar] || R.common; v.rvOp = s.rv ? 1 : 0; v.rvPe = s.rv ? 'auto' : 'none';
   v.rvRar = rr[0]; v.rvRarC = rr[1]; v.rvGlow = rr[1] + '40'; v.rvBeam = rr[1] + '33'; v.rvLine = s.rvShow ? 1 : 0;
   v.rvItOp = s.rvShow ? 1 : 0; v.rvItY0 = s.rvShow ? '0px' : '24px'; v.rvItS = s.rvShow ? 1 : 0.92; v.rvItB = s.rvShow ? '0px' : '8px';
-  ['coin', 'frame', 'banner', 'case', 'spins', 'skin'].forEach(k => { const a = s.rvKind === k; v['rk_' + k] = a ? 1 : 0; v['rkd_' + k] = a ? 'block' : 'none'; v['rkf_' + k] = a ? 'flex' : 'none'; }); v.rvSkin = this.SK[s.rvKind === 'skin' ? s.rvIdx : 0][2];
+  v.rvCaW = s.rvIdx === this.WKC ? 'block' : 'none'; v.rvCaA = s.rvIdx === this.WKC ? 'none' : 'block'; ['coin', 'frame', 'banner', 'case', 'spins', 'skin', 'prem', 'nc'].forEach(k => { const a = s.rvKind === k; v['rk_' + k] = a ? 1 : 0; v['rkd_' + k] = a ? 'block' : 'none'; v['rkf_' + k] = a ? 'flex' : 'none'; }); v.rvSkin = this.SK[s.rvKind === 'skin' ? s.rvIdx : 0][2];
   v.rvFrame = F[s.rvKind === 'frame' ? s.rvIdx : 0][0]; const rg = this.fg(s.rvKind === 'frame' ? s.rvIdx : 0, 132); v.rvFR = this.fr_(s.rvKind === 'frame' ? s.rvIdx : 0, 132, 18); v.rvFL = rg[0]; v.rvFT = rg[1]; v.rvFW = rg[2]; v.rvBPos = this.BFOC[s.rvKind === 'banner' ? s.rvIdx : 0] + '%'; v.rvBanner = B[s.rvKind === 'banner' ? s.rvIdx : 0][0];
   v.rvHead = s.rvFrom || ''; v.rvRarT = rr[0];
   const O = { case: [0, -14], wheel: [0, -60], daily: [45, -128], pay: [0, 300] }[s.rvWhere] || [0, 0];
@@ -290,9 +300,12 @@ cosmVals(s) {
   v.wDim = 1;
   v.rvNameFs = '34px';
   if (s.rvKind === 'coin') { v.rvName = '+' + f(s.rvAmt); v.rvNameFs = '60px'; v.rvSub = 'CLUTCH COINS'; v.rvRarC = 'rgba(255,255,255,0.55)'; v.rvB1 = 'ЗАБРАТЬ'; v.rvB2 = ''; }
-  else if (s.rvKind === 'frame') { v.rvName = F[s.rvIdx][1]; v.rvSub = s.rvDup ? 'УЖЕ ЕСТЬ · +2 000 МОНЕТ' : 'РАМКА · ' + rr[0]; v.rvB1 = s.rvDup ? 'ЗАБРАТЬ 2 000' : 'НАДЕТЬ'; v.rvB2 = s.rvDup ? '' : 'В ИНВЕНТАРЬ'; }
-  else if (s.rvKind === 'banner') { v.rvName = B[s.rvIdx][1]; v.rvSub = s.rvDup ? 'УЖЕ ЕСТЬ · +2 000 МОНЕТ' : 'БАННЕР · ' + (this.PRZ.some((p) => p[0] === 'banner' && p[1] === s.rvIdx) ? 'ЭКСКЛЮЗИВ РУЛЕТКИ' : rr[0]); v.rvB1 = s.rvDup ? 'ЗАБРАТЬ 2 000' : 'НАДЕТЬ'; v.rvB2 = s.rvDup ? '' : 'В ИНВЕНТАРЬ'; }
+  else if (s.rvKind === 'frame') { v.rvName = F[s.rvIdx][1]; v.rvSub = s.rvDup ? 'УЖЕ ЕСТЬ · +2 000 МОНЕТ' : 'РАМКА · ' + (s.rvIdx === this.WKF ? 'ЭКСКЛЮЗИВ КЕЙСА НЕДЕЛИ' : rr[0]); v.rvB1 = s.rvDup ? 'ЗАБРАТЬ 2 000' : 'НАДЕТЬ'; v.rvB2 = s.rvDup ? '' : 'В ИНВЕНТАРЬ'; }
+  else if (s.rvKind === 'banner') { v.rvName = B[s.rvIdx][1]; v.rvSub = s.rvDup ? 'УЖЕ ЕСТЬ · +2 000 МОНЕТ' : 'БАННЕР · ' + (s.rvIdx === this.WKB_ ? 'ЭКСКЛЮЗИВ КЕЙСА НЕДЕЛИ' : this.PRZ.some((p) => p[0] === 'banner' && p[1] === s.rvIdx) ? 'ЭКСКЛЮЗИВ РУЛЕТКИ' : rr[0]); v.rvB1 = s.rvDup ? 'ЗАБРАТЬ 2 000' : 'НАДЕТЬ'; v.rvB2 = s.rvDup ? '' : 'В ИНВЕНТАРЬ'; }
   else if (s.rvKind === 'skin') { v.rvName = this.SK[s.rvIdx][0]; v.rvNameFs = '28px'; v.rvSub = 'СКИН · ' + rr[0]; v.rvB1 = 'ЗАБРАТЬ'; v.rvB2 = ''; }
+  else if (s.rvKind === 'prem') { v.rvName = 'Premium на ' + s.rvAmt + ' дней'; v.rvNameFs = '28px'; v.rvSub = 'УЖЕ РАБОТАЕТ'; v.rvB1 = 'ВЫБРАТЬ ЦВЕТ НИКА'; v.rvB2 = 'ПОЗЖЕ'; }
+  else if (s.rvKind === 'nc') { v.rvName = 'Цветной ник на ' + s.rvAmt + ' дней'; v.rvNameFs = '26px'; v.rvSub = 'УЖЕ РАБОТАЕТ'; v.rvB1 = 'ВЫБРАТЬ ЦВЕТ'; v.rvB2 = 'ПОЗЖЕ'; }
+  else if (s.rvKind === 'case' && s.rvIdx === this.WKC) { const ag = s.rvWhere === 'case'; v.rvName = ag ? 'Ещё один прокрут' : 'Кейс недели'; v.rvNameFs = ag ? '28px' : '34px'; v.rvSub = ag ? 'КЕЙС НЕДЕЛИ · БЕСПЛАТНО' : 'ОТКРЫВАЙ БЕСПЛАТНО'; v.rvB1 = ag ? 'ОТКРЫТЬ ЕЩЁ РАЗ' : 'ОТКРЫТЬ СЕЙЧАС'; v.rvB2 = 'ПОЗЖЕ'; }
   else if (s.rvKind === 'case') { v.rvName = 'Кейс Crimson'; v.rvSub = 'БЕСПЛАТНОЕ ОТКРЫТИЕ'; v.rvB1 = 'ОТКРЫТЬ СЕЙЧАС'; v.rvB2 = 'ПОЗЖЕ'; }
   else { v.rvName = '+2 прокрутки'; v.rvSub = 'РУЛЕТКА · КРУТИ СРАЗУ'; v.rvB1 = 'ЗАБРАТЬ'; v.rvB2 = ''; }
   v.rvB2D = v.rvB2 ? 'block' : 'none'; v.rvB2Op = v.rvB2 ? 1 : 0; v.rvB2Pe = v.rvB2 ? 'auto' : 'none'; v.rvMain = this.rvMain; v.rvAlt = this.rvAlt;

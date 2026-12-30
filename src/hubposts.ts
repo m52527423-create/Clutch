@@ -8,7 +8,7 @@ import { ncById } from './nickcolor';
 // allows one screenshot every 10 seconds and 10 minutes of browser time a day.
 import { BANNERS_TOTAL, bannerFocus, bannerInfo } from './ach';
 import { AB, SHEET, bannerUrl, postBanner, sheetHtml, type BannerJob } from './abanner';
-import { C, goneFrame, WHEEL_BANNER } from './econ';
+import { C, goneFrame, WCASE, WHEEL_BANNER } from './econ';
 import type { Env } from './worker';
 import type { Hub, RosterPlayer, MatchRow } from './hub';
 import { botApi, botApiForm, type TgUser } from './telegram';
@@ -269,7 +269,7 @@ export const BANNER_FOCUS = C.bannerFocus;
 const seenBanner = (i: number) => (i >= 0 && i < BANNERS_TOTAL) || i >= AB;
 const focusOf = (i: number) => (i >= AB ? 50 : BANNER_FOCUS[i] ?? bannerFocus(i) ?? 70);
 const SKINS: [string, WinData['rarity'], string][] = [['Butterfly «Legacy»', 'legend', 'butterfly'], ['M4A1 «Bubblegum»', 'epic', 'm4'], ['Karambit «Scratch»', 'legend', 'karambit'], ['AKR «Necromancer»', 'epic', 'akr']];
-const CASE_NAMES = ['Crimson', 'Emerald', 'Cobalt', 'Violet', 'Onyx', 'Ember', 'Gold', 'Jack', 'WTFBOB'];
+const CASE_NAMES = ['Crimson', 'Emerald', 'Cobalt', 'Violet', 'Onyx', 'Ember', 'Gold', 'Jack', 'WTFBOB', 'недели'];
 
 export interface WinJob extends WinData { nick: string; tg: number; caseName: string; amount: number; src?: 'case' | 'wheel' }
 
@@ -287,8 +287,9 @@ export function buildWin(user: TgUser, nick: string, b: Record<string, unknown>)
     return { ...base, amount: amt, kind: 'coin', rarity: rar, title: `${amt} Clutch Coins`, sub: 'Coins добавлены на баланс', img: 'card/coins.png' };
   }
   const fr = C.frames[idx], bn = bannerInfo(idx);
-  if (kind === 'frame' && fr && !goneFrame(idx)) return { ...base, kind: 'frame', rarity: fr[1], title: `Рамка «${fr[0]}»`, sub: 'Награда ждёт тебя в инвентаре', img: `img/frame${idx}.webp` };
-  if (kind === 'banner' && bn) return { ...base, kind: 'banner', rarity: bn.rarity as WinData['rarity'], title: `Баннер «${bn.name}»`, sub: idx === WHEEL_BANNER ? 'Эксклюзив: только из рулетки' : 'Награда ждёт тебя в инвентаре', img: `img/banner${idx}.webp`, pos: BANNER_FOCUS[idx] ?? bannerFocus(idx) ?? 70 };
+  if (kind === 'prem') return { ...base, kind: 'frame', rarity: 'legend', title: `Premium на ${idx} дней`, sub: 'Уже работает', img: 'img/premcrown.webp' };
+  if (kind === 'frame' && fr && !goneFrame(idx)) return { ...base, kind: 'frame', rarity: fr[1], title: `Рамка «${fr[0]}»`, sub: idx === WCASE.frame ? 'Эксклюзив: только из кейса недели' : 'Награда ждёт тебя в инвентаре', img: `img/frame${idx}.webp` };
+  if (kind === 'banner' && bn) return { ...base, kind: 'banner', rarity: bn.rarity as WinData['rarity'], title: `Баннер «${bn.name}»`, sub: idx === WHEEL_BANNER ? 'Эксклюзив: только из рулетки' : idx === WCASE.banner ? 'Эксклюзив: только из кейса недели' : 'Награда ждёт тебя в инвентаре', img: `img/banner${idx}.webp`, pos: BANNER_FOCUS[idx] ?? bannerFocus(idx) ?? 70 };
   if (kind === 'skin' && SKINS[idx]) return { ...base, kind: 'skin', rarity: SKINS[idx][1], title: SKINS[idx][0], sub: 'Награда ждёт тебя в инвентаре', img: `card/${SKINS[idx][2]}.webp` };
   return null;
 }
@@ -311,7 +312,7 @@ function captionOf(kind: PostKind, d: unknown): string {
   const who = `<a href="tg://user?id=${w.tg}">${esc(w.nick)}</a>`;
   const what = w.kind === 'coin' ? `<b>${w.amount}</b> Clutch Coins` : `<b>${esc(w.title)}</b>`;
   return `${ownId('gift') ? em('gift') : `<tg-emoji emoji-id="${WIN_EMOJI.drop}">💫</tg-emoji>`} ${who} выбил ${what} · ${RARITY[w.rarity][0].toLowerCase()}\n` +
-    (w.src === 'wheel' ? '🎡 Колесо призов' : `${ownId('case') ? em('case') : `<tg-emoji emoji-id="${WIN_EMOJI.box}">📦</tg-emoji>`} Кейс «${esc(w.caseName)}»`);
+    (w.src === 'wheel' ? '🎡 Колесо призов' : `${ownId('case') ? em('case') : `<tg-emoji emoji-id="${WIN_EMOJI.box}">📦</tg-emoji>`} ${w.caseName === 'недели' ? 'Кейс недели' : `Кейс «${esc(w.caseName)}»`}`);
 }
 
 function cardOf(kind: PostKind, base: string, d: unknown): { html: string; size: CardSize } {

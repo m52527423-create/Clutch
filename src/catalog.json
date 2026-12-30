@@ -59,6 +59,11 @@
    "Premium",
    "legend",
    0
+  ],
+  [
+   "Оковы",
+   "epic",
+   0
   ]
  ],
  "banners": [
@@ -195,6 +200,11 @@
    "wtfbob",
    "WTFBOB",
    25000
+  ],
+  [
+   "week",
+   "недели",
+   0
   ]
  ],
  "named": [
@@ -205,7 +215,8 @@
   "frames": [
    5,
    10,
-   11
+   11,
+   12
   ]
  },
  "gone": {
@@ -214,6 +225,63 @@
   ]
  },
  "premFrame": 11,
+ "week": {
+  "case": 9,
+  "frame": 12,
+  "banner": 62,
+  "prizes": [
+   [
+    "prem",
+    30,
+    "legend"
+   ],
+   [
+    "banner",
+    62,
+    "epic"
+   ],
+   [
+    "frame",
+    12,
+    "epic"
+   ],
+   [
+    "nc",
+    30,
+    "epic"
+   ],
+   [
+    "coin",
+    1000,
+    "rare"
+   ],
+   [
+    "coin",
+    500,
+    "rare"
+   ],
+   [
+    "coin",
+    300,
+    "common"
+   ],
+   [
+    "case",
+    9,
+    "common"
+   ]
+  ],
+  "weights": [
+   5,
+   8,
+   7,
+   10,
+   10,
+   18,
+   27,
+   15
+  ]
+ },
  "bannerFocus": [
   75,
   75,
