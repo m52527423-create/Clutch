@@ -204,18 +204,29 @@ def main():
         sys.exit('anim.js: ' + r.stderr)
     v_anim = 'anim-%s.js' % short_hash(r.stdout)
     write(os.path.join(OUT, v_anim), r.stdout)
+    # The site in a browser: the login page and the desktop screens (web/src/pc, Preact), loaded only there.
+    extra = {}
+    for key, src, args in (('SITE', 'site.js', ['--format=iife']), ('PCJS', 'pc/main.jsx', ['--format=iife', '--jsx=automatic', '--jsx-import-source=preact']), ('PCCSS', 'pc/pc.css', [])):
+        r = subprocess.run(['npx', 'esbuild', os.path.join(SRC, src), '--bundle', '--minify', '--target=es2020', '--external:/card/*', '--log-level=error'] + args, cwd=ROOT, capture_output=True, text=True)
+        if r.returncode:
+            sys.exit(src + ': ' + r.stderr)
+        extra[key] = '%s-%s.%s' % (key.lower().replace('js', '').replace('css', ''), short_hash(r.stdout), 'css' if key == 'PCCSS' else 'js')
+        write(os.path.join(OUT, extra[key]), r.stdout)
     wasm = open(os.path.join(ROOT, 'web', 'vendor', 'webp', 'webp_enc.wasm'), 'rb').read()
     v_wasm = 'webp-%s.wasm' % short_hash(wasm)
     with open(os.path.join(OUT, v_wasm), 'wb') as f:
         f.write(wasm)
 
-    build_id = short_hash(v_screen + v_rt + v_app + v_css + v_anim)
+    build_id = short_hash(v_screen + v_rt + v_app + v_css + v_anim + ''.join(sorted(extra.values())))
     index = read(os.path.join(SRC, 'index.html'))
     index = (index.replace('{{RT}}', 'rt-%s.js' % v_rt)
                   .replace('{{APP}}', 'app-%s.js' % v_app)
                   .replace('{{CSS}}', 'style-%s.css' % v_css)
                   .replace('{{SCREEN}}', 'screen-%s.html' % v_screen)
                   .replace('{{ANIM}}', v_anim)
+                  .replace('{{SITE}}', extra['SITE'])
+                  .replace('{{PCJS}}', extra['PCJS'])
+                  .replace('{{PCCSS}}', extra['PCCSS'])
                   .replace('{{WASM}}', v_wasm)
                   .replace('{{BUILD}}', build_id))
     write(os.path.join(OUT, 'index.html'), index)

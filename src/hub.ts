@@ -4,6 +4,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { Env } from './worker';
 import type { TgUser } from './telegram';
+import { SITE, passBad, passHash, passSame, rnd, type SiteMeta, type SiteUser } from './site';
 import { em, msk, PUNISH_NAME } from './botui';
 import { setOwn } from './ownemoji';
 import { emojiStep, type EmojiJob } from './emojipack';
@@ -403,6 +404,12 @@ export class Hub extends DurableObject<Env> {
     this.sql.exec("CREATE TABLE IF NOT EXISTS tgq (id INTEGER PRIMARY KEY AUTOINCREMENT, chat TEXT NOT NULL, method TEXT NOT NULL, body TEXT NOT NULL, after TEXT NOT NULL DEFAULT '', tries INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, due INTEGER NOT NULL)");
     this.sql.exec('CREATE TABLE IF NOT EXISTS bcasts (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, host TEXT NOT NULL, by_nick TEXT, total INTEGER NOT NULL, sent INTEGER NOT NULL DEFAULT 0, failed INTEGER NOT NULL DEFAULT 0, cur INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, done_at INTEGER)');
     // Players blocked by players, and the friend requests of the last day.
+    // The site in a browser (site.ts): logins that wait for the bot, open sessions, passwords, wrong passwords by address.
+    this.sql.exec("CREATE TABLE IF NOT EXISTS site_login (id TEXT PRIMARY KEY, key TEXT NOT NULL, num INTEGER NOT NULL, nums TEXT NOT NULL, ua TEXT NOT NULL, place TEXT NOT NULL, st TEXT NOT NULL DEFAULT 'w', at INTEGER NOT NULL, tg_id INTEGER, usr TEXT)");
+    this.sql.exec('CREATE TABLE IF NOT EXISTS site_sess (sid TEXT PRIMARY KEY, tg_id INTEGER NOT NULL, usr TEXT NOT NULL, ua TEXT NOT NULL, place TEXT NOT NULL, via TEXT NOT NULL, at INTEGER NOT NULL, seen INTEGER NOT NULL)');
+    this.sql.exec('CREATE INDEX IF NOT EXISTS site_sess_tg ON site_sess (tg_id)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS site_pass (tg_id INTEGER PRIMARY KEY, salt TEXT NOT NULL, hash TEXT NOT NULL, at INTEGER NOT NULL, fails INTEGER NOT NULL DEFAULT 0, till INTEGER NOT NULL DEFAULT 0)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS site_fail (k TEXT NOT NULL, at INTEGER NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS blocks (a INTEGER NOT NULL, b INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (a, b))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS turns (k TEXT PRIMARY KEY, day TEXT NOT NULL, n INTEGER NOT NULL, at INTEGER NOT NULL)'); // avatars and banners: the last change and how many today (guard.ts TURNS)
     this.sql.exec('CREATE TABLE IF NOT EXISTS req_log (from_id INTEGER NOT NULL, to_id INTEGER NOT NULL, at INTEGER NOT NULL, dm INTEGER NOT NULL DEFAULT 0)');
@@ -821,6 +828,116 @@ export class Hub extends DurableObject<Env> {
     this.liveTell(tg);
     this.liveBroadcast();
     return { ok: true, tg, nick: String(r.nick), user: r.tg_username == null ? null : String(r.tg_username) };
+  }
+
+  /* ---------- the site in a browser (site.ts) ---------- */
+
+  private siteHash: number[] = [];
+  async siteStart(m: SiteMeta): Promise<{ id: string; key: string; num: number }> {
+    const now = Date.now(); this.sql.exec('DELETE FROM site_login WHERE at < ?', now - 2 * SITE.wait);
+    const id = rnd(16), key = rnd(24), set = new Set<number>(); // 16 bytes = 22 letters: fits Telegram's start parameter
+    while (set.size < 3) set.add(10 + (crypto.getRandomValues(new Uint32Array(1))[0] % 90));
+    const nums = [...set], num = nums[crypto.getRandomValues(new Uint32Array(1))[0] % 3];
+    this.sql.exec('INSERT INTO site_login (id, key, num, nums, ua, place, at) VALUES (?, ?, ?, ?, ?, ?, ?)', id, key, num, JSON.stringify(nums), m.ua, m.place, now);
+    return { id, key, num };
+  }
+  private siteLogin(id: string): Record<string, SqlStorageValue> | null {
+    const r = this.sql.exec('SELECT * FROM site_login WHERE id = ?', id).toArray()[0];
+    return r && Date.now() - Number(r.at) < SITE.wait ? r : null;
+  }
+  /** The bot asks: what to show to the player. The first who opens the link takes it, nobody else can answer. */
+  async siteLook(id: string, u: TgUser): Promise<(SiteMeta & { nums: number[] }) | null> {
+    const r = this.siteLogin(id);
+    if (!r || r.st !== 'w' || (r.tg_id != null && Number(r.tg_id) !== u.id)) return null;
+    this.sql.exec('UPDATE site_login SET tg_id = ? WHERE id = ?', u.id, id);
+    return { ua: String(r.ua), place: String(r.place), nums: JSON.parse(String(r.nums)) as number[] };
+  }
+  /** num 0 = «Это не я». One answer for one login. */
+  async siteAnswer(id: string, u: TgUser, num: number): Promise<'ok' | 'no' | 'wrong' | 'gone'> {
+    const r = this.siteLogin(id);
+    if (!r || r.st !== 'w' || Number(r.tg_id) !== u.id) return 'gone';
+    const ok = num > 0 && num === Number(r.num);
+    this.sql.exec('UPDATE site_login SET st = ?, usr = ? WHERE id = ?', ok ? 'y' : 'n', siteUsr(u), id);
+    return ok ? 'ok' : num > 0 ? 'wrong' : 'no';
+  }
+  /** The browser asks every few seconds; a confirmed login turns into a session once. */
+  async sitePoll(id: string, key: string): Promise<{ st: 'w' | 'n' | 'gone' } | { st: 'ok'; sid: string }> {
+    const r = this.siteLogin(id);
+    if (!r || String(r.key) !== key) return { st: 'gone' };
+    if (r.st === 'w') return { st: 'w' };
+    this.sql.exec('DELETE FROM site_login WHERE id = ?', id);
+    if (r.st !== 'y') return { st: 'n' };
+    return { st: 'ok', sid: this.siteOpen(Number(r.tg_id), String(r.usr), { ua: String(r.ua), place: String(r.place) }, 't') };
+  }
+  private siteOpen(tg: number, usr: string, m: SiteMeta, via: 't' | 'p'): string {
+    const sid = rnd(32), now = Date.now();
+    this.sql.exec('DELETE FROM site_sess WHERE seen < ?', now - SITE.days * 86_400_000);
+    this.sql.exec('INSERT INTO site_sess (sid, tg_id, usr, ua, place, via, at, seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', sid, tg, usr, m.ua, m.place, via, now, now);
+    this.sql.exec('DELETE FROM site_sess WHERE tg_id = ? AND sid NOT IN (SELECT sid FROM site_sess WHERE tg_id = ? ORDER BY seen DESC, at DESC LIMIT ?)', tg, tg, SITE.sess);
+    return sid;
+  }
+  async siteUser(sid: string): Promise<SiteUser | null> {
+    const r = this.sql.exec('SELECT * FROM site_sess WHERE sid = ?', sid).toArray()[0], now = Date.now();
+    if (!r || now - Number(r.seen) > SITE.days * 86_400_000) return null;
+    if (now - Number(r.seen) > 3_600_000) this.sql.exec('UPDATE site_sess SET seen = ? WHERE sid = ?', now, sid);
+    return { user: { ...(JSON.parse(String(r.usr)) as TgUser), id: Number(r.tg_id) }, sid, via: r.via === 'p' ? 'p' : 't', at: Number(r.at) };
+  }
+  /** WalkerX ID and password. A wrong ID and a wrong password sound the same and take the same time. */
+  async sitePass(gid: string, pass: string, m: SiteMeta, ip: string): Promise<{ ok: true; sid: string; tg: number } | { ok: false; error: string; wait?: number; guess?: number }> {
+    const now = Date.now(), k = 'ip:' + ip;
+    this.sql.exec('DELETE FROM site_fail WHERE at < ?', now - SITE.ipWin);
+    const f = this.sql.exec('SELECT COUNT(*) AS n, MIN(at) AS a FROM site_fail WHERE k = ?', k).one();
+    if (Number(f.n) >= SITE.ipTries) return { ok: false, error: 'cool', wait: Math.ceil((Number(f.a) + SITE.ipWin - now) / 1000) };
+    const p = this.sql.exec('SELECT tg_id, tg_username, tg_name FROM players WHERE gid_key = ?', gid.trim().toLowerCase()).toArray()[0];
+    const w = p ? this.sql.exec('SELECT * FROM site_pass WHERE tg_id = ?', Number(p.tg_id)).toArray()[0] : undefined;
+    if (w && Number(w.till) > now) return { ok: false, error: 'locked', wait: Math.ceil((Number(w.till) - now) / 1000) };
+    // a crowd of addresses guessing together must not keep the Hub busy with hashing
+    this.siteHash = this.siteHash.filter((t) => now - t < 60_000);
+    if (this.siteHash.length >= SITE.perMin) return { ok: false, error: 'cool', wait: 30 };
+    this.siteHash.push(now);
+    const got = await passHash(this.env.BOT_TOKEN!, w ? String(w.salt) : 'nobody', pass);
+    if (!p || !w || !passSame(got, String(w.hash))) {
+      this.sql.exec('INSERT INTO site_fail (k, at) VALUES (?, ?)', k, now);
+      if (!w) return { ok: false, error: 'bad_login' };
+      const n = Number(this.sql.exec('SELECT fails FROM site_pass WHERE tg_id = ?', Number(w.tg_id)).one().fails) + 1, lock = n >= SITE.tries;
+      this.sql.exec('UPDATE site_pass SET fails = ?, till = ? WHERE tg_id = ?', lock ? 0 : n, lock ? now + SITE.lock : 0, Number(w.tg_id));
+      return lock ? { ok: false, error: 'locked', wait: SITE.lock / 1000, guess: Number(w.tg_id) } : { ok: false, error: 'bad_login' };
+    }
+    this.sql.exec('UPDATE site_pass SET fails = 0, till = 0 WHERE tg_id = ?', Number(w.tg_id));
+    const u: TgUser = { id: Number(p.tg_id), first_name: String(p.tg_name ?? ''), username: p.tg_username ? String(p.tg_username) : undefined };
+    return { ok: true, sid: this.siteOpen(u.id, siteUsr(u), m, 'p'), tg: u.id };
+  }
+  async siteInfo(tg: number, sid: string): Promise<{ pass: boolean; passAt: number; list: { id: string; ua: string; place: string; via: string; at: number; seen: number; me: boolean }[] }> {
+    const w = this.sql.exec('SELECT at FROM site_pass WHERE tg_id = ?', tg).toArray()[0];
+    const L = this.sql.exec('SELECT * FROM site_sess WHERE tg_id = ? AND seen > ? ORDER BY seen DESC', tg, Date.now() - SITE.days * 86_400_000).toArray();
+    return { pass: !!w, passAt: Number(w?.at ?? 0), list: L.map((r) => ({ id: String(r.sid).slice(0, 10), ua: String(r.ua), place: String(r.place), via: String(r.via), at: Number(r.at), seen: Number(r.seen), me: String(r.sid) === sid })) };
+  }
+  /** A new password closes the other sessions. The old one is asked, unless he has just come through Telegram. */
+  async siteSetPass(tg: number, sid: string, trusted: boolean, old: unknown, pass: unknown): Promise<{ ok: true } | { ok: false; error: string; wait?: number }> {
+    const r = this.row(tg);
+    if (!r) return { ok: false, error: 'not_registered' };
+    const bad = passBad(pass, String(r.gid), String(r.nick));
+    if (bad) return { ok: false, error: bad };
+    const w = this.sql.exec('SELECT * FROM site_pass WHERE tg_id = ?', tg).toArray()[0], now = Date.now();
+    if (w && !trusted) {
+      if (Number(w.till) > now) return { ok: false, error: 'locked', wait: Math.ceil((Number(w.till) - now) / 1000) };
+      if (typeof old !== 'string' || !old) return { ok: false, error: 'need_old' };
+      if (!passSame(await passHash(this.env.BOT_TOKEN!, String(w.salt), old.slice(0, SITE.passMax)), String(w.hash))) {
+        const n = Number(w.fails) + 1, lock = n >= SITE.tries;
+        this.sql.exec('UPDATE site_pass SET fails = ?, till = ? WHERE tg_id = ?', lock ? 0 : n, lock ? now + SITE.lock : 0, tg);
+        return { ok: false, error: lock ? 'locked' : 'bad_old', wait: lock ? SITE.lock / 1000 : undefined };
+      }
+    }
+    const salt = rnd(16), hash = await passHash(this.env.BOT_TOKEN!, salt, pass as string);
+    this.sql.exec('INSERT INTO site_pass (tg_id, salt, hash, at) VALUES (?, ?, ?, ?) ON CONFLICT(tg_id) DO UPDATE SET salt = excluded.salt, hash = excluded.hash, at = excluded.at, fails = 0, till = 0', tg, salt, hash, now);
+    this.sql.exec('DELETE FROM site_sess WHERE tg_id = ? AND sid != ?', tg, sid);
+    return { ok: true };
+  }
+  async siteOut(sid: string): Promise<void> { this.sql.exec('DELETE FROM site_sess WHERE sid = ?', sid); }
+  /** Everything but this session ('' = everything); a login that waits goes too. */
+  async siteOutAll(tg: number, sid: string): Promise<void> {
+    this.sql.exec('DELETE FROM site_sess WHERE tg_id = ? AND sid != ?', tg, sid);
+    this.sql.exec('DELETE FROM site_login WHERE tg_id = ?', tg);
   }
 
   async botSeen(user: TgUser): Promise<void> {
@@ -4105,7 +4222,7 @@ export class Hub extends DurableObject<Env> {
       else this.clanWipe(m.clan);
     }
     this.ctx.storage.transactionSync(() => {
-      for (const [t, c] of [['friends', 'a'], ['friends', 'b'], ['friend_reqs', 'from_id'], ['friend_reqs', 'to_id'], ['blocks', 'a'], ['blocks', 'b'], ['clan_members', 'tg_id'], ['clan_reqs', 'tg_id'], ['clan_invs', 'tg_id'], ['items', 'tg_id'], ['notifs', 'tg_id'],
+      for (const [t, c] of [['site_sess', 'tg_id'], ['site_pass', 'tg_id'], ['friends', 'a'], ['friends', 'b'], ['friend_reqs', 'from_id'], ['friend_reqs', 'to_id'], ['blocks', 'a'], ['blocks', 'b'], ['clan_members', 'tg_id'], ['clan_reqs', 'tg_id'], ['clan_invs', 'tg_id'], ['items', 'tg_id'], ['notifs', 'tg_id'],
         ['ach_claims', 'tg_id'], ['ach_seen', 'tg_id'], ['elo_log', 'tg_id'], ['match_meta', 'tg_id'], ['match_rej', 'tg_id'], ['roles', 'tg_id'], ['econ_log', 'tg_id'], ['checks', 'tg_id'], ['cheat_reps', 'tg_id'], ['abanners', 'tg_id'], ['ab_meta', 'tg_id'], ['players', 'tg_id']]) this.sql.exec(`DELETE FROM ${t} WHERE ${c} = ?`, tg);
       this.sql.exec("UPDATE tickets SET status = 'closed' WHERE tg_id = ?", tg);
       this.sql.exec('UPDATE players SET ref_by = NULL WHERE ref_by = ?', tg);
@@ -4725,6 +4842,9 @@ function kdOf(k: number, d: number): string {
   if (!k && !d) return '—';
   return (k / Math.max(1, d)).toFixed(2);
 }
+
+/** What a session of the site keeps of the Telegram user. */
+const siteUsr = (u: TgUser) => JSON.stringify({ id: u.id, first_name: u.first_name, last_name: u.last_name, username: u.username });
 
 function tgName(u: TgUser): string {
   return [u.first_name, u.last_name].filter(Boolean).join(' ').slice(0, 64);

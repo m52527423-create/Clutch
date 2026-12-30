@@ -91,3 +91,18 @@ html.wide canvas.emb, html.wide canvas.emb0 { -webkit-mask-image: linear-gradien
 
 /* Pages nobody sees right now (app.js pkSweep): nothing of them is kept in video memory. */
 #app [data-pk], #app [data-pk] * { visibility: hidden !important; }
+
+/* The site on a computer (web/src/pc): the phone's pages stand in a window over the desktop screens, or are not there at all. */
+html.pc #stage { background: none !important; z-index: 20; visibility: hidden; pointer-events: none; }
+html.pc.pcw #stage { visibility: visible; }
+html.pc.pcw #app { pointer-events: auto; border-radius: 22px; box-shadow: 0 0 0 1px rgba(255,255,255,.12), 0 30px 120px rgba(0,0,0,.8); }
+html.pc.pcs #app { border-radius: 22px; box-shadow: none; }
+html.pc.pcs #app > .t { background: transparent !important; }
+html.pc.pcs #app > .t > canvas { display: none; }
+html.pc:not(.pcreg) #app [data-m], html.pc #app nav[aria-label="Главное меню"], html.pc #app > .t > [data-m][role="status"] { display: none !important; }
+html.pc #app [data-sheet] { bottom: 50% !important; translate: 0 50%; border-radius: 24px !important; border: 1px solid rgba(255,255,255,.14); box-shadow: 0 24px 90px rgba(0,0,0,.7) !important; transition: transform .35s cubic-bezier(.2,.9,.25,1), opacity .2s !important; }
+html.pc #app [style*="pointer-events: none"] > [data-sheet] { opacity: 0; }
+html.pc #app [data-sheet] > :first-child:is([style*="width: 40px; height: 4px"], [style*="width: 42px; height: 5px"]) { visibility: hidden; margin-bottom: -14px; }
+html.pc.pcs #app > .t > [role="dialog"], html.pc.pcs #app > .t > [role="dialog"] > [aria-hidden="true"]:first-child { background: transparent !important; }
+html.pc.pcs #app [data-dim] { background: transparent !important; }
+html.pc #boot { z-index: 160; }

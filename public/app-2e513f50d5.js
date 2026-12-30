@@ -20,7 +20,7 @@
     try { console.error(err); } catch (e) {}
     try {
       var body = JSON.stringify({ msg: msg.slice(0, 500), build: BUILD, ua: navigator.userAgent.slice(0, 160) });
-      fetch('/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData }, body: body, keepalive: true }).catch(function () {});
+      fetch('/api/log', { method: 'POST', headers: (typeof auth === 'function' ? auth : Object)({ 'Content-Type': 'application/json' }), body: body, keepalive: true }).catch(function () {});
     } catch (e) {}
   }
   document.getElementById('errClose').onclick = function () { errBox.hidden = true; };
@@ -39,7 +39,10 @@
     } catch (e) { return ''; }
   }
   var initData = (tg && tg.initData) || hashParam('tgWebAppData') || '';
-  var online = !!initData;
+  // An ordinary browser: the same app, but the player comes in through site.js and the server knows him by a cookie (src/site.ts).
+  var SITE = !initData, online = true;
+  if (SITE) tg = null;
+  function auth(h) { h = h || {}; if (SITE) h['X-Site'] = '1'; else h['X-Init-Data'] = initData; return h; }
 
   function tgCall(fn) { try { fn(); } catch (e) {} }
   if (tg) {
@@ -59,6 +62,38 @@
     });
   }
 
+  /* ---------- the site on a computer: the big screens are drawn by web/src/pc, the phone's pages open in a window over them ---------- */
+  var PC = { on: false, api: null, w: 0 };
+  function wantPc(w, h) { return SITE && !!window.CLUTCH_PC && w >= 1000 && h >= 560; }
+  function pcLayout(w, h) {
+    var on = wantPc(w, h);
+    if (on !== PC.on) { PC.on = on; document.documentElement.classList.toggle('pc', on); if (on && window.__clutch) pcStart(); if (!on) { fit.w = 0; if (window.__clutch) window.__clutch.comp.forceUpdate(); } }
+    if (!on) return false;
+    // the window: as tall as the screen lets, the width is the page's own wish (PC.w, set by the desktop part)
+    var W = PC.w || 640, H = Math.min(h - 72, 860), k = H < 700 ? Math.max(0.78, H / 700) : 1;
+    window.__H = Math.round(H / k); window.__W = W;
+    document.documentElement.classList.remove('wide');
+    document.documentElement.style.setProperty('--H', window.__H + 'px');
+    document.documentElement.style.setProperty('--W', W + 'px');
+    appEl.style.transform = 'translate(' + Math.round((w - W * k) / 2) + 'px,' + Math.round((h - H) / 2) + 'px) scale(' + k + ')';
+    fit.w = w; fit.h = h;
+    return true;
+  }
+  function addJs(src) { return new Promise(function (res, rej) { var el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = function () { el.remove(); rej(new Error('network')); }; document.head.appendChild(el); }); }
+  var siteP = null, pcP = null, LASTORD = 0;
+  function siteJs() { return siteP || (siteP = addJs(window.CLUTCH_SITE).then(function () { return window.ClutchSite; }, function (e) { siteP = null; throw e; })); }
+  /** «Вход на сайт»: the password and the open sessions, from the settings of the mini app and of the site. */
+  window.__clutchSite = function () { siteJs().then(function (S) { S.account(api, { site: SITE }); }, function () { var c = window.__clutch && window.__clutch.comp; if (c) c.showToast('Нет связи с сервером'); }); };
+  /** Loads the desktop part (once) and hangs it over the running app. */
+  function pcStart() {
+    var P = window.CLUTCH_PC;
+    if (!pcP) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = P.css; document.head.appendChild(l); pcP = addJs(P.js); }
+    pcP.then(function () {
+      if (PC.api) { PC.api.render(); return; }
+      PC.api = window.ClutchPC.start({ comp: function () { return window.__clutch.comp; }, api: api, site: siteJs, width: function (w) { if (PC.w !== w) { PC.w = w; layout(true); window.__clutch.comp.forceUpdate(); } }, main: function () { return THEME_MAIN[curTheme] || THEME_MAIN[0]; }, hard: function (c) { return tcHard(c); } });
+    }, function () { pcP = null; setTimeout(pcStart, 4000); });
+  }
+
   /* ---------- fit the 390px design to the screen ---------- */
   var stage = document.getElementById('stage');
   var appEl = document.getElementById('app');
@@ -67,6 +102,7 @@
   function layout(force) {
     var w = window.innerWidth, h = window.innerHeight;
     if (!w || !h) return;
+    if (pcLayout(w, h)) return;
     var typing = document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
     // The keyboard makes the screen shorter: keep the old height while typing.
     if (!force && w === fit.w && (h < fit.h && typing)) return;
@@ -90,6 +126,8 @@
   }
   layout(true);
   window.addEventListener('resize', function () { layout(false); });
+  // A focus that lands on a page standing off the screen (the Tab key of a computer) scrolls the frame around the pages: put it back.
+  document.addEventListener('scroll', function (e) { var t = e.target; if (!t || !t.style || (!t.scrollLeft && !t.scrollTop)) return; if (t === appEl || t.parentElement === appEl || (t.parentElement && t.parentElement.parentElement === appEl && !t.classList.contains('scr') && getComputedStyle(t).overflowY === 'hidden')) { t.scrollLeft = 0; t.scrollTop = 0; } }, true);
 
   /* ---------- «[TAG] nick» lines that don't fit: they run like a ticker (tag first, slides left to the end of the nick, loops) ---------- */
   (function () {
@@ -251,11 +289,16 @@
 
   /* ---------- server ---------- */
   function api(path, body) {
-    var opt = { method: body ? 'POST' : 'GET', headers: { 'X-Init-Data': initData } };
+    var opt = { method: body ? 'POST' : 'GET', headers: auth() };
     if (body) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
     return fetch('/api/' + path, opt).then(function (r) {
       return r.json().catch(function () { return { ok: false, error: r.status === 429 ? 'cool' : 'http_' + r.status, wait: r.status === 429 ? 10 : undefined }; });
-    }).catch(function () { return { ok: false, error: 'network' }; }).then(function (r) { if (body) coolSay(r, path); return r; });
+    }).catch(function () { return { ok: false, error: 'network' }; }).then(function (r) {
+      if (path === 'shop/buy' && r && r.order) LASTORD = r.order;
+      if (body) coolSay(r, path);
+      if (SITE && r && r.error === 'auth' && window.__clutch) location.reload(); // the session was closed on another device
+      return r;
+    });
   }
   // «Too often» (src/guard.ts) is said here for every screen: a moment later, so it stands over the screen's own «не получилось».
   // Avatars and the match chat have texts of their own.
@@ -320,7 +363,7 @@
   // snapshot {t:'s', v} that the screen turns into its state (liveApply_). Actions go as {a, q, ...}: q numbers the
   // request (the reply {t:'r', q, ok, e} carries it back), id is a party or lobby id.
   var LIVE = { ws: null, seq: 0, wait: {}, tries: 0, timer: 0, ping: 0 };
-  function liveUrl() { return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/live?init=' + encodeURIComponent(initData); }
+  function liveUrl() { return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/live' + (SITE ? '' : '?init=' + encodeURIComponent(initData)); }
   function liveConnect() {
     if (!online || (LIVE.ws && LIVE.ws.readyState <= 1)) return;
     var ws;
@@ -492,6 +535,7 @@
   function pkZ(e) { return Number(e.style.zIndex) || 0; }
   function pkOpen(e) { // a page that stands on the screen and hides what is under it
     if (!e.classList.contains('scr') || e.style.pointerEvents === 'none' || e.style.display === 'none') return false;
+    if (PC.on && e.hasAttribute('data-m') && !document.documentElement.classList.contains('pcreg')) return false; // the desktop part draws these itself
     var m = /translateX\(\s*(-?[\d.]+)/.exec(e.style.transform);
     return !(m && Number(m[1])) && e.style.opacity !== '0';
   }
@@ -609,7 +653,7 @@
         if (cur === this.savedProg_) return;
         this.savedProg_ = cur;
         var self = this, body = JSON.stringify({ progress: pick(this.state) });
-        fetch('/api/progress', { method: 'POST', keepalive: !!keep, headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData }, body: body }).then(function (r) {
+        fetch('/api/progress', { method: 'POST', keepalive: !!keep, headers: auth({ 'Content-Type': 'application/json' }), body: body }).then(function (r) {
           if (r.status !== 429 || keep) return;
           // too often: what is worn now goes again when the server lets it
           self.savedProg_ = null; clearTimeout(self.progT_); self.progT_ = setTimeout(function () { self.flushProg_(); }, 12000);
@@ -640,7 +684,7 @@
         return this.abLibP_;
       }
       abSend_(bytes, clan) {
-        return fetch(clan ? '/api/clan/banner' : '/api/banner', { method: 'POST', headers: { 'Content-Type': 'image/webp', 'X-Init-Data': initData }, body: bytes }).then(function (r) {
+        return fetch(clan ? '/api/clan/banner' : '/api/banner', { method: 'POST', headers: auth({ 'Content-Type': 'image/webp' }), body: bytes }).then(function (r) {
           return r.json().catch(function () { return { ok: false, error: 'http_' + r.status }; });
         }).catch(function () { return { ok: false, error: 'network' }; }).then(function (r) { coolSay(r, 'banner'); return r; });
       }
@@ -688,6 +732,7 @@
       /* ---------- shop: Telegram Stars invoice ---------- */
       payStars_(link) {
         if (!online) return super.payStars_(link);
+        if (SITE) return siteJs().then(function (S) { return S.pay(link, LASTORD, api); }, function () { return 'failed'; });
         return new Promise(function (res) {
           if (!tg || typeof tg.openInvoice !== 'function') { res('failed'); return; }
           try { tg.openInvoice(link, function (st) { if (st === 'paid') haptic('ok'); res(st); }); } catch (e) { res('failed'); }
@@ -861,7 +906,6 @@
           if (both) this.setState({ sbS: BOOT.subs.slice(), sbOk: true });
           else if (BOOT.profile) setTimeout(function () { self.sbOpen(''); }, 2600); // left the channel or chat: ask again
         }
-        if (!online) setTimeout(function () { self.showToast('Открыто вне Telegram — демо-режим'); }, 1200);
         // Unfinished match: open it again as soon as the main screen is ready.
         var tries = 0;
         var waitMain = setInterval(function () {
@@ -908,6 +952,11 @@
     }).then(function (t) { RAW = t; return t; });
   }
 
+  /** Nobody is logged in: the login page (site.js), then the start again. */
+  function siteLogin() {
+    siteJs().then(function (S) { bootBusy = false; bootEl.style.display = 'none'; S.login(function () { bootEl.style.display = ''; boot(); }); }, function () { bootFail('Не удалось загрузить страницу входа. Проверь интернет.'); });
+  }
+
   function boot() {
     if (bootBusy) return;
     bootBusy = true;
@@ -917,6 +966,7 @@
     within(Promise.all([loadScreen(), meP]), 20000).then(function (res) {
       var me = res[1] || {};
       if (online && !me.ok) {
+        if (me.error === 'auth' && SITE) { siteLogin(); return; }
         if (me.error === 'auth') { bootMsg('Сессия устарела. Закрой приложение и открой его снова через бота.'); return; }
         if (me.error === 'no_token') { bootMsg('Сервер ещё не настроен: добавь секрет BOT_TOKEN в Cloudflare.'); return; }
         bootFail(me.error === 'network' ? 'Нет связи с сервером. Проверь интернет.' : me.error === 'cool' ? 'Слишком много запросов. Подключимся сами через пару секунд.' : 'Сервер не отвечает (' + (me.error || '?') + ').');
@@ -933,7 +983,8 @@
         tcApply(curTheme);
         paintStage(curTheme);
         var screen = window.DCRuntime.load(RAW);
-        window.__clutch = window.DCRuntime.mount(appEl, screen, { extend: extend, onError: showError });
+        window.__clutch = window.DCRuntime.mount(appEl, screen, { extend: extend, onError: showError, after: function () { if (PC.on && PC.api) PC.api.render(); } });
+        if (PC.on) pcStart();
       } catch (e) {
         bootMsg('Приложение не открылось. Закрой его и открой снова.');
         showError(e);

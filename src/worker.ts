@@ -1,7 +1,8 @@
 // Clutch Faceit Worker: mini app files, API for the mini app, Telegram bot webhook.
 import { leagueName } from './qual';
 import { Hub } from './hub';
-import { botApi, botApiForm, checkInitData, waitAsked, webhookSecret, type TgUser } from './telegram';
+import { botApi, botApiForm, waitAsked, webhookSecret, type TgUser } from './telegram';
+import { SITE, cookieOf, forget, loginStart, metaOf, noCookie, onLoginButton, siteNote, whoIs } from './site';
 import { firstButtons, onCallback, onGroupText, shotButtons, type CbQuery, type GroupMsg } from './matchreg';
 import type { RosterPlayer } from './hub';
 import { CALIB_MATCHES, levelOf } from './elo';
@@ -96,6 +97,39 @@ async function readJson(req: Request, max = MAX_BODY): Promise<Record<string, un
   }
 }
 
+/** The ways in and out of the site, before anybody is known (site.ts). null = another route. */
+async function siteIn(req: Request, env: Env, url: URL, ctx: ExecutionContext, route: string): Promise<Response | null> {
+  const h = hub(env), ip = ipOf(req), withCookie = (data: unknown, c: string) => { const r = json(data); r.headers.append('Set-Cookie', c); return r; };
+  if (route === 'site/poll' && req.method === 'GET') {
+    const r = await h.sitePoll(url.searchParams.get('id') || '', url.searchParams.get('key') || '');
+    return r.st === 'ok' ? withCookie({ ok: true, st: 'ok' }, await cookieOf(env.BOT_TOKEN!, url, r.sid)) : json({ ok: true, st: r.st });
+  }
+  if (req.method !== 'POST' || !['site/start', 'site/pass', 'site/out'].includes(route)) return null;
+  const o = req.headers.get('Origin');
+  if (req.headers.get('X-Site') !== '1' || (o && o !== url.origin)) return json({ ok: false, error: 'origin' }, 403);
+  if (!(await pass(env.RL_BOT, route + ':' + ip))) return slow(30);
+  if (route === 'site/out') {
+    const w = await whoIs(req, env, url, () => h, '');
+    if (w?.site) { await h.siteOut(w.site.sid); forget(w.site.sid); }
+    return withCookie({ ok: true }, noCookie(url));
+  }
+  if (route === 'site/start') {
+    const bot = await botName(env);
+    if (!bot) return json({ ok: false, error: 'network' });
+    const r = await h.siteStart(metaOf(req));
+    return json({ ok: true, ...r, link: `https://t.me/${bot}?start=login_${r.id}`, left: SITE.wait / 1000 });
+  }
+  const b = await readJson(req, 2000);
+  if (!b || typeof b.gid !== 'string' || typeof b.pass !== 'string' || !b.gid.trim() || !b.pass || b.gid.length > 40 || b.pass.length > SITE.passMax) return json({ ok: false, error: 'bad_login' });
+  const m = metaOf(req), r = await h.sitePass(b.gid, b.pass, m, ip);
+  if (!r.ok) {
+    if (r.guess) ctx.waitUntil(siteNote(env, r.guess, 'guess', m).catch(() => {}));
+    return json({ ok: false, error: r.error, wait: r.wait });
+  }
+  ctx.waitUntil(siteNote(env, r.tg, 'in', m).catch(() => {}));
+  return withCookie({ ok: true }, await cookieOf(env.BOT_TOKEN!, url, r.sid));
+}
+
 async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext): Promise<Response> {
   const route = url.pathname.slice('/api/'.length);
   if (route === 'health') return json({ ok: true, token: !!env.BOT_TOKEN });
@@ -126,7 +160,7 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
   // Live lobbies: a WebSocket to the Hub. Browsers can't set headers on it, so the login comes in the query.
   if (route === 'live') {
     if (req.headers.get('Upgrade') !== 'websocket') return json({ ok: false, error: 'websocket' }, 426);
-    const u = await checkInitData(url.searchParams.get('init') || '', env.BOT_TOKEN);
+    const u = (await whoIs(req, env, url, () => hub(env), url.searchParams.get('init') || '', true))?.user;
     if (!u) return new Response('auth', { status: 401 });
     if (!(await pass(env.RL_BOT, 'live:' + u.id))) return new Response('slow down', { status: 429 });
     const pun = await hub(env).activePunish(u.id);
@@ -134,7 +168,8 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
     const fwd = new Request(req.url, { headers: { Upgrade: 'websocket', 'X-Live-User': String(u.id), 'X-Live-Host': url.host } });
     return hub(env).fetch(fwd);
   }
-  const user = await checkInitData(req.headers.get('X-Init-Data') || '', env.BOT_TOKEN);
+  if (route.startsWith('site/')) { const r = await siteIn(req, env, url, ctx, route); if (r) return r; }
+  const w = await whoIs(req, env, url, () => hub(env), req.headers.get('X-Init-Data') || ''), user = w?.user ?? null;
 
   if (route === 'log' && req.method === 'POST') {
     if (!user || !(await pass(env.RL_BOT, 'log:' + user.id))) return json({ ok: true });
@@ -153,6 +188,7 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
     const [me, subs] = await Promise.all([h.me(user), subsOf(env, user.id)]);
     return json({ ...me, ...extra, subs });
   }
+  if (route === 'site/info' && req.method === 'GET') return json({ ok: true, ...(await h.siteInfo(user.id, w!.site?.sid ?? '')) });
   if (route.startsWith('admin/')) {
     const b = req.method === 'POST' ? await readJson(req) : null;
     return handleAdmin(req, env, url, ctx, h, user, route, b);
@@ -228,6 +264,15 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
     }
     case 'avatar':
       return json(await h.setAvatar(user, body.av));
+    // The site: a password, all the other devices out (site.ts)
+    case 'site/setpass': {
+      const s = w!.site, r = await h.siteSetPass(user.id, s?.sid ?? '', !s || (s.via === 't' && Date.now() - s.at < SITE.fresh), body.old, body.pass);
+      if (r.ok) { forget(); ctx.waitUntil(siteNote(env, user.id, 'pass', metaOf(req)).catch(() => {})); }
+      return json(r);
+    }
+    case 'site/outall':
+      await h.siteOutAll(user.id, w!.site?.sid ?? ''); forget();
+      return json({ ok: true });
     // Clans (hub.ts «clans», prices and limits in clans.ts)
     case 'clan/list':
       return json(await h.clanList(user.id, body.q));
@@ -619,6 +664,10 @@ async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionCon
     try { const h = hub(env), me = await h.reporter(cb.from as TgUser), role = await roleFor(env, h, cb.from.id); await onBannerButton(env, h, url.host, cb as Parameters<typeof onBannerButton>[3], can(role, 'edit'), { nick: me ? me.nick : cb.from.first_name || String(cb.from.id), tg: cb.from.id, user: cb.from.username }); } catch (e) { console.error('banner button failed', cb.data, String(e)); }
     return new Response('ok');
   }
+  if (cb && /^s[lo]:/.test(String(cb.data || ''))) {
+    try { await onLoginButton(env, hub(env), cb as CbQuery); } catch (e) { console.error('login button failed', String(e)); }
+    return new Response('ok');
+  }
   if (cb && String(cb.data || '').startsWith('ci:')) {
     try { await onClanButton(env, hub(env), url.host, cb as CbQuery); } catch (e) { console.error('clan button failed', cb.data, String(e)); }
     return new Response('ok');
@@ -681,6 +730,8 @@ async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionCon
       if (promo) { await promoFromBot(env, url, from, promo[1]); return; }
       const cl = /^\/start\s+clan_([A-Za-z0-9]{8,20})/.exec(text);
       if (cl) { await clanStart(env, hub(env), url.host, from, cl[1]); return; }
+      const lg = /^\/start\s+login_([A-Za-z0-9_-]{16,40})/.exec(text);
+      if (lg) { await loginStart(env, hub(env), url.host, from, lg[1]); return; }
       const emo = /^\/emoji(?:@\w+)?(?:\s+(.*))?$/i.exec(text);
       if (emo && (await roleFor(env, hub(env), from.id)) === 'owner') { await emojiCommand(env, hub(env), url.origin, from.id, emo[1] || ''); return; }
       if (await botInfo(env, url, from, text)) return;

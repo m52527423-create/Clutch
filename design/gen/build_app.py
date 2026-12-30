@@ -380,6 +380,8 @@ s = PZ['FAN_PATCH'](s)
 s = PZ['BG_PATCH'](s)
 # --- and the background itself: big soft lights that wander (glow_ui.py) ---
 s = PZ['GLOW_PATCH'](s)
+# --- marks for the site on a computer, «Вход на сайт» in the settings (pc_ui.py) ---
+s = PZ['PC_PATCH'](s)
 s_new=s.replace(_cdm,"componentDidMount() { try { document.addEventListener('touchstart', () => {}, { passive: true }); } catch (e) {} this.startEmbers(); try { localStorage.removeItem('clutch_reg'); } catch (e) {} }",1)
 s=s.replace(_cdm,"componentDidMount() { try { document.addEventListener('touchstart', () => {}, { passive: true }); } catch (e) {} this.startEmbers(); const r = this.loadReg_(); if (r && r.done) { this.setState({ nick: r.nick || '', nickT: r.nick || '', gid: r.gid || '', device: r.device || 'mobile', avUrl: r.av || '' }); this.later_(() => this.dealIn(), 250); } }",1)
 open(f"{P}/WelcomeNew.dc.html",'w').write(s_new)

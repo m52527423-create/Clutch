@@ -308,6 +308,7 @@
       var vals = this.comp.renderVals() || {};
       this.inst.update(vals);
       this.flushMounts();
+      if (this.opts.after) this.opts.after();
     } catch (err) { this.fail(err); }
   };
   Runtime.prototype.fail = function (err) {
