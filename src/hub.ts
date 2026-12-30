@@ -18,6 +18,7 @@ import { logBroadcastDone, logWeek, plainHtml, postPicks, staffSend, type PickRo
 import { CLAN, cleanTag, cleanClanName, cleanDescr, cleanColor, clanCode, clanHelps, clanKey, type ClanBrief, type ClanInv, type ClanWork } from './clans';
 import { WEEK, WEEK_STEPS, dayOf, postWeek, weekDates, weekDm, weekKey, weekOut, weekPage, weekSoon, weekStart, type WeekData } from './weekly';
 import type { WeekFace } from './weekcard';
+import { Cool, FLOOD, LIVE_RULE, ruleOf, secs, TURNS } from './guard';
 import { BANNERS_TOTAL, LEVEL_ALL, LEVEL_TEN, LEVEL_SET, levelBanner, isLevelBanner, achList, PATCHES, longestRun, mskDayNo, mskHour, type AchStats, type AchState, type AchItem } from './ach';
 import { mapSlug, ratingOf as cardRating } from './cards';
 import { AB, AB_DAY, AB_PAUSE, coverOf, packOf, readAnim, readUpload, stillOf, writeAnim, type BannerJob } from './abanner';
@@ -95,7 +96,7 @@ function cfgDiff(a: EconCfg, b: EconCfg): string[] {
 
 export interface MatchHist { id: number; map: string; win: boolean; k: number; a: number; d: number; before: number; after: number; at: number; cal: boolean }
 
-type Res<T = Record<string, unknown>> = ({ ok: true } & T) | { ok: false; error: string };
+type Res<T = Record<string, unknown>> = ({ ok: true } & T) | { ok: false; error: string; wait?: number };
 
 const MAX_AVATAR = 220_000; // data URL of a 256x256 jpeg is ~20-60 KB
 const MAX_PROGRESS = 4_000;
@@ -397,6 +398,7 @@ export class Hub extends DurableObject<Env> {
     this.sql.exec('CREATE TABLE IF NOT EXISTS bcasts (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, host TEXT NOT NULL, by_nick TEXT, total INTEGER NOT NULL, sent INTEGER NOT NULL DEFAULT 0, failed INTEGER NOT NULL DEFAULT 0, cur INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, done_at INTEGER)');
     // Players blocked by players, and the friend requests of the last day.
     this.sql.exec('CREATE TABLE IF NOT EXISTS blocks (a INTEGER NOT NULL, b INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (a, b))');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS turns (k TEXT PRIMARY KEY, day TEXT NOT NULL, n INTEGER NOT NULL, at INTEGER NOT NULL)'); // avatars and banners: the last change and how many today (guard.ts TURNS)
     this.sql.exec('CREATE TABLE IF NOT EXISTS req_log (from_id INTEGER NOT NULL, to_id INTEGER NOT NULL, at INTEGER NOT NULL, dm INTEGER NOT NULL DEFAULT 0)');
     this.sql.exec('CREATE INDEX IF NOT EXISTS req_log_from ON req_log (from_id, at)');
     // Anti-cheat: checks by a call, the bot's messages about them in the staff topic, complaints about cheats, ELO given back after a cheater.
@@ -418,7 +420,18 @@ export class Hub extends DurableObject<Env> {
     this.sql.exec('CREATE INDEX IF NOT EXISTS players_sk ON players (nick_sk)');
     for (const r of this.sql.exec('SELECT tg_id, nick FROM players WHERE nick_sk IS NULL').toArray()) this.sql.exec('UPDATE players SET nick_sk = ? WHERE tg_id = ?', skeleton(String(r.nick)), Number(r.tg_id));
     this.dropGone();
+    this.achHarder();
     setOwn(this.sql.exec("SELECT v FROM settings WHERE k = 'emoji_own'").toArray().map((x) => String(x.v))[0] ?? null); // our own emoji in the messages the Hub sends
+  }
+
+  /** 30.12, the owner: the tasks became harder. What was claimed stays; whoever had only reached an old goal gets the bot's message again when he reaches the new one. */
+  private achHarder(): void {
+    const key = 'ach:harder1';
+    if (this.sql.exec('SELECT 1 FROM once_keys WHERE k = ?', key).toArray().length) return;
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec('INSERT INTO once_keys (k, at) VALUES (?, ?)', key, Date.now());
+      this.sql.exec('DELETE FROM ach_seen WHERE NOT EXISTS (SELECT 1 FROM ach_claims c WHERE c.tg_id = ach_seen.tg_id AND c.id = ach_seen.id)');
+    });
   }
 
   /** Frames taken out of the project (catalog.json «gone»; owner, 27.12: «Пламя»): once for each, the owners get its shop price back,
@@ -688,7 +701,10 @@ export class Hub extends DurableObject<Env> {
     if (typeof av !== 'string' || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(av) || av.length > MAX_AVATAR)
       return { ok: false, error: 'bad_avatar' };
     if (!this.row(user.id)) return { ok: false, error: 'not_registered' };
+    const w = this.turnWait('av:' + user.id, TURNS.avatar);
+    if (w) return w < 0 ? { ok: false, error: 'av_day' } : { ok: false, error: 'cool', wait: secs(w) };
     this.sql.exec('UPDATE players SET avatar = ?, updated_at = ? WHERE tg_id = ?', av, Date.now(), user.id);
+    this.turnDone('av:' + user.id);
     return { ok: true };
   }
 
@@ -735,8 +751,11 @@ export class Hub extends DurableObject<Env> {
     if (m && Number(m.off_until) > now) return { ok: false, error: 'ab_off' };
     const n = m && String(m.day) === day ? Number(m.n) : 0;
     if (n >= AB_DAY) return { ok: false, error: 'ab_day' };
+    const w = this.turnWait('bn:' + user.id, Infinity);
+    if (w > 0) return { ok: false, error: 'cool', wait: secs(w) };
     const f = readUpload(raw);
     if (!f) return { ok: false, error: 'bad_banner' };
+    this.turnDone('bn:' + user.id);
     const a = f.big;
     const buf = (x: Uint8Array) => x.buffer.slice(x.byteOffset, x.byteOffset + x.byteLength) as ArrayBuffer;
     const again = this.abOf(user.id).id > 0, prog = this.progOf(r);
@@ -2478,6 +2497,36 @@ export class Hub extends DurableObject<Env> {
   }
 
   /** Punishments that still act now (warns always count, they have no end). */
+  /* ---------- limits against spam and floods (guard.ts) ---------- */
+  private cool = new Cool();
+  /** Every POST of a player: is he banned, and how long he has to wait (ms, 0 = go on). */
+  async gate(tg: number, route: string): Promise<{ ban: boolean; wait: number }> {
+    const wait = this.cool.take(tg, ruleOf(route));
+    if (wait) { this.refused(tg, route); return { ban: false, wait }; }
+    return { ban: !!(await this.activePunish(tg)).ban, wait: 0 };
+  }
+  /** Counts a refusal; a flood is told to the staff, once in six hours about one player. */
+  private refused(tg: number, what: string): void {
+    if (!this.cool.refused(tg)) return;
+    console.warn('flood', tg, what);
+    this.ctx.waitUntil((async () => {
+      if (!(await this.once(`flood:${tg}:${Math.floor(Date.now() / 21_600_000)}`))) return;
+      const r = this.row(tg);
+      await staffSend(this.env, this, 'logs', `🚨 <b>Похоже на спам-скрипт</b>\n${r ? `Игрок <b>${escHtml(String(r.nick))}</b>, ` : ''}Telegram ID <code>${tg}</code>\nЗа минуту больше ${FLOOD} лишних запросов подряд (${escHtml(what)}). Сервер их не пропускает. Если повторится, забань в админ-панели.`);
+    })().catch((e) => console.error('flood note', String(e))));
+  }
+  /** What others see (avatars, banners): 0 = go on, otherwise ms to wait; -1 = enough for today. Counted by turnDone after a success. */
+  private turnWait(k: string, day: number, now = Date.now()): number {
+    const x = this.sql.exec('SELECT day, n, at FROM turns WHERE k = ?', k).toArray()[0];
+    if (!x) return 0;
+    if (now - Number(x.at) < TURNS.gap) return Number(x.at) + TURNS.gap - now;
+    return String(x.day) === mskDay(now) && Number(x.n) >= day ? -1 : 0;
+  }
+  private turnDone(k: string, now = Date.now()): void {
+    const d = mskDay(now);
+    this.sql.exec('INSERT INTO turns (k, day, n, at) VALUES (?, ?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN day = excluded.day THEN n + 1 ELSE 1 END, day = excluded.day, at = excluded.at', k, d, now);
+  }
+
   async activePunish(tgId: number): Promise<ActivePunish> {
     const now = Date.now();
     const act = this.sql.exec('SELECT * FROM punishments WHERE tg_id = ? AND lifted_at IS NULL AND (until IS NULL OR until > ?) ORDER BY id DESC', tgId, now).toArray().map((r) => this.punRow(r));
@@ -3088,6 +3137,9 @@ export class Hub extends DurableObject<Env> {
       if (v === '' || v == null) this.sql.exec('UPDATE clans SET avatar = NULL, av_ver = 0 WHERE id = ?', id);
       else {
         if (typeof v !== 'string' || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) || v.length > MAX_AVATAR) return { ok: false, error: 'bad_avatar' };
+        const w = this.turnWait('av:c' + id, TURNS.clanAvatar);
+        if (w) return w < 0 ? { ok: false, error: 'av_day' } : { ok: false, error: 'cool', wait: secs(w) };
+        this.turnDone('av:c' + id);
         this.sql.exec('UPDATE clans SET avatar = ?, av_ver = MAX(av_ver + 1, ?) WHERE id = ?', v, Math.floor(Date.now() / 1000) - 1_790_000_000, id);
       }
     } else if (f === 'bn') { // only off: a banner comes as a file
@@ -3139,9 +3191,12 @@ export class Hub extends DurableObject<Env> {
     if (x && Number(x.off_until) > now) return { ok: false, error: 'ab_off' };
     const n = x && String(x.day) === day ? Number(x.n) : 0;
     if (n >= AB_DAY) return { ok: false, error: 'ab_day' };
+    const w = this.turnWait('bn:c' + m.clan, Infinity);
+    if (w > 0) return { ok: false, error: 'cool', wait: secs(w) };
     const f = readUpload(raw, 1);
     if (!f) return { ok: false, error: 'bad_banner' };
     if (f.big.frames.length > 1 && !premOn(this.row(user.id)!)) return { ok: false, error: 'no_prem' };
+    this.turnDone('bn:c' + m.clan);
     const a = f.big, ms = a.frames.length > 1 ? a.ms : 0, buf = (u: Uint8Array) => u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer;
     let id = 0;
     this.ctx.storage.transactionSync(() => {
@@ -3264,6 +3319,9 @@ export class Hub extends DurableObject<Env> {
     const tg = Number(req.headers.get('X-Live-User'));
     if (req.headers.get('Upgrade') !== 'websocket' || !Number.isSafeInteger(tg) || tg <= 0) return new Response('expected websocket', { status: 426 });
     if (!this.sql.exec('SELECT 1 FROM players WHERE tg_id = ?', tg).toArray().length) return new Response('not registered', { status: 403 });
+    if (this.cool.flooding(tg) || this.cool.take(tg, 'dial')) { this.refused(tg, 'подключения'); return new Response('slow down', { status: 429 }); }
+    const open = this.ctx.getWebSockets('u' + tg);
+    if (open.length >= 6) for (const old of open.slice(0, open.length - 5)) { try { old.close(4008, 'too many'); } catch { /* closed */ } }
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1], ['u' + tg]);
     pair[1].serializeAttachment({ tg, host: req.headers.get('X-Live-Host') || '' });
@@ -3275,10 +3333,17 @@ export class Hub extends DurableObject<Env> {
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer): Promise<void> {
     const a = ws.deserializeAttachment() as { tg: number; host: string } | null;
-    if (!a?.tg || typeof raw !== 'string' || raw.length > 2000) return;
+    if (!a?.tg) return;
+    // counted before anything is read; a script loses its connection and cannot come back until it is quiet for a minute
+    const busy = this.cool.take(a.tg, 'ws');
+    if (busy) { this.refused(a.tg, 'лобби и чат'); if (this.cool.flooding(a.tg)) { try { ws.close(4008, 'flood'); } catch { /* closed */ } } }
+    if (typeof raw !== 'string' || raw.length > 2000) return;
     let m: Record<string, unknown>;
     try { m = JSON.parse(raw); } catch { return; }
+    if (busy) { ws.send(JSON.stringify({ t: 'err', e: 'cool', w: secs(busy), q: m.q ?? null })); return; }
     if (m.a === 'ping') { ws.send('{"t":"pong"}'); return; }
+    const rule = LIVE_RULE[String(m.a)], hold = rule ? this.cool.take(a.tg, rule) : 0;
+    if (hold) { this.refused(a.tg, 'лобби и пати'); ws.send(JSON.stringify({ t: 'err', e: 'cool', w: secs(hold), q: m.q ?? null })); return; }
     const L = this.liveGet(), me = 'u' + a.tg, now = Date.now(), bots = await this.liveBotsOn();
     const key = (v: unknown) => String(v ?? '').slice(0, 24), num = (v: unknown) => Math.floor(Number(v)) || 0;
     const nickOf = () => String(this.sql.exec('SELECT nick FROM players WHERE tg_id = ?', a.tg).toArray()[0]?.nick ?? 'Игрок');
@@ -3336,7 +3401,7 @@ export class Hub extends DurableObject<Env> {
     if (r.ok && (m.a === 'm_acc' || m.a === 'm_pick' || m.a === 'm_ban')) await Lv.tick(L, (k, lg) => this.liveElo(k, lg), now, { room: (l) => this.liveRoom(l, a.host) });
     if (r.ok) { Lv.cleanup(L, now); this.liveSave(); await this.armAlarm(); this.liveBroadcast(); }
     if (r.ok) this.partyNews(String(m.a), L, me, nickOf, was, key(m.k));
-    ws.send(JSON.stringify({ t: 'r', q: m.q ?? null, ok: r.ok, e: r.error ?? null, joined: r.joined ?? null })); // q: the app's request number (id is the party / lobby id)
+    ws.send(JSON.stringify({ t: 'r', q: m.q ?? null, ok: r.ok, e: r.error ?? null, w: r.wait ? secs(r.wait) : undefined, joined: r.joined ?? null })); // q: the app's request number (id is the party / lobby id)
     if (r.ok && ['l_join', 'l_bots', 'p_acc', 'p_bot'].includes(String(m.a))) await this.liveFound(a.host);
     // invitations also come as a message from the bot
     for (const n of r.notify || []) if (n.inv) {
@@ -3762,7 +3827,7 @@ export class Hub extends DurableObject<Env> {
     if (Number(this.sql.exec('SELECT COUNT(*) AS n FROM chat_imgs WHERE match_id = ? AND tg_id = ?', l.match, tg).one().n) >= 10) return { ok: false, error: 'img_many' };
     const id = [...crypto.getRandomValues(new Uint8Array(12))].map((x) => x.toString(16).padStart(2, '0')).join('');
     const sent = Lv.chat(L, me, '', now, id);
-    if (!sent.ok) return { ok: false, error: sent.error || 'no_room' };
+    if (!sent.ok) return sent.wait ? { ok: false, error: 'cool', wait: secs(sent.wait) } : { ok: false, error: sent.error || 'no_room' };
     this.sql.exec('INSERT INTO chat_imgs (id, match_id, tg_id, data, at) VALUES (?, ?, ?, ?, ?)', id, l.match, tg, data, now);
     this.liveSave(); this.liveBroadcast();
     return { ok: true };
@@ -4167,10 +4232,10 @@ export class Hub extends DurableObject<Env> {
     const meta = new Map(this.sql.exec('SELECT match_id, host, party FROM match_meta WHERE tg_id = ?', tg).toArray().map((x) => [Number(x.match_id), x]));
     const off = Math.max(0, played - rows.filter((x) => !x.lg).length); // matches older than the log
     const S: AchStats = { played: Math.max(played + Number(r.q_played), rows.length), wins: 0, calibrated: played >= 10, calWins: 0, calFail: off > 0, maxElo: played >= 10 ? Math.max(elo, Number(r.ach_maxelo ?? 0)) : 0,
-      streak: 0, kills: 0, assists: 0, maxK: 0, kd2: false, kd3: false, zen: false, mvp: 0, maps: 0, close: 0, clean: 0, day: 0, week: 0, night: 0,
-      friends: 0, clan: false, party: 0, cap: 0, host: 0, cases: 0, lucky: false, daily: 0, spins: 0 };
+      streak: 0, kills: 0, assists: 0, maxK: 0, k30: 0, kd2: 0, kd3: 0, zen: false, mvp: 0, maps: 0, close: 0, clean: 0, day: 0, week: 0, night: 0,
+      friends: 0, clan: 0, party: 0, mates: 0, cap: 0, host: 0, cases: 0, lucky: false, daily: 0, spins: 0 };
     const pun = Number(this.sql.exec('SELECT MAX(at) AS t FROM punishments WHERE tg_id = ? AND lifted_at IS NULL', tg).one().t ?? 0);
-    const maps = new Set<string>(), perDay = new Map<number, number>();
+    const maps = new Map<string, number>(), perDay = new Map<number, number>();
     let run = 0, dn = off;
     rows.forEach((x) => {
       const win = !!Number(x.win), k = Number(x.k), d = Number(x.d), t = Number(x.mat ?? x.at) || Number(x.at);
@@ -4180,9 +4245,10 @@ export class Hub extends DurableObject<Env> {
       if (win) S.wins++;
       run = win ? run + 1 : 0; S.streak = Math.max(S.streak, run);
       S.kills += k; S.assists += Number(x.a); S.maxK = Math.max(S.maxK, k);
-      if (k >= 15 && k >= 2 * Math.max(1, d)) S.kd2 = true;
-      if (k >= 20 && k >= 3 * Math.max(1, d)) S.kd3 = true;
-      if (win && d === 0) S.zen = true;
+      if (k >= 30) S.k30++;
+      if (k >= 15 && k >= 2 * Math.max(1, d)) S.kd2++;
+      if (k >= 20 && k >= 3 * Math.max(1, d)) S.kd3++;
+      if (win && d === 0 && k >= 10) S.zen = true;
       if (Number(x.at) > pun) S.clean++;
       const day = mskDayNo(t); perDay.set(day, (perDay.get(day) ?? 0) + 1);
       if (win && mskHour(t) < 6) S.night++;
@@ -4190,7 +4256,7 @@ export class Hub extends DurableObject<Env> {
       if (mm && Number(mm.host)) S.host++;
       if (win && mm && Number(mm.party)) S.party++;
       if (!win) return;
-      if (x.map) { const sl = String(x.map).toLowerCase().replace(/\s+/g, ''); if (sl) maps.add(sl); }
+      if (x.map) { const sl = String(x.map).toLowerCase().replace(/\s+/g, ''); if (sl) maps.set(sl, (maps.get(sl) ?? 0) + 1); }
       let sc: number[] | null = null; try { sc = x.score ? JSON.parse(String(x.score)) : null; } catch { sc = null; }
       if (sc && sc.length === 2 && Math.min(sc[0], sc[1]) >= 11) S.close++;
       let roster: { key: string; tg: number | null; side: string; cap: boolean }[] = [], stats: Record<string, number[]> = {};
@@ -4200,22 +4266,34 @@ export class Hub extends DurableObject<Env> {
       const rounds = sc && sc.length === 2 ? sc[0] + sc[1] : 24, side = x.winner ? String(x.winner) : me?.side;
       if (mvpTg(roster, stats, side, rounds) === tg) S.mvp++;
     });
-    S.maps = maps.size;
+    for (const n of maps.values()) S.maps += Math.min(5, n);
     S.day = Math.max(0, ...perDay.values());
     S.week = longestRun([...perDay.keys()].sort((a, b) => a - b));
     const one = (q: string, ...a: SqlStorageValue[]) => Number(this.sql.exec(q, ...a).one().n ?? 0);
     S.friends = one('SELECT COUNT(*) AS n FROM friends WHERE a = ?', tg);
-    S.clan = one('SELECT COUNT(*) AS n FROM clan_members WHERE tg_id = ?', tg) > 0;
+    const since = one('SELECT MAX(joined_at) AS n FROM clan_members WHERE tg_id = ?', tg);
+    S.clan = since ? Math.max(0, Math.floor((Date.now() - since) / DAY)) : 0;
+    S.mates = this.partyMates(tg, rows.length);
     S.cases = one("SELECT COUNT(*) AS n FROM econ_log WHERE tg_id = ? AND kind = 'case'", tg);
     S.spins = one("SELECT COUNT(*) AS n FROM econ_log WHERE tg_id = ? AND kind = 'spin'", tg);
-    const st = this.econState(tg);
-    S.daily = one("SELECT COUNT(*) AS n FROM econ_log WHERE tg_id = ? AND kind = 'daily' AND detail LIKE '%день 7'", tg) ? 7 : st && st.daily.claimed ? st.daily.n : st ? st.daily.n - 1 : 0;
+    S.daily = longestRun([...new Set(this.sql.exec("SELECT at FROM econ_log WHERE tg_id = ? AND kind = 'daily'", tg).toArray().map((x) => mskDayNo(Number(x.at))))].sort((a, b) => a - b));
     S.lucky = one("SELECT COUNT(*) AS n FROM once_keys WHERE k = ?", 'achlg:' + tg) > 0 ||
       this.sql.exec("SELECT kind, idx FROM items WHERE tg_id = ? AND src LIKE 'Кейс%'", tg).toArray().some((it) => {
         const L = it.kind === 'frame' ? CAT.frames : it.kind === 'banner' ? CAT.banners : it.kind === 'skin' ? CAT.skins : null;
         return !!L && L[Number(it.idx)]?.[1] === 'legend';
       });
     return S;
+  }
+
+  /** Different people from my parties in registered matches. Kept until my number of matches changes: /api/me asks every half a minute. */
+  private mates = new Map<number, [number, number]>();
+  private partyMates(tg: number, n: number): number {
+    const c = this.mates.get(tg);
+    if (c && c[0] === n) return c[1];
+    const v = Number(this.sql.exec(`SELECT COUNT(DISTINCT y.tg_id) AS n FROM match_meta x JOIN elo_log e ON e.match_id = x.match_id AND e.tg_id = x.tg_id
+      JOIN match_meta y ON y.match_id = x.match_id AND y.party = x.party AND y.tg_id != x.tg_id WHERE x.tg_id = ? AND x.party > 1`, tg).one().n);
+    this.mates.set(tg, [n, v]);
+    return v;
   }
 
   /** The achievements page: every task with its progress, and the level banner. */
@@ -4520,7 +4598,7 @@ export class Hub extends DurableObject<Env> {
 }
 
 /** Version of the achievement pictures (design/assets/card/ach): bump it after drawing them again. */
-const ACH_IMG_V = 3;
+const ACH_IMG_V = 4;
 
 export interface Punishment { id: number; tg: number; type: string; reason: string; until: number | null; by: string; at: number; lifted: boolean; liftedBy: string }
 export interface ActivePunish { ban: Punishment | null; mm: Punishment | null; warns: number; qw: number }

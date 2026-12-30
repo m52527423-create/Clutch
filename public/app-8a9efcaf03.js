@@ -254,8 +254,14 @@
     var opt = { method: body ? 'POST' : 'GET', headers: { 'X-Init-Data': initData } };
     if (body) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
     return fetch('/api/' + path, opt).then(function (r) {
-      return r.json().catch(function () { return { ok: false, error: 'http_' + r.status }; });
-    }).catch(function () { return { ok: false, error: 'network' }; });
+      return r.json().catch(function () { return { ok: false, error: r.status === 429 ? 'cool' : 'http_' + r.status, wait: r.status === 429 ? 10 : undefined }; });
+    }).catch(function () { return { ok: false, error: 'network' }; }).then(function (r) { if (body) coolSay(r, path); return r; });
+  }
+  // «Too often» (src/guard.ts) is said here for every screen: a moment later, so it stands over the screen's own «не получилось».
+  // Avatars and the match chat have texts of their own.
+  function coolSay(r, path) {
+    if (!r || r.ok || r.error !== 'cool' || path === 'avatar' || path === 'match/img') return;
+    setTimeout(function () { var c = window.__clutch && window.__clutch.comp; if (c && c.secT_) c.showToast('Не так быстро, подожди ' + c.secT_(r.wait || 10)); }, 30);
   }
 
   var ERR_TEXT = {
@@ -270,6 +276,7 @@
     auth: 'Открой приложение заново через бота',
     not_subscribed: 'Сначала подпишись на канал и чат Clutch',
     network: 'Нет связи с сервером, попробуй ещё раз',
+    cool: 'Слишком часто, подожди немного',
     banned: 'Аккаунт заблокирован'
   };
 
@@ -333,7 +340,7 @@
       if (m.t === 's') { var c = window.__clutch && window.__clutch.comp; if (c && c.liveApply_) c.liveApply_(m.v); return; }
       if ((m.t === 'r' || m.t === 'err') && m.q != null && LIVE.wait[m.q]) {
         var f = LIVE.wait[m.q]; delete LIVE.wait[m.q];
-        f({ ok: m.t === 'r' && !!m.ok, e: m.e || null, joined: m.joined || null });
+        f({ ok: m.t === 'r' && !!m.ok, e: m.e || null, w: m.w || 0, joined: m.joined || null });
       }
     };
     ws.onclose = function () {
@@ -601,8 +608,12 @@
         var cur = JSON.stringify(pick(this.state));
         if (cur === this.savedProg_) return;
         this.savedProg_ = cur;
-        var body = JSON.stringify({ progress: pick(this.state) });
-        fetch('/api/progress', { method: 'POST', keepalive: !!keep, headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData }, body: body }).catch(function () {});
+        var self = this, body = JSON.stringify({ progress: pick(this.state) });
+        fetch('/api/progress', { method: 'POST', keepalive: !!keep, headers: { 'Content-Type': 'application/json', 'X-Init-Data': initData }, body: body }).then(function (r) {
+          if (r.status !== 429 || keep) return;
+          // too often: what is worn now goes again when the server lets it
+          self.savedProg_ = null; clearTimeout(self.progT_); self.progT_ = setTimeout(function () { self.flushProg_(); }, 12000);
+        }).catch(function () {});
       }
       click() { haptic('light'); return super.click(); }
 
@@ -631,7 +642,7 @@
       abSend_(bytes, clan) {
         return fetch(clan ? '/api/clan/banner' : '/api/banner', { method: 'POST', headers: { 'Content-Type': 'image/webp', 'X-Init-Data': initData }, body: bytes }).then(function (r) {
           return r.json().catch(function () { return { ok: false, error: 'http_' + r.status }; });
-        }).catch(function () { return { ok: false, error: 'network' }; });
+        }).catch(function () { return { ok: false, error: 'network' }; }).then(function (r) { coolSay(r, 'banner'); return r; });
       }
       openLink_(u) {
         if (tg && tg.openTelegramLink && /^https:\/\/t\.me\//.test(u)) tgCall(function () { tg.openTelegramLink(u); });
@@ -908,7 +919,7 @@
       if (online && !me.ok) {
         if (me.error === 'auth') { bootMsg('Сессия устарела. Закрой приложение и открой его снова через бота.'); return; }
         if (me.error === 'no_token') { bootMsg('Сервер ещё не настроен: добавь секрет BOT_TOKEN в Cloudflare.'); return; }
-        bootFail(me.error === 'network' ? 'Нет связи с сервером. Проверь интернет.' : 'Сервер не отвечает (' + (me.error || '?') + ').');
+        bootFail(me.error === 'network' ? 'Нет связи с сервером. Проверь интернет.' : me.error === 'cool' ? 'Слишком много запросов. Подключимся сами через пару секунд.' : 'Сервер не отвечает (' + (me.error || '?') + ').');
         return;
       }
       if (window.__clutch) return;

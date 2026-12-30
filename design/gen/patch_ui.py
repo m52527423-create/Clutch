@@ -17,7 +17,7 @@ ptClose = () => { this.click(); this.swipe(); this.setState({ pts: '' }); };
 _psw("const up = { achD: r, achSum:", "const up = { achD: r, myPt: this.ptOf_(r), achSum:")
 _psw("const A = r.ach; this.setState({ achD: A,", "const A = r.ach; this.setState({ achD: A, myPt: this.ptOf_(A),")
 _psw("(g && g.bn != null ? ' и баннер' : '')", "(g && g.bn != null ? ' и баннер' : g && this.ACH.pt[g.id] ? ' и нашивка' : '')")
-_psw("clan: 1, party: 0, cap: 2,", "clan: 1, party: 0, pt_k: 268, pt_h: 250, pt_t: 9, pt_l: 2, pt_w: 6, cap: 2,")
+_psw("clan: 14, party: 8, cap: 5,", "clan: 14, party: 8, pt_k: 742, pt_h: 750, pt_t: 8, pt_l: 6, pt_w: 14, cap: 5,")
 _psw("goal] = d, have =", "goal] = d, pt = this.ACH.pt[id], have =")
 _psw("coins: T[tier].coins, bn, rw, note: '', at: got ? 1 : 0 };", "coins: T[tier].coins, bn, rw, pt, note: '', at: got ? 1 : 0 };")
 _a = '\nACH = {'; assert JS_ADD.count(_a) == 1

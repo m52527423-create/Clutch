@@ -7,7 +7,7 @@ export const LV = {
   accMs: 60_000, capMs: 9_000, pickMs: 20_000, teamsMs: 3_600, banMs: 25_000, loadMs: 4_600,
   botAcc: [700, 6_000] as const, botPick: [1_500, 3_500] as const, botBan: [2_500, 6_000] as const,
   invTtl: 120_000, roomTtl: 3 * 3600_000, chat: 40, cancelVotes: 7,
-  chatGap: 700, chatMax: 6, chatWin: 10_000, // one player: a message every 0.7 s, 6 in 10 s
+  chatGap: 3000, chatMax: 5, chatWin: 25_000, // one player: a message every 3 s, 5 in 25 s (30.12, owner; the app counts down on the button)
   etaWin: 20 * 60_000, etaMin: 3, // «≈ N min to the match» needs 3 players who joined within 20 minutes
 };
 /** Why the players want to cancel the game (the app sends the index). */
@@ -57,7 +57,7 @@ export function makeBot(L: Live): Bot {
   return bot;
 }
 
-export interface Res { ok: boolean; error?: string; notify?: { k: Key; text: string; inv?: number }[]; joined?: number }
+export interface Res { ok: boolean; error?: string; notify?: { k: Key; text: string; inv?: number }[]; joined?: number; wait?: number }
 const no = (error: string): Res => ({ ok: false, error });
 const OK: Res = { ok: true };
 
@@ -349,7 +349,8 @@ export function chat(L: Live, me: Key, text: string, now: number, img = ''): Res
   const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 200);
   if (!t && !img) return no('empty');
   const mine = l.chat.filter((c) => c[0] === me && now - c[2] < LV.chatWin);
-  if (mine.length >= LV.chatMax || (mine.length && now - mine[mine.length - 1][2] < LV.chatGap)) return no('chat_fast');
+  const wait = mine.length >= LV.chatMax ? mine[mine.length - LV.chatMax][2] + LV.chatWin - now : mine.length ? mine[mine.length - 1][2] + LV.chatGap - now : 0;
+  if (wait > 0) return { ...no('chat_fast'), wait };
   l.chat.push(img ? [me, t, now, img] : [me, t, now]);
   if (l.chat.length > LV.chat) l.chat.splice(0, l.chat.length - LV.chat);
   return OK;

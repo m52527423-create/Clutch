@@ -7,7 +7,7 @@ import C from './catalog.json';
 import { CALIB_MATCHES, levelOf } from './elo';
 
 export type Tier = 'c' | 'r' | 'e' | 'l';
-export interface AchDef { id: string; cat: string; tier: Tier; bn: number | null; rw: string; t: string; c: string; goal: number; pt?: string }
+export interface AchDef { id: string; cat: string; tier: Tier; bn: number | null; rw: string; t: string; c: string; goal: number; pt?: string; lv?: number }
 interface AchFile { tiers: Record<Tier, { name: string; coins: number }>; cats: [string, string][]; first: number; banners: [string, string, number][]; levelSets: number[][]; list: AchDef[] }
 
 export const ACH = A as unknown as AchFile;
@@ -34,12 +34,13 @@ export const bannerFocus = (idx: number): number | undefined => ACH.banners[idx 
 /** The patches in the order they stand on the profile: letters of design/assets/patch_<letter>.webp. */
 export const PATCHES = ACH.list.filter((d) => d.pt).map((d) => [d.id, d.pt!] as const);
 
-/** What the counters of one player are (Hub.achStats fills it). */
+/** What the counters of one player are (Hub.achStats fills it). maps = wins on the 7 maps, at most 5 of each; clan = days in the present clan;
+ *  mates = different people in my parties; k30 / kd2 / kd3 = matches like that. */
 export interface AchStats {
   played: number; wins: number; calibrated: boolean; calWins: number; calFail: boolean; maxElo: number;
-  streak: number; kills: number; assists: number; maxK: number; kd2: boolean; kd3: boolean; zen: boolean; mvp: number;
+  streak: number; kills: number; assists: number; maxK: number; k30: number; kd2: number; kd3: number; zen: boolean; mvp: number;
   maps: number; close: number; clean: number; day: number; week: number; night: number;
-  friends: number; clan: boolean; party: number; cap: number; host: number;
+  friends: number; clan: number; party: number; mates: number; cap: number; host: number;
   cases: number; lucky: boolean; daily: number; spins: number;
 }
 
@@ -59,13 +60,14 @@ export function achHave(id: string, S: AchStats): number {
     case 'week7': return S.week;
     case 'night': return S.night;
     case 'k100': case 'k500': case 'k1000': case 'k2500': case 'k5000': return S.kills;
-    case 'k30': case 'k40': return S.maxK;
-    case 'kd2': return b(S.kd2);
-    case 'kd3': return b(S.kd3);
+    case 'k30': return S.k30;
+    case 'k40': return S.maxK;
+    case 'kd2': return S.kd2;
+    case 'kd3': return S.kd3;
     case 'zen': return b(S.zen);
     case 'mvp1': case 'mvp10': case 'mvp50': return S.mvp;
     case 'fr5': return S.friends;
-    case 'clan': return b(S.clan);
+    case 'clan': return S.clan;
     case 'party': return S.party;
     case 'cap': return S.cap;
     case 'host': return S.host;
@@ -77,7 +79,7 @@ export function achHave(id: string, S: AchStats): number {
     case 'pt_k': return S.kills;
     case 'pt_h': return S.assists;
     case 'pt_t': return S.party;
-    case 'pt_l': return S.friends;
+    case 'pt_l': return S.mates;
   }
   return 0;
 }

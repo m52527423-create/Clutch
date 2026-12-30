@@ -368,6 +368,8 @@ s = PZ['ACCEPT_BTN'](s)
 s = PZ['AUD_PATCH2'](s)
 # --- anti-cheat (anti_ui.py) ---
 s = PZ['ANTI_PATCH'](s)
+# --- pauses against spam (cool_ui.py): the chat's button counts down ---
+s = PZ['COOL_PATCH'](s)
 # --- the party's places: the leader in the middle (party_ui.py) ---
 s = PZ['PARTY_PATCH'](s)
 # --- team voice in Discord: the strip in the room, the owner's settings (voice_ui.py) ---

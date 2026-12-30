@@ -151,9 +151,9 @@ achLvEq = () => { const D = this.state.achD; if (!D || D.lv.cur < 0) return; thi
 /* the canvas: demo answers */
 achDemo_(path, b) {
   const ok = (x) => Promise.resolve(Object.assign({ ok: true }, x));
-  if (!this.achDm_) { const H = { cal: 10, cal10: 10, lv5: 1000, lv8: 1000, lv10: 1000, m1: 14, w1: 9, m25: 14, m100: 14, m500: 14, w100: 9, s5: 3, s10: 3, maps: 4, close: 0, clean: 14, day5: 3, week7: 3, night: 2,
-    k100: 268, k500: 268, k1000: 268, k2500: 268, k5000: 268, k30: 24, k40: 24, kd2: 1, kd3: 0, zen: 0, mvp1: 1, mvp10: 4, mvp50: 4, fr5: 2, clan: 1, party: 0, cap: 2, host: 1, case10: 4, case50: 4, lucky: 0, daily7: 3, spin25: 6 };
-    this.achDm_ = { have: H, got: { cal: 1, m1: 1, w1: 1, k100: 1, mvp1: 1, clan: 1, kd2: 1 } }; }
+  if (!this.achDm_) { const H = { cal: 10, cal10: 10, lv5: 1000, lv8: 1000, lv10: 1000, m1: 46, w1: 27, m25: 46, m100: 46, m500: 46, w100: 27, s5: 5, s10: 5, maps: 19, close: 2, clean: 46, day5: 6, week7: 6, night: 4,
+    k100: 742, k500: 742, k1000: 742, k2500: 742, k5000: 742, k30: 1, k40: 31, kd2: 4, kd3: 1, zen: 0, mvp1: 7, mvp10: 7, mvp50: 7, fr5: 6, clan: 14, party: 8, cap: 5, host: 6, case10: 4, case50: 4, lucky: 0, daily7: 9, spin25: 14 };
+    this.achDm_ = { have: H, got: { cal: 1, m1: 1, w1: 1, k100: 1, clan: 1 } }; }
   const M = this.achDm_, T = this.ACH.tiers;
   const st = () => { const list = this.ACH.list.map(d => { const [id, cat, tier, bn, rw, t, c, goal] = d, have = Math.min(M.have[id] || 0, goal), got = !!M.got[id];
       return { id, cat, tier, t, c, goal, have, st: got ? 'got' : have >= goal ? 'ready' : have > 0 ? 'prog' : 'lock', coins: T[tier].coins, bn, rw, note: '', at: got ? 1 : 0 }; });
@@ -195,7 +195,7 @@ achVals(s) {
   for (let i = 0; i < 10; i++) { const on = lvl === i + 1 && curI >= 0; v['achLc' + i] = D ? bnU(set[i]) : ''; v['achLcF' + i] = on ? 'none' : 'grayscale(0.8) brightness(0.35)'; v['achLcB' + i] = on ? '#FFFFFF' : (i === 9 && lv && lv.ten ? '#FFB020' : 'rgba(255,255,255,0.1)'); v['achLcC' + i] = on ? '#FFFFFF' : 'rgba(255,255,255,0.55)'; }
   /* tiles */
   const ord = { ready: 0, prog: 1, lock: 2, fail: 3, got: 4 };
-  const lvPic = (id) => id === 'lv5' ? A.lvp[4] : id === 'lv8' ? A.lvp[7] : '';
+  const lvPic = (id) => id === 'lv5' ? A.lvp[6] : id === 'lv8' ? A.lvp[8] : '';
   v.achL = L.filter(a => a.cat === cat).sort((x, y) => ord[x.st] - ord[y.st] || (y.have / y.goal) - (x.have / x.goal)).map(a => {
     const t = T[a.tier], lock = a.st === 'lock' || a.st === 'fail', got = a.st === 'got', rdy = a.st === 'ready';
     const bi = a.bn != null ? a.bn : a.rw === 'lvl' ? (curI >= 0 ? curI : set[0]) : a.rw === 'lvl10' ? set[9] : -1, pic = lvPic(a.id);

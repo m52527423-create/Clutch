@@ -15,12 +15,13 @@ import { onCron, postRegistration, staffCommand, staffSend, mskFull, personLink,
 import { onDropButton } from './airdrop';
 import { AB_MAX, AB_MINI, onBannerButton, postClanAvatar } from './abanner';
 import { clanStart, onClanButton, sendClanInv } from './clanbot';
+import { ipOf, pass, secs, type GuardEnv } from './guard';
 import { askLater, joinCheck, onCheckButton, onCheckText, onPlayerButton, postComplaint, readyCheck, relayFromPlayer, seenCheck, type AcMessage } from './anticheat';
 import { C as ECON, RARITY_RU, type Drop, type EconCfg } from './econ';
 
 export { Hub };
 
-export interface Env {
+export interface Env extends GuardEnv {
   HUB: DurableObjectNamespace<Hub>;
   ASSETS: Fetcher;
   BOT_TOKEN?: string;
@@ -35,7 +36,16 @@ const MAX_BODY = 300_000;
 // Players must be in the project's channel and chat. The bot is an admin in both.
 const SUB_CHATS = ['@clutchfaceit', '@clutchhubwx'];
 
+const subsOk = new Map<number, number>(); // subscribed to both a moment ago: Telegram is not asked at every start of the app
 async function subsOf(env: Env, userId: number): Promise<boolean[]> {
+  const now = Date.now();
+  if ((subsOk.get(userId) ?? 0) > now) return SUB_CHATS.map(() => true);
+  const r = await subsAsk(env, userId);
+  if (subsOk.size > 5000) subsOk.clear();
+  if (r.every(Boolean)) subsOk.set(userId, now + 60_000);
+  return r;
+}
+async function subsAsk(env: Env, userId: number): Promise<boolean[]> {
   return Promise.all(SUB_CHATS.map(async (chat) => {
     const r = await botApi<{ status: string; is_member?: boolean }>(env.BOT_TOKEN!, 'getChatMember', { chat_id: chat, user_id: userId });
     if (!r.ok) {
@@ -53,6 +63,22 @@ function json(data: unknown, status = 200): Response {
     status,
     headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
   });
+}
+
+/** Too often: the app shows how long to wait (app.js). */
+const slow = (wait = 10): Response => json({ ok: false, error: 'cool', wait }, 429);
+
+/** Pictures go through Cloudflare's own cache, so the same one asked a thousand times is one request to the Hub. key = without what the app or a stranger adds after «?». */
+async function cached(req: Request, env: Env, key: string, keep: number, make: () => Promise<Response>): Promise<Response> {
+  const c = (caches as unknown as { default: Cache }).default, k = new Request(key);
+  const hit = await c.match(k).catch(() => undefined);
+  if (hit) return hit;
+  if (!(await pass(env.RL_IP, 'img:' + ipOf(req)))) return new Response('slow down', { status: 429, headers: { 'Retry-After': '10', 'Cache-Control': 'no-store' } });
+  const r = await make();
+  // the copy lives a short time, so a picture the staff took off goes for everybody; the phone keeps what the answer says
+  const copy = new Response(r.clone().body, r); copy.headers.set('Cache-Control', 'public, max-age=' + (r.status === 200 ? keep : 30));
+  await c.put(k, copy).catch(() => {});
+  return r;
 }
 
 function hub(env: Env) {
@@ -74,26 +100,35 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
   const route = url.pathname.slice('/api/'.length);
   if (route === 'health') return json({ ok: true, token: !!env.BOT_TOKEN });
   if ((route.startsWith('av/') || route.startsWith('cimg/')) && req.method === 'GET') {
-    const k = route.slice(route.indexOf('/') + 1);
+    const k = route.slice(route.indexOf('/') + 1), v = /^\d{1,12}$/.exec(url.searchParams.get('v') || '')?.[0];
+    if (!/^([uc]\d{1,16}|[0-9a-f]{24})$/.test(k)) return new Response('no avatar', { status: 404 });
+    return cached(req, env, url.origin + url.pathname + (v ? '?v=' + v : ''), 60, async () => {
     const data = route.startsWith('cimg/') ? (/^[0-9a-f]{24}$/.test(k) ? await hub(env).chatImgGet(k) : null) : /^c\d+$/.test(k) ? await hub(env).clanAvatar(Number(k.slice(1))) : await hub(env).avatarOf(k);
     const m = data && /^data:(image\/[a-z]+);base64,(.+)$/.exec(data);
     if (!m) return new Response('no avatar', { status: 404 });
     const bin = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
     return new Response(bin, { headers: { 'Content-Type': m[1], 'Cache-Control': 'public, max-age=300' } });
+    });
   }
   // Players' animated banners: a number never changes its picture, so phones keep it.
   if (route.startsWith('bn/') && req.method === 'GET') {
-    const m = /^bn\/(\d{1,9})(s|m|f[0-7]|g[0-3])?$/.exec(route), b = m ? await hub(env).abGet(Number(m[1]), m[2] || '') : null;
+    const m = /^bn\/(\d{1,9})(s|m|f[0-7]|g[0-3])?$/.exec(route);
+    if (!m) return new Response('no banner', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+    return cached(req, env, url.origin + url.pathname, 60, async () => {
+    const b = await hub(env).abGet(Number(m[1]), m[2] || '');
     if (!b) return new Response('no banner', { status: 404, headers: { 'Cache-Control': 'no-store' } });
     return new Response(b, { headers: { 'Content-Type': 'image/webp', 'Cache-Control': 'public, max-age=604800, immutable', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'" } });
+    });
   }
   if (!env.BOT_TOKEN) return json({ ok: false, error: 'no_token' }, 503);
+  if (!(await pass(env.RL_IP, 'api:' + ipOf(req)))) return slow(); // whoever it is: before the login is even checked
 
   // Live lobbies: a WebSocket to the Hub. Browsers can't set headers on it, so the login comes in the query.
   if (route === 'live') {
     if (req.headers.get('Upgrade') !== 'websocket') return json({ ok: false, error: 'websocket' }, 426);
     const u = await checkInitData(url.searchParams.get('init') || '', env.BOT_TOKEN);
     if (!u) return new Response('auth', { status: 401 });
+    if (!(await pass(env.RL_BOT, 'live:' + u.id))) return new Response('slow down', { status: 429 });
     const pun = await hub(env).activePunish(u.id);
     if (pun.ban) return new Response('banned', { status: 403 });
     const fwd = new Request(req.url, { headers: { Upgrade: 'websocket', 'X-Live-User': String(u.id), 'X-Live-Host': url.host } });
@@ -102,11 +137,13 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
   const user = await checkInitData(req.headers.get('X-Init-Data') || '', env.BOT_TOKEN);
 
   if (route === 'log' && req.method === 'POST') {
-    const b = await readJson(req);
-    if (b && user) await hub(env).logError(user.id, String(b.msg ?? ''), String(b.build ?? ''), String(b.ua ?? ''));
+    if (!user || !(await pass(env.RL_BOT, 'log:' + user.id))) return json({ ok: true });
+    const b = await readJson(req, 8000);
+    if (b) await hub(env).logError(user.id, String(b.msg ?? ''), String(b.build ?? ''), String(b.ua ?? ''));
     return json({ ok: true });
   }
   if (!user) return json({ ok: false, error: 'auth' }, 401);
+  if (!(await pass(env.RL_USER, 'u' + user.id)) || (req.method === 'GET' && !(await pass(env.RL_READ, 'u' + user.id)))) return slow();
 
   const h = hub(env);
   if (route === 'me' && req.method === 'GET') {
@@ -140,8 +177,9 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
   if (route === 'shop/order' && req.method === 'GET') return json(await h.orderStatus(Number(url.searchParams.get('id')), user.id));
 
   if (req.method !== 'POST') return json({ ok: false, error: 'not_found' }, 404);
-  const pun = await h.activePunish(user.id);
-  if (pun.ban && !['ticket', 'ticket/say', 'ticket/close', 'notifs/read', 'prefs', 'check/ready', 'check/join'].includes(route)) return json({ ok: false, error: 'banned' }, 403);
+  const { ban, wait } = await h.gate(user.id, route);
+  if (wait) return slow(secs(wait));
+  if (ban && !['ticket', 'ticket/say', 'ticket/close', 'notifs/read', 'prefs', 'check/ready', 'check/join'].includes(route)) return json({ ok: false, error: 'banned' }, 403);
   if (route === 'banner' || route === 'clan/banner') { // the picture itself, not JSON
     if (Number(req.headers.get('Content-Length') || 0) > AB_MAX + AB_MINI) return json({ ok: false, error: 'bad_banner' }, 413);
     const raw = new Uint8Array(await req.arrayBuffer());
@@ -554,6 +592,9 @@ async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionCon
   if (req.headers.get('X-Telegram-Bot-Api-Secret-Token') !== (await webhookSecret(env.BOT_TOKEN)))
     return new Response('forbidden', { status: 403 });
   const upd = (await readJson(req)) as TgUpdate | null;
+  // Somebody hammers the bot: his messages and taps are left without an answer until he stops (payments always go through).
+  const who = upd?.callback_query?.from?.id ?? upd?.message?.from?.id;
+  if (who && !upd?.pre_checkout_query && !upd?.message?.successful_payment && !(await pass(env.RL_BOT, 'tg:' + who))) return new Response('ok');
   // Stars: answered while Telegram waits (10 s), then the payment itself arrives as a message.
   if (upd?.pre_checkout_query) {
     try { await onPreCheckout(env, hub(env), upd.pre_checkout_query); } catch (e) { console.error('pre_checkout failed', e); }

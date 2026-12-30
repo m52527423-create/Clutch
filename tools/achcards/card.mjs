@@ -42,7 +42,7 @@ ${ban ? `<div class="ban"><img src="${ban}"><span>Новый баннер<b>${bi
 <div class="foot">Забери награду: <b>Профиль → Достижения</b></div></body></html>`;
   }
   // «Баннер» like the profile card: the banner as a band on top, the trophy sits on its edge like the avatar
-  const lvp = !ban && /^lv\d/.test(id) ? data(A + `lv${id.slice(2)}.webp`, 'image/webp') : '';
+  const lvp = !ban && d.lv ? data(A + `lv${d.lv}.webp`, 'image/webp') : '';
   return `<html><head><style>${css}
 .bg{position:absolute;inset:0;background:radial-gradient(ellipse 45% 60% at 16% 62%, ${tc}26, rgba(0,0,0,0) 70%),#0E0E11}.bg:after{content:'';position:absolute;inset:0;background:${grain};opacity:.06}
 .band{position:absolute;left:0;right:0;top:0;height:250px;overflow:hidden;background:radial-gradient(ellipse 60% 120% at 80% 30%, ${tc}55, rgba(0,0,0,0) 70%),#15151A}.band img.b{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:${foc}% center}
