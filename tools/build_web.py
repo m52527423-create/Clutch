@@ -159,7 +159,7 @@ def theme_vars(s, prot):
     head = TC_RX.sub(sub, head)
     # The sparks are drawn on a canvas, which cannot read CSS variables: app.js gives their colours.
     a = "gr.addColorStop(0, 'rgba(255,190,120,1)'); gr.addColorStop(0.18, 'rgba(255,120,30,0.95)'); gr.addColorStop(0.45, 'rgba(255,85,0,0.35)'); gr.addColorStop(1, 'rgba(255,85,0,0)');"
-    if a not in script:
+    if a not in script and 'const light = (g, t)' not in script:  # glow_ui.py takes its colours by itself
         sys.exit('theme_vars: sparks colours not found')
     script = script.replace(a, re.sub(r"'(rgba\([^']*\))'", r"(window.__clutchTcHard ? window.__clutchTcHard('\1') : '\1')", a))
     return head + script, base
