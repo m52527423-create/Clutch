@@ -1,5 +1,5 @@
 # The clans' badge (owner, 30.12: the shield with hammers was «хуйня»): the metal hexagon of DEFAULT / QUAL in the app's colour with a sign of the
-# clan on it. Four signs drawn, CL_EMB picks one. viewBox 0 0 100 100; every copy has its own gradient ids (a hidden svg does not lend them).
+# clan on it. Four signs drawn, the owner took the swords (30.12). viewBox 0 0 100 100; every copy has its own gradient ids (a hidden svg does not lend them).
 from math import cos, sin, pi, sqrt
 _ep = lambda pts: ' '.join('%.2f,%.2f' % p for p in pts)
 def _hexa(cx, cy, r): return [(cx + r * sin(k * pi / 3), cy - r * cos(k * pi / 3)) for k in range(6)]
@@ -58,7 +58,7 @@ def _e_helm(u):
     return s
 import os as _eos
 CL_EMBS = {'cells': _e_cells, 'flag': _e_flag, 'swords': _e_swords, 'helm': _e_helm}
-CL_EMB = _eos.environ.get('CL_EMB', 'helm')
+CL_EMB = _eos.environ.get('CL_EMB', 'swords')
 _emn = [0]
 def cl_emblem(size, label=""):
     _emn[0] += 1
