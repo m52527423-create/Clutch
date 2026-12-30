@@ -16,7 +16,7 @@ import { em, esc, dm, dmPhoto, type EmojiKey } from './botui';
 import { ownId } from './ownemoji';
 import type { EloChange } from './elo';
 import {
-  rankedCard, resultCard, winCard, ratingOf, mapSlug, MAPS, RANKED_SIZE, RESULT_SIZE, WIN_SIZE, RARITY,
+  rankedCard, resultCard, winCard, mvpOf, ratingOf, mapSlug, MAPS, RANKED_SIZE, RESULT_SIZE, WIN_SIZE, RARITY,
   type RankedData, type ResultData, type ResultPlayer, type WinData, type CardPlayer, type CardSize,
 } from './cards';
 
@@ -258,8 +258,8 @@ export function buildResult(m: MatchRow, changes: EloChange[], nc: Record<string
       banner: p.tg && seenBanner(banners[p.tg]) ? banners[p.tg] : undefined, bpos: p.tg ? focusOf(banners[p.tg]) : 70,
     };
   });
-  const best = players.filter((p) => p.side === winner).sort((x, y) => y.rating - x.rating || y.k - x.k)[0];
-  if (best) best.mvp = true;
+  const mvp = mvpOf(players.map((p, i) => ({ key: String(i), k: p.k, a: p.a, d: p.d })), rounds);
+  if (mvp !== null) players[Number(mvp)].mvp = true;
   return { id: m.id, league: leagueName(m.lg), map: MAPS[mapSlug(m.map)] || m.map || '', winner, score: sc, players };
 }
 

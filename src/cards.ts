@@ -244,6 +244,12 @@ export function ratingOf(k: number, a: number, d: number, rounds: number): numbe
   return Math.round(v * 100) / 100;
 }
 
+/** The MVP of a match: the best rating of all ten, whoever won (30.12, owner); then the better K/D, then more kills. The key of his seat. */
+export function mvpOf(seats: { key: string; k: number; a: number; d: number }[], rounds: number): string | null {
+  const kd = (p: { k: number; d: number }) => p.k / Math.max(1, p.d), rt = new Map(seats.map((p) => [p.key, ratingOf(p.k, p.a, p.d, rounds)]));
+  return seats.slice().sort((x, y) => rt.get(y.key)! - rt.get(x.key)! || kd(y) - kd(x) || y.k - x.k)[0]?.key ?? null;
+}
+
 export function resultCard(base: string, d: ResultData): string {
   // The table shows teams by their sides in the second half, as the in-game scoreboard does:
   // the team that started as T plays the second half as CT, and the other way round.

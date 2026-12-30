@@ -20,7 +20,7 @@ import { WEEK, WEEK_STEPS, dayOf, postWeek, weekDates, weekDm, weekKey, weekOut,
 import type { WeekFace } from './weekcard';
 import { Cool, FLOOD, LIVE_RULE, ruleOf, secs, TURNS } from './guard';
 import { BANNERS_TOTAL, LEVEL_ALL, LEVEL_TEN, LEVEL_SET, levelBanner, isLevelBanner, achList, PATCHES, longestRun, mskDayNo, mskHour, type AchStats, type AchState, type AchItem } from './ach';
-import { mapSlug, ratingOf as cardRating } from './cards';
+import { mapSlug, mvpOf, ratingOf as cardRating } from './cards';
 import { AB, AB_DAY, AB_PAUSE, coverOf, packOf, readAnim, readUpload, stillOf, writeAnim, type BannerJob } from './abanner';
 import { levelOf, CALIB_MATCHES, START_ELO } from './elo';
 import { cleanNick, nickKey, nickProblem, skeleton } from './names';
@@ -3946,7 +3946,7 @@ export class Hub extends DurableObject<Env> {
       let R: RosterPlayer[] = [], st: Record<string, number[]> = {};
       try { R = JSON.parse(String(r.roster)) as RosterPlayer[]; st = r.stats ? JSON.parse(String(r.stats)) as Record<string, number[]> : {}; } catch { /* unreadable: no side, no MVP */ }
       const side = R.find((p) => p.tg === tg)?.side ?? '';
-      return { id, side, win, k: Number(r.k), a: Number(r.a), d: Number(r.d), delta: c ? null : Number(r.after) - Number(r.before), mvp: win && !!r.winner && mvpTg(R, st, String(r.winner), s ? s[0] + s[1] : 24) === tg, at: Number(r.mat ?? r.eat ?? 0) };
+      return { id, side, win, k: Number(r.k), a: Number(r.a), d: Number(r.d), delta: c ? null : Number(r.after) - Number(r.before), mvp: !!r.winner && mvpTg(R, st, s ? s[0] + s[1] : 24) === tg, at: Number(r.mat ?? r.eat ?? 0) };
     });
     return { ok: true, nick: String(r0.nick), sum, list, more: rows.length > 20 };
   }
@@ -3977,8 +3977,8 @@ export class Hub extends DurableObject<Env> {
         fEq: u?.fEq ?? -1, bEq: u?.bEq ?? -1, vs: u?.vs ?? '', bn: !!u?.bn, rep: !can || !u || p.tg === viewer ? 0 : sentReps.has(String(p.tg)) ? 2 : 1 };
     };
     const ct = R.filter((p) => p.side === 'ct').map(seat), t = R.filter((p) => p.side === 't').map(seat);
-    const best = (winner === 'ct' ? ct : winner === 't' ? t : []).slice().sort((a, b) => (b.rt ?? 0) - (a.rt ?? 0) || (b.kad?.[0] ?? 0) - (a.kad?.[0] ?? 0))[0];
-    if (best) best.mvp = true;
+    const all = [...ct, ...t], mv = winner ? mvpOf(all.flatMap((p, i) => (p.kad ? [{ key: String(i), k: p.kad[0], a: p.kad[1], d: p.kad[2] }] : [])), s ? s[0] + s[1] : 24) : null;
+    if (mv !== null) all[Number(mv)].mvp = true;
     const me = R.find((p) => p.tg === viewer), why = me ? await this.rejOf(id, viewer) : '', st = this.matchSt(m, g, !!why && !done);
     const sent = this.sql.exec('SELECT 1 FROM match_reports WHERE match_id = ? AND tg_id = ?', id, viewer).toArray().length > 0;
     // another screenshot: mine was turned down, or nobody has registered the match yet and I have not sent one (a day at most)
@@ -4278,16 +4278,15 @@ export class Hub extends DurableObject<Env> {
       const mm = meta.get(Number(x.id));
       if (mm && Number(mm.host)) S.host++;
       if (win && mm && Number(mm.party)) S.party++;
-      if (!win) return;
-      if (x.map) { const sl = String(x.map).toLowerCase().replace(/\s+/g, ''); if (sl) maps.set(sl, (maps.get(sl) ?? 0) + 1); }
       let sc: number[] | null = null; try { sc = x.score ? JSON.parse(String(x.score)) : null; } catch { sc = null; }
-      if (sc && sc.length === 2 && Math.min(sc[0], sc[1]) >= 11) S.close++;
       let roster: { key: string; tg: number | null; side: string; cap: boolean }[] = [], stats: Record<string, number[]> = {};
       try { roster = x.roster ? JSON.parse(String(x.roster)) : []; stats = x.stats ? JSON.parse(String(x.stats)) : {}; } catch { roster = []; }
+      if (mvpTg(roster, stats, sc && sc.length === 2 ? sc[0] + sc[1] : 24) === tg) S.mvp++; // whoever won
+      if (!win) return;
+      if (x.map) { const sl = String(x.map).toLowerCase().replace(/\s+/g, ''); if (sl) maps.set(sl, (maps.get(sl) ?? 0) + 1); }
+      if (sc && sc.length === 2 && Math.min(sc[0], sc[1]) >= 11) S.close++;
       const me = roster.find((p) => p.tg === tg);
       if (me && me.cap) S.cap++;
-      const rounds = sc && sc.length === 2 ? sc[0] + sc[1] : 24, side = x.winner ? String(x.winner) : me?.side;
-      if (mvpTg(roster, stats, side, rounds) === tg) S.mvp++;
     });
     for (const n of maps.values()) S.maps += Math.min(5, n);
     S.day = Math.max(0, ...perDay.values());
@@ -4656,11 +4655,10 @@ const underOf = (p: Record<string, unknown>): number => { const b = Number(p.bEq
 export interface MapStat { m: string; n: number; w: number; k: number; d: number }
 export interface MapSum { n: number; w: number; k: number; a: number; d: number; elo: number | null } // elo null = only calibration matches
 export interface MapRowOut { id: number; side: string; win: boolean; k: number; a: number; d: number; delta: number | null; mvp: boolean; at: number }
-/** The best player of a match: the highest rating on the winning side, kills decide a draw. */
-function mvpTg(roster: { key: string; tg: number | null; side: string }[], stats: Record<string, number[]>, side: string | undefined, rounds: number): number | null {
-  const best = roster.filter((p) => p.side === side).map((p) => { const st = stats[p.key] || [0, 0, 0]; return { tg: p.tg, k: st[0], r: cardRating(st[0], st[1], st[2], rounds) }; })
-    .sort((a, b) => b.r - a.r || b.k - a.k)[0];
-  return best ? best.tg : null;
+/** The MVP of a registered match (cards.ts mvpOf); null = a test bot or no numbers. */
+function mvpTg(roster: { key: string; tg: number | null }[], stats: Record<string, number[]>, rounds: number): number | null {
+  const key = mvpOf(roster.flatMap((p) => { const st = stats[p.key]; return st ? [{ key: p.key, k: st[0], a: st[1], d: st[2] }] : []; }), rounds);
+  return key === null ? null : roster.find((p) => p.key === key)?.tg ?? null;
 }
 export interface MatchSeat { k: string; nick: string; tag: string; tc: string; nc: string; av: boolean; cap: boolean; host: boolean; bot: boolean; kad: [number, number, number] | null; rt: number | null; elo: number | null; delta: number | null; cal: boolean; mvp: boolean; fEq: number; bEq: number; vs: string; bn: boolean; rep: 0 | 1 | 2 } // rep: 1 = can complain, 2 = already did
 export interface MatchPage { id: number; map: string; lg: League; st: MatchSt; why: string; at: number; score: [number, number] | null; winner: 'ct' | 't' | ''; mine: 'ct' | 't' | ''; ct: MatchSeat[]; t: MatchSeat[]; send: boolean; rep: boolean }

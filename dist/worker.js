@@ -1929,6 +1929,11 @@ function ratingOf(k, a, d, rounds) {
   return Math.round(v * 100) / 100;
 }
 __name(ratingOf, "ratingOf");
+function mvpOf(seats, rounds) {
+  const kd = /* @__PURE__ */ __name((p) => p.k / Math.max(1, p.d), "kd"), rt = new Map(seats.map((p) => [p.key, ratingOf(p.k, p.a, p.d, rounds)]));
+  return seats.slice().sort((x, y) => rt.get(y.key) - rt.get(x.key) || kd(y) - kd(x) || y.k - x.k)[0]?.key ?? null;
+}
+__name(mvpOf, "mvpOf");
 function resultCard(base, d) {
   const half2 = /* @__PURE__ */ __name((p) => p.side === "ct" ? "t" : "ct", "half2");
   const winH2 = d.winner === "ct" ? "t" : "ct";
@@ -5575,8 +5580,8 @@ function buildResult(m, changes, nc = {}, banners = {}, tags = {}) {
       bpos: p.tg ? focusOf(banners[p.tg]) : 70
     };
   });
-  const best2 = players.filter((p) => p.side === winner).sort((x, y) => y.rating - x.rating || y.k - x.k)[0];
-  if (best2) best2.mvp = true;
+  const mvp = mvpOf(players.map((p, i) => ({ key: String(i), k: p.k, a: p.a, d: p.d })), rounds);
+  if (mvp !== null) players[Number(mvp)].mvp = true;
   return { id: m.id, league: leagueName(m.lg), map: MAPS[mapSlug(m.map)] || m.map || "", winner, score: sc, players };
 }
 __name(buildResult, "buildResult");
@@ -11497,7 +11502,7 @@ ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u044F\u0435\u0442\u0441\u0
       } catch {
       }
       const side = R2.find((p) => p.tg === tg)?.side ?? "";
-      return { id, side, win, k: Number(r.k), a: Number(r.a), d: Number(r.d), delta: c ? null : Number(r.after) - Number(r.before), mvp: win && !!r.winner && mvpTg(R2, st, String(r.winner), s ? s[0] + s[1] : 24) === tg, at: Number(r.mat ?? r.eat ?? 0) };
+      return { id, side, win, k: Number(r.k), a: Number(r.a), d: Number(r.d), delta: c ? null : Number(r.after) - Number(r.before), mvp: !!r.winner && mvpTg(R2, st, s ? s[0] + s[1] : 24) === tg, at: Number(r.mat ?? r.eat ?? 0) };
     });
     return { ok: true, nick: String(r0.nick), sum, list, more: rows.length > 20 };
   }
@@ -11544,8 +11549,8 @@ ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u044F\u0435\u0442\u0441\u0
       };
     }, "seat");
     const ct = R2.filter((p) => p.side === "ct").map(seat), t = R2.filter((p) => p.side === "t").map(seat);
-    const best2 = (winner === "ct" ? ct : winner === "t" ? t : []).slice().sort((a, b) => (b.rt ?? 0) - (a.rt ?? 0) || (b.kad?.[0] ?? 0) - (a.kad?.[0] ?? 0))[0];
-    if (best2) best2.mvp = true;
+    const all = [...ct, ...t], mv = winner ? mvpOf(all.flatMap((p, i) => p.kad ? [{ key: String(i), k: p.kad[0], a: p.kad[1], d: p.kad[2] }] : []), s ? s[0] + s[1] : 24) : null;
+    if (mv !== null) all[Number(mv)].mvp = true;
     const me = R2.find((p) => p.tg === viewer), why = me ? await this.rejOf(id, viewer) : "", st = this.matchSt(m, g, !!why && !done);
     const sent = this.sql.exec("SELECT 1 FROM match_reports WHERE match_id = ? AND tg_id = ?", id, viewer).toArray().length > 0;
     const send = !!me && !sent && (st === "rej" || st === "wait" && !!m || st === "noshot" && !!g && Number(g.at) > Date.now() - DAY);
@@ -11943,18 +11948,12 @@ ${escHtml(String(b.text))}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C
       const mm = meta.get(Number(x.id));
       if (mm && Number(mm.host)) S.host++;
       if (win && mm && Number(mm.party)) S.party++;
-      if (!win) return;
-      if (x.map) {
-        const sl = String(x.map).toLowerCase().replace(/\s+/g, "");
-        if (sl) maps.set(sl, (maps.get(sl) ?? 0) + 1);
-      }
       let sc = null;
       try {
         sc = x.score ? JSON.parse(String(x.score)) : null;
       } catch {
         sc = null;
       }
-      if (sc && sc.length === 2 && Math.min(sc[0], sc[1]) >= 11) S.close++;
       let roster = [], stats = {};
       try {
         roster = x.roster ? JSON.parse(String(x.roster)) : [];
@@ -11962,10 +11961,15 @@ ${escHtml(String(b.text))}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C
       } catch {
         roster = [];
       }
+      if (mvpTg(roster, stats, sc && sc.length === 2 ? sc[0] + sc[1] : 24) === tg) S.mvp++;
+      if (!win) return;
+      if (x.map) {
+        const sl = String(x.map).toLowerCase().replace(/\s+/g, "");
+        if (sl) maps.set(sl, (maps.get(sl) ?? 0) + 1);
+      }
+      if (sc && sc.length === 2 && Math.min(sc[0], sc[1]) >= 11) S.close++;
       const me = roster.find((p) => p.tg === tg);
       if (me && me.cap) S.cap++;
-      const rounds = sc && sc.length === 2 ? sc[0] + sc[1] : 24, side = x.winner ? String(x.winner) : me?.side;
-      if (mvpTg(roster, stats, side, rounds) === tg) S.mvp++;
     });
     for (const n of maps.values()) S.maps += Math.min(5, n);
     S.day = Math.max(0, ...perDay.values());
@@ -12376,12 +12380,12 @@ var underOf = /* @__PURE__ */ __name((p) => {
   const b = Number(p.bEq), u = Number(p.pB);
   return Number.isInteger(b) && b < AB ? b : p.pB != null && Number.isInteger(u) && u < AB ? u : -1;
 }, "underOf");
-function mvpTg(roster, stats, side, rounds) {
-  const best2 = roster.filter((p) => p.side === side).map((p) => {
-    const st = stats[p.key] || [0, 0, 0];
-    return { tg: p.tg, k: st[0], r: ratingOf(st[0], st[1], st[2], rounds) };
-  }).sort((a, b) => b.r - a.r || b.k - a.k)[0];
-  return best2 ? best2.tg : null;
+function mvpTg(roster, stats, rounds) {
+  const key = mvpOf(roster.flatMap((p) => {
+    const st = stats[p.key];
+    return st ? [{ key: p.key, k: st[0], a: st[1], d: st[2] }] : [];
+  }), rounds);
+  return key === null ? null : roster.find((p) => p.key === key)?.tg ?? null;
 }
 __name(mvpTg, "mvpTg");
 function toCheck(r) {
