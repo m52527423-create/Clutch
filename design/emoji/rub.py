@@ -149,7 +149,13 @@ class Part:
     def __init__(s, B, fill, st, w, fo, so, trim): s.B, s.fill, s.st, s.w, s.fo, s.so, s.trim = B, fill, st, w, fo, so, trim
     def box(s): v = [p for b in s.B for p in b['v']]; return [round(f(p[i] for p in v)) for f, i in ((min, 0), (min, 1), (max, 0), (max, 1))]
     def __repr__(s): return f'{"grad" if isinstance(s.fill, Lin) else s.fill} st={s.st} w={s.w:.0f} n={len(s.B)}/{sum(len(b["v"]) for b in s.B)} {s.box()} {s.fo:.0f}/{s.so:.0f}'
+    mk = None   # our logo on this part: see mark.py
     def go(s, F, L=70, **k):
+        if not s.mk: return s._go(F, L, **k)
+        import mark; x, y, w, c, how = s.mk
+        if how == '-': return None
+        z = mark.stick(F, x, y, w, c, **{q: v for q, v in k.items() if q == 'o'}); return z if how == '=' else G(s._go(F, L, **k), z)
+    def _go(s, F, L=70, **k):
         B = cut(s.B, L); return M(lambda t: bend_(B, F(t)), s.fill, s.st, s.w, **dict(dict(fo=s.fo, so=s.so, g=F, trim=s.trim), **k))
 _hex = lambda c: '#%02X%02X%02X' % tuple(round(x * 255) for x in c[:3])
 def flat(d):
