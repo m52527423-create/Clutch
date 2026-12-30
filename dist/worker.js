@@ -9772,6 +9772,7 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
     this.sql.exec("CREATE TABLE IF NOT EXISTS clan_reqs (clan_id INTEGER NOT NULL, tg_id INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (clan_id, tg_id))");
     const cols = new Set(this.sql.exec("PRAGMA table_info(clans)").toArray().map((c) => String(c.name)));
     if (!cols.has("bn")) this.sql.exec("ALTER TABLE clans ADD COLUMN bn INTEGER NOT NULL DEFAULT -1");
+    this.sql.exec("UPDATE clans SET bn = -1 WHERE bn >= 0 AND bn < ?", AB);
     if (!cols.has("code")) this.sql.exec("ALTER TABLE clans ADD COLUMN code TEXT");
     this.sql.exec("CREATE TABLE IF NOT EXISTS clan_invs (clan_id INTEGER NOT NULL, tg_id INTEGER NOT NULL, by_id INTEGER NOT NULL, st TEXT NOT NULL DEFAULT 'w', at INTEGER NOT NULL, PRIMARY KEY (clan_id, tg_id))");
     this.sql.exec("CREATE INDEX IF NOT EXISTS clan_invs_tg ON clan_invs (tg_id)");
@@ -9779,7 +9780,7 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
   /** Every clan with its members' ELO sum, best first (the clan top). */
   clanRows() {
     return this.sql.exec(`SELECT c.id, c.name, c.tag, c.color, c.av_ver, c.slots, c.open, c.min_elo, c.leader, c.bn,
-        COUNT(m.tg_id) AS n, COALESCE(SUM(p.elo), 0) AS s
+        COUNT(m.tg_id) AS n, COALESCE(SUM(p.elo), 0) AS s, MAX(CASE WHEN p.tg_id = c.leader THEN p.st_pr ELSE 0 END) AS st_pr
       FROM clans c LEFT JOIN clan_members m ON m.clan_id = c.id LEFT JOIN players p ON p.tg_id = m.tg_id
       GROUP BY c.id ORDER BY s DESC, c.id ASC`).toArray().map((r, i) => ({
       id: Number(r.id),
@@ -9794,7 +9795,8 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
       minElo: Number(r.min_elo),
       rank: i + 1,
       leader: Number(r.leader),
-      bn: Number(r.bn ?? -1)
+      bn: Number(r.bn ?? -1),
+      mv: premOn(r)
     }));
   }
   clanBrief(id) {
@@ -9973,7 +9975,6 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
       me: { role: my?.role ?? "", asked, inv: !my && this.clanInvited(cid, tg), key: "u" + tg },
       work: my ? this.clanWork(cid) : null,
       week: weekStart(Date.now()),
-      own: leader ? this.abOf(-cid).id : 0,
       cfg: CLAN,
       state: this.econState(tg) ?? void 0
     };
@@ -10122,7 +10123,7 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
     }
     return { ok: false, error: "bad_act" };
   }
-  /** Leader changes one setting. Free: avatar, banner (a shop one here, an own file in clanBanner), description, recruiting, minimum ELO, an owned tag colour.
+  /** Leader changes one setting. Free: avatar, taking the banner off (the file comes to clanBanner), description, recruiting, minimum ELO, an owned tag colour.
    *  Paid: name, tag (CLAN.rename each), a new tag colour (CLAN.color), places (CLAN.slot each). */
   async clanSet(user, b) {
     const m = this.memberOf(user.id);
@@ -10155,9 +10156,9 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
         this.sql.exec("UPDATE clans SET avatar = ?, av_ver = MAX(av_ver + 1, ?) WHERE id = ?", v, Math.floor(Date.now() / 1e3) - 179e7, id);
       }
     } else if (f === "bn") {
-      const n = Math.floor(Number(v)), own2 = this.abOf(-id).id;
-      if (!(n === -1 || n >= 0 && n < C.banners.length || own2 > 0 && n === AB + own2)) return { ok: false, error: "bad_banner" };
-      this.sql.exec("UPDATE clans SET bn = ? WHERE id = ?", n, id);
+      if (Number(v) !== -1) return { ok: false, error: "bad_banner" };
+      this.sql.exec("UPDATE clans SET bn = -1 WHERE id = ?", id);
+      this.sql.exec("DELETE FROM abanners WHERE tg_id = ?", -id);
     } else if (f === "name") {
       const n = cleanClanName(v);
       if (!n) return { ok: false, error: "bad_clan_name" };
@@ -10198,7 +10199,7 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
     for (const tg of others) await this.notify(tg, "clan", "\u041A\u043B\u0430\u043D \u0440\u0430\u0441\u043F\u0443\u0449\u0435\u043D", `\u041B\u0438\u0434\u0435\u0440 \u0440\u0430\u0441\u043F\u0443\u0441\u0442\u0438\u043B \u043A\u043B\u0430\u043D${b ? ` [${b.tag}] ${b.name}` : ""}.`);
     return { ok: true };
   }
-  /** The clan's own banner: a picture, a GIF or a video, free. The file comes from the app like a player's one (abanner.ts). */
+  /** The clan's own banner: a picture for everybody, a GIF or a video while the leader has Premium (without it the others see the still picture: ClanBrief.mv). The file comes from the app like a player's one (abanner.ts). */
   async clanBanner(user, raw) {
     const m = this.memberOf(user.id), now = Date.now(), day2 = mskDay(now);
     if (!m || m.role !== "leader") return { ok: false, error: "not_leader" };
@@ -10208,6 +10209,7 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
     if (n >= AB_DAY) return { ok: false, error: "ab_day" };
     const f = readUpload(raw, 1);
     if (!f) return { ok: false, error: "bad_banner" };
+    if (f.big.frames.length > 1 && !premOn(this.row(user.id))) return { ok: false, error: "no_prem" };
     const a = f.big, ms = a.frames.length > 1 ? a.ms : 0, buf = /* @__PURE__ */ __name((u) => u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength), "buf");
     let id = 0;
     this.ctx.storage.transactionSync(() => {

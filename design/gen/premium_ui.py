@@ -28,7 +28,7 @@ _PFR = (f'<span style="position: relative; width: 27px; height: 27px; margin: 0 
 _PERKS = (_perk('coin', '×2 Clutch Coins', 'В два раза больше Clutch Coins после игры', '')
           + _perk('crown', 'Корона у ника', 'Видна в профиле, лобби и рейтинге', f'<img src="{CROWN_IMG}" alt="" style="height: 25px; width: auto; flex-shrink: 0">')
           + _perk('frame', 'Рамка «Premium»', 'Только с Premium, купить нельзя', _PFR)
-          + _perk('film', 'Анимированный баннер', 'Своё видео или гифка на фон профиля')
+          + _perk('film', 'Анимированный баннер', 'Видео или гифка в профиль и свой клан')
           + _perk('brush', 'Цветной ник', 'Один из 12 цветов на весь срок', f'<span style="{FC}; font-size: 14px; font-weight: 700; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap"><span class="{H("prNkC")}">{H("prNk")}</span></span>')
           + _perk('flag', 'Капитан первым', 'В лобби тебя ставят капитаном раньше всех')
           + _perk('gift', 'Награда дня ×2', 'Вдвое больше монет каждый день')

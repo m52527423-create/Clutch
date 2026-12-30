@@ -30,7 +30,8 @@ export interface ClanBrief {
   minElo: number;
   rank: number;
   leader: number;
-  bn: number; // banner: -1 = none, one of the shop's, or AB + id = the clan's own picture or film (abanner.ts)
+  bn: number; // banner: -1 = none, AB + id = the clan's own picture or film (abanner.ts)
+  mv: boolean; // the film may move: the leader has Premium
 }
 /** An invitation as the invited player sees it. */
 export type ClanInv = Pick<ClanBrief, 'id' | 'name' | 'tag' | 'color' | 'av' | 'bn' | 'members' | 'slots' | 'elo' | 'rank'> & { by: string };

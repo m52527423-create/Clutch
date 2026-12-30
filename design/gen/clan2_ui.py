@@ -13,7 +13,8 @@ C2_CALL = '<circle cx="9.500" cy="8" r="3.500"></circle><path d="M3.500 19.500c0
 _a = OVERLAYS.index('<div style="position: relative; overflow: hidden; border-radius: 26px; padding: 18px 16px 16px; background: radial-gradient(circle at 90% 0%'); _e = OVERLAYS.index(f'<div style="display: flex; align-items: stretch; gap: 6px">{cl_stat("clvMem", "Состав")}', _a)
 OVERLAYS = OVERLAYS[:_a] + f'''<div style="position: relative; overflow: hidden; border-radius: 26px; background: #141416; border: 1px solid rgba(255,255,255,0.10); flex-shrink: 0">
 <div style="position: relative; height: 100px; overflow: hidden; background: radial-gradient(circle at 85% 15%, rgba(255,85,0,0.50), rgba(255,85,0,0) 55%), linear-gradient(135deg, #2A1206, #0F0F11 70%)"><span aria-hidden="true" style="position: absolute; right: 2px; top: -14px; {MR}; font-size: 96px; line-height: 1.2; color: rgba(255,255,255,0.06); white-space: nowrap">{H("clvTag")}</span>
-<img src="{H("clvBan")}" alt="" style="display: {H("clvBanD")}; position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; object-position: {H("clvBanP")} center"><div style="position: absolute; left: 0; right: 0; bottom: -1px; height: 50px; background: linear-gradient(180deg, rgba(20,20,22,0), #141416)"></div></div>
+<img src="{H("clvBan")}" alt="" style="display: {H("clvBanD")}; position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; object-position: {H("clvBanP")} center"><div style="position: absolute; left: 0; right: 0; bottom: -1px; height: 50px; background: linear-gradient(180deg, rgba(20,20,22,0), #141416)"></div>
+<button type="button" onClick="{H("cleOpen")}" aria-label="Изменить клан" style="position: absolute; right: 12px; top: 12px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.18); background: rgba(0,0,0,0.45); padding: 0; display: {H("cleD")}; align-items: center; justify-content: center">{ico(I_PEN, 18, "#FFFFFF", 2)}</button></div>
 <div style="position: relative; display: flex; flex-direction: column; gap: 14px; padding: 0 16px 16px; margin-top: -44px">
 <div style="display: flex; align-items: flex-end; gap: 13px"><span style="border-radius: 24px; box-shadow: 0 0 0 4px #141416; display: flex; flex-shrink: 0">{cl_av(84, "clv")}</span>
 <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-bottom: 1px"><span class="{H("clvNc")}" style="align-self: flex-start; {MR}; font-size: 17px; line-height: 1.15; color: #FFFFFF; white-space: nowrap">[{H("clvTag")}]</span><span style="{MF}; font-size: 21px; line-height: 1.15; font-weight: 700; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{H("clvName")}</span></div></div>
@@ -36,22 +37,26 @@ C2_WEEK = f'''<div style="display: {H("clvSgD")}; gap: 8px">{_seg("clvS0", "ПО
 _a = f'<div style="display: flex; gap: 6px">{cl_tab("m", "УЧАСТНИКИ")}'; _ov(_a, C2_CALLB + '\n' + _a)
 _a = f'<div style="display: {H("clvMD")}; flex-direction: column; gap: 8px">'; _ov(_a, C2_WEEK + _a)
 
-# ---------- settings: any avatar, any banner ----------
-_ov(cl_box("АВАТАРКА", "\0").split("\0")[0], cl_box("АВАТАРКА", "\0", "Любая картинка с телефона, бесплатно.").split("\0")[0])
-_ov('в закрытый — по заявке, её принимает лидер.', 'в закрытый по заявке, её принимает лидер или заместитель.')
+# ---------- the editor (the pencil): the preview and the banner; own files only (owner, 30.12), moving ones with the leader's Premium ----------
 def _c2_pick(label, accept, style, ic="#FFFFFF", disp="flex"):
     return _ab_pick(label, accept, style, ic).replace("display: flex; align-items", f"display: {disp}; align-items", 1).replace(H("abFile"), H("clbFile"), 1)
 _C2B = f"{BTN2}; height: 46px; flex: 1 1 0; padding: 0 4px; box-sizing: border-box"
-C2_BAN = cl_box("БАННЕР", f'''<div style="position: relative; aspect-ratio: 4 / 1; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255,255,255,0.12); background: radial-gradient(circle at 85% 15%, rgba(255,85,0,0.50), rgba(255,85,0,0) 55%), linear-gradient(135deg, #2A1206, #0F0F11 70%); box-sizing: border-box"><img src="{H("clbI")}" alt="" style="display: {H("clbID")}; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: {H("clbP")} center"><span style="display: {H("clbNoD")}; position: absolute; inset: 0; align-items: center; justify-content: center; font-size: 13px; color: rgba(255,255,255,0.6)">Баннера пока нет</span></div>
-<div style="display: flex; gap: 8px">{_c2_pick("ФОТО", "image/*", _C2B)}{_c2_pick("ВИДЕО", "video/*", _C2B)}{_c2_pick("ГИФКА", "image/gif", _C2B)}</div>
-<span style="font-size: 12.5px; color: rgba(255,255,255,0.5)">Или выбери готовый:</span>
-<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px"><sc-for list="{H("clbL")}" as="o"><button type="button" onClick="{H("o.go")}" style="position: relative; height: 62px; border-radius: 14px; border: 2px solid {H("o.bd")}; background: #121214; overflow: hidden; padding: 0; font-family: inherit"><img src="{H("o.img")}" alt="" style="display: {H("o.imD")}; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: {H("o.pos")} center"><span aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11,11,12,0) 30%, rgba(11,11,12,0.8))"></span><span style="position: absolute; left: 9px; bottom: 6px; {MF}; font-size: 11.5px; font-weight: 700; color: #FFFFFF; white-space: nowrap">{H("o.name")}</span></button></sc-for></div>''', "Своя картинка, видео до 6 секунд или гифка. Для клана всё бесплатно.")
-_a = cl_box("ОПИСАНИЕ", "\0").split("\0")[0]; _ov(_a, C2_BAN + "\n" + _a)
+C2_PRE = f"""<div style="position: relative; overflow: hidden; border-radius: 26px; background: #141416; border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 16px 40px rgba(0,0,0,0.5)">
+<div style="position: relative; height: 128px; overflow: hidden; background: radial-gradient(circle at 85% 15%, rgba(255,85,0,0.5), rgba(255,85,0,0) 55%), linear-gradient(135deg, #2A1206, #0F0F11 70%)"><img src="{H("clbI")}" alt="" style="display: {H("clbID")}; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover"><div style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(20,20,22,0) 40%, #141416)"></div>
+<span style="position: absolute; left: 14px; top: 12px; padding: 5px 10px; border-radius: 9px; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.14); {MF}; font-size: 10.5px; font-weight: 700; letter-spacing: 2px; color: #FFFFFFD0">ПРЕДПРОСМОТР</span></div>
+<div style="display: flex; align-items: flex-end; gap: 13px; padding: 0 16px 16px; margin-top: -46px; position: relative"><span style="border-radius: 24px; box-shadow: 0 0 0 4px #141416; display: flex; flex-shrink: 0">{cl_av(88, "clsav")}</span>
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-bottom: 3px"><span class="{H("clvNc")}" style="align-self: flex-start; {MR}; font-size: 17px; line-height: 1.15; color: #FFFFFF; white-space: nowrap">[{H("clvTag")}]</span><span style="{MF}; font-size: 21px; line-height: 1.15; font-weight: 700; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{H("clvName")}</span></div></div></div>"""
+C2_CROWN = f'<svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink: 0"><path d="M4 18.500L2.800 7.500l5 3.800L12 5l4.200 6.300 5-3.800L20 18.500z" fill="{_G1}"></path></svg>'
+def _c2_lock(label):
+    return f'<button type="button" onClick="{H("prOpen")}" aria-label="{label.capitalize()}, нужен Premium" style="{_C2B}; display: {H("clbNoP")}; align-items: center; justify-content: center; gap: 7px; border-color: rgb(255 200 60 / 0.40); color: {_G1}">{C2_CROWN}{label}</button>'
+C2_BAN = pe_card("Баннер", H("clbS"), f"""<div style="display: flex; gap: 8px">{_c2_pick("ФОТО", "image/*", _C2B)}{_c2_pick("ВИДЕО", "video/*", _C2B, disp=H("clbP"))}{_c2_pick("ГИФКА", "image/gif", _C2B, disp=H("clbP"))}{_c2_lock("ВИДЕО")}{_c2_lock("ГИФКА")}</div>
+<button type="button" onClick="{H("clbX")}" style="display: {H("clbXD")}; height: 36px; border: 0; background: transparent; color: {H("clbXC")}; {MF}; font-size: 12px; font-weight: 700; letter-spacing: 1px">{H("clbXL")}</button>""", I_PIC)
+_a = cl_card("АВАТАРКА", "\0").split("\0")[0]; _ov(_a, C2_PRE + "\n" + C2_BAN + "\n" + _a)
 
 # ---------- the page where the file is placed: the clan's avatar in the window, a photo too ----------
 _b = AB_PAGE.replace("Анимированный баннер", H("abTtl"), 1)
 _c = f'{H("peIni")}<img src="{H("peAv")}" alt="" style="display: {H("peAvD")};'; assert _b.count(_c) == 1; _b = _b.replace(_c, f'<span style="font-size: {H("abIniF")}">{H("abIni")}</span><img src="{H("abAv")}" alt="" style="display: {H("abAvD")};', 1)
-_c = _ab_two(H("abGoD"), BTN2, "#FFFFFF"); assert _b.count(_c) == 1; _b = _b.replace(_c, _c.replace('flex-shrink: 0">', 'flex-shrink: 0">' + _ab_pick("ФОТО", "image/*", "flex: 1 1 0; " + BTN2, "#FFFFFF").replace("display: flex; align-items", f'display: {H("abPhD")}; align-items', 1), 1), 1)
+_c = _ab_two(H("abGoD"), BTN2, "#FFFFFF"); assert _b.count(_c) == 1; _b = _b.replace(_c, _c.replace('flex-shrink: 0">', 'flex-shrink: 0">' + _ab_pick("ФОТО", "image/*", "flex: 1 1 0; " + BTN2, "#FFFFFF").replace("display: flex; align-items", f'display: {H("abPhD")}; align-items', 1), 1).replace(f'<label style="flex: 1 1 0; {BTN2}; display: flex; align-items', f'<label style="flex: 1 1 0; {BTN2}; display: {H("abViD")}; align-items'), 1)
 _ov(AB_PAGE, _b)
 
 # ---------- calling people into the clan ----------
@@ -85,7 +90,7 @@ assert AP2.count('УБРАТЬ КАРТИНКУ И ОПИСАНИЕ') == 1; AP2 
 
 STATE_ADD = STATE_ADD + " clInv: [], clvW: false, cli: false, cliU: '', cliQ: '', cliR: [], clInvd: {}, abM: '',"
 _aw("ptF: '', mh: '', mz: '', mp: 0, abO: false,", "ptF: '', mh: '', mz: '', mp: 0, abO: false, cli: false,")
-_aw("['clc', this.clcClose], ['bag', this.closeBag],", "['cli', this.cliClose], ['clc', this.clcClose], ['bag', this.closeBag],")
+_aw("['clc', this.clcClose], ['bag', this.closeBag],", "['cli', this.cliClose], ['cle', this.cleClose], ['clc', this.clcClose], ['bag', this.closeBag],")
 # errors
 _aw("CLE = { no_coins:", "CLE = { not_helper: 'Звать в клан могут лидер и его заместители', in_this_clan: 'Игрок уже в этом клане', inv_closed: 'Этот игрок не принимает приглашения', inv_waits: 'Приглашение уже у игрока, ждём ответа', inv_refused: 'Он недавно отказался. Снова позвать можно через 3 дня', inv_day: 'На сегодня хватит, это 40 приглашений. Продолжишь завтра', no_inv: 'Приглашение уже не действует', many_deputies: 'Заместителей может быть не больше трёх', bad_banner: 'Баннер не подошёл, выбери другой', no_player: 'Игрок не найден', network: 'Нет связи с сервером', no_coins:")
 _aw("bad_banner: 'Баннер не подошёл, попробуй другой файл' };", "bad_banner: 'Баннер не подошёл, попробуй другой файл', not_leader: 'Баннер клана ставит лидер' };")
@@ -97,7 +102,7 @@ _aw("pill('clvRole', me.role ? (lead ? 'ЛИДЕР' : 'УЧАСТНИК') : '',"
 _aw("(m.role === 'leader' ? 'Лидер' : 'Участник') + ' · ' + (m.online", "this.clRole_(m.role) + ' · ' + (m.online")
 _aw("sc: m.role === 'leader' ? '#FFC53D' : 'rgba(255,255,255,0.5)',", "sc: m.role === 'leader' ? '#FFC53D' : m.role === 'deputy' ? '#FF9A5C' : 'rgba(255,255,255,0.5)',")
 _aw("tab = lead ? s.clvTab : 'm';", "help = this.clHelp_(me.role), tab = lead || (help && s.clvTab === 'r') ? s.clvTab : 'm';")
-_aw("['r', 'ЗАЯВКИ', lead], ['s', 'НАСТРОЙКИ', lead]", "['r', 'ЗАЯВКИ', help], ['s', 'НАСТРОЙКИ', lead]")
+_aw("['r', 'ЗАЯВКИ', lead]", "['r', 'ЗАЯВКИ', help]")
 _aw("v.clvMD = tab === 'm' && c ? 'flex' : 'none';", "const wk = tab === 'm' && !!me.role && !!V.work && s.clvW; v.clvMD = tab === 'm' && c && !wk ? 'flex' : 'none'; v.clvSgD = tab === 'm' && me.role && V.work ? 'flex' : 'none'; v.clvWD = wk ? 'flex' : 'none'; v.clvCallD = help ? 'flex' : 'none'; this.clWork_(v, V, wk);")
 _aw("if (me.role === 'member') { if (s.clConf !== 'leave')", "if (me.role && me.role !== 'leader') { if (s.clConf !== 'leave')")
 # an invitation on the clan's own page
@@ -107,18 +112,20 @@ _aw("hint = 'Набор по заявкам: лидер примет или от
 _aw("if (me.asked) { this.clBusy_ = true;", "if (me.asked && !me.inv) { this.clBusy_ = true;")
 # the banner in the lists and on the page
 _aw("bd: mine ? 'rgba(255,122,51,0.45)' : 'rgba(255,255,255,0.08)', go: () => this.clOpen_(c.id) }; }", "bd: mine ? 'rgba(255,122,51,0.45)' : 'rgba(255,255,255,0.08)', go: () => this.clOpen_(c.id), ...this.clBnI_(c) }; }")
-_aw("v.clvDs = c ? c.descr : '';", "const cb = this.clBn_(c); v.clvBan = cb >= 0 && s.cln ? this.bnA_(cb) : ''; v.clvBanD = cb >= 0 ? 'block' : 'none'; v.clvBanP = (this.BFOC[cb] || 50) + '%'; v.clvDs = c ? c.descr : '';")
+_aw("v.clvDs = c ? c.descr : '';", "const cb = this.clBn_(c); v.clvBan = cb >= 0 && s.cln ? (c.mv ? this.bnA_(cb) : this.BN[cb][0]) : ''; v.clvBanD = cb >= 0 ? 'block' : 'none'; v.clvBanP = (this.BFOC[cb] || 50) + '%'; v.clvDs = c ? c.descr : '';")
 _aw("v.claLeadL = s.clConf === 'lead'", "v.claDep = this.claDep; v.claDepL = am && am.role === 'deputy' ? 'СНЯТЬ С ЗАМЕСТИТЕЛЕЙ' : 'СДЕЛАТЬ ЗАМЕСТИТЕЛЕМ'; v.claLeadL = s.clConf === 'lead'")
-_aw("clOpen_(id) { this.click(); this.swipe(); this.setState({ cln: true, clId: id,", "clOpen_(id) { this.click(); this.swipe(); this.setState({ clvW: false, cln: true, clId: id,")
+_aw("clOpen_(id) { this.click(); this.swipe(); this.setState({ cln: true, clId: id,", "clOpen_(id) { this.click(); this.swipe(); this.setState({ clvW: false, cle: false, cln: true, clId: id,")
 _aw("v[p + 'Go'] = c ? () => this.clOpen_(c.id) : () => this.rtMy(); });", "v[p + 'Go'] = c ? () => this.clOpen_(c.id) : () => this.rtMy(); const bi = this.clBnI_(c); v[p + 'BnI'] = s.rtab === 2 ? bi.bnI : ''; v[p + 'BnD'] = bi.bnD; v[p + 'BnP'] = bi.bnP; }); { const bi = this.clBnI_(MC); v.rtpBnI = s.rtab === 2 ? bi.bnI : ''; v.rtpBnD = bi.bnD; v.rtpBnP = bi.bnP; }")
 # the page of the animated banners in the clan's mode
 _aw("abFile = (e) => { const f = e.target.files", "clbFile = (e) => this.abFile(e, 'clan');\nabFile = (e, mode) => { const M = mode === 'clan' || (this.state.abO && this.state.abM === 'clan') ? 'clan' : ''; const f = e.target.files")
 _aw("this.setState({ abO: true, abSt: 'load',", "this.setState({ abM: M, abO: true, abSt: 'load',")
 _aw("{ wasm: window.CLUTCH_WASM, onZoom:", "{ wasm: window.CLUTCH_WASM, still: M === 'clan', onZoom:")
+_aw("if (t !== this.abT_) { a.close(); return; } this.abA_ = a;", "if (t !== this.abT_) { a.close(); return; } if (M === 'clan' && !a.info.pic && !this.abPrem_()) { a.close(); throw { code: 'no_prem' }; } this.abA_ = a;")
+_aw("this.setState({ abO: false, abSt: '' }); this.showToast(this.ABE[x && x.code] || this.ABE.broken); })", "this.setState({ abO: false, abSt: '' }); this.showToast(this.ABE[x && x.code] || this.ABE.broken); if (x && x.code === 'no_prem') this.later_(() => this.prOpen(), 500); })")
 _aw("return this.abSend_(r.bytes); })", "return this.abSend_(r.bytes, s.abM === 'clan'); })")
 _aw("this.setState({ abI: r.id, bEq: 1000 + r.id });", "if (s.abM === 'clan') { this.clLoad_(this.state.clId); this.clLoadList_(''); } else this.setState({ abI: r.id, bEq: 1000 + r.id });")
 _aw("this.showToast('Баннер стоит, его видят все'); })", "this.showToast(s.abM === 'clan' ? 'Баннер клана стоит, его видят все' : 'Баннер стоит, его видят все'); })")
-_aw("v.abSub = 'Своё видео или гифка, до 6 секунд';", "const cM = s.abM === 'clan', cC = s.clV && s.clV.clan, cA = cM && cC && cC.av > 0; v.abTtl = cM ? 'Баннер клана' : 'Анимированный баннер'; v.abPhD = cM ? 'flex' : 'none'; v.abSub = cM ? 'Картинка, видео или гифка' : 'Своё видео или гифка, до 6 секунд'; v.abIni = cM ? (cC ? cC.tag : '') : (s.nick || '?')[0].toUpperCase(); v.abIniF = cM ? '17px' : '30px'; v.abAv = cM ? (cA ? cC.img || '/api/av/c' + cC.id + '?v=' + cC.av : '') : s.avUrl || ''; v.abAvD = (cM ? cA : !!s.avUrl) ? 'block' : 'none';")
+_aw("v.abSub = 'Своё видео или гифка, до 6 секунд';", "const cM = s.abM === 'clan', cC = s.clV && s.clV.clan, cA = cM && cC && cC.av > 0; v.abTtl = cM ? 'Баннер клана' : 'Анимированный баннер'; v.abPhD = cM ? 'flex' : 'none'; v.abViD = cM && !prem ? 'none' : 'flex'; v.abSub = cM ? (prem ? 'Фото, видео или гифка' : 'Своё фото на фон клана') : 'Своё видео или гифка, до 6 секунд'; v.abIni = cM ? (cC ? cC.tag : '') : (s.nick || '?')[0].toUpperCase(); v.abIniF = cM ? '17px' : '30px'; v.abAv = cM ? (cA ? cC.img || '/api/av/c' + cC.id + '?v=' + cC.av : '') : s.avUrl || ''; v.abAvD = (cM ? cA : !!s.avUrl) ? 'block' : 'none';")
 _aw("v.abWkT = s.abSt === 'send' ? 'Отправляем…' : 'Готовим баннер';", "v.abWkT = s.abSt === 'send' ? 'Отправляем…' : 'Готовим баннер'; v.clbFile = this.clbFile;")
 
 JS_ADD = JS_ADD + r"""
@@ -139,7 +146,7 @@ clWork_(v, V, on) { const f = this.fmt.bind(this); v.clvS0G = this.clvS0G; v.clv
       d: w.n ? sg(w.d) : '—', dc: !w.n ? 'rgba(255,255,255,0.35)' : w.d > 0 ? '#2BD46A' : w.d < 0 ? '#FF6B72' : '#FFFFFF', go: () => { if (you) { this.click(); this.showToast('Это ты'); } else if (/^u/.test(m.key)) this.plPfOpen(m.key); },
       bg: you ? 'linear-gradient(120deg, rgba(255,85,0,0.14), rgba(255,255,255,0.02) 60%)' : 'linear-gradient(180deg, rgba(255,255,255,0.055), rgba(255,255,255,0.02))', bd: you ? 'rgba(255,122,51,0.4)' : 'rgba(255,255,255,0.08)' }; }); }
 claDep = () => { const s = this.state; if (this.clBusy_ || !s.clV) return; const m = s.clV.members.find(x => x.key === s.clA); if (!m) return; this.click(); const on = m.role !== 'deputy'; this.clMember_(on ? 'dep' : 'undep', s.clA, on ? m.nick + ' теперь заместитель' : m.nick + ' больше не заместитель'); };
-clbPick_(i) { const c = this.state.clV && this.state.clV.clan; if (!c || this.clBn_(c) === i) return; this.clSet_('bn', i, i < 0 ? 'Баннер убран' : 'Баннер клана стоит'); }
+clbX = () => { if (this.sure_('clb', 'Убрать баннер клана? Нажми ещё раз')) this.clSet_('bn', -1, 'Баннер убран'); };
 /* the page «Позвать в клан» */
 cliOpen = () => { this.click(); this.swipe(); this.setState({ cli: true, cliQ: '', cliR: [] }); if (!this.state.cliU) this.cliLoad_(false); };
 cliClose = () => { this.swipe(); this.setState({ cli: false }); };
@@ -157,9 +164,9 @@ clAns_(id, yes) { if (this.clBusy_) return; this.clBusy_ = true; this.click(); t
 RENDER_FN = RENDER_FN + r"""
 cln2Vals(s) { const v = {}, f = this.fmt.bind(this), V = s.clV, c = V && V.clan, me = (V && V.me) || {}, lead = me.role === 'leader', MC = s.myClan, help = MC && this.clHelp_(s.myClR), LOGO = '/_blob/dadc7e09f421ca78c354b6ee3d7a2775';
   ['cliOpen', 'cliClose', 'cliNew', 'cliCopy', 'cliShare', 'cliIn'].forEach(k => { v[k] = this[k]; });
-  /* settings: the banner. The pictures are loaded only while the box is on the screen. */
-  const b = this.clBn_(c), on = s.cln && lead && s.clvTab === 's'; v.clbI = on && b >= 0 ? this.bnA_(b) : ''; v.clbID = b >= 0 ? 'block' : 'none'; v.clbNoD = b >= 0 ? 'none' : 'flex'; v.clbP = (this.BFOC[b] || 50) + '%';
-  const own = V && V.own ? [1000 + V.own] : [], N = this.NBS || 13; v.clbL = !on ? [] : [-1].concat(own, Array.from({ length: N }, (_, i) => i)).map(i => ({ img: i >= 0 ? this.BN[i][0] : '', imD: i >= 0 ? 'block' : 'none', pos: (this.BFOC[i] || 50) + '%', name: i < 0 ? 'Без баннера' : i >= 1000 ? 'Свой' : this.BN[i][1], bd: b === i ? '#FF5500' : 'rgba(255,255,255,0.10)', go: () => this.clbPick_(i) }));
+  /* the editor: the banner. The picture is loaded only while the editor is open. */
+  const b = this.clBn_(c), on = s.cle && lead, pr = this.abPrem_(), sX = s.cf2 === 'clb'; v.clbI = on && b >= 0 ? (pr ? this.bnA_(b) : this.BN[b][0]) : ''; v.clbID = b >= 0 ? 'block' : 'none';
+  v.clbS = pr ? 'Своё фото, видео до 6 секунд или гифка' : 'Фото бесплатно, видео и гифка с Premium'; v.clbP = pr ? 'flex' : 'none'; v.clbNoP = pr ? 'none' : 'flex'; v.clbX = this.clbX; v.clbXD = b >= 0 ? 'block' : 'none'; v.clbXL = sX ? 'ТОЧНО УБРАТЬ?' : 'УБРАТЬ БАННЕР'; v.clbXC = sX ? '#FF6B72' : 'rgba(255,255,255,0.5)';
   /* who calls me */
   const IV = MC ? [] : (s.clInv || []); v.clfIvD = IV.length ? 'flex' : 'none'; v.clfIv = IV.map(n => Object.assign(this.clItem_(n, false), { sub: (n.by ? n.by + ' зовёт' : 'По ссылке клана') + ' · ' + n.members + '/' + n.slots + ' · #' + n.rank, go: (e) => { if (!this.inBtn_(e)) this.clOpen_(n.id); }, ok: () => this.clAns_(n.id, true), no: () => this.clAns_(n.id, false) }));
   /* calling people */

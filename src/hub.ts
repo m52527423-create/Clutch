@@ -2752,9 +2752,10 @@ export class Hub extends DurableObject<Env> {
     this.sql.exec('CREATE TABLE IF NOT EXISTS clan_members (tg_id INTEGER PRIMARY KEY, clan_id INTEGER NOT NULL, role TEXT NOT NULL, joined_at INTEGER NOT NULL)');
     this.sql.exec('CREATE INDEX IF NOT EXISTS clan_members_clan ON clan_members (clan_id)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS clan_reqs (clan_id INTEGER NOT NULL, tg_id INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (clan_id, tg_id))');
-    // 30.12: the banner (-1 = none, a shop one, AB + id = its own, kept in abanners with tg_id = -clan), the link's code, invitations (st: 'w' waits, 'n' refused)
+    // 30.12: the banner (-1 = none, AB + id = its own, kept in abanners with tg_id = -clan), the link's code, invitations (st: 'w' waits, 'n' refused)
     const cols = new Set(this.sql.exec('PRAGMA table_info(clans)').toArray().map((c) => String(c.name)));
     if (!cols.has('bn')) this.sql.exec('ALTER TABLE clans ADD COLUMN bn INTEGER NOT NULL DEFAULT -1');
+    this.sql.exec('UPDATE clans SET bn = -1 WHERE bn >= 0 AND bn < ?', AB); // 30.12, the owner: a clan's banner is only its own file, not one of the shop's
     if (!cols.has('code')) this.sql.exec('ALTER TABLE clans ADD COLUMN code TEXT');
     this.sql.exec("CREATE TABLE IF NOT EXISTS clan_invs (clan_id INTEGER NOT NULL, tg_id INTEGER NOT NULL, by_id INTEGER NOT NULL, st TEXT NOT NULL DEFAULT 'w', at INTEGER NOT NULL, PRIMARY KEY (clan_id, tg_id))");
     this.sql.exec('CREATE INDEX IF NOT EXISTS clan_invs_tg ON clan_invs (tg_id)');
@@ -2763,11 +2764,11 @@ export class Hub extends DurableObject<Env> {
   /** Every clan with its members' ELO sum, best first (the clan top). */
   private clanRows(): ClanBrief[] {
     return this.sql.exec(`SELECT c.id, c.name, c.tag, c.color, c.av_ver, c.slots, c.open, c.min_elo, c.leader, c.bn,
-        COUNT(m.tg_id) AS n, COALESCE(SUM(p.elo), 0) AS s
+        COUNT(m.tg_id) AS n, COALESCE(SUM(p.elo), 0) AS s, MAX(CASE WHEN p.tg_id = c.leader THEN p.st_pr ELSE 0 END) AS st_pr
       FROM clans c LEFT JOIN clan_members m ON m.clan_id = c.id LEFT JOIN players p ON p.tg_id = m.tg_id
       GROUP BY c.id ORDER BY s DESC, c.id ASC`).toArray().map((r, i) => ({
       id: Number(r.id), name: String(r.name), tag: String(r.tag), color: String(r.color ?? ''), av: Number(r.av_ver ?? 0),
-      members: Number(r.n), slots: Number(r.slots), elo: Number(r.s), open: !!Number(r.open), minElo: Number(r.min_elo), rank: i + 1, leader: Number(r.leader), bn: Number(r.bn ?? -1),
+      members: Number(r.n), slots: Number(r.slots), elo: Number(r.s), open: !!Number(r.open), minElo: Number(r.min_elo), rank: i + 1, leader: Number(r.leader), bn: Number(r.bn ?? -1), mv: premOn(r),
     }));
   }
 
@@ -2913,7 +2914,7 @@ export class Hub extends DurableObject<Env> {
     return { ok: true, list: list.slice(0, 100), cfg: CLAN, mine: this.myClan(tg) };
   }
 
-  async clanGet(tg: number, id: unknown): Promise<Res<{ clan: ClanBrief & { descr: string; colors: string[] }; members: (PublicPlayer & { role: string; joined: number })[]; reqs: PublicPlayer[]; me: { role: string; asked: boolean; inv: boolean; key: string }; work: Record<string, ClanWork> | null; week: number; own: number; cfg: typeof CLAN; state?: EconState }>> {
+  async clanGet(tg: number, id: unknown): Promise<Res<{ clan: ClanBrief & { descr: string; colors: string[] }; members: (PublicPlayer & { role: string; joined: number })[]; reqs: PublicPlayer[]; me: { role: string; asked: boolean; inv: boolean; key: string }; work: Record<string, ClanWork> | null; week: number; cfg: typeof CLAN; state?: EconState }>> {
     const cid = Number(id);
     const b = Number.isSafeInteger(cid) ? this.clanBrief(cid) : null;
     if (!b) return { ok: false, error: 'no_clan' };
@@ -2929,7 +2930,7 @@ export class Hub extends DurableObject<Env> {
     const reqs = clanHelps(my?.role) ? this.players(this.sql.exec('SELECT tg_id FROM clan_reqs WHERE clan_id = ? ORDER BY at', cid).toArray().map((x) => Number(x.tg_id))) : [];
     const asked = !!this.sql.exec('SELECT 1 FROM clan_reqs WHERE clan_id = ? AND tg_id = ?', cid, tg).toArray().length;
     return { ok: true, clan: { ...b, descr: String(r.descr ?? ''), colors: leader ? colors : [] }, members, reqs, me: { role: my?.role ?? '', asked, inv: !my && this.clanInvited(cid, tg), key: 'u' + tg },
-      work: my ? this.clanWork(cid) : null, week: weekStart(Date.now()), own: leader ? this.abOf(-cid).id : 0, cfg: CLAN, state: this.econState(tg) ?? undefined };
+      work: my ? this.clanWork(cid) : null, week: weekStart(Date.now()), cfg: CLAN, state: this.econState(tg) ?? undefined };
   }
 
   /** Takes coins for a clan action (inside a transaction). */
@@ -3069,7 +3070,7 @@ export class Hub extends DurableObject<Env> {
     return { ok: false, error: 'bad_act' };
   }
 
-  /** Leader changes one setting. Free: avatar, banner (a shop one here, an own file in clanBanner), description, recruiting, minimum ELO, an owned tag colour.
+  /** Leader changes one setting. Free: avatar, taking the banner off (the file comes to clanBanner), description, recruiting, minimum ELO, an owned tag colour.
    *  Paid: name, tag (CLAN.rename each), a new tag colour (CLAN.color), places (CLAN.slot each). */
   async clanSet(user: TgUser, b: Record<string, unknown>): Promise<Res<{ state: EconState }>> {
     const m = this.memberOf(user.id);
@@ -3089,10 +3090,9 @@ export class Hub extends DurableObject<Env> {
         if (typeof v !== 'string' || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) || v.length > MAX_AVATAR) return { ok: false, error: 'bad_avatar' };
         this.sql.exec('UPDATE clans SET avatar = ?, av_ver = MAX(av_ver + 1, ?) WHERE id = ?', v, Math.floor(Date.now() / 1000) - 1_790_000_000, id);
       }
-    } else if (f === 'bn') { // -1 = none, 0… = one of the shop's, AB + id = the clan's own that is kept
-      const n = Math.floor(Number(v)), own = this.abOf(-id).id;
-      if (!(n === -1 || (n >= 0 && n < CAT.banners.length) || (own > 0 && n === AB + own))) return { ok: false, error: 'bad_banner' };
-      this.sql.exec('UPDATE clans SET bn = ? WHERE id = ?', n, id);
+    } else if (f === 'bn') { // only off: a banner comes as a file
+      if (Number(v) !== -1) return { ok: false, error: 'bad_banner' };
+      this.sql.exec('UPDATE clans SET bn = -1 WHERE id = ?', id); this.sql.exec('DELETE FROM abanners WHERE tg_id = ?', -id);
     } else if (f === 'name') {
       const n = cleanClanName(v);
       if (!n) return { ok: false, error: 'bad_clan_name' };
@@ -3131,7 +3131,7 @@ export class Hub extends DurableObject<Env> {
     return { ok: true };
   }
 
-  /** The clan's own banner: a picture, a GIF or a video, free. The file comes from the app like a player's one (abanner.ts). */
+  /** The clan's own banner: a picture for everybody, a GIF or a video while the leader has Premium (without it the others see the still picture: ClanBrief.mv). The file comes from the app like a player's one (abanner.ts). */
   async clanBanner(user: TgUser, raw: Uint8Array): Promise<Res<{ id: number }>> {
     const m = this.memberOf(user.id), now = Date.now(), day = mskDay(now);
     if (!m || m.role !== 'leader') return { ok: false, error: 'not_leader' };
@@ -3141,6 +3141,7 @@ export class Hub extends DurableObject<Env> {
     if (n >= AB_DAY) return { ok: false, error: 'ab_day' };
     const f = readUpload(raw, 1);
     if (!f) return { ok: false, error: 'bad_banner' };
+    if (f.big.frames.length > 1 && !premOn(this.row(user.id)!)) return { ok: false, error: 'no_prem' };
     const a = f.big, ms = a.frames.length > 1 ? a.ms : 0, buf = (u: Uint8Array) => u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer;
     let id = 0;
     this.ctx.storage.transactionSync(() => {

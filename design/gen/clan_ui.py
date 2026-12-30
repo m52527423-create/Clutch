@@ -5,13 +5,9 @@ import json as _cj, re as _cre
 
 CL_NC = _cj.load(open('/home/claude/clutch/src/nickcolors.json'))
 CL_CFG = {"create": 2500, "slot": 250, "startSlots": 10, "maxSlots": 50, "rename": 1000, "color": 1500, "descrMax": 120}
-I_CLAN = '<path d="M12 3l7 3v6c0 4.6-3 7.6-7 9-4-1.4-7-4.4-7-9V6z"></path><path d="M9 9.5l6 6M15 9.5l-6 6"></path>'
 I_PLUS = '<path d="M12 5v14M5 12h14"></path>'
 I_DOTS = '<circle cx="5" cy="12" r="1.6" fill="currentColor"></circle><circle cx="12" cy="12" r="1.6" fill="currentColor"></circle><circle cx="19" cy="12" r="1.6" fill="currentColor"></circle>'
-CL_EMBLEM = '''<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink: 0"><defs><linearGradient id="clEmbG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF8A3D"></stop><stop offset="1" stop-color="#B8320A"></stop></linearGradient></defs>
-<path d="M12 1.8l8.2 3.1v6.4c0 5.3-3.5 9-8.2 10.9-4.7-1.9-8.2-5.6-8.2-10.9V4.9z" fill="url(#clEmbG)" stroke="#FFD0AE" stroke-width="0.9"></path>
-<path d="M7.6 7.4l8.8 8.8M16.4 7.4l-8.8 8.8" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round"></path>
-<path d="M6.4 9.6l3.2-3.2M14.4 6.4l3.2 3.2" stroke="#2A0E04" stroke-width="1.4" stroke-linecap="round"></path></svg>'''
+exec(open('/home/claude/gen/clan_emb.py').read())
 
 def cl_av(size, p, radius=None, fs=None):
     """Clan avatar box: picture, or the tag on a dark tile, or the clan emblem when there is no clan."""
@@ -19,7 +15,7 @@ def cl_av(size, p, radius=None, fs=None):
     fs = fs or round(size * 0.3)
     return f'''<span style="position: relative; width: {size}px; height: {size}px; border-radius: {r}px; flex-shrink: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; background: {H(p + "Bg")}; border: 1.5px solid {H(p + "Bd")}; box-sizing: border-box">
 <span class="{H(p + "TNc")}" style="display: {H(p + "TD")}; {MR}; font-size: {fs}px; color: #FFFFFF; letter-spacing: 0.5px; white-space: nowrap; transform: scale({H(p + "TSc")})">{H(p + "T")}</span>
-<span style="display: {H(p + "ID")}; line-height: 0">{ico(I_CLAN, round(size * 0.46), "#FF9A5C", 1.8)}</span>
+<span style="display: {H(p + "ID")}; line-height: 0">{cl_emblem(round(size * 0.66))}</span>
 <img src="{H(p + "Img")}" alt="" style="display: {H(p + "ImgD")}; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover"></span>'''
 
 def cl_av_item(size, x, radius=None, fs=None):
@@ -118,26 +114,34 @@ def cl_edit_row(k, label, val_hole, input_ph, maxlen, extra=""):
 <button type="button" onClick="{H("clsE_" + k)}" style="{BTN2}; height: 44px; padding: 0 16px; flex-shrink: 0">{H("clsEL_" + k)}</button></div>
 <div style="display: {H("clsED_" + k)}; gap: 8px">{cl_input("clsIn_" + k, "clsInH_" + k, input_ph, maxlen, label, "height: 46px; " + extra)}<button type="button" onClick="{H("clsS_" + k)}" style="height: 46px; padding: 0 14px; border-radius: 14px; border: 0; background: #FF5500; color: #0B0B0C; {MF}; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px; flex-shrink: 0">{H("clsSL_" + k)}{coin(15)}</button></div></div>'''
 
-CL_SETTINGS = f'''<div style="display: {H("clsD")}; flex-direction: column; gap: 12px">
-{cl_box("АВАТАРКА", f"""<div style="display: flex; align-items: center; gap: 14px">{cl_av(76, "clsav")}<div style="flex-grow: 1; display: flex; flex-direction: column; gap: 8px"><label style="{BTN2}; height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; position: relative">{ico(I_CAM, 18, "#FFFFFF", 2)}ЗАГРУЗИТЬ<input type="file" accept="image/*" onChange="{H("clsAvF")}" aria-label="Выбрать картинку клана" style="position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none"></label>
-<button type="button" onClick="{H("clsAvX")}" style="display: {H("clsAvXD")}; height: 36px; border: 0; background: transparent; color: rgba(255,255,255,0.5); {MF}; font-size: 12px; font-weight: 700; letter-spacing: 1px">УБРАТЬ КАРТИНКУ</button></div></div>""")}
-{cl_box("ОПИСАНИЕ", f"""<textarea onInput="{H("clsDsIn")}" maxlength="120" placeholder="Пара слов о клане" aria-label="Описание клана" style="{AREA}">{H("clsDs")}</textarea>
+# The clan's editor (owner, 30.12: no tab «Настройки», a pencil on the clan's card like on the profile): the same cards as in the profile editor.
+I_PIC = '<rect x="3.5" y="5" width="17" height="14" rx="3"></rect><circle cx="9" cy="10" r="1.7"></circle><path d="M4.5 17l4.800-4.300 3.200 2.800 3-2.700 4.500 4"></path>'
+I_LINES = '<path d="M5 7h14M5 12h14M5 17h8"></path>'
+I_DOOR = '<path d="M14 4h4a1.500 1.500 0 0 1 1.500 1.500v13A1.500 1.500 0 0 1 18 20h-4M4 12h10.500M10.500 8l4 4-4 4"></path>'
+I_BIN = '<path d="M5 7h14M9.500 7V4.500h5V7M7 7l.900 12.500h8.200L17 7M10.300 10.500v5.500M13.700 10.500v5.500"></path>'
+CL_CARDS = {'АВАТАРКА': ('Аватарка', 'Любая картинка с телефона', I_CAM), 'ОПИСАНИЕ': ('Описание', 'Его видно на странице клана', I_LINES), 'НАЗВАНИЕ И ТЕГ': ('Название и тег', '', I_PEN),
+            'ЦВЕТ ТЕГА': ('Цвет тега', '', I_PAL), 'МЕСТА В КЛАНЕ': ('Места в клане', '', I_USERS), 'НАБОР': ('Набор', '', I_DOOR), 'ОПАСНАЯ ЗОНА': ('Удаление клана', 'Вернуть клан нельзя, игроки останутся без него', I_BIN)}
+def cl_card(title, inner, sub=""):
+    t, d, ic = CL_CARDS[title]
+    return pe_card(t, sub or d, inner, ic)
+CL_SETTINGS = f'''{cl_card("АВАТАРКА", f"""<div style="display: flex; flex-direction: column; gap: 8px"><label style="{BTN}; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; position: relative">{ico(I_CAM, 19, "#0B0B0C", 2.2)}{H("clsAvL")}<input type="file" accept="image/*" onChange="{H("clsAvF")}" aria-label="Выбрать картинку клана" style="position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none"></label>
+<button type="button" onClick="{H("clsAvX")}" style="display: {H("clsAvXD")}; height: 36px; border: 0; background: transparent; color: rgba(255,255,255,0.5); {MF}; font-size: 12px; font-weight: 700; letter-spacing: 1px">УБРАТЬ КАРТИНКУ</button></div>""")}
+{cl_card("ОПИСАНИЕ", f"""<textarea onInput="{H("clsDsIn")}" maxlength="120" placeholder="Пара слов о клане" aria-label="Описание клана" style="{AREA}">{H("clsDs")}</textarea>
 <div style="display: flex; align-items: center; justify-content: space-between"><span style="{MF}; font-size: 13px; color: rgba(255,255,255,0.45)">{H("clsDsN")}/120</span><button type="button" onClick="{H("clsDsSave")}" style="{BTN}; width: auto; height: 48px; padding: 0 26px; opacity: {H("clsDsOp")}">СОХРАНИТЬ</button></div>""")}
-{cl_box("НАЗВАНИЕ И ТЕГ", cl_edit_row("name", "НАЗВАНИЕ", "clsNameV", "3–20 символов", 20) + cl_edit_row("tag", "ТЕГ", "clsTagV", "2–5: английские буквы и цифры", 5, "letter-spacing: 2px"), H("clsRenS"))}
-{cl_box("ЦВЕТ ТЕГА", cl_colors("clsColL"), H("clsColS"))}
-{cl_box("МЕСТА В КЛАНЕ", f"""<div style="display: flex; align-items: center; justify-content: space-between"><span style="font-size: 14px; color: rgba(255,255,255,0.7)">Сейчас мест</span><span style="{MS}; font-size: 22px; color: #FFFFFF">{H("clsSlN")}</span></div>
+{cl_card("НАЗВАНИЕ И ТЕГ", cl_edit_row("name", "НАЗВАНИЕ", "clsNameV", "3–20 символов", 20) + cl_edit_row("tag", "ТЕГ", "clsTagV", "2–5: английские буквы и цифры", 5, "letter-spacing: 2px"), H("clsRenS"))}
+{cl_card("ЦВЕТ ТЕГА", cl_colors("clsColL"), H("clsColS"))}
+{cl_card("МЕСТА В КЛАНЕ", f"""<div style="display: flex; align-items: center; justify-content: space-between"><span style="font-size: 14px; color: rgba(255,255,255,0.7)">Сейчас мест</span><span style="{MS}; font-size: 22px; color: #FFFFFF">{H("clsSlN")}</span></div>
 <div style="display: {H("clsSlD")}; flex-direction: column; gap: 10px"><input type="range" min="1" max="{H("clsSlMax")}" step="1" value="{H("clsSl")}" onInput="{H("clsSlIn")}" aria-label="Сколько мест добавить" style="width: 100%; accent-color: #FF5500">
 <div style="display: flex; justify-content: space-between; {MF}; font-size: 12px; font-weight: 700; color: rgba(255,255,255,0.4)"><span>+1</span><span>+{H("clsSlMax")}</span></div>
 <div style="display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 18px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08)"><span style="flex-grow: 1; display: flex; flex-direction: column; gap: 2px"><span style="{MR}; font-size: 19px; color: #FFFFFF">{H("clsSlT")}</span><span style="font-size: 12.5px; color: rgba(255,255,255,0.5)">{H("clsSlS")}</span></span>
 <button type="button" onClick="{H("clsSlBuy")}" style="height: 48px; padding: 0 18px; border-radius: 15px; border: 0; background: linear-gradient(180deg, #FF7A33, #FF5500); color: #0B0B0C; {MF}; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 7px; flex-shrink: 0">{H("clsSlP")}{coin(16)}</button></div></div>
 <span style="display: {H("clsSlFD")}; font-size: 13px; color: rgba(255,255,255,0.5)">Это максимум мест.</span>""", H("clsSlSub"))}
-{cl_box("НАБОР", f"""<button type="button" onClick="{H("clsOpen")}" role="switch" aria-checked="{H("clsOpenA")}" style="display: flex; align-items: center; gap: 14px; width: 100%; padding: 0; border: 0; background: transparent; text-align: left; font-family: inherit">
+{cl_card("НАБОР", f"""<button type="button" onClick="{H("clsOpen")}" role="switch" aria-checked="{H("clsOpenA")}" style="display: flex; align-items: center; gap: 14px; width: 100%; padding: 0; border: 0; background: transparent; text-align: left; font-family: inherit">
 <span style="flex-grow: 1; display: flex; flex-direction: column; gap: 3px"><span style="{MF}; font-size: 16px; font-weight: 700; color: #FFFFFF">{H("clsOpenT")}</span><span style="font-size: 12.5px; color: rgba(255,255,255,0.5)">{H("clsOpenS")}</span></span>
 <span style="position: relative; width: 54px; height: 32px; border-radius: 16px; flex-shrink: 0; background: {H("clsOpenB")}; transition: background 0.25s ease"><span style="position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 2px 6px rgba(0,0,0,0.4); transform: translateX({H("clsOpenX")}); transition: transform 0.25s cubic-bezier(.2,1.2,.4,1)"></span></span></button>
 <button type="button" onClick="{H("clsE_elo")}" style="display: {H("clsEloBD")}; {BTN2}; height: 48px">ИЗМЕНИТЬ МИНИМАЛЬНЫЙ ELO</button>
-<div style="display: {H("clsED_elo")}; gap: 8px"><input type="number" inputmode="numeric" value="{H("clsIn_elo")}" onInput="{H("clsInH_elo")}" placeholder="0 — любой ELO" aria-label="Минимальный ELO" style="{INPUT}; height: 46px"><button type="button" onClick="{H("clsS_elo")}" style="height: 46px; padding: 0 16px; border-radius: 14px; border: 0; background: #FF5500; color: #0B0B0C; {MF}; font-size: 13px; font-weight: 700; flex-shrink: 0">СОХРАНИТЬ</button></div>""", "В открытый клан вступают кнопкой, в закрытый — по заявке, её принимает лидер.")}
-{cl_box("ОПАСНАЯ ЗОНА", f"""<button type="button" onClick="{H("clsDel")}" style="{BTN2}; height: 52px; border-color: rgba(255,59,69,0.45); color: {H("clsDelC")}">{H("clsDelL")}</button>""")}
-</div>'''
+<div style="display: {H("clsED_elo")}; gap: 8px"><input type="number" inputmode="numeric" value="{H("clsIn_elo")}" onInput="{H("clsInH_elo")}" placeholder="0 — любой ELO" aria-label="Минимальный ELO" style="{INPUT}; height: 46px"><button type="button" onClick="{H("clsS_elo")}" style="height: 46px; padding: 0 16px; border-radius: 14px; border: 0; background: #FF5500; color: #0B0B0C; {MF}; font-size: 13px; font-weight: 700; flex-shrink: 0">СОХРАНИТЬ</button></div>""", "В открытый клан вступают кнопкой, в закрытый по заявке")}
+{cl_card("ОПАСНАЯ ЗОНА", f"""<button type="button" onClick="{H("clsDel")}" style="{BTN2}; height: 52px; border-color: rgba(255,59,69,0.45); color: {H("clsDelC")}">{H("clsDelL")}</button>""")}'''
 
 CL_PAGE = ov("clnX", "clnPe", 53, hdr2("Клан", "clnSub", "clnClose") + f'''
 <div style="position: relative; overflow: hidden; border-radius: 26px; padding: 18px 16px 16px; background: radial-gradient(circle at 90% 0%, rgba(255,85,0,0.26), rgba(255,85,0,0) 55%), #141416; border: 1px solid rgba(255,255,255,0.10); display: flex; flex-direction: column; gap: 16px">
@@ -148,10 +152,9 @@ CL_PAGE = ov("clnX", "clnPe", 53, hdr2("Клан", "clnSub", "clnClose") + f'''
 <span style="display: {H("clvDsD")}; font-size: 13.5px; line-height: 1.5; color: rgba(255,255,255,0.75); white-space: pre-line; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.06)">{H("clvDs")}</span></div>
 <button type="button" onClick="{H("clvAct")}" style="display: {H("clvActD")}; height: 54px; width: 100%; border-radius: 16px; border: {H("clvActBd")}; background: {H("clvActBg")}; color: {H("clvActC")}; {MF}; font-size: 15px; font-weight: 700; letter-spacing: 1.5px; box-shadow: {H("clvActSh")}">{H("clvActL")}</button>
 <span style="display: {H("clvHintD")}; text-align: center; font-size: 12.5px; color: rgba(255,255,255,0.5); margin-top: -6px">{H("clvHint")}</span>
-<div style="display: flex; gap: 6px">{cl_tab("m", "УЧАСТНИКИ")}{cl_tab("r", "ЗАЯВКИ")}{cl_tab("s", "НАСТРОЙКИ")}</div>
+<div style="display: flex; gap: 6px">{cl_tab("m", "УЧАСТНИКИ")}{cl_tab("r", "ЗАЯВКИ")}</div>
 <div style="display: {H("clvMD")}; flex-direction: column; gap: 8px"><sc-for list="{H("clvML")}" as="m">{CL_MEM}</sc-for></div>
 <div style="display: {H("clvRD")}; flex-direction: column; gap: 8px"><sc-for list="{H("clvRL")}" as="q">{CL_REQ}</sc-for><span style="display: {H("clvREmD")}; text-align: center; padding: 18px; font-size: 13px; color: rgba(255,255,255,0.45)">Заявок пока нет. Их присылают, когда набор закрыт.</span></div>
-{CL_SETTINGS}
 <span style="display: {H("clvLoadD")}; text-align: center; padding: 30px; font-size: 13px; color: rgba(255,255,255,0.45)">Загружаем клан…</span>''')
 
 # leader's actions on a member: a bottom sheet over everything
@@ -165,12 +168,14 @@ CL_ACT = f'''<div style="position: absolute; inset: 0; z-index: 69; pointer-even
 <button type="button" onClick="{H("claKick")}" style="{BTN2}; height: 52px; border-color: rgba(255,59,69,0.45); color: {H("claKickC")}">{H("claKickL")}</button>
 <button type="button" onClick="{H("claX")}" style="height: 44px; border: 0; background: transparent; color: rgba(255,255,255,0.55); {MF}; font-size: 13px; font-weight: 700; letter-spacing: 1px">ОТМЕНА</button></div></div>'''
 
-OVERLAYS = OVERLAYS + "\n" + CL_FIND + "\n" + CL_PAGE + "\n" + CL_CREATE + "\n" + CL_ACT
+CL_EDIT = ov("cleX", "clePe", 54, hdr2("Мой клан", "cleSub", "cleClose") + CL_SETTINGS)
 
-STATE_ADD = STATE_ADD + " myClan: null, myClR: '', myClReq: 0, clAsked: [], clCfg: " + _cj.dumps(CL_CFG) + ", clTop: [], rtab: 0, cln: false, clV: null, clvTab: 'm', clId: 0, clc: false, clcName: '', clcTag: '', clcCol: '', clf: false, clfQ: '', clfL: [], clsDsE: null, clsEd: '', clsIn: {}, clsSl: 1, clA: '', clConf: '',"
+OVERLAYS = OVERLAYS + "\n" + CL_FIND + "\n" + CL_PAGE + "\n" + CL_EDIT + "\n" + CL_CREATE + "\n" + CL_ACT
+
+STATE_ADD = STATE_ADD + " myClan: null, myClR: '', myClReq: 0, clAsked: [], clCfg: " + _cj.dumps(CL_CFG) + ", clTop: [], rtab: 0, cln: false, cle: false, clV: null, clvTab: 'm', clId: 0, clc: false, clcName: '', clcTag: '', clcCol: '', clf: false, clfQ: '', clfL: [], clsDsE: null, clsEd: '', clsIn: {}, clsSl: 1, clA: '', clConf: '',"
 _ca = "pb: false, pe: false, thm: false }; }"
 assert JS_ADD.count(_ca) == 1
-JS_ADD = JS_ADD.replace(_ca, "pb: false, pe: false, thm: false, cln: false, clc: false, clf: false, clA: '' }; }", 1)
+JS_ADD = JS_ADD.replace(_ca, "pb: false, pe: false, thm: false, cln: false, cle: false, clc: false, clf: false, clA: '' }; }", 1)
 _d = "srv_(path, body) {\n"
 assert JS_ADD.count(_d) == 1
 JS_ADD = JS_ADD.replace(_d, _d + "  if (/^clan\\//.test(path)) return this.clanDemo_(path, body || {});\n", 1)
@@ -216,7 +221,10 @@ clcGo = () => { const s = this.state, k = this.clcCheck_(); if (!k.nOk) { this.c
     this.setState({ clc: false, clf: false }); this.showToast('Клан [' + k.t + '] создан'); this.later_(() => this.clOpen_(r.id), 300); this.clLoadList_(''); }); };
 clnClose = () => { this.swipe(); this.setState({ cln: false, clA: '' }); };
 clTab_(t) { this.click(); this.setState({ clvTab: t, clConf: '' }); }
-clvTm = () => this.clTab_('m'); clvTr = () => this.clTab_('r'); clvTs = () => this.clTab_('s');
+clvTm = () => this.clTab_('m'); clvTr = () => this.clTab_('r');
+/* the editor: the pencil on the clan's card */
+cleOpen = () => { this.click(); this.swipe(); this.setState({ cle: true, clsEd: '', clConf: '', clsDsE: null, clsSl: 1 }); };
+cleClose = () => { this.click(); this.swipe(); this.setState({ cle: false, clConf: '' }); };
 clvAct = () => { const s = this.state, V = s.clV; if (!V || this.clBusy_) return; const c = V.clan, me = V.me || {};
   if (me.role === 'member') { if (s.clConf !== 'leave') { this.click(); this.setState({ clConf: 'leave' }); this.later_(() => { if (this.state.clConf === 'leave') this.setState({ clConf: '' }); }, 4000); return; }
     this.clBusy_ = true; this.srv_('clan/leave', {}).then(r => { this.clBusy_ = false; if (!r || !r.ok) { this.clErr_(r); return; } this.setState({ clConf: '', myClan: null, myClR: '' }); this.showToast('Ты вышел из клана'); this.clLoad_(c.id); this.clLoadList_(''); }); return; }
@@ -252,7 +260,7 @@ clsSlBuy = () => { const s = this.state, n = s.clsSl, P = n * s.clCfg.slot; if (
 clColPick_(id, inCreate) { const s = this.state; this.click(); if (inCreate) { this.setState({ clcCol: id }); return; } const c = s.clV && s.clV.clan; if (!c || c.color === id) return;
   const owned = !id || (c.colors || []).indexOf(id) >= 0; if (!owned && s.bal < s.clCfg.color) { this.showToast('Не хватает монет — пополни в магазине'); return; } this.clSet_('color', id, owned ? 'Цвет тега изменён' : 'Цвет тега куплен'); }
 clsDel = () => { const s = this.state; if (this.clBusy_) return; if (s.clConf !== 'del') { this.click(); this.setState({ clConf: 'del' }); this.later_(() => { if (this.state.clConf === 'del') this.setState({ clConf: '' }); }, 4000); return; }
-  this.clBusy_ = true; this.srv_('clan/delete', {}).then(r => { this.clBusy_ = false; if (!r || !r.ok) { this.clErr_(r); return; } this.setState({ cln: false, clConf: '', myClan: null, myClR: '', clV: null }); this.showToast('Клан удалён'); this.clLoadList_(''); }); };
+  this.clBusy_ = true; this.srv_('clan/delete', {}).then(r => { this.clBusy_ = false; if (!r || !r.ok) { this.clErr_(r); return; } this.setState({ cln: false, cle: false, clConf: '', myClan: null, myClR: '', clV: null }); this.showToast('Клан удалён'); this.clLoadList_(''); }); };
 /* nick → [tag, gradient id, colour] for the tag before every nick (shop_srv renderVals) */
 tagMap_(s) { const RU = this.RU || {}, n = Object.keys(RU).length; if (this.tmV_ && this.tmK_[0] === n && this.tmK_[1] === s.clV && this.tmK_[2] === this.RU) return this.tmV_;
   const M = {}, TC = this.TAGC || {}; (this.PLP || []).concat(this.PLF || []).forEach(p => { if (p && p[1]) M[p[0]] = [p[1], '', TC[p[1]] || '#FFFFFF']; });
@@ -381,10 +389,10 @@ clanVals(s) {
   v.clvActBd = st === 'main' ? '0' : '1px solid ' + (s.clConf === 'leave' ? 'rgba(255,59,69,0.5)' : 'rgba(255,255,255,0.14)'); v.clvActSh = st === 'main' ? '0 10px 26px rgba(255,85,0,0.35)' : 'none';
   /* tabs */
   const reqs = (V && V.reqs) || [], tab = lead ? s.clvTab : 'm';
-  [['m', 'УЧАСТНИКИ', true], ['r', 'ЗАЯВКИ', lead], ['s', 'НАСТРОЙКИ', lead]].forEach(t => { const a = tab === t[0]; v['clvT' + t[0]] = this['clvT' + t[0]]; v['clvTD' + t[0]] = t[2] ? 'block' : 'none';
+  [['m', 'УЧАСТНИКИ', true], ['r', 'ЗАЯВКИ', lead]].forEach(t => { const a = tab === t[0]; v['clvT' + t[0]] = this['clvT' + t[0]]; v['clvTD' + t[0]] = t[2] ? 'block' : 'none';
     v['clvTB' + t[0]] = a ? '#FF7A33' : 'rgba(255,255,255,0.08)'; v['clvTBg' + t[0]] = a ? 'rgba(255,85,0,0.10)' : 'rgba(255,255,255,0.03)'; v['clvTC' + t[0]] = a ? '#FFFFFF' : 'rgba(255,255,255,0.5)'; });
-  v.clvTNm = c ? ' · ' + c.members : ''; v.clvTNr = reqs.length ? ' · ' + reqs.length : ''; v.clvTNs = '';
-  v.clvMD = tab === 'm' && c ? 'flex' : 'none'; v.clvRD = tab === 'r' ? 'flex' : 'none'; v.clsD = tab === 's' && c ? 'flex' : 'none'; v.clvREmD = reqs.length ? 'none' : 'block';
+  v.clvTNm = c ? ' · ' + c.members : ''; v.clvTNr = reqs.length ? ' · ' + reqs.length : '';
+  v.clvMD = tab === 'm' && c ? 'flex' : 'none'; v.clvRD = tab === 'r' ? 'flex' : 'none'; v.clvREmD = reqs.length ? 'none' : 'block';
   const LOGO = '/_blob/dadc7e09f421ca78c354b6ee3d7a2775', lvc = (l) => (this.FUSH[String(l)] || ['#FFFFFF', '#C9C9D0'])[1];
   v.clvML = ((V && V.members) || []).map((m, i) => { const l = this.lvOf_(m.elo), cal = (m.played || 0) < 10, you = m.key === (me.key || 'u1');
     return { rank: String(i + 1), rc: i < 3 ? ['#FFC53D', '#D8DEE9', '#E0915A'][i] : 'rgba(255,255,255,0.4)', nick: m.nick, nc: m.nc ? 'nc nc-' + m.nc : '', elo: cal ? '—' : f(m.elo), lv: cal ? '?' : String(l), lvI: cal ? 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' : (this.LVURL || [])[l - 1], lvID: cal ? 'none' : 'block', lvSD: cal ? 'flex' : 'none', lc: cal ? 'rgba(255,255,255,0.4)' : lvc(l),
@@ -392,7 +400,8 @@ clanVals(s) {
       youD: you ? 'inline-block' : 'none', actD: lead && !you ? 'flex' : 'none', act: () => this.clMemAct_(m), bg: you ? 'linear-gradient(120deg, rgba(255,85,0,0.14), rgba(255,255,255,0.02) 60%)' : 'linear-gradient(180deg, rgba(255,255,255,0.055), rgba(255,255,255,0.02))', bd: you ? 'rgba(255,122,51,0.4)' : 'rgba(255,255,255,0.08)' }; });
   v.clvRL = reqs.map(m => ({ nick: m.nick, nc: m.nc ? 'nc nc-' + m.nc : '', av: m.av ? '/api/av/' + m.key : LOGO, avOp: m.av ? 1 : 0.35, sub: ((m.played || 0) < 10 ? 'Калибровка' : f(m.elo) + ' ELO · уровень ' + this.lvOf_(m.elo)), ok: () => this.clReq_('accept', m.key), no: () => this.clReq_('decline', m.key) }));
   /* settings */
-  this.clAvV_(c || { id: 0, tag: '', color: '', av: 0 }, 'clsav', v); v.clsAvF = this.clsAvF; v.clsAvX = this.clsAvX; v.clsAvXD = c && c.av ? 'block' : 'none';
+  this.clAvV_(c || { id: 0, tag: '', color: '', av: 0 }, 'clsav', v); v.clsAvF = this.clsAvF; v.clsAvX = this.clsAvX; v.clsAvXD = c && c.av ? 'block' : 'none'; v.clsAvL = c && c.av ? 'ЗАМЕНИТЬ ФОТО' : 'ЗАГРУЗИТЬ ФОТО';
+  const ed = s.cle && lead && !!c; v.cleX = ed ? '0%' : '105%'; v.clePe = ed ? 'auto' : 'none'; v.cleClose = this.cleClose; v.cleOpen = this.cleOpen; v.cleD = lead ? 'flex' : 'none'; v.cleSub = c ? 'Видно всем, менять может только лидер' : '';
   const ds = s.clsDsE != null ? s.clsDsE : (c ? c.descr : ''); v.clsDs = ds; v.clsDsN = String(ds.length); v.clsDsIn = this.clsDsIn; v.clsDsSave = this.clsDsSave; v.clsDsOp = s.clsDsE != null && c && s.clsDsE !== c.descr ? 1 : 0.45;
   v.clsRenS = 'Каждая смена стоит ' + f(C.rename) + ' монет.'; v.clsNameV = c ? c.name : ''; v.clsTagV = c ? '[' + c.tag + ']' : '';
   ['name', 'tag', 'elo'].forEach(x => { const ed = s.clsEd === x; v['clsE_' + x] = this['clsE_' + x]; v['clsEL_' + x] = ed ? 'ОТМЕНА' : 'ИЗМЕНИТЬ'; v['clsED_' + x] = ed ? 'flex' : 'none'; v['clsIn_' + x] = s.clsIn[x] || ''; v['clsInH_' + x] = this['clsInH_' + x]; v['clsS_' + x] = this['clsS_' + x]; v['clsSL_' + x] = x === 'elo' ? 'СОХРАНИТЬ' : f(C.rename); });
@@ -492,9 +501,9 @@ def CLAN_PATCH(s):
         i0 = tabs.index('<span role="img" aria-label="' + lab + '"')
         icons.append(tabs[i0:_bal_end(tabs, i0, 'span')])
     def tab(i, icon, label):
-        return (f'<button type="button" onClick="{{{{rt{i}}}}}" style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; height: 46px; border-radius: 14px; background: {{{{rtBg{i}}}}}; border: 1px solid {{{{rtBd{i}}}}}; box-shadow: {{{{rtSh{i}}}}}; padding: 0; font-family: inherit">'
+        return (f'<button type="button" onClick="{{{{rt{i}}}}}" style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; height: 46px; border-radius: 14px; position: relative; background: {{{{rtBg{i}}}}}; background-color: #101012; border: 1px solid {{{{rtBd{i}}}}}; box-shadow: {{{{rtSh{i}}}}}; padding: 0; font-family: inherit">'
                 f'<span style="display: flex; opacity: {{{{rtO{i}}}}}">{icon}</span><span style="{MF}; font-size: 13px; font-weight: 700; letter-spacing: 1.5px; color: {{{{rtC{i}}}}}">{label}</span></button>')
-    s = s[:t0] + '<div style="display: flex; gap: 6px">' + tab(0, icons[0], 'DEFAULT') + tab(1, icons[1], 'QUAL') + tab(2, CL_EMBLEM, 'КЛАНЫ') + '</div>' + s[t1:]
+    s = s[:t0] + '<div style="display: flex; gap: 6px">' + tab(0, icons[0], 'DEFAULT') + tab(1, icons[1], 'QUAL') + tab(2, cl_emblem(26), 'КЛАНЫ') + '</div>' + s[t1:]
     # the content column holds header, title, tabs, then the players' rating: wrap that rating, add the clans
     c0 = s.rindex('<div style="position: relative; padding: 22px 16px 120px; display: flex; flex-direction: column; gap: 14px">', r0, t0)
     c1 = _bal_end(s, c0)
