@@ -1382,512 +1382,512 @@
   {
    "path": "/card/emoji/01_logo.tgs",
    "src": "public/card/emoji/01_logo.tgs",
-   "hash": "17a750e805a134d8a8f0032b7867a1b0",
-   "size": 5307,
+   "hash": "8771cdc012ddc8be57040e6826263857",
+   "size": 35652,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/02_coin.tgs",
    "src": "public/card/emoji/02_coin.tgs",
-   "hash": "9aa02db1074f924ae66956372939d9b5",
-   "size": 6630,
+   "hash": "acd9b0cfd22adf80a607a49ba78b1897",
+   "size": 30349,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/03_fire.tgs",
    "src": "public/card/emoji/03_fire.tgs",
-   "hash": "95459167cb1c09dbb705d88ee30fed18",
-   "size": 5405,
+   "hash": "6e7b710d6eed7a8bb9f0cb6cb0cadbea",
+   "size": 56292,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/04_gamepad.tgs",
    "src": "public/card/emoji/04_gamepad.tgs",
-   "hash": "5a8492b8da44e23577edd49b5f7b382f",
-   "size": 4599,
+   "hash": "b13218ec5f1ce81e83926e1ac56b690a",
+   "size": 40632,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/05_swords.tgs",
    "src": "public/card/emoji/05_swords.tgs",
-   "hash": "27c0a4b1470e07448a628893359b4946",
-   "size": 5238,
+   "hash": "e4f23e6c86e2fcde863d2f5ed67abcad",
+   "size": 55532,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/06_target.tgs",
    "src": "public/card/emoji/06_target.tgs",
-   "hash": "1fc95c2a7e24e22382f5e2bc5fea3282",
-   "size": 2941,
+   "hash": "137280b2125f3758a75ab2adf4a55d3d",
+   "size": 42118,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/07_trophy.tgs",
    "src": "public/card/emoji/07_trophy.tgs",
-   "hash": "32d942c83b7ef5f9fb357e52a77c78a2",
-   "size": 4349,
+   "hash": "a60634f2a60fa95e10a0ed0e31dc773d",
+   "size": 63198,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/08_shield.tgs",
    "src": "public/card/emoji/08_shield.tgs",
-   "hash": "2a4fea32aa4928ebcf8b6af89fcbd1f2",
-   "size": 3509,
+   "hash": "2de9adc75bd18747df02eeaafae8ab57",
+   "size": 36642,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/09_timer.tgs",
    "src": "public/card/emoji/09_timer.tgs",
-   "hash": "9738e2cfd9441f360fdf0ca9aa0daf85",
-   "size": 2371,
+   "hash": "9a297b1142c5040841aa1ad0cf82156a",
+   "size": 44628,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/10_rocket.tgs",
    "src": "public/card/emoji/10_rocket.tgs",
-   "hash": "061727f754853c5608dd0233d6b6a2d9",
-   "size": 2252,
+   "hash": "c60c398f8124eed676bf87c46caed4c7",
+   "size": 58453,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/11_warn.tgs",
    "src": "public/card/emoji/11_warn.tgs",
-   "hash": "ce5e4de506edcba88a9cacb99f82f58a",
-   "size": 2074,
+   "hash": "bcad363bf162bc656a3eeeae12101748",
+   "size": 18012,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/12_ban.tgs",
    "src": "public/card/emoji/12_ban.tgs",
-   "hash": "cb08fd90ecad80f6b9cbf18076575900",
-   "size": 2400,
+   "hash": "24f8da18e69ec226f8ec16a9d3ea7d81",
+   "size": 36298,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/13_megaphone.tgs",
    "src": "public/card/emoji/13_megaphone.tgs",
-   "hash": "a27b15aa08939e6f403bf63cd7634884",
-   "size": 2368,
+   "hash": "f50d0cda2b13cfa37989701b5abd3277",
+   "size": 21804,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/14_gift.tgs",
    "src": "public/card/emoji/14_gift.tgs",
-   "hash": "a83caf1c25ce87df116d2a6cbfd0cbf1",
-   "size": 4442,
+   "hash": "33f5641895292971f4c293747773e9a6",
+   "size": 64606,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/15_case.tgs",
    "src": "public/card/emoji/15_case.tgs",
-   "hash": "a8d51dc71b1fcf4d61c5e0e1f97b8d29",
-   "size": 4491,
+   "hash": "51aec02cf78fca4ff8c61091ca916b31",
+   "size": 40690,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/16_elo.tgs",
    "src": "public/card/emoji/16_elo.tgs",
-   "hash": "3b6d3b8f7035c6580e2949566497b18a",
-   "size": 2848,
+   "hash": "d7d82ff9f945abb773aeb0aa30fa3f0f",
+   "size": 32095,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/17_support.tgs",
    "src": "public/card/emoji/17_support.tgs",
-   "hash": "c3dd372aa6f0351ec87ada9e3398cbc5",
-   "size": 2251,
+   "hash": "26860c26f43e35520d07529c8858cc37",
+   "size": 28422,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/18_mvp.tgs",
    "src": "public/card/emoji/18_mvp.tgs",
-   "hash": "489071e8cefaa6565f74979c92e20682",
-   "size": 4775,
+   "hash": "2089fe3d9cd6da367455e3d7d175ded0",
+   "size": 36587,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/19_down.tgs",
    "src": "public/card/emoji/19_down.tgs",
-   "hash": "ee8ce33185eed6b43dabd5c5f2a8df4e",
-   "size": 1949,
+   "hash": "981fa1eec3a74a21656a1574416361b1",
+   "size": 22559,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/20_live.tgs",
    "src": "public/card/emoji/20_live.tgs",
-   "hash": "34f0cb868edb024b73f65e085909757f",
-   "size": 2378,
+   "hash": "9d36d83d600a3f52c87c2b64af1aa0e1",
+   "size": 14885,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/21_win.tgs",
    "src": "public/card/emoji/21_win.tgs",
-   "hash": "0b03cfccecaa646b17acb6cc32f010e2",
-   "size": 4958,
+   "hash": "dfe00756f83764aaf83c2ff705e055fb",
+   "size": 47219,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/22_lose.tgs",
    "src": "public/card/emoji/22_lose.tgs",
-   "hash": "76d75ded47aaae9f5ebd263c8a6f851d",
-   "size": 2552,
+   "hash": "27eb98355172cbcc04faff8d05469338",
+   "size": 23502,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/23_party.tgs",
    "src": "public/card/emoji/23_party.tgs",
-   "hash": "f1175a49a5737bae11cc7eb15073a8a3",
-   "size": 5522,
+   "hash": "d9c1048138a91e06fa9224bc790b2177",
+   "size": 37393,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/24_invite.tgs",
    "src": "public/card/emoji/24_invite.tgs",
-   "hash": "8f2163648ed2b64b4fcfe7b01694543b",
-   "size": 2495,
+   "hash": "83957a6efe9468617c08e27bf6285f72",
+   "size": 33028,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/25_bell.tgs",
    "src": "public/card/emoji/25_bell.tgs",
-   "hash": "6c998a4ea7e24a391bb8f4030abb32e3",
-   "size": 2102,
+   "hash": "9644640e59aa98c007840f71ce709936",
+   "size": 38062,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/26_yes.tgs",
    "src": "public/card/emoji/26_yes.tgs",
-   "hash": "a1da3fd936d151dcae8c3d7716b3ff0f",
-   "size": 2313,
+   "hash": "fc1e9b256d71c88ed601e869c5dad965",
+   "size": 16869,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/27_no.tgs",
    "src": "public/card/emoji/27_no.tgs",
-   "hash": "de61fba215f5c7e9cd13a946b35f094e",
-   "size": 1884,
+   "hash": "44e9189b4b4571ec48a46d48872a8a47",
+   "size": 26225,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/28_user.tgs",
    "src": "public/card/emoji/28_user.tgs",
-   "hash": "88a2e1a45b2eb2ffdc237a5b7c3affe8",
-   "size": 2039,
+   "hash": "67b88c27275c3295e3533e7b7cd12613",
+   "size": 22192,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/29_hourglass.tgs",
    "src": "public/card/emoji/29_hourglass.tgs",
-   "hash": "418a5c3959390fbc74e205f0f5e92e02",
-   "size": 6151,
+   "hash": "084156796d193458903424225a826136",
+   "size": 36273,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/30_wave.tgs",
    "src": "public/card/emoji/30_wave.tgs",
-   "hash": "9eafea2156b9b26de97d4f430f3ff0bd",
-   "size": 2637,
+   "hash": "38a7b51fdedcf61141c2b57bfa9c04fe",
+   "size": 57099,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/31_right.tgs",
    "src": "public/card/emoji/31_right.tgs",
-   "hash": "7a594cd50ec82bacf140b575f7e06e50",
-   "size": 1957,
+   "hash": "a455482f41b738f69404f5bd4a54651f",
+   "size": 22909,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/32_chart.tgs",
    "src": "public/card/emoji/32_chart.tgs",
-   "hash": "5232a093619af20830b34f244a11f17d",
-   "size": 4188,
+   "hash": "ea95ad9f87d2a6176e64396bc3545693",
+   "size": 16594,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/33_calendar.tgs",
    "src": "public/card/emoji/33_calendar.tgs",
-   "hash": "f24219b64f0cca6baf017369521bf5c0",
-   "size": 2387,
+   "hash": "3a28f02de6445fc925dc08a758a0b627",
+   "size": 51370,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/34_link.tgs",
    "src": "public/card/emoji/34_link.tgs",
-   "hash": "1e25904ddcc95f92ba3d139dac6a7aed",
-   "size": 2121,
+   "hash": "9cd7d266343a59fb80f1c21c58e5a119",
+   "size": 11377,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/35_map.tgs",
    "src": "public/card/emoji/35_map.tgs",
-   "hash": "c3bab72c5a52d725d47360ef3fc115bb",
-   "size": 1933,
+   "hash": "335e7216fc4a3707b6e20cd63edf79d2",
+   "size": 37396,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/36_star.tgs",
    "src": "public/card/emoji/36_star.tgs",
-   "hash": "fca727ba1eea4edca1b896e56c724883",
-   "size": 8233,
+   "hash": "3dcf3cc6e618b130de4b76cd377db729",
+   "size": 24863,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/37_crown.tgs",
    "src": "public/card/emoji/37_crown.tgs",
-   "hash": "524fdff85d98990d25e18c2127c327ed",
-   "size": 4055,
+   "hash": "8a788b69fa3e34d60494cba8d575fd84",
+   "size": 48353,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/38_lock.tgs",
    "src": "public/card/emoji/38_lock.tgs",
-   "hash": "485c66a6934e9e5f918d64efcac7903e",
-   "size": 1834,
+   "hash": "791769b458c8b86b3878c330c9ee3818",
+   "size": 18371,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/39_unlock.tgs",
    "src": "public/card/emoji/39_unlock.tgs",
-   "hash": "3e3ff0a7e7849b43a43b5ce5878d8541",
-   "size": 2645,
+   "hash": "bd06439f2fba15caaed90e424562fd6d",
+   "size": 18616,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/40_stop.tgs",
    "src": "public/card/emoji/40_stop.tgs",
-   "hash": "0d4bd40fbfc056684c80872391c95140",
-   "size": 1895,
+   "hash": "29d73f0479d5242f6f0c6843649018d2",
+   "size": 21927,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/41_drop.tgs",
    "src": "public/card/emoji/41_drop.tgs",
-   "hash": "0814da7ff712b8f88c8bd477d16c473b",
-   "size": 2082,
+   "hash": "e5e66b045bb005c0534d346ecb0e2812",
+   "size": 38186,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/42_wheel.tgs",
    "src": "public/card/emoji/42_wheel.tgs",
-   "hash": "90b156a134eb31b6b23b2bef57425c9e",
-   "size": 10778,
+   "hash": "df1db13c000dc3d7f267094d0ab8d14f",
+   "size": 11277,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/43_clan.tgs",
    "src": "public/card/emoji/43_clan.tgs",
-   "hash": "42574c70079ebdf968ee94fdaba53704",
-   "size": 3995,
+   "hash": "2c465a59e6e9dc0d997006a5273dd26e",
+   "size": 37894,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/44_camera.tgs",
    "src": "public/card/emoji/44_camera.tgs",
-   "hash": "e14b58a8df3557f2e97d6bd06c87ca74",
-   "size": 2106,
+   "hash": "2a22a3d301969f756a6901208aef3444",
+   "size": 30780,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/45_note.tgs",
    "src": "public/card/emoji/45_note.tgs",
-   "hash": "f920e91138f16f3ab79975dde83d1203",
-   "size": 3331,
+   "hash": "89fdeb8d2c0397c5e47b9aac9f086f83",
+   "size": 37221,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/46_id.tgs",
    "src": "public/card/emoji/46_id.tgs",
-   "hash": "64a1aead017b436bde38159ab7c3a7a3",
-   "size": 2455,
+   "hash": "77e795c032995cc394bcfe93ac9658c0",
+   "size": 31030,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/47_cart.tgs",
    "src": "public/card/emoji/47_cart.tgs",
-   "hash": "3e6ab61f52c7b62c9418d3f2c391c6e5",
-   "size": 2977,
+   "hash": "ca960d16e3889e0b70876f02649c088b",
+   "size": 51825,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/48_chat.tgs",
    "src": "public/card/emoji/48_chat.tgs",
-   "hash": "1b7547c48190adf52cd167b7649654de",
-   "size": 2208,
+   "hash": "55a3b0c62b78e950445b3010a99bb7c1",
+   "size": 25445,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/49_bot.tgs",
    "src": "public/card/emoji/49_bot.tgs",
-   "hash": "dec0fb3055f2cc0c737370b9cc99dae0",
-   "size": 2507,
+   "hash": "67dfe70cd5cde4e96e100a052c4669cf",
+   "size": 39580,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/50_eyes.tgs",
    "src": "public/card/emoji/50_eyes.tgs",
-   "hash": "fb1ea0e4d10ef908bf3f2e4634b0e3d6",
-   "size": 1694,
+   "hash": "21ddf717b92f6da7692e1c66f5bd6860",
+   "size": 33427,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/51_door.tgs",
    "src": "public/card/emoji/51_door.tgs",
-   "hash": "28b713f2d3681e5db23f5b10111fb374",
-   "size": 2691,
+   "hash": "42f54d6224138b00a19f9f9ccc25eb64",
+   "size": 29708,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/52_back.tgs",
    "src": "public/card/emoji/52_back.tgs",
-   "hash": "85aaef6bf2591e73d0020bb106966742",
-   "size": 16794,
+   "hash": "156827e29034f7445bd998b1e1abef71",
+   "size": 34392,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/53_skull.tgs",
    "src": "public/card/emoji/53_skull.tgs",
-   "hash": "55aeaa7f4eac8c9613709a5b28762235",
-   "size": 9128,
+   "hash": "ff827d1aec51ee5113e47de96bf0273e",
+   "size": 28443,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/54_medal.tgs",
    "src": "public/card/emoji/54_medal.tgs",
-   "hash": "9e0eb217a198fe8ba1d0fbe7b16577cd",
-   "size": 4218,
+   "hash": "fa95c4f62456b149774cdcfcd9ea796b",
+   "size": 39276,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/55_ticket.tgs",
    "src": "public/card/emoji/55_ticket.tgs",
-   "hash": "0e6561cbe799c3a37b616e477d9176fb",
-   "size": 4578,
+   "hash": "b9699371b17e1fe7582158bcda41320c",
+   "size": 47446,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/56_gear.tgs",
    "src": "public/card/emoji/56_gear.tgs",
-   "hash": "b3f8090566a8eb1a60e8f9977061d05d",
-   "size": 5672,
+   "hash": "009e1ade9ebbb572c5a4a114d8f449cb",
+   "size": 6530,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/57_trash.tgs",
    "src": "public/card/emoji/57_trash.tgs",
-   "hash": "4348f91cf13cd280dae60623afde78c5",
-   "size": 2578,
+   "hash": "72a0b8c65cb2704f16a35e4c6bf0369d",
+   "size": 25658,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/58_phone.tgs",
    "src": "public/card/emoji/58_phone.tgs",
-   "hash": "7eaebfd0806205ef259c27cc04e0e40f",
-   "size": 2593,
+   "hash": "192dac4722fd4e6ecbc904cb159b3707",
+   "size": 26696,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/59_flag.tgs",
    "src": "public/card/emoji/59_flag.tgs",
-   "hash": "a5792c97cf58bce8cb744b1430780b95",
-   "size": 2799,
+   "hash": "1a1503a1909278190a4bef536ca9ae3d",
+   "size": 39091,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/60_ct.tgs",
    "src": "public/card/emoji/60_ct.tgs",
-   "hash": "b1e16c6da49ac6ea757c37b0a0621e39",
-   "size": 2609,
+   "hash": "f748814a192c2f0c0c995b62c5be239a",
+   "size": 40699,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/61_t.tgs",
    "src": "public/card/emoji/61_t.tgs",
-   "hash": "bae174bd533175917b7ea8cf5ae8aa19",
-   "size": 2444,
+   "hash": "275c2c3572ed0a28076b563f5ffcb8ce",
+   "size": 28081,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/62_new.tgs",
    "src": "public/card/emoji/62_new.tgs",
-   "hash": "8e780a8ed1911d6a4f881e9d204b3051",
-   "size": 4705,
+   "hash": "180773388bbcf56901b0eb9b85f4fda2",
+   "size": 37299,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/63_mute.tgs",
    "src": "public/card/emoji/63_mute.tgs",
-   "hash": "b805243682ea0bc50d8258c7f36f2f9d",
-   "size": 2153,
+   "hash": "d7ed41803eceab386684dca7a0caa459",
+   "size": 21772,
    "type": "application/octet-stream",
    "binary": false
   },
   {
    "path": "/card/emoji/64_fall.tgs",
    "src": "public/card/emoji/64_fall.tgs",
-   "hash": "e873f49417c37d8d90a629be0785da84",
-   "size": 3636,
+   "hash": "5ed0f7879f38d5606804bd99c9ed69e8",
+   "size": 32947,
    "type": "application/octet-stream",
    "binary": false
   },

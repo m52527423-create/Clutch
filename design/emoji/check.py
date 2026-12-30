@@ -1,9 +1,9 @@
 """limits and loop seam (frame 0 against the last one) for every emoji; edge = something touches the edge of the canvas (effects may, the object itself must not)"""
-import glob, gzip, json, os
+import glob, gzip, json, os, sys
 import numpy as np
 from rlottie_python import LottieAnimation
 H = os.path.dirname(os.path.abspath(__file__)); bad = 0
-for f in sorted(glob.glob(H + '/tgs/*.tgs')):
+for f in sorted(glob.glob((sys.argv[1] if len(sys.argv) > 1 else H + '/tgs') + '/*.tgs')):
     d = json.loads(gzip.open(f).read()); a = LottieAnimation.from_tgs(f); n = a.lottie_animation_get_totalframe(); e = []
     A = [np.asarray(a.render_pillow_frame(frame_num=i).convert('RGBA')).astype(int) for i in range(0, 180, 3)] + [np.asarray(a.render_pillow_frame(frame_num=179).convert('RGBA')).astype(int)]
     seam = np.abs(A[0] - A[-1]).mean(); step = max(np.abs(A[i] - A[i + 1]).mean() for i in range(len(A) - 2)) / 3

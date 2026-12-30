@@ -5,39 +5,9 @@ import emoji20 as E1, emoji63 as E2
 DR = {r[0]: r[2] for r in E1.PACK + E2.PACK2}
 def P(n): return flat(DR[n]())
 
-# ---------- fire: tongues that run up the body ----------
-def flame(cx, y0, H, w, n, cyc, A, lean=0, vb=.3, seed=0, top=.94, flare=None):
-    """contours(t) of a flame: a drop with n tongues on each side that climb from the foot to the tip; cyc = climbs in a loop. The right side is half a step behind."""
-    fl = flare or (lambda t: 0)
-    def base(v, s):
-        q = w * math.sqrt(max(0, 1 - (1 - v / vb) ** 2)) if v < vb else w * max(0, 1 - ((v - vb) / (1 - vb)) ** 1.12) ** 1.02
-        return (s * q, v * H)
-    def shape(t):
-        a = 1 + fl(t); out = []
-        for s in (-1, 1):
-            ph = (t * cyc / N + (0 if s < 0 else .5) + seed) % 1; side = []
-            for i in range(n):
-                v = .07 + (i + ph) / n * (top - .07); e = math.sin(PI * min(1, max(0, (v - .07) / (top - .07)))) ** .85; e *= 1.28 - .86 * (v - .07) / (top - .07); k = A * a * e * (1 + .3 * math.sin(2 * PI * 3 * t / N + (0 if s < 0 else 2.4) + i * 1.9))
-                bx, by = base(v, s); tx, ty = base(min(1, v + .13 * e), s); side.append(((bx - s * k * .2, by + 4), (tx + s * k * .46, ty + k * .84), k))
-            out.append(side)
-        L, R = out; tip = (w * .16 * math.sin(2 * PI * cyc * t / N + 1), H * (1 + .06 * fl(t))); pts = [((0, 0), None, None)]; V, I, O = [(0, 0)], [(-w * .5, 0)], [(w * .5, 0)]
-        def put(p, i, o): V.append(p); I.append(i); O.append(o)
-        for (b, tp, k) in R:   # up the right side
-            put(b, (k * .02, k * .34), (k * .62, k * .02)); put(tp, (k * .1, -k * .66), (-k * .2, -k * .4))
-        put(tip, (H * .06, -H * .17), (-H * .035, -H * .13))
-        for (b, tp, k) in reversed(L): put(tp, (k * .2, -k * .4), (-k * .1, -k * .66)); put(b, (-k * .62, k * .02), (-k * .02, k * .34))
-        m = lambda p: (cx + p[0], y0 - p[1]); d = lambda p: (p[0], -p[1]); return [{'c': True, 'v': [m(p) for p in V], 'i': [d(p) for p in I], 'o': [d(p) for p in O]}]
-    j = [round((q + z - seed) * N / cyc) for q in range(-2, cyc + 3) for z in (0, .5)]; return shape, sorted(set(x for x in j if 0 < x <= N))
+# ---------- fire: see flame.py ----------
 def r_fire():
-    fl = add(hump(64, 20, .55), hump(150, 12, .2)); sy = add(.97, wav(5, .055), wav(8, .035, 1), hump(64, 18, .07), hump(38, 9, -.14)); F = rig(256, 488, 440, sy=sy, sx=inv(sy, .8), bend=add(wav(2, 9), wav(5, 6, 2), wav(7, 4, 4)))
-    def lay(sh, jm, F_, fill, st=None, w=0): return M(lambda t: bend_(sh(t), F_(t)), fill, st, w, ts=frames(0, N, 2), jumps=jm, tol=1.6)
-    a, ja = flame(256, 488, 452, 186, 3, 5, 104, flare=fl, vb=.32); I = 'M256 446C198 446 158 408 158 354C158 304 196 282 214 226C262 248 290 288 296 330C308 322 314 310 316 296C340 320 352 340 352 366C350 414 314 446 256 446Z'; J = 'M256 440C224 440 202 418 202 388C202 356 226 344 238 312C266 328 284 352 286 374C292 370 296 364 298 356C308 370 312 382 310 394C306 424 284 440 256 440Z'
-    F2 = rig(256, 448, 226, sy=add(1.06, wav(5, .13, 2), wav(8, .07), hump(64, 18, .3)), sx=add(1, wav(5, -.08, 2)), bend=add(wav(5, 17, 1), wav(8, 11, 3))); F3 = rig(256, 442, 134, sy=add(1, wav(5, .15, 3), wav(9, .08), hump(64, 18, .3)), sx=add(1, wav(5, -.09, 3)), bend=add(wav(5, 24, .2), wav(9, 13, 1)))
-    drop = lambda x, y, dx, h, t, z: S(ci(0, 0, 15, 21), '#FF5A1E', '#A31000', 15, p=K((0, (x, y), 'hold'), (t, (x, y), 'out'), (t + 30, (x + dx, y - h))), r=dx * .5, s=K((0, 0, 'hold'), (t, 60, 'out'), (t + 7, 100 * z, 'io'), (t + 30, 0)))
-    dr = [drop(*q) for q in ((106, 250, -34, 150, 6, 1), (410, 230, 30, 170, 24, 1.1), (150, 150, -20, 110, 44, .9), (96, 280, -40, 190, 60, 1.3), (420, 250, 34, 200, 66, 1.35), (346, 130, 26, 100, 74, 1.1), (108, 240, -30, 160, 98, 1), (412, 240, 26, 150, 116, 1.05), (156, 160, -16, 120, 134, .9), (400, 220, 30, 150, 148, .8))]
-    return scene([glow(256, 300, 254, '#FF4A00', K((0, 55), (38, 35), (62, 100), (100, 50), (150, 70), (180, 55)))], [dr, lay(a, ja, F, '#A31000', '#A31000', 46), lay(a, ja, F, Lin((256, 70), (256, 488), (0, '#FF9A45'), (1, '#FF1E1E'))), rub(I, F2, Lin((256, 230), (256, 446), (0, '#FFF27A'), (1, '#FFB01F'))), rub(J, F3, '#FFFCE0')], [], .93, (256, 252))
-
-# ---------- LIVE: the plate rolls up into the record button and back ----------
+    import flame; return flame.r_fire(cache=os.environ.get('FLAME', '/tmp/clutch-flame.npy'))
 def rre(x, y, w, h, rx, ry):
     kx, ky = .4477 * rx, .4477 * ry; X, Y = x + w, y + h
     return f'M{x+rx} {y}L{X-rx} {y}C{X-kx} {y} {X} {y+ky} {X} {y+ry}L{X} {Y-ry}C{X} {Y-ky} {X-kx} {Y} {X-rx} {Y}L{x+rx} {Y}C{x+kx} {Y} {x} {Y-ky} {x} {Y-ry}L{x} {y+ry}C{x} {y+ky} {x+kx} {y} {x+rx} {y}Z'
