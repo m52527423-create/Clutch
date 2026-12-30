@@ -1,4 +1,4 @@
-"""The second part of the pack (30.12): an emoji for every kind of message we send. Same rules as emoji20.py. python3 emoji63.py [names] -> tgs/21_… .tgs"""
+"""The second part of the pack (30.12): an emoji for every kind of message we send. Same rules as emoji20.py. python3 emoji63.py [names] -> plain/21_… .tgs (the pack itself: pack.py)"""
 import math, os, sys
 from emoji20 import *
 P0 = (256, 256)
@@ -162,7 +162,7 @@ PACK2 = [('win', '🎉', e_win), ('lose', '💔', e_lose), ('party', '👥', e_p
     ('clan', '🏰', e_clan), ('camera', '📸', e_cam), ('note', '📝', e_note), ('id', '🆔', e_id), ('cart', '🛒', e_cart), ('chat', '💬', e_chat), ('bot', '🤖', e_bot), ('eyes', '👀', e_eyes), ('door', '🚪', e_door), ('back', '↩️', e_back), ('skull', '💀', e_skull),
     ('medal', '🎖', e_medal), ('ticket', '🎟', e_ticket), ('gear', '⚙️', e_gear), ('trash', '🗑', e_trash), ('phone', '📱', e_phone), ('flag', '🚩', e_flag), ('ct', '🔵', e_ct), ('t', '🟠', e_t), ('new', '🆕', e_new), ('mute', '🤐', e_mute), ('fall', '📉', e_fall)]
 if __name__ == '__main__':
-    only = sys.argv[1:]
+    only = sys.argv[1:]; os.makedirs(HERE + '/plain', exist_ok=True)
     for i, (n, e, f) in enumerate(PACK2):
         if only and n not in only: continue
-        z = save(fit(f()), f'{HERE}/tgs/{i + 21:02d}_{n}.tgs'); print(f'{n} {z / 1024:.1f}', end=' · ' if z <= 65536 else ' TOO BIG · ')
+        z = save(fit(f()), f'{HERE}/plain/{i + 21:02d}_{n}.tgs'); print(f'{n} {z / 1024:.1f}', end=' · ' if z <= 65536 else ' TOO BIG · ')

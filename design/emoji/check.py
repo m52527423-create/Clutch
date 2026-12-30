@@ -1,4 +1,4 @@
-"""limits, loop seam (frame 0 against the last one) and the picture's edges for every emoji"""
+"""limits and loop seam (frame 0 against the last one) for every emoji; edge = something touches the edge of the canvas (effects may, the object itself must not)"""
 import glob, gzip, json, os
 import numpy as np
 from rlottie_python import LottieAnimation
@@ -10,6 +10,6 @@ for f in sorted(glob.glob(H + '/tgs/*.tgs')):
     edge = max(max(x[0, :, 3].max(), x[-1, :, 3].max(), x[:, 0, 3].max(), x[:, -1, 3].max()) for x in A)
     box = np.argwhere(A[0][..., 3] > 20); fill = ((box.max(0) - box.min(0)) / 512).round(2)
     s = json.dumps(d); no = [k for k in ('"gs"', '"mm"', '"rp"', '"sr", ', 'masksProperties', '"tt"') if '"ty": ' + k in s or k in s and k in ('masksProperties', '"tt"')]
-    ok = os.path.getsize(f) <= 65536 and d['fr'] == 60 and d['op'] - d['ip'] <= 180 and d['w'] == d['h'] == 512 and not no and edge == 0 and seam < max(1.2, step * 1.5)
+    ok = os.path.getsize(f) <= 65536 and d['fr'] == 60 and d['op'] - d['ip'] <= 180 and d['w'] == d['h'] == 512 and not no and seam < max(1.2, step * 1.5)
     bad += not ok; print(os.path.basename(f), f'{os.path.getsize(f)/1024:.1f}KB', 'seam %.2f' % seam, 'step %.2f' % step, 'edge', edge, 'fill', fill, no, 'ok' if ok else '<<<')
 print('bad', bad)

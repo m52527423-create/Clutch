@@ -1,6 +1,7 @@
-"""Clutch emoji pack, second look (owner's reference 27.12: the «news» emoji of Telegram): strict and bright. python3 emoji20.py -> tgs/*.tgs
+"""Clutch emoji pack, second look (owner's reference 27.12: the «news» emoji of Telegram): strict and bright. python3 emoji20.py -> plain/*.tgs
 Rules: one plain object seen from the front; one two-stop gradient; the outline is the same hue, darker; one or two short white glints; flat details;
-every emoji has a colour of its own; one short clear movement; frame 0 is the full picture."""
+every emoji has a colour of its own; one short clear movement; frame 0 is the full picture.
+Since 30.12 the pack is built by pack.py with the effects of emojifx*.py; this file keeps the shapes, the colours and the order (its own movements = the plain version)."""
 import json, math, os, sys
 from fontTools.ttLib import TTFont
 from fontTools.pens.svgPathPen import SVGPathPen
@@ -152,7 +153,7 @@ def e_live():
 PACK = [('logo', '⚡', e_logo), ('coin', '🪙', e_coin), ('fire', '🔥', e_fire), ('gamepad', '🎮', e_pad), ('swords', '⚔️', e_swords), ('target', '🎯', e_target), ('trophy', '🏆', e_trophy), ('shield', '🛡', e_shield), ('timer', '⏱', e_timer), ('rocket', '🚀', e_rocket),
     ('warn', '⚠️', e_warn), ('ban', '🔨', e_ban), ('megaphone', '📢', e_mega), ('gift', '🎁', e_gift), ('case', '💼', e_case), ('elo', '📈', e_elo), ('support', '🎧', e_phones), ('mvp', '🥇', e_mvp), ('down', '👇', e_down), ('live', '🔴', e_live)]
 if __name__ == '__main__':
-    os.makedirs(HERE + '/tgs', exist_ok=True); only = sys.argv[1:]
+    os.makedirs(HERE + '/plain', exist_ok=True); only = sys.argv[1:]
     for i, (n, e, f) in enumerate(PACK):
         if only and n not in only: continue
-        z = save(fit(f()), f'{HERE}/tgs/{i+1:02d}_{n}.tgs'); print(f'{n} {z/1024:.1f}', end=' · ' if z <= 65536 else ' TOO BIG · ')
+        z = save(fit(f()), f'{HERE}/plain/{i+1:02d}_{n}.tgs'); print(f'{n} {z/1024:.1f}', end=' · ' if z <= 65536 else ' TOO BIG · ')

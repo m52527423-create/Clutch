@@ -136,7 +136,7 @@ def spark(x, y, r, t, dur=36, c='#FFFFFF', rot=60):
     return S(star4(0, 0, r), c, p=(x, y), s=K(*[(a, b) for a, b in z], (t, 0, 'out'), (t + dur * .4, 100, 'io'), (t + dur, 0)), r=K((t, 0), (t + dur, rot)))
 def shine(d, x0, x1, t0, t1, w=90, tilt=.45, a=.75, y=256, c='#FFFFFF'):
     """a light band that runs over the shape d from x0 to x1: only the gradient's ends move"""
-    v = [q for b in bez(d) for q in b['v']]; pr = [a + b * tilt for a, b in v]; m = w * (1 + tilt * tilt)  # start and end fully outside the shape
+    v = [q for x in (d if isinstance(d, (list, tuple)) else [d]) for b in bez(x) for q in b['v']]; pr = [a + b * tilt for a, b in v]; m = w * (1 + tilt * tilt)  # start and end fully outside the shape
     x0, x1 = min(pr) - y * tilt - m, max(pr) - y * tilt + m; ux, uy = 1, tilt; P = lambda x, k: (x + k * w * ux, y + k * w * uy)
     A = K((0, P(x0, -1), 'hold'), (t0, P(x0, -1), 'io'), (t1, P(x1, -1))); B = K((0, P(x0, 1), 'hold'), (t0, P(x0, 1), 'io'), (t1, P(x1, 1)))
     return S(d, Lin(A, B, (0, c, 0), (.32, c, 0), (.36, c, a), (.6, c, a), (.64, c, 0), (.72, c, 0), (.75, c, a * .7), (.81, c, a * .7), (.84, c, 0), (1, c, 0)))
