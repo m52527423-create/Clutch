@@ -385,7 +385,7 @@ var em = /* @__PURE__ */ __name((k) => {
   const id = emId(k);
   return id ? `<tg-emoji emoji-id="${id}">${E[k][1]}</tg-emoji>` : E[k][1];
 }, "em");
-var lvEm = /* @__PURE__ */ __name((elo2, played = null, lg = "") => em(lg === "q" ? "ql" + levelOf(elo2) : played !== null && played < CALIB_MATCHES ? "lv0" : "lv" + levelOf(elo2)), "lvEm");
+var lvEm = /* @__PURE__ */ __name((elo2, played = null, lg = "") => em(played !== null && played < CALIB_MATCHES ? "lv0" : (lg === "q" ? "ql" : "lv") + levelOf(elo2)), "lvEm");
 var plain = /* @__PURE__ */ __name((html) => html.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, "$1"), "plain");
 function appUrl(host) {
   return "https://" + host + "/";
@@ -2991,9 +2991,9 @@ function resultText(m, r) {
   if (r.coins) L.push(`${em("coin")} +<b>${r.coins}</b> Clutch Coins${r.prem ? " (Premium \xD72)" : ""}`);
   if (!r.calib) L.push(`${em(r.delta < 0 ? "fall" : "elo")} ELO${m.lg === "q" ? " QUAL" : ""}: ${r.before} \u2192 <b>${r.after}</b> (${sign(r.delta)})`);
   const lv = levelOf(r.after), was = levelOf(r.before), b = lvEm(r.after, null, m.lg);
-  if (m.lg !== "q" && r.played < CALIB_MATCHES) L.push(`${em("lv0")} \u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430 <b>${r.played}/${CALIB_MATCHES}</b>`);
-  else if (m.lg !== "q" && r.played === CALIB_MATCHES) L.push(`
-${b} <b>\u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430 \u043F\u0440\u043E\u0439\u0434\u0435\u043D\u0430!</b> \u0422\u0432\u043E\u0439 \u0443\u0440\u043E\u0432\u0435\u043D\u044C: <b>${lv}</b> \xB7 ${r.after} ELO`);
+  if (r.played < CALIB_MATCHES) L.push(`${em("lv0")} \u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430${m.lg === "q" ? " QUAL" : ""} <b>${r.played}/${CALIB_MATCHES}</b>`);
+  else if (r.calib && r.played === CALIB_MATCHES) L.push(`
+${b} <b>\u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430${m.lg === "q" ? " QUAL" : ""} \u043F\u0440\u043E\u0439\u0434\u0435\u043D\u0430!</b> \u0422\u0432\u043E\u0439 \u0443\u0440\u043E\u0432\u0435\u043D\u044C: <b>${lv}</b> \xB7 ${r.after} ELO`);
   else {
     const next = nextLevelAt(r.after);
     L.push(lv > was ? `
@@ -5275,7 +5275,7 @@ function inviteText(text) {
 __name(inviteText, "inviteText");
 function foundText() {
   return `<blockquote>${em("bell")} <b>\u041C\u0410\u0422\u0427 \u041D\u0410\u0419\u0414\u0415\u041D</b></blockquote>
-${em("timer")} \u0423 \u0442\u0435\u0431\u044F <b>15 \u0441\u0435\u043A\u0443\u043D\u0434</b>, \u0447\u0442\u043E\u0431\u044B \u043F\u0440\u0438\u043D\u044F\u0442\u044C \u043C\u0430\u0442\u0447 \u2014 \u0438\u043D\u0430\u0447\u0435 \u043C\u0435\u0441\u0442\u043E \u0443\u0439\u0434\u0451\u0442 \u0434\u0440\u0443\u0433\u043E\u043C\u0443.
+${em("timer")} \u0423 \u0442\u0435\u0431\u044F <b>1 \u043C\u0438\u043D\u0443\u0442\u0430</b>, \u0447\u0442\u043E\u0431\u044B \u043F\u0440\u0438\u043D\u044F\u0442\u044C \u043C\u0430\u0442\u0447, \u0438\u043D\u0430\u0447\u0435 \u043C\u0435\u0441\u0442\u043E \u0443\u0439\u0434\u0451\u0442 \u0434\u0440\u0443\u0433\u043E\u043C\u0443.
 
 ${em("right")} \u0416\u043C\u0438 \xAB\u041F\u0440\u0438\u043D\u044F\u0442\u044C \u043C\u0430\u0442\u0447\xBB`;
 }
@@ -5412,7 +5412,7 @@ function buildRanked(host, user, me, b) {
         nick: me.nick,
         elo: me.elo,
         calib: me.played < 10,
-        played: b.lg === "q" ? me.sp : me.played,
+        played: me.played,
         nc: me.nc || void 0,
         tag: me.tag || void 0,
         tc: me.tc || void 0,
@@ -5430,7 +5430,7 @@ function buildRanked(host, user, me, b) {
       nick,
       elo: clampInt(p?.elo, 100, 5e3, 1e3),
       calib: played < 10,
-      played: b.lg === "q" && played >= 100 ? played - 100 : played,
+      played,
       kd: numStr(p?.kd, /^\d{1,2}\.\d{1,2}$/),
       avg: numStr(p?.avg, /^\d{1,3}(\.\d)?$/),
       banner: bn >= 0 ? `https://${host}/img/banner${bn}.webp` : null,
@@ -5799,7 +5799,7 @@ var LV = {
   party: 3,
   size: 10,
   shown: 5,
-  accMs: 15e3,
+  accMs: 6e4,
   capMs: 9e3,
   pickMs: 2e4,
   teamsMs: 3600,
@@ -7341,15 +7341,20 @@ var Hub = class extends DurableObject {
   /** Profile after calibration: ELO after every match from the end of calibration (oldest first, last 300) and per-map numbers. */
   pstats(tgId, lg = "") {
     const all = this.sql.exec("SELECT after, created_at FROM elo_log WHERE tg_id = ? AND lg = ? ORDER BY created_at, match_id", tgId, lg).toArray();
-    const played = lg ? 1e6 : Number(this.row(tgId)?.played ?? 0), skip = Math.max(0, lg ? 0 : CALIB_MATCHES - 1 - Math.max(0, played - all.length));
+    const played = this.playedOf(tgId, lg), skip = Math.max(0, CALIB_MATCHES - 1 - Math.max(0, played - all.length));
     const chart2 = all.slice(skip).slice(-300).map((x) => [Number(x.created_at), Number(x.after)]);
     if (played < CALIB_MATCHES) chart2.length = 0;
     const maps = this.sql.exec(`SELECT m.map AS m, COUNT(*) AS n, SUM(l.win) AS w, SUM(l.k) AS k, SUM(l.d) AS d
       FROM elo_log l JOIN matches m ON m.id = l.match_id WHERE l.tg_id = ? AND l.lg = ? AND m.map IS NOT NULL AND m.map != '' GROUP BY m.map ORDER BY n DESC, w DESC`, tgId, lg).toArray().map((x) => ({ m: String(x.m), n: Number(x.n), w: Number(x.w ?? 0), k: Number(x.k ?? 0), d: Number(x.d ?? 0) }));
     return { chart: chart2, maps };
   }
+  /** Registered matches of a player in a league: fewer than 10 = he is calibrating there. */
+  playedOf(tg, lg = "") {
+    const r = this.row(tg);
+    return Number((lg ? r?.q_played : r?.played) ?? 0);
+  }
   hist(tgId, lg = "") {
-    const played = Number(this.row(tgId)?.played ?? 0);
+    const played = this.playedOf(tgId, lg);
     return this.sql.exec(`SELECT l.match_id, l.win, l.k, l.a, l.d, l.before, l.after, l.created_at, m.map
       FROM elo_log l LEFT JOIN matches m ON m.id = l.match_id WHERE l.tg_id = ? AND l.lg = ? ORDER BY l.created_at DESC LIMIT 10`, tgId, lg).toArray().map((x, i) => ({
       id: Number(x.match_id),
@@ -7361,7 +7366,7 @@ var Hub = class extends DurableObject {
       before: Number(x.before),
       after: Number(x.after),
       at: Number(x.created_at),
-      cal: !lg && played - i <= CALIB_MATCHES
+      cal: played - i <= CALIB_MATCHES
     }));
   }
   /* ---------- the Qual League (src/qual.ts) ---------- */
@@ -7380,7 +7385,7 @@ var Hub = class extends DurableObject {
   }
   qualOf(r) {
     const tg = Number(r.tg_id), now = Date.now(), elo2 = Number(r.q_elo), played = Number(r.q_played), fpl = !!Number(r.st_fpl ?? 0);
-    const IN = "(st_fpl > 0 OR st_ql > ?) AND q_played > 0" + this.outSql();
+    const cal = played < CALIB_MATCHES, IN = `(st_fpl > 0 OR st_ql > ?) AND q_played >= ${CALIB_MATCHES}` + this.outSql();
     const ranked = Number(this.sql.exec(`SELECT COUNT(*) AS n FROM players WHERE ${IN}`, now).one().n);
     const above = this.sql.exec(`SELECT COUNT(*) AS n, MIN(q_elo) AS next FROM players WHERE ${IN} AND q_elo > ?`, now, elo2).one();
     const avg = this.sql.exec("SELECT AVG(rt) AS rt FROM elo_log WHERE tg_id = ? AND lg = 'q'", tg).one().rt;
@@ -7396,9 +7401,9 @@ var Hub = class extends DurableObject {
       deaths: Number(r.q_deaths),
       assists: Number(r.q_assists),
       rate: Math.round(Number(avg ?? 0) * 100) / 100,
-      rank: played ? Number(above.n) + 1 : null,
+      rank: cal ? null : Number(above.n) + 1,
       ranked,
-      toNext: played && above.next != null ? Number(above.next) - elo2 : null,
+      toNext: !cal && above.next != null ? Number(above.next) - elo2 : null,
       hist: this.hist(tg, "q"),
       ...this.pstats(tg, "q")
     };
@@ -7929,7 +7934,7 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     const r = this.row(tgId);
     if (!r) return null;
     const banner = wornBanner(this.progOf(r), r);
-    if (lg) return { nick: String(r.nick), elo: Number(r.q_elo), played: 100 + Number(r.q_played), sp: Number(r.q_played), wins: Number(r.q_wins), kills: Number(r.q_kills), deaths: Number(r.q_deaths), avatar: !!r.avatar, banner, nc: ncOf(r), ...this.tagOf(tgId) };
+    if (lg) return { nick: String(r.nick), elo: Number(r.q_elo), played: Number(r.q_played), sp: Number(r.q_played), wins: Number(r.q_wins), kills: Number(r.q_kills), deaths: Number(r.q_deaths), avatar: !!r.avatar, banner, nc: ncOf(r), ...this.tagOf(tgId) };
     return { nick: String(r.nick), elo: Number(r.elo), played: Number(r.played), sp: spOf(r), wins: winsOf(r), kills: Number(r.kills), deaths: Number(r.deaths), avatar: !!r.avatar, banner, nc: ncOf(r), ...this.tagOf(tgId) };
   }
   tagOf(tg) {
@@ -8186,12 +8191,12 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     this.ctx.waitUntil(this.armAlarm());
     return this.matchGet(id);
   }
-  /** ELO before a match in its league. The Qual League has no calibration: its match count comes as 100 + n. */
+  /** ELO and match count before a match in its league. Both leagues start with a calibration (Qual since 30.12). */
   async ratingOf(ids, lg = "") {
     const out = {};
     for (const id of ids) {
       const r = this.row(id);
-      if (r) out[id] = { elo: Number(lg ? r.q_elo : r.elo), played: lg ? 100 + Number(r.q_played) : Number(r.played), nick: String(r.nick), nc: ncOf(r) };
+      if (r) out[id] = { elo: Number(lg ? r.q_elo : r.elo), played: Number(lg ? r.q_played : r.played), nick: String(r.nick), nc: ncOf(r) };
     }
     return out;
   }
@@ -8495,7 +8500,7 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
         }
         const r = this.row(Number(l.tg_id));
         if (r && !lg && Number(r.ach_maxelo) === Number(l.after)) this.sql.exec("UPDATE players SET ach_maxelo = 0 WHERE tg_id = ?", Number(l.tg_id));
-        out.push({ tg: Number(l.tg_id), delta, coins: Number(l.coins ?? 0), cal: !lg && !!r && Number(r.played) < CALIB_MATCHES, played: Number(r?.played ?? 0), took: [] });
+        out.push({ tg: Number(l.tg_id), delta, coins: Number(l.coins ?? 0), cal: !!r && Number(lg ? r.q_played : r.played) < CALIB_MATCHES, played: Number((lg ? r?.q_played : r?.played) ?? 0), took: [] });
       }
       this.sql.exec("DELETE FROM elo_log WHERE match_id = ?", id);
       this.sql.exec("DELETE FROM elo_back WHERE match_id = ?", id);
@@ -9182,8 +9187,8 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
     return f ? weekOut(f) : Infinity;
   }
   weekFace(tg, host) {
-    const r = this.row(tg), cal = Number(r.played) < CALIB_MATCHES;
-    return { nick: String(r.nick), nc: ncOf(r), ...this.tagOf(tg), avatar: r.avatar ? `https://${host}/api/av/u${tg}` : null, elo: Number(cal ? r.q_elo : r.elo) };
+    const r = this.row(tg), cal = Number(r.played) < CALIB_MATCHES, q2 = cal && Number(r.q_played) >= CALIB_MATCHES;
+    return { ...cal && !q2 ? { cal: true } : {}, nick: String(r.nick), nc: ncOf(r), ...this.tagOf(tg), avatar: r.avatar ? `https://${host}/api/av/u${tg}` : null, elo: q2 ? Number(r.q_elo) : cal ? START_ELO : Number(r.elo) };
   }
   /** The week from Monday `from`: who won the most ELO, alone and as a party. Matches with test bots count only while the bots are switched on. */
   weekCount(from, min, minParty, to = null) {
@@ -9202,12 +9207,11 @@ ${escHtml(text)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch", 
         skip.set(id, b);
       }
       if (skip.get(id) || !this.row(tg) || this.isBanned(tg)) continue;
-      if (!x.lg) {
-        if (!cals.has(tg)) cals.set(tg, this.calSet(tg));
-        if (cals.get(tg).has(id)) {
-          cal.add(id + ":" + Number(x.party ?? 0));
-          continue;
-        }
+      const lg = x.lg === "q" ? "q" : "", ck = tg + ":" + lg;
+      if (!cals.has(ck)) cals.set(ck, this.calSet(tg, lg));
+      if (cals.get(ck).has(id)) {
+        cal.add(id + ":" + Number(x.party ?? 0));
+        continue;
       }
       rows.push({ id, tg, win: Number(x.win), k: Number(x.k), a: Number(x.a), d: Number(x.d), e: Number(x.after) - Number(x.before), map: mapSlug(String(x.map ?? "")), at: Number(x.created_at), party: Number(x.party ?? 0) });
     }
@@ -9930,10 +9934,9 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
       const tg = Number(x.tg_id), w = out["u" + tg];
       w.n++;
       w.w += Number(x.win);
-      if (!x.lg) {
-        if (!cal.has(tg)) cal.set(tg, this.calSet(tg));
-        if (cal.get(tg).has(Number(x.match_id))) continue;
-      }
+      const lg = x.lg === "q" ? "q" : "", ck = tg + ":" + lg;
+      if (!cal.has(ck)) cal.set(ck, this.calSet(tg, lg));
+      if (cal.get(ck).has(Number(x.match_id))) continue;
       w.d += Number(x.after) - Number(x.before);
     }
     return out;
@@ -10267,7 +10270,7 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
     for (const part of chunks(ids)) for (const r of this.sql.exec(`SELECT tg_id, kills, played, base_played, q_elo, q_played, q_wins, q_kills, q_deaths FROM players WHERE tg_id IN (${part.map(() => "?").join(",")})`, ...part).toArray()) {
       const n = Number(r.q_played), sp = spOf(r);
       avg[Number(r.tg_id)] = sp ? (Number(r.kills) / sp).toFixed(1) : "\u2014";
-      Q[Number(r.tg_id)] = { elo: Number(r.q_elo), played: 100 + n, kd: n ? kdOf(Number(r.q_kills), Number(r.q_deaths)) : "\u2014", avg: n ? (Number(r.q_kills) / n).toFixed(1) : "\u2014", wr: n ? Math.round(Number(r.q_wins) / n * 100) : 0 };
+      Q[Number(r.tg_id)] = { elo: n < CALIB_MATCHES ? START_ELO : Number(r.q_elo), played: n, kd: n ? kdOf(Number(r.q_kills), Number(r.q_deaths)) : "\u2014", avg: n ? (Number(r.q_kills) / n).toFixed(1) : "\u2014", wr: n ? Math.round(Number(r.q_wins) / n * 100) : 0 };
     }
     for (const p of this.players(ids)) {
       const tg = Number(p.key.slice(1));
@@ -11089,9 +11092,9 @@ ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u044F\u0435\u0442\u0441\u0
   }
   /* ---------- match history and the page of a match ---------- */
   /** Matches of the player's calibration: their ELO stays «?» for good. */
-  calSet(tg) {
-    const played = Number(this.row(tg)?.played ?? 0);
-    const ids = this.sql.exec("SELECT match_id FROM elo_log WHERE tg_id = ? AND lg = '' ORDER BY created_at, match_id", tg).toArray().map((x) => Number(x.match_id));
+  calSet(tg, lg = "") {
+    const played = this.playedOf(tg, lg);
+    const ids = this.sql.exec("SELECT match_id FROM elo_log WHERE tg_id = ? AND lg = ? ORDER BY created_at, match_id", tg, lg).toArray().map((x) => Number(x.match_id));
     return new Set(ids.slice(0, Math.max(0, CALIB_MATCHES - Math.max(0, played - ids.length))));
   }
   /** What became of a match, from its rows in «matches» and «mlog». */
@@ -11104,13 +11107,13 @@ ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u044F\u0435\u0442\u0441\u0
   async matchList(viewer, key, lg, before) {
     const tg = key ? this.targetOf(key) : viewer, r0 = tg ? this.row(tg) : null;
     if (!tg || !r0) return { ok: false, error: "no_player" };
-    const cal = this.calSet(tg), mine = tg === viewer;
+    const cal = this.calSet(tg, lg), mine = tg === viewer;
     const rows = this.sql.exec(`SELECT x.id, COALESCE(m.map, g.map) AS map, m.status, m.cancelled, m.score, m.created_at AS mat, g.id AS gid, g.st, g.at AS gat, e.win, e.k, e.a, e.d, e.before, e.after, e.rt, e.created_at AS eat, j.why
       FROM (SELECT match_id AS id FROM match_meta WHERE tg_id = ? UNION SELECT match_id FROM elo_log WHERE tg_id = ?) x
       LEFT JOIN matches m ON m.id = x.id LEFT JOIN mlog g ON g.id = x.id LEFT JOIN elo_log e ON e.match_id = x.id AND e.tg_id = ? LEFT JOIN match_rej j ON j.match_id = x.id AND j.tg_id = ?
       WHERE x.id < ? AND (m.id IS NOT NULL OR g.id IS NOT NULL) AND COALESCE(m.lg, g.lg, '') = ? ORDER BY x.id DESC LIMIT 21`, tg, tg, tg, tg, before > 0 ? before : 1e12, lg).toArray();
     const list = rows.slice(0, 20).map((r) => {
-      const has = r.win != null, win = !!Number(r.win), c = !lg && cal.has(Number(r.id)), s = scoreOf(r.score);
+      const has = r.win != null, win = !!Number(r.win), c = cal.has(Number(r.id)), s = scoreOf(r.score);
       return {
         id: Number(r.id),
         map: String(r.map ?? ""),
@@ -11134,7 +11137,7 @@ ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u044F\u0435\u0442\u0441\u0
     const tg = key ? this.targetOf(key) : viewer, r0 = tg ? this.row(tg) : null;
     if (!tg || !r0) return { ok: false, error: "no_player" };
     if (!map) return { ok: false, error: "no_map" };
-    const cal = lg ? /* @__PURE__ */ new Set() : this.calSet(tg);
+    const cal = this.calSet(tg, lg);
     const all = this.sql.exec("SELECT e.match_id AS id, e.win, e.k, e.a, e.d, e.before, e.after FROM elo_log e JOIN matches m ON m.id = e.match_id WHERE e.tg_id = ? AND e.lg = ? AND m.map = ?", tg, lg, map).toArray();
     const sum = { n: 0, w: 0, k: 0, a: 0, d: 0, elo: null };
     for (const x of all) {
@@ -11177,7 +11180,7 @@ ELO \u043D\u0435 \u043D\u0430\u0447\u0438\u0441\u043B\u044F\u0435\u0442\u0441\u0
     const at = Number(m?.created_at ?? g?.at ?? 0), can2 = R.some((p) => p.tg === viewer) && Date.now() - at <= REPORT_DAYS * DAY, pre = `rep:${id}:${viewer}:`;
     const sentReps = can2 ? new Set(this.sql.exec("SELECT k FROM once_keys WHERE k >= ? AND k < ?", pre, pre + ";").toArray().map((x) => String(x.k).slice(pre.length))) : /* @__PURE__ */ new Set();
     const seat = /* @__PURE__ */ __name((p) => {
-      const u = p.tg ? P2.get("u" + p.tg) : void 0, l = p.tg ? log.get(p.tg) : void 0, st2 = stats[p.key], now = !done && !lg && u ? u : null, cal = now ? now.played < 10 : !!p.tg && !lg && this.calSet(p.tg).has(id);
+      const u = p.tg ? P2.get("u" + p.tg) : void 0, l = p.tg ? log.get(p.tg) : void 0, st2 = stats[p.key], now = !done && !lg && u ? u : null, cal = !p.tg ? false : done ? this.calSet(p.tg, lg).has(id) : this.playedOf(p.tg, lg) < CALIB_MATCHES;
       const kad = st2 && st2.length === 3 ? [st2[0], st2[1], st2[2]] : null;
       return {
         k: u ? u.key : "",
@@ -11439,14 +11442,14 @@ ${escHtml(String(b.text))}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C
   topRow(p, n, me, lg = "") {
     if (lg) {
       const r = this.row(Number(p.key.slice(1))), m = Number(r.q_played);
-      return { ...p, base: p, n, me, elo: Number(r.q_elo), played: 100 + m, sp: m, wins: Number(r.q_wins), kd: kdOf(Number(r.q_kills), Number(r.q_deaths)), avg: m ? (Number(r.q_kills) / m).toFixed(1) : "\u2014", wr: m ? Math.round(Number(r.q_wins) / m * 100) : 0 };
+      return { ...p, base: p, n, me, elo: Number(r.q_elo), played: m, sp: m, wins: Number(r.q_wins), kd: kdOf(Number(r.q_kills), Number(r.q_deaths)), avg: m ? (Number(r.q_kills) / m).toFixed(1) : "\u2014", wr: m ? Math.round(Number(r.q_wins) / m * 100) : 0 };
     }
     return { ...p, n, me, avg: this.avgOf(Number(p.key.slice(1))), wr: p.sp ? Math.round(p.wins / p.sp * 100) : 0 };
   }
   /** Top 100 calibrated players by ELO; my neighbours when I am further down. Same ELO = same place, like in the profile. */
   async top(tg, lg = "") {
     const out = this.outSql();
-    const rows = (lg ? this.sql.exec(`SELECT tg_id, q_elo AS elo FROM players WHERE (st_fpl > 0 OR st_ql > ?) AND q_played > 0${out} ORDER BY q_elo DESC, q_wins DESC, tg_id`, Date.now()) : this.sql.exec(`SELECT tg_id, elo FROM players WHERE played >= ?${out} ORDER BY elo DESC, wins DESC, tg_id`, CALIB_MATCHES)).toArray().map((r) => ({ tg: Number(r.tg_id), elo: Number(r.elo) }));
+    const rows = (lg ? this.sql.exec(`SELECT tg_id, q_elo AS elo FROM players WHERE (st_fpl > 0 OR st_ql > ?) AND q_played >= ?${out} ORDER BY q_elo DESC, q_wins DESC, tg_id`, Date.now(), CALIB_MATCHES) : this.sql.exec(`SELECT tg_id, elo FROM players WHERE played >= ?${out} ORDER BY elo DESC, wins DESC, tg_id`, CALIB_MATCHES)).toArray().map((r) => ({ tg: Number(r.tg_id), elo: Number(r.elo) }));
     const place = [];
     rows.forEach((r, i) => {
       place[i] = i && rows[i - 1].elo === r.elo ? place[i - 1] : i + 1;
@@ -11471,11 +11474,15 @@ ${escHtml(String(b.text))}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C
   async playerPage(key, viewer = 0) {
     const tg = /^u\d+$/.test(key) ? Number(key.slice(1)) : 0, p = tg ? this.players([tg])[0] : null;
     if (!p) return { ok: false, error: "no_player" };
-    const r = this.row(tg), q2 = qualOn(r) ? { ...this.qualOf(r), std: null, until: 0 } : null, S = this.achStats(tg), pts = {};
+    const r = this.row(tg), q2 = qualOn(r) ? this.hideCal({ ...this.qualOf(r), std: null, until: 0 }) : null, S = this.achStats(tg), pts = {};
     if (S) {
       for (const a of achList(S, /* @__PURE__ */ new Map())) if (a.pt) pts[a.pt] = [a.have, a.goal];
     }
-    return { ok: true, q: q2, pts, maps: p.played < CALIB_MATCHES ? [] : this.pstats(tg).maps, blocked: this.blockedBy(viewer, tg), player: { ...p, pt: this.patchesOf(tg) }, avg: this.avgOf(tg), hist: this.hist(tg).map((m) => m.cal ? { ...m, before: 0, after: Math.sign(m.after - m.before) } : m) };
+    return { ok: true, q: q2, pts, maps: p.played < CALIB_MATCHES ? [] : this.pstats(tg).maps, blocked: this.blockedBy(viewer, tg), player: { ...p, pt: this.patchesOf(tg) }, avg: this.avgOf(tg), hist: this.hist(tg).map(hideMatch) };
+  }
+  /** What others see of a league profile while its owner is calibrating: matches won or lost, no ELO, no maps. */
+  hideCal(q2) {
+    return { ...q2, hist: q2.hist.map(hideMatch), ...q2.played < CALIB_MATCHES ? { elo: START_ELO, maps: [], chart: [] } : {} };
   }
   /** Extra screenshots of a match (the first one is matches.file_id): the registrar can pick which one the bot reads. */
   async shotAdd(match, tg, fileId) {
@@ -11939,7 +11946,7 @@ ${escHtml(String(b.text))}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C
           this.sql.exec("INSERT OR IGNORE INTO elo_back (match_id, tg_id, n, lg, at) VALUES (?, ?, ?, ?, ?)", id, who2, n, lg, now);
           if (!Number(this.sql.exec("SELECT changes() AS n").one().n)) continue;
           this.sql.exec(`UPDATE players SET ${lg ? "q_elo = q_elo" : "elo = elo"} + ? WHERE tg_id = ?`, n, who2);
-          const key = who2 + ":" + lg, o = out.get(key) ?? { tg: who2, sum: 0, lg, matches: [], cal: !lg && Number(r.played) < CALIB_MATCHES };
+          const key = who2 + ":" + lg, o = out.get(key) ?? { tg: who2, sum: 0, lg, matches: [], cal: Number(lg ? r.q_played : r.played) < CALIB_MATCHES };
           o.sum += n;
           o.matches.push(id);
           out.set(key, o);
@@ -12001,6 +12008,7 @@ ${escHtml(String(b.text))}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C
 };
 var ACH_IMG_V = 3;
 var DEFAULT_PREFS = { ntfMatch: true, ntfResult: true, ntfFriends: true, ntfNews: true, sound: true, vibro: true };
+var hideMatch = /* @__PURE__ */ __name((m) => m.cal ? { ...m, before: 0, after: Math.sign(m.after - m.before) } : m, "hideMatch");
 function regStep(r) {
   const at = Number(r.updated_at), rem = Number(r.rem ?? 0), min = 6e4;
   if (r.status === "new") return rem >= 2 ? null : { what: "nobody", at: at + (rem ? 180 : 30) * min };

@@ -507,7 +507,7 @@ export class Hub extends DurableObject<Env> {
   /** Profile after calibration: ELO after every match from the end of calibration (oldest first, last 300) and per-map numbers. */
   private pstats(tgId: number, lg: League = ''): { chart: [number, number][]; maps: MapStat[] } {
     const all = this.sql.exec('SELECT after, created_at FROM elo_log WHERE tg_id = ? AND lg = ? ORDER BY created_at, match_id', tgId, lg).toArray();
-    const played = lg ? 1e6 : Number(this.row(tgId)?.played ?? 0), skip = Math.max(0, lg ? 0 : CALIB_MATCHES - 1 - Math.max(0, played - all.length));
+    const played = this.playedOf(tgId, lg), skip = Math.max(0, CALIB_MATCHES - 1 - Math.max(0, played - all.length));
     const chart = all.slice(skip).slice(-300).map((x) => [Number(x.created_at), Number(x.after)] as [number, number]);
     if (played < CALIB_MATCHES) chart.length = 0;
     const maps = this.sql.exec(`SELECT m.map AS m, COUNT(*) AS n, SUM(l.win) AS w, SUM(l.k) AS k, SUM(l.d) AS d
@@ -516,12 +516,14 @@ export class Hub extends DurableObject<Env> {
     return { chart, maps };
   }
 
+  /** Registered matches of a player in a league: fewer than 10 = he is calibrating there. */
+  private playedOf(tg: number, lg: League = ''): number { const r = this.row(tg); return Number((lg ? r?.q_played : r?.played) ?? 0); }
   private hist(tgId: number, lg: League = ''): MatchHist[] {
-    const played = Number(this.row(tgId)?.played ?? 0);
+    const played = this.playedOf(tgId, lg);
     return this.sql.exec(`SELECT l.match_id, l.win, l.k, l.a, l.d, l.before, l.after, l.created_at, m.map
       FROM elo_log l LEFT JOIN matches m ON m.id = l.match_id WHERE l.tg_id = ? AND l.lg = ? ORDER BY l.created_at DESC LIMIT 10`, tgId, lg).toArray()
       .map((x, i) => ({ id: Number(x.match_id), map: String(x.map ?? ''), win: !!Number(x.win), k: Number(x.k), a: Number(x.a), d: Number(x.d), before: Number(x.before), after: Number(x.after), at: Number(x.created_at),
-        cal: !lg && played - i <= CALIB_MATCHES })); // one of the 10 calibration matches: its ELO stays «?» for good
+        cal: played - i <= CALIB_MATCHES })); // one of the 10 calibration matches: its ELO stays «?» for good
   }
 
   /* ---------- the Qual League (src/qual.ts) ---------- */
@@ -540,14 +542,14 @@ export class Hub extends DurableObject<Env> {
 
   private qualOf(r: Record<string, SqlStorageValue>): QualProfile {
     const tg = Number(r.tg_id), now = Date.now(), elo = Number(r.q_elo), played = Number(r.q_played), fpl = !!Number(r.st_fpl ?? 0);
-    const IN = '(st_fpl > 0 OR st_ql > ?) AND q_played > 0' + this.outSql();
+    const cal = played < CALIB_MATCHES, IN = `(st_fpl > 0 OR st_ql > ?) AND q_played >= ${CALIB_MATCHES}` + this.outSql();
     const ranked = Number(this.sql.exec(`SELECT COUNT(*) AS n FROM players WHERE ${IN}`, now).one().n);
     const above = this.sql.exec(`SELECT COUNT(*) AS n, MIN(q_elo) AS next FROM players WHERE ${IN} AND q_elo > ?`, now, elo).one();
     const avg = this.sql.exec("SELECT AVG(rt) AS rt FROM elo_log WHERE tg_id = ? AND lg = 'q'", tg).one().rt;
     return {
       on: qualOn(r), fpl, until: Number(r.st_ql ?? 0) > now ? Number(r.st_ql) : 0, std: fpl ? null : this.qualStd(r),
       elo, played, wins: Number(r.q_wins), kills: Number(r.q_kills), deaths: Number(r.q_deaths), assists: Number(r.q_assists), rate: Math.round(Number(avg ?? 0) * 100) / 100,
-      rank: played ? Number(above.n) + 1 : null, ranked, toNext: played && above.next != null ? Number(above.next) - elo : null,
+      rank: cal ? null : Number(above.n) + 1, ranked, toNext: !cal && above.next != null ? Number(above.next) - elo : null,
       hist: this.hist(tg, 'q'), ...this.pstats(tg, 'q'),
     };
   }
@@ -1045,7 +1047,7 @@ export class Hub extends DurableObject<Env> {
     const r = this.row(tgId);
     if (!r) return null;
     const banner = wornBanner(this.progOf(r), r);
-    if (lg) return { nick: String(r.nick), elo: Number(r.q_elo), played: 100 + Number(r.q_played), sp: Number(r.q_played), wins: Number(r.q_wins), kills: Number(r.q_kills), deaths: Number(r.q_deaths), avatar: !!r.avatar, banner, nc: ncOf(r), ...this.tagOf(tgId) };
+    if (lg) return { nick: String(r.nick), elo: Number(r.q_elo), played: Number(r.q_played), sp: Number(r.q_played), wins: Number(r.q_wins), kills: Number(r.q_kills), deaths: Number(r.q_deaths), avatar: !!r.avatar, banner, nc: ncOf(r), ...this.tagOf(tgId) };
     return { nick: String(r.nick), elo: Number(r.elo), played: Number(r.played), sp: spOf(r), wins: winsOf(r), kills: Number(r.kills), deaths: Number(r.deaths), avatar: !!r.avatar, banner, nc: ncOf(r), ...this.tagOf(tgId) };
   }
 
@@ -1285,12 +1287,12 @@ export class Hub extends DurableObject<Env> {
     return this.matchGet(id);
   }
 
-  /** ELO before a match in its league. The Qual League has no calibration: its match count comes as 100 + n. */
+  /** ELO and match count before a match in its league. Both leagues start with a calibration (Qual since 30.12). */
   async ratingOf(ids: number[], lg: League = ''): Promise<Record<string, { elo: number; played: number; nick: string; nc: string }>> {
     const out: Record<string, { elo: number; played: number; nick: string; nc: string }> = {};
     for (const id of ids) {
       const r = this.row(id);
-      if (r) out[id] = { elo: Number(lg ? r.q_elo : r.elo), played: lg ? 100 + Number(r.q_played) : Number(r.played), nick: String(r.nick), nc: ncOf(r) };
+      if (r) out[id] = { elo: Number(lg ? r.q_elo : r.elo), played: Number(lg ? r.q_played : r.played), nick: String(r.nick), nc: ncOf(r) };
     }
     return out;
   }
@@ -1571,7 +1573,7 @@ export class Hub extends DurableObject<Env> {
         // the best ELO ever, if this match had set it
         const r = this.row(Number(l.tg_id));
         if (r && !lg && Number(r.ach_maxelo) === Number(l.after)) this.sql.exec('UPDATE players SET ach_maxelo = 0 WHERE tg_id = ?', Number(l.tg_id));
-        out.push({ tg: Number(l.tg_id), delta, coins: Number(l.coins ?? 0), cal: !lg && !!r && Number(r.played) < CALIB_MATCHES, played: Number(r?.played ?? 0), took: [] });
+        out.push({ tg: Number(l.tg_id), delta, coins: Number(l.coins ?? 0), cal: !!r && Number(lg ? r.q_played : r.played) < CALIB_MATCHES, played: Number((lg ? r?.q_played : r?.played) ?? 0), took: [] });
       }
       this.sql.exec('DELETE FROM elo_log WHERE match_id = ?', id);
       this.sql.exec('DELETE FROM elo_back WHERE match_id = ?', id);
@@ -2204,21 +2206,21 @@ export class Hub extends DurableObject<Env> {
   private weekDue(): number { const f = Number(this.setting('week_next')); return f ? weekOut(f) : Infinity; }
 
   private weekFace(tg: number, host: string): WeekFace {
-    const r = this.row(tg)!, cal = Number(r.played) < CALIB_MATCHES;
-    return { nick: String(r.nick), nc: ncOf(r), ...this.tagOf(tg), avatar: r.avatar ? `https://${host}/api/av/u${tg}` : null, elo: Number(cal ? r.q_elo : r.elo) }; // the ELO of a calibration is nobody's business
+    const r = this.row(tg)!, cal = Number(r.played) < CALIB_MATCHES, q = cal && Number(r.q_played) >= CALIB_MATCHES;
+    return { ...(cal && !q ? { cal: true } : {}), nick: String(r.nick), nc: ncOf(r), ...this.tagOf(tg), avatar: r.avatar ? `https://${host}/api/av/u${tg}` : null, elo: q ? Number(r.q_elo) : cal ? START_ELO : Number(r.elo) }; // the ELO of a calibration is nobody's business
   }
 
   /** The week from Monday `from`: who won the most ELO, alone and as a party. Matches with test bots count only while the bots are switched on. */
   private weekCount(from: number, min: number, minParty: number, to: number | null = null): WeekData {
     const bots = this.setting('live_bots') === '1', host = this.setting('app_host') || 'app.clutchfaceit.com', cf = this.econCfg();
     type Row = { id: number; tg: number; win: number; k: number; a: number; d: number; e: number; map: string; at: number; party: number };
-    const skip = new Map<number, boolean>(), cals = new Map<number, Set<number>>(), rows: Row[] = [], cal = new Set<string>();
+    const skip = new Map<number, boolean>(), cals = new Map<string, Set<number>>(), rows: Row[] = [], cal = new Set<string>();
     for (const x of this.sql.exec(`SELECT l.match_id, l.tg_id, l.win, l.k, l.a, l.d, l.before, l.after, l.lg, m.map, m.roster, m.created_at, y.party FROM matches m JOIN elo_log l ON l.match_id = m.id
       LEFT JOIN match_meta y ON y.match_id = l.match_id AND y.tg_id = l.tg_id WHERE m.created_at >= ? AND m.created_at < ? AND m.status = 'done' AND m.cancelled = 0`, from, from + 7 * DAY)) {
       const id = Number(x.match_id), tg = Number(x.tg_id);
       if (!skip.has(id)) { let b = false; try { b = !bots && (JSON.parse(String(x.roster)) as { tg?: number | null }[]).some((p) => !p.tg); } catch { b = true; } skip.set(id, b); }
       if (skip.get(id) || !this.row(tg) || this.isBanned(tg)) continue;
-      if (!x.lg) { if (!cals.has(tg)) cals.set(tg, this.calSet(tg)); if (cals.get(tg)!.has(id)) { cal.add(id + ':' + Number(x.party ?? 0)); continue; } }
+      const lg: League = x.lg === 'q' ? 'q' : '', ck = tg + ':' + lg; if (!cals.has(ck)) cals.set(ck, this.calSet(tg, lg)); if (cals.get(ck)!.has(id)) { cal.add(id + ':' + Number(x.party ?? 0)); continue; }
       rows.push({ id, tg, win: Number(x.win), k: Number(x.k), a: Number(x.a), d: Number(x.d), e: Number(x.after) - Number(x.before), map: mapSlug(String(x.map ?? '')), at: Number(x.created_at), party: Number(x.party ?? 0) });
     }
     const sum = (L: Row[], f: (r: Row) => number) => L.reduce((n, r) => n + f(r), 0);
@@ -2894,11 +2896,11 @@ export class Hub extends DurableObject<Env> {
 
   /** What every member has won for the clan since Monday (МСК), counted from the day he joined. Calibration: matches, no ELO. */
   private clanWork(clan: number): Record<string, ClanWork> {
-    const from = weekStart(Date.now()), out: Record<string, ClanWork> = {}, cal = new Map<number, Set<number>>();
+    const from = weekStart(Date.now()), out: Record<string, ClanWork> = {}, cal = new Map<string, Set<number>>();
     for (const x of this.sql.exec('SELECT m.tg_id, (SELECT MAX(l.created_at) FROM elo_log l WHERE l.tg_id = m.tg_id) AS last FROM clan_members m WHERE m.clan_id = ?', clan).toArray()) out['u' + Number(x.tg_id)] = { d: 0, n: 0, w: 0, last: Number(x.last ?? 0) };
     for (const x of this.sql.exec('SELECT l.tg_id, l.match_id, l.win, l.before, l.after, l.lg FROM clan_members m JOIN elo_log l ON l.tg_id = m.tg_id WHERE m.clan_id = ? AND l.created_at >= ? AND l.created_at >= m.joined_at', clan, from).toArray()) {
       const tg = Number(x.tg_id), w = out['u' + tg]; w.n++; w.w += Number(x.win);
-      if (!x.lg) { if (!cal.has(tg)) cal.set(tg, this.calSet(tg)); if (cal.get(tg)!.has(Number(x.match_id))) continue; }
+      const lg: League = x.lg === 'q' ? 'q' : '', ck = tg + ':' + lg; if (!cal.has(ck)) cal.set(ck, this.calSet(tg, lg)); if (cal.get(ck)!.has(Number(x.match_id))) continue;
       w.d += Number(x.after) - Number(x.before);
     }
     return out;
@@ -3194,7 +3196,7 @@ export class Hub extends DurableObject<Env> {
     for (const part of chunks(ids)) for (const r of this.sql.exec(`SELECT tg_id, kills, played, base_played, q_elo, q_played, q_wins, q_kills, q_deaths FROM players WHERE tg_id IN (${part.map(() => '?').join(',')})`, ...part).toArray()) {
       const n = Number(r.q_played), sp = spOf(r); // since the last stats reset
       avg[Number(r.tg_id)] = sp ? (Number(r.kills) / sp).toFixed(1) : '—';
-      Q[Number(r.tg_id)] = { elo: Number(r.q_elo), played: 100 + n, kd: n ? kdOf(Number(r.q_kills), Number(r.q_deaths)) : '—', avg: n ? (Number(r.q_kills) / n).toFixed(1) : '—', wr: n ? Math.round((Number(r.q_wins) / n) * 100) : 0 };
+      Q[Number(r.tg_id)] = { elo: n < CALIB_MATCHES ? START_ELO : Number(r.q_elo), played: n, kd: n ? kdOf(Number(r.q_kills), Number(r.q_deaths)) : '—', avg: n ? (Number(r.q_kills) / n).toFixed(1) : '—', wr: n ? Math.round((Number(r.q_wins) / n) * 100) : 0 };
     }
     for (const p of this.players(ids)) {
       const tg = Number(p.key.slice(1));
@@ -3807,9 +3809,9 @@ export class Hub extends DurableObject<Env> {
   /* ---------- match history and the page of a match ---------- */
 
   /** Matches of the player's calibration: their ELO stays «?» for good. */
-  private calSet(tg: number): Set<number> {
-    const played = Number(this.row(tg)?.played ?? 0);
-    const ids = this.sql.exec("SELECT match_id FROM elo_log WHERE tg_id = ? AND lg = '' ORDER BY created_at, match_id", tg).toArray().map((x) => Number(x.match_id));
+  private calSet(tg: number, lg: League = ''): Set<number> {
+    const played = this.playedOf(tg, lg);
+    const ids = this.sql.exec('SELECT match_id FROM elo_log WHERE tg_id = ? AND lg = ? ORDER BY created_at, match_id', tg, lg).toArray().map((x) => Number(x.match_id));
     return new Set(ids.slice(0, Math.max(0, CALIB_MATCHES - Math.max(0, played - ids.length))));
   }
   /** What became of a match, from its rows in «matches» and «mlog». */
@@ -3823,13 +3825,13 @@ export class Hub extends DurableObject<Env> {
   async matchList(viewer: number, key: string, lg: League, before: number): Promise<Res<{ list: MatchRowOut[]; more: boolean; nick: string }>> {
     const tg = key ? this.targetOf(key) : viewer, r0 = tg ? this.row(tg) : null;
     if (!tg || !r0) return { ok: false, error: 'no_player' };
-    const cal = this.calSet(tg), mine = tg === viewer;
+    const cal = this.calSet(tg, lg), mine = tg === viewer;
     const rows = this.sql.exec(`SELECT x.id, COALESCE(m.map, g.map) AS map, m.status, m.cancelled, m.score, m.created_at AS mat, g.id AS gid, g.st, g.at AS gat, e.win, e.k, e.a, e.d, e.before, e.after, e.rt, e.created_at AS eat, j.why
       FROM (SELECT match_id AS id FROM match_meta WHERE tg_id = ? UNION SELECT match_id FROM elo_log WHERE tg_id = ?) x
       LEFT JOIN matches m ON m.id = x.id LEFT JOIN mlog g ON g.id = x.id LEFT JOIN elo_log e ON e.match_id = x.id AND e.tg_id = ? LEFT JOIN match_rej j ON j.match_id = x.id AND j.tg_id = ?
       WHERE x.id < ? AND (m.id IS NOT NULL OR g.id IS NOT NULL) AND COALESCE(m.lg, g.lg, '') = ? ORDER BY x.id DESC LIMIT 21`, tg, tg, tg, tg, before > 0 ? before : 1e12, lg).toArray();
     const list = rows.slice(0, 20).map((r): MatchRowOut => {
-      const has = r.win != null, win = !!Number(r.win), c = !lg && cal.has(Number(r.id)), s = scoreOf(r.score);
+      const has = r.win != null, win = !!Number(r.win), c = cal.has(Number(r.id)), s = scoreOf(r.score);
       return { id: Number(r.id), map: String(r.map ?? ''), lg, st: this.matchSt(r, { st: r.st, id: r.gid }, mine && r.why != null), win, k: Number(r.k ?? 0), a: Number(r.a ?? 0), d: Number(r.d ?? 0),
         delta: has && !c ? Number(r.after) - Number(r.before) : null, cal: c, score: s && has ? (win ? s : [s[1], s[0]]) : null, rt: r.rt == null ? null : Math.round(Number(r.rt) * 100) / 100, at: Number(r.mat ?? r.gat ?? r.eat ?? 0) };
     });
@@ -3841,7 +3843,7 @@ export class Hub extends DurableObject<Env> {
     const tg = key ? this.targetOf(key) : viewer, r0 = tg ? this.row(tg) : null;
     if (!tg || !r0) return { ok: false, error: 'no_player' };
     if (!map) return { ok: false, error: 'no_map' };
-    const cal = lg ? new Set<number>() : this.calSet(tg);
+    const cal = this.calSet(tg, lg);
     const all = this.sql.exec('SELECT e.match_id AS id, e.win, e.k, e.a, e.d, e.before, e.after FROM elo_log e JOIN matches m ON m.id = e.match_id WHERE e.tg_id = ? AND e.lg = ? AND m.map = ?', tg, lg, map).toArray();
     const sum: MapSum = { n: 0, w: 0, k: 0, a: 0, d: 0, elo: null };
     for (const x of all) {
@@ -3879,7 +3881,7 @@ export class Hub extends DurableObject<Env> {
     const at = Number(m?.created_at ?? g?.at ?? 0), can = R.some((p) => p.tg === viewer) && Date.now() - at <= REPORT_DAYS * DAY, pre = `rep:${id}:${viewer}:`;
     const sentReps = can ? new Set(this.sql.exec('SELECT k FROM once_keys WHERE k >= ? AND k < ?', pre, pre + ';').toArray().map((x) => String(x.k).slice(pre.length))) : new Set<string>();
     const seat = (p: RosterPlayer): MatchSeat => {
-      const u = p.tg ? P.get('u' + p.tg) : undefined, l = p.tg ? log.get(p.tg) : undefined, st = stats[p.key], now = !done && !lg && u ? u : null, cal = now ? now.played < 10 : !!p.tg && !lg && this.calSet(p.tg).has(id); // no result yet: what they have today
+      const u = p.tg ? P.get('u' + p.tg) : undefined, l = p.tg ? log.get(p.tg) : undefined, st = stats[p.key], now = !done && !lg && u ? u : null, cal = !p.tg ? false : done ? this.calSet(p.tg, lg).has(id) : this.playedOf(p.tg, lg) < CALIB_MATCHES; // no result yet: what they have today
       const kad: [number, number, number] | null = st && st.length === 3 ? [st[0], st[1], st[2]] : null;
       return { k: u ? u.key : '', nick: u?.nick ?? p.nick, tag: u?.ct ?? '', tc: u?.cc ?? '', nc: u?.nc ?? '', av: !!u?.av, cap: p.cap, host: hostTg !== undefined && p.key === hostTg, bot: !p.tg, kad,
         rt: kad ? Math.round(cardRating(kad[0], kad[1], kad[2], s ? s[0] + s[1] : 24) * 100) / 100 : null, elo: cal ? null : l ? Number(l.after) : now ? now.elo : p.tg ? null : p.elo ?? null, delta: l && !cal ? Number(l.after) - Number(l.before) : null, cal, mvp: false,
@@ -4071,14 +4073,14 @@ export class Hub extends DurableObject<Env> {
   private topRow(p: PublicPlayer, n: number, me: boolean, lg: League = ''): Record<string, unknown> {
     if (lg) {
       const r = this.row(Number(p.key.slice(1)))!, m = Number(r.q_played);
-      return { ...p, base: p, n, me, elo: Number(r.q_elo), played: 100 + m, sp: m, wins: Number(r.q_wins), kd: kdOf(Number(r.q_kills), Number(r.q_deaths)), avg: m ? (Number(r.q_kills) / m).toFixed(1) : '—', wr: m ? Math.round((Number(r.q_wins) / m) * 100) : 0 };
+      return { ...p, base: p, n, me, elo: Number(r.q_elo), played: m, sp: m, wins: Number(r.q_wins), kd: kdOf(Number(r.q_kills), Number(r.q_deaths)), avg: m ? (Number(r.q_kills) / m).toFixed(1) : '—', wr: m ? Math.round((Number(r.q_wins) / m) * 100) : 0 };
     }
     return { ...p, n, me, avg: this.avgOf(Number(p.key.slice(1))), wr: p.sp ? Math.round((p.wins / p.sp) * 100) : 0 };
   }
   /** Top 100 calibrated players by ELO; my neighbours when I am further down. Same ELO = same place, like in the profile. */
   async top(tg: number, lg: League = ''): Promise<{ list: Record<string, unknown>[]; near: Record<string, unknown>[]; total: number }> {
     const out = this.outSql();
-    const rows = (lg ? this.sql.exec(`SELECT tg_id, q_elo AS elo FROM players WHERE (st_fpl > 0 OR st_ql > ?) AND q_played > 0${out} ORDER BY q_elo DESC, q_wins DESC, tg_id`, Date.now())
+    const rows = (lg ? this.sql.exec(`SELECT tg_id, q_elo AS elo FROM players WHERE (st_fpl > 0 OR st_ql > ?) AND q_played >= ?${out} ORDER BY q_elo DESC, q_wins DESC, tg_id`, Date.now(), CALIB_MATCHES)
       : this.sql.exec(`SELECT tg_id, elo FROM players WHERE played >= ?${out} ORDER BY elo DESC, wins DESC, tg_id`, CALIB_MATCHES)).toArray().map((r) => ({ tg: Number(r.tg_id), elo: Number(r.elo) }));
     const place: number[] = []; rows.forEach((r, i) => { place[i] = i && rows[i - 1].elo === r.elo ? place[i - 1] : i + 1; });
     const cut = (a: number, b: number) => { const part = rows.slice(a, b), P = new Map<string, PublicPlayer>(); for (let i = 0; i < part.length; i += 50) for (const p of this.players(part.slice(i, i + 50).map((x) => x.tg))) P.set(p.key, p);
@@ -4097,10 +4099,12 @@ export class Hub extends DurableObject<Env> {
   async playerPage(key: string, viewer = 0): Promise<Res<{ player: PublicPlayer; avg: string; hist: MatchHist[]; q: QualProfile | null; pts: Record<string, [number, number]>; blocked: boolean; maps: MapStat[] }>> {
     const tg = /^u\d+$/.test(key) ? Number(key.slice(1)) : 0, p = tg ? this.players([tg])[0] : null;
     if (!p) return { ok: false, error: 'no_player' };
-    const r = this.row(tg)!, q = qualOn(r) ? { ...this.qualOf(r), std: null, until: 0 } : null, S = this.achStats(tg), pts: Record<string, [number, number]> = {};
+    const r = this.row(tg)!, q = qualOn(r) ? this.hideCal({ ...this.qualOf(r), std: null, until: 0 }) : null, S = this.achStats(tg), pts: Record<string, [number, number]> = {};
     if (S) for (const a of achList(S, new Map())) if (a.pt) pts[a.pt] = [a.have, a.goal];
-    return { ok: true, q, pts, maps: p.played < CALIB_MATCHES ? [] : this.pstats(tg).maps, blocked: this.blockedBy(viewer, tg), player: { ...p, pt: this.patchesOf(tg) }, avg: this.avgOf(tg), hist: this.hist(tg).map((m) => (m.cal ? { ...m, before: 0, after: Math.sign(m.after - m.before) } : m)) };
+    return { ok: true, q, pts, maps: p.played < CALIB_MATCHES ? [] : this.pstats(tg).maps, blocked: this.blockedBy(viewer, tg), player: { ...p, pt: this.patchesOf(tg) }, avg: this.avgOf(tg), hist: this.hist(tg).map(hideMatch) };
   }
+  /** What others see of a league profile while its owner is calibrating: matches won or lost, no ELO, no maps. */
+  private hideCal(q: QualProfile): QualProfile { return { ...q, hist: q.hist.map(hideMatch), ...(q.played < CALIB_MATCHES ? { elo: START_ELO, maps: [], chart: [] } : {}) }; }
 
   /** Extra screenshots of a match (the first one is matches.file_id): the registrar can pick which one the bot reads. */
   async shotAdd(match: number, tg: number, fileId: string): Promise<number> {
@@ -4455,7 +4459,7 @@ export class Hub extends DurableObject<Env> {
           this.sql.exec('INSERT OR IGNORE INTO elo_back (match_id, tg_id, n, lg, at) VALUES (?, ?, ?, ?, ?)', id, who, n, lg, now);
           if (!Number(this.sql.exec('SELECT changes() AS n').one().n)) continue;
           this.sql.exec(`UPDATE players SET ${lg ? 'q_elo = q_elo' : 'elo = elo'} + ? WHERE tg_id = ?`, n, who);
-          const key = who + ':' + lg, o = out.get(key) ?? { tg: who, sum: 0, lg, matches: [], cal: !lg && Number(r.played) < CALIB_MATCHES };
+          const key = who + ':' + lg, o = out.get(key) ?? { tg: who, sum: 0, lg, matches: [], cal: Number(lg ? r.q_played : r.played) < CALIB_MATCHES };
           o.sum += n; o.matches.push(id); out.set(key, o);
         }
       }
@@ -4525,6 +4529,8 @@ export interface Prefs { ntfMatch: boolean; ntfResult: boolean; ntfFriends: bool
 export const DEFAULT_PREFS: Prefs = { ntfMatch: true, ntfResult: true, ntfFriends: true, ntfNews: true, sound: true, vibro: true };
 
 /** One player of an undone registration: what went back. */
+/** A calibration match for other people's eyes: only won or lost. */
+const hideMatch = (m: MatchHist): MatchHist => (m.cal ? { ...m, before: 0, after: Math.sign(m.after - m.before) } : m);
 export interface UndoRow { tg: number; delta: number; coins: number; cal: boolean; played: number; took: string[] }
 /** The registrars' clock: nobody took the match for 30 minutes, then 3 hours → a call; taken and silent for 20 minutes → a reminder, for 30 → the match is free again. */
 function regStep(r: Record<string, SqlStorageValue>): { what: 'nobody' | 'warn' | 'free'; at: number } | null {

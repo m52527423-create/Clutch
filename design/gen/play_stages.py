@@ -86,7 +86,7 @@ plVals2(s) {
   const lv = (p, k) => { const m = M[k], cal = k === 0 ? meCal : !!(m && typeof m[11] === 'number' && m[11] < 10), n = m ? (cal ? '?' : lvl(m[3])) : 1; v[p + 'LN'] = m ? n : ''; v[p + 'LC'] = m ? (cal ? '#B4B4BC' : LC(n)) : 'transparent'; };
   const on = x => s.pl && s.plv === x;
   // accept
-  v.acOp = s.acc ? 1 : 0; v.acPe = s.acc ? 'auto' : 'none'; v.acY = s.acc ? '0px' : '20px'; v.acT = String(s.accT).padStart(2, '0'); v.acTC = s.accT <= 5 ? '#FF3B45' : '#FFFFFF'; v.acW = (s.accT / 15 * 100).toFixed(1) + '%';
+  v.acOp = s.acc ? 1 : 0; v.acPe = s.acc ? 'auto' : 'none'; v.acY = s.acc ? '0px' : '20px'; v.acT = String(s.accT).padStart(2, '0'); v.acTC = s.accT <= 5 ? '#FF3B45' : '#FFFFFF'; v.acW = (s.accT / 60 * 100).toFixed(1) + '%';
   const acc = s.accN + (s.iAcc ? 1 : 0); v.acN = acc; for (let j = 0; j < 10; j++) v['ad' + j] = j < acc ? '#2BD46A' : 'rgba(255,255,255,0.10)';
   v.acBL = s.iAcc ? 'ПРИНЯТО' : 'ПРИНЯТЬ'; v.acBB = s.iAcc ? 'rgba(43,212,106,0.08)' : 'linear-gradient(160deg, #FF8A3D, #FF5500)'; v.acBF = s.iAcc ? '#2BD46A' : '#0B0B0C'; v.acBBd = s.iAcc ? '1px solid rgba(43,212,106,0.5)' : '0'; v.plAccept = this.plAccept;
   // captains

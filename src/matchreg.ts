@@ -576,8 +576,8 @@ export function resultText(m: Pick<MatchRow, 'id' | 'map' | 'score' | 'lg'>, r: 
   if (r.coins) L.push(`${em('coin')} +<b>${r.coins}</b> Clutch Coins${r.prem ? ' (Premium ×2)' : ''}`);
   if (!r.calib) L.push(`${em(r.delta < 0 ? 'fall' : 'elo')} ELO${m.lg === 'q' ? ' QUAL' : ''}: ${r.before} → <b>${r.after}</b> (${sign(r.delta)})`);
   const lv = levelOf(r.after), was = levelOf(r.before), b = lvEm(r.after, null, m.lg);
-  if (m.lg !== 'q' && r.played < CALIB_MATCHES) L.push(`${em('lv0')} Калибровка <b>${r.played}/${CALIB_MATCHES}</b>`);
-  else if (m.lg !== 'q' && r.played === CALIB_MATCHES) L.push(`\n${b} <b>Калибровка пройдена!</b> Твой уровень: <b>${lv}</b> · ${r.after} ELO`);
+  if (r.played < CALIB_MATCHES) L.push(`${em('lv0')} Калибровка${m.lg === 'q' ? ' QUAL' : ''} <b>${r.played}/${CALIB_MATCHES}</b>`);
+  else if (r.calib && r.played === CALIB_MATCHES) L.push(`\n${b} <b>Калибровка${m.lg === 'q' ? ' QUAL' : ''} пройдена!</b> Твой уровень: <b>${lv}</b> · ${r.after} ELO`);
   else {
     const next = nextLevelAt(r.after);
     L.push(lv > was ? `\n${b} <b>Новый уровень: ${lv}</b>${next ? ` · до следующего ${next - r.after} ELO` : ''}` : `${b} Уровень <b>${lv}</b>${lv < was ? ` (был ${was})` : ''}${next ? ` · до следующего ${next - r.after} ELO` : ''}`);

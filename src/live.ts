@@ -4,7 +4,7 @@
 
 export const LV = {
   party: 3, size: 10, shown: 5,
-  accMs: 15_000, capMs: 9_000, pickMs: 20_000, teamsMs: 3_600, banMs: 25_000, loadMs: 4_600,
+  accMs: 60_000, capMs: 9_000, pickMs: 20_000, teamsMs: 3_600, banMs: 25_000, loadMs: 4_600,
   botAcc: [700, 6_000] as const, botPick: [1_500, 3_500] as const, botBan: [2_500, 6_000] as const,
   invTtl: 120_000, roomTtl: 3 * 3600_000, chat: 40, cancelVotes: 7,
   chatGap: 700, chatMax: 6, chatWin: 10_000, // one player: a message every 0.7 s, 6 in 10 s

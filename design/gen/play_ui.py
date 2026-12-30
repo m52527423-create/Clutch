@@ -103,7 +103,7 @@ PL_CSS="@keyframes plspin{to{transform:rotate(360deg)}}"
 exec(open("/home/claude/gen/play_stages.py").read())
 OVERLAYS=OVERLAYS+"\n"+PL_HOME+"\n"+LOBBY+"\n"+CAPS+"\n"+DRAFT+"\n"+BAN+"\n"+TEAMS+"\n"+LOAD+"\n"+MATCH
 TOPLAYER=SHEET+"\n"+ACC+"\n"+TOPLAYER
-STATE_ADD=STATE_ADD+" pl: false, plv: 'home', party: [], invd: [], inv: false, lobs: [], feed: [], nextId: 6, myLob: -1, lbId: 0, lobP: [], acc: false, accT: 15, accN: 0, iAcc: false, M: [], caps: [-1, -1], caPh: 0, caRot: 0, caDur: 0, tA: [], tB: [], dI: 0, dT: 20, bans: [], bT: 20, mLive: false, mMap: 5, mId: 1, plOn: 312, mHost: 0, mSid: '', mT: 300, voice: false, chat: [], chIn: '', mSel: -1, accO: [], lbSec: 0, picks: [], dLast: '', dLastOn: false, bnDate: '',"
+STATE_ADD=STATE_ADD+" pl: false, plv: 'home', party: [], invd: [], inv: false, lobs: [], feed: [], nextId: 6, myLob: -1, lbId: 0, lobP: [], acc: false, accT: 60, accN: 0, iAcc: false, M: [], caps: [-1, -1], caPh: 0, caRot: 0, caDur: 0, tA: [], tB: [], dI: 0, dT: 20, bans: [], bT: 20, mLive: false, mMap: 5, mId: 1, plOn: 312, mHost: 0, mSid: '', mT: 300, voice: false, chat: [], chIn: '', mSel: -1, accO: [], lbSec: 0, picks: [], dLast: '', dLastOn: false, bnDate: '',"
 JS_ADD=JS_ADD+"\nTAGC = "+_pj.dumps(TAGC)+";\nPLP = "+_pj.dumps(PL_POOL,ensure_ascii=False)+";\nPLF = "+_pj.dumps(PL_FR,ensure_ascii=False)+";\nPLM = "+_pj.dumps(PL_MAPS,ensure_ascii=False)+";\nPLMI = "+_pj.dumps(PL_MAPI)+";\n"+r"""
 plIv_(k, fn, ms) { clearInterval(this.ivs[k]); this.ivs[k] = setInterval(fn, ms); }
 plStop_(k) { clearInterval(this.ivs[k]); delete this.ivs[k]; }
@@ -132,12 +132,12 @@ plFill_() { this.plIv_('lb', () => { const s = this.state; if (s.plv !== 'lobby'
   if (fr.length) i = fr[Math.floor(Math.random() * fr.length)]; else { L = L.map(o => ({ id: o.id, p: o.p.slice(), st: o.st })); const src = L.findIndex((o, k) => k !== s.myLob && o.st === 0 && o.p.length > 0); if (src < 0) return; i = L[src].p.pop(); }
   this.tick(); this.setState({ lobs: L, lobP: s.lobP.concat([i]), feed: [this.PLP[i][0] + ' зашёл в лобби'].concat(s.feed).slice(0, 3) }); }, 1400); }
 plLeave = () => { const s = this.state; if (s.plv !== 'lobby') return; this.click(); this.swipe(); this.plStop_('lb'); this.plStop_('lt'); this.setState({ plv: 'home', myLob: -1, inv: false }); };
-plAccStart_() { this.beep(523, 1046, 0.5, 0.08, 'triangle'); this.later_(() => this.beep(784, 1318, 0.4, 0.06, 'triangle'), 220); this.setState({ acc: true, accT: 15, accN: 0, iAcc: false });
+plAccStart_() { this.beep(523, 1046, 0.5, 0.08, 'triangle'); this.later_(() => this.beep(784, 1318, 0.4, 0.06, 'triangle'), 220); this.setState({ acc: true, accT: 60, accN: 0, iAcc: false });
   this.plIv_('acc', () => { const s = this.state; const t = s.accT - 1; let n = s.accN; if (n < 9 && Math.random() < 0.75) n++; if (s.iAcc && n >= 9) { this.plStop_('acc'); this.setState({ accN: 9, accT: t }); this.later_(() => this.plCapStart_(), 800); return; }
   if (t <= 0) { this.plStop_('acc'); this.setState({ acc: false, plv: 'home', myLob: -1 }); this.showToast('Матч отменён — не все приняли'); return; } this.setState({ accT: t, accN: n }); }, 1000); }
 plAccept = () => { if (this.state.iAcc) return; this.click(); this.beep(880, 1320, 0.15, 0.05, 'triangle'); this.setState({ iAcc: true }); };
 plMe_() { const s = this.state, me = this.meSt_(); return [s.nick || 'player', '', '#FF5500', me.elo, me.kd, me.avg, me.wr, 0]; }
-meSt_() { const R = this.state.meR || {}, pl = R.played || 0, k = R.kills || 0, d = R.deaths || 0; return { elo: R.elo || 1000, cal: pl < 10, played: pl, kd: (k || d) ? (k / Math.max(1, d)).toFixed(2) : '—', avg: pl ? (k / pl).toFixed(1) : '—', wr: pl ? Math.round((R.wins || 0) / pl * 100) : 0 }; }
+meSt_() { const R = this.state.meR || {}, pl = R.played || 0, k = R.kills || 0, d = R.deaths || 0; return { elo: pl < 10 ? 1000 : R.elo || 1000, cal: pl < 10, played: pl, kd: (k || d) ? (k / Math.max(1, d)).toFixed(2) : '—', avg: pl ? (k / pl).toFixed(1) : '—', wr: pl ? Math.round((R.wins || 0) / pl * 100) : 0 }; }
 plCapStart_() { const s = this.state; const M = [this.plMe_()].concat(s.party.map(i => { const f = this.PLF[i]; return [f[0], f[1], f[2], f[3], '1.' + (10 + i * 7), (15 + i).toFixed(1), 52 + i, 1]; }));
   s.lobP.slice(0, 10 - M.length).forEach(i => { const p = this.PLP[i]; M.push([p[0], p[1], p[2], p[3], p[4], p[5], p[6], 2]); });
   const others = this.plShuf_(M.map((m, k) => k).filter(k => M[k][7] === 2)); const caps = [others[0], others[1]];

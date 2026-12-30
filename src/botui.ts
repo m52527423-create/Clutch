@@ -41,8 +41,8 @@ export type EmojiKey = keyof typeof E;
 /** Our own emoji if the pack is made (ownemoji.ts), else the one from the list above. */
 export const emId = (k: EmojiKey): string => ownId(k) || E[k][0];
 export const em = (k: EmojiKey) => { const id = emId(k); return id ? `<tg-emoji emoji-id="${id}">${E[k][1]}</tg-emoji>` : E[k][1]; };
-/** The player's level badge: the lock while he is calibrating (played null = never mind), the league's own badges in QUAL. */
-export const lvEm = (elo: number, played: number | null = null, lg = '') => em((lg === 'q' ? 'ql' + levelOf(elo) : played !== null && played < CALIB_MATCHES ? 'lv0' : 'lv' + levelOf(elo)) as EmojiKey);
+/** The player's level badge: the lock while he is calibrating in that league (played null = never mind), the league's own badges in QUAL. */
+export const lvEm = (elo: number, played: number | null = null, lg = '') => em((played !== null && played < CALIB_MATCHES ? 'lv0' : (lg === 'q' ? 'ql' : 'lv') + levelOf(elo)) as EmojiKey);
 const plain = (html: string) => html.replace(/<tg-emoji emoji-id="\d+">([^<]*)<\/tg-emoji>/g, '$1');
 
 export function appUrl(host: string): string {
