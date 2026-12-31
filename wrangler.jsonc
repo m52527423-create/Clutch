@@ -8,7 +8,7 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/tg/*"]
+    "run_worker_first": ["/api/*", "/tg/*", "/t/*"]
   },
   // Browser Run draws the cards for the public group. The deployed Worker also has an AI binding
   // (Workers AI reads match screenshots); it is added at deploy time because it can't run locally here.

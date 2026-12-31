@@ -84,13 +84,58 @@
   function siteJs() { return siteP || (siteP = addJs(window.CLUTCH_SITE).then(function () { return window.ClutchSite; }, function (e) { siteP = null; throw e; })); }
   /** «Вход на сайт»: the password and the open sessions, from the settings of the mini app and of the site. */
   window.__clutchSite = function () { siteJs().then(function (S) { S.account(api, { site: SITE }); }, function () { var c = window.__clutch && window.__clutch.comp; if (c) c.showToast('Нет связи с сервером'); }); };
+  /* ---------- tournaments (web/src/tour): one page for the mini app, the site and the open link /t/<id>; loaded when needed ---------- */
+  var TR = { p: null, el: null, on: false };
+  function trAt() { var m = /^\/t\/(\d{1,9})/.exec(location.pathname); return m ? [Number(m[1]), Number((/[?&]m=(\d{1,4})/.exec(location.search) || [])[1]) || 0] : null; }
+  function trJs() {
+    if (!TR.p) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = window.CLUTCH_TOUR.css; document.head.appendChild(l); TR.p = addJs(window.CLUTCH_TOUR.js).then(function () { return window.ClutchTour; }, function (e) { TR.p = null; throw e; }); }
+    return TR.p;
+  }
+  function trEl(cls) { if (!TR.el) { TR.el = document.createElement('div'); TR.el.id = 'tour'; document.body.appendChild(TR.el); } TR.el.className = cls || ''; TR.el.hidden = false; return TR.el; }
+  /** The address of the site follows the page; in Telegram there is none. */
+  function trAddr(id, n) { if (!SITE) return; try { history.replaceState(null, '', id === null ? '/' : '/t/' + id + (n ? '?m=' + n : '')); } catch (e) {} }
+  /** The page over the app (a phone, a tablet, the mini app). */
+  function trOpen(id, n) {
+    var c = window.__clutch.comp;
+    if (PC.on && PC.api) { PC.api.tour(id || 0, n || 0); return; }
+    if (TR.on) { window.ClutchTour.show(id || 0, n || 0); return; }
+    TR.on = true;
+    trJs().then(function (S) {
+      var el = trEl('off');
+      S.mount(el, { host: 'app', guest: false, api: api, level: function (e) { return c.lvOf_(e); }, main: function () { return THEME_MAIN[curTheme] || THEME_MAIN[0]; }, login: function () {}, player: function (k) { window.__clutch.comp.plPfOpen(k); }, leave: trClose, at: trAddr }, [id || 0, n || 0]);
+      c.setState({ tr: true }); void el.offsetWidth; el.className = ''; trAddr(id || 0, n || 0); setTimeout(function () { if (TR.on && !TR.el.hidden) trRest(true); }, 380);
+    }, function () { TR.on = false; c.showToast('Нет связи с сервером'); });
+  }
+  /** Nobody sees the app under the page: its light and sparks rest. */
+  function trRest(on) { document.documentElement.classList.toggle('fxpause', on); }
+  function trClose() {
+    if (!TR.on) return; TR.on = false; trRest(false); TR.el.hidden = false; TR.el.className = 'off'; trAddr(null);
+    window.__clutch.comp.setState({ tr: false }); setTimeout(function () { if (!TR.on) { window.ClutchTour.unmount(); TR.el.hidden = true; } }, 360);
+  }
+  /** What must be seen stands above it: a player's page opened from it, «Матч найден», a ban, the check. */
+  function trUnder() {
+    if (!TR.on || !TR.el) return; var c = window.__clutch.comp, s = c.state;
+    if (s.acc || s.ban || (c.ckOn_ && c.ckOn_(s)) || (s.pl && s.plv !== 'home')) { trClose(); return; }
+    var h = !!(s.pf || s.sb); if (TR.el.hidden !== h) { TR.el.hidden = h; trRest(!h); if (!h) window.ClutchTour.redraw(); }
+  }
+  window.__clutchTour = { open: trOpen, back: function () { if (window.ClutchTour) window.ClutchTour.back(); } };
+  /** The open link without an account: the page itself, the login only for an application. */
+  function trGuest(at) {
+    trJs().then(function (S) {
+      bootBusy = false; bootEl.style.display = 'none';
+      S.mount(trEl(''), { host: 'guest', guest: true, api: api, level: function () { return 0; }, main: function () { return THEME_MAIN[0]; }, player: function () {}, at: trAddr, login: function () { S.unmount(); TR.el.hidden = true; siteLogin(); } }, at);
+    }, function () { bootFail('Не удалось загрузить страницу турнира. Проверь интернет.'); });
+  }
+  /** The app is ready: the address (or the bot's button) may name a tournament. */
+  function trStart() { var at = trAt(); if (at && !PC.on) trOpen(at[0], at[1]); } // a computer reads the address by itself (pc/main.jsx)
+
   /** Loads the desktop part (once) and hangs it over the running app. */
   function pcStart() {
     var P = window.CLUTCH_PC;
     if (!pcP) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = P.css; document.head.appendChild(l); pcP = addJs(P.js); }
     pcP.then(function () {
       if (PC.api) { PC.api.render(); return; }
-      PC.api = window.ClutchPC.start({ comp: function () { return window.__clutch.comp; }, api: api, site: siteJs, width: function (w) { if (PC.w !== w) { PC.w = w; layout(true); window.__clutch.comp.forceUpdate(); } }, main: function () { return THEME_MAIN[curTheme] || THEME_MAIN[0]; }, hard: function (c) { return tcHard(c); } });
+      PC.api = window.ClutchPC.start({ comp: function () { return window.__clutch.comp; }, api: api, site: siteJs, tour: trJs, width: function (w) { if (PC.w !== w) { PC.w = w; layout(true); window.__clutch.comp.forceUpdate(); } }, main: function () { return THEME_MAIN[curTheme] || THEME_MAIN[0]; }, hard: function (c) { return tcHard(c); } });
     }, function () { pcP = null; setTimeout(pcStart, 4000); });
   }
 
@@ -379,6 +424,7 @@
       try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (m.t === 'bye') { var bc = window.__clutch && window.__clutch.comp; if (bc) bc.loadMe_(); LIVE.tries = 5; ws.close(); return; } // banned: the ban screen comes at once
       if (m.t === 're') { var rc = window.__clutch && window.__clutch.comp; if (rc) rc.loadMe_(); return; } // something about me changed (a check, ELO back)
+      if (m.t === 'tr') { if (window.ClutchTour) window.ClutchTour.poke(m.id, m.v); return; } // a tournament has changed
       if (m.t === 'say') { var sc = window.__clutch && window.__clutch.comp; if (sc && sc.state.phase === 5) sc.showToast(String(m.m || '')); return; } // party news: somebody left, a new leader
       if (m.t === 's') { var c = window.__clutch && window.__clutch.comp; if (c && c.liveApply_) c.liveApply_(m.v); return; }
       if ((m.t === 'r' || m.t === 'err') && m.q != null && LIVE.wait[m.q]) {
@@ -443,6 +489,7 @@
     o.abI = m.ab ? m.ab.id : 0; o.abOff = m.ab ? m.ab.off : 0; // my animated banner; no uploads until
     // Achievements: done / total / ready to claim (the page loads the rest).
     o.achSum = m.ach || null;
+    o.tour = m.tour || null; // the tournament that concerns me: the card on «Играть», the row in «Ещё»
     var e = m.econ;
     if (e) {
       o.bal = e.bal; o.spins = e.spins; o.spNx = e.spinIn ? Date.now() + e.spinIn : 0; o.freeOpen = e.freeOpen; o.fOwn = e.fOwn; o.bOwn = e.bOwn; o.sOwn = e.sOwn; o.bagL = e.inv || []; o.ckeys = e.keys || [e.freeOpen]; o.vch = e.vouch || {}; if (e.tOwn) o.tOwn = e.tOwn;
@@ -455,7 +502,7 @@
   var MATCH_KEYS = ['mLive', 'M', 'tA', 'tB', 'caps', 'mMap', 'mId', 'mHost', 'mSid', 'cnV', 'cnMy', 'mCan', 'chat'];
 
   // State keys whose change slides a whole screen (tabs, Play, shop pages, friends, profile).
-  var SLIDE_KEYS = ['tab', 'pl', 'plv', 'cs', 'fs', 'bs', 'fr', 'pf', 'co', 'free', 'pa', 'nk', 'sv', 'bag', 'pb', 'mv', 'ap', 'pe', 'thm', 'cln', 'cle', 'clc', 'clf', 'cli', 'ach', 'pts', 'mh', 'mz', 'mp', 'abO'];
+  var SLIDE_KEYS = ['tab', 'pl', 'plv', 'cs', 'fs', 'bs', 'fr', 'pf', 'co', 'free', 'pa', 'nk', 'sv', 'bag', 'pb', 'mv', 'ap', 'pe', 'thm', 'cln', 'cle', 'clc', 'clf', 'cli', 'ach', 'pts', 'mh', 'mz', 'mp', 'abO', 'tr'];
   // Telegram's own «Назад»: shown while there is a page to close or a main screen to go back from.
   var backOn = false, BB = tg && tg.BackButton;
   function backSync() {
@@ -917,6 +964,7 @@
           if (self.ckSync_) self.ckSync_();
           if (!st.mLive && self.restoreMatch_()) self.showToast('Матч ещё идёт — отправь скрин или отмените игру');
           if (online) liveConnect();
+          trStart();
         }, 500);
       }
     };
@@ -966,7 +1014,7 @@
     within(Promise.all([loadScreen(), meP]), 20000).then(function (res) {
       var me = res[1] || {};
       if (online && !me.ok) {
-        if (me.error === 'auth' && SITE) { siteLogin(); return; }
+        if (me.error === 'auth' && SITE) { var tat = trAt(); if (tat && !TR.p) trGuest(tat); else siteLogin(); return; }
         if (me.error === 'auth') { bootMsg('Сессия устарела. Закрой приложение и открой его снова через бота.'); return; }
         if (me.error === 'no_token') { bootMsg('Сервер ещё не настроен: добавь секрет BOT_TOKEN в Cloudflare.'); return; }
         bootFail(me.error === 'network' ? 'Нет связи с сервером. Проверь интернет.' : me.error === 'cool' ? 'Слишком много запросов. Подключимся сами через пару секунд.' : 'Сервер не отвечает (' + (me.error || '?') + ').');
@@ -983,7 +1031,7 @@
         tcApply(curTheme);
         paintStage(curTheme);
         var screen = window.DCRuntime.load(RAW);
-        window.__clutch = window.DCRuntime.mount(appEl, screen, { extend: extend, onError: showError, after: function () { if (PC.on && PC.api) PC.api.render(); } });
+        window.__clutch = window.DCRuntime.mount(appEl, screen, { extend: extend, onError: showError, after: function () { if (PC.on && PC.api) PC.api.render(); trUnder(); } });
         if (PC.on) pcStart();
       } catch (e) {
         bootMsg('Приложение не открылось. Закрой его и открой снова.');

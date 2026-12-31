@@ -56,11 +56,11 @@ html:not(.pc) :is(#pc,#pc-over,#pc-dim){display:none}
 /* top */
 #pc .top-bar{position:relative;z-index:5;height:4.75rem;padding:0 var(--px);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:1.5rem;background:linear-gradient(180deg,rgba(6,6,7,.94),rgba(6,6,7,.66));border-bottom:1px solid rgba(255,255,255,.09)}
 #pc .logo{display:flex;align-items:center;gap:.7rem;font:400 1.25rem/1 'Russo One',sans-serif;white-space:nowrap;justify-self:start}#pc .logo img{width:2.75rem;height:2.75rem;object-fit:contain}
-#pc .top-bar nav{display:flex;gap:2.2rem}#pc .top-bar nav button{position:relative;height:4.75rem;padding:0 .25rem;font:400 1.06rem/1 'Russo One',sans-serif;color:#C9C9D0;white-space:nowrap}#pc .top-bar nav button:hover,#pc .top-bar nav .on{color:#fff}#pc .top-bar nav .on:after{content:'';position:absolute;left:0;right:0;bottom:0;height:.25rem;border-radius:.25rem .25rem 0 0;background:var(--ac)}
+#pc .top-bar nav{display:flex;gap:clamp(1rem,1.9vw,2.1rem)}#pc .top-bar nav button{position:relative;height:4.75rem;padding:0 .25rem;font:400 1.06rem/1 'Russo One',sans-serif;color:#C9C9D0;white-space:nowrap}#pc .top-bar nav button:hover,#pc .top-bar nav .on{color:#fff}#pc .top-bar nav .on:after{content:'';position:absolute;left:0;right:0;bottom:0;height:.25rem;border-radius:.25rem .25rem 0 0;background:var(--ac)}
 #pc .top-r{display:flex;align-items:center;justify-content:flex-end;gap:1.1rem}
 #pc .coin{display:inline-flex;align-items:center;gap:.45rem;font-weight:700;font-size:1.06rem;white-space:nowrap;font-variant-numeric:tabular-nums}#pc .coin img{width:1.7rem;height:1.7rem;object-fit:contain}
 #pc .bell{position:relative;width:2.6rem;height:2.6rem;display:flex;align-items:center;justify-content:center;border-radius:.7rem;color:#E2E2E7}#pc .bell:hover{background:rgba(255,255,255,.1)}#pc .bell i{position:absolute;right:.5rem;top:.45rem;width:.6rem;height:.6rem;border-radius:50%;background:#FF5A62}
-#pc .pulse{display:inline-block;width:.6rem;height:.6rem;margin-right:.55rem;border-radius:50%;background:var(--ac);animation:pcp 1.4s ease-in-out infinite;vertical-align:.08em}
+#pc .pulse.aft{margin:0 0 0 .45rem}#pc .pulse{display:inline-block;width:.6rem;height:.6rem;margin-right:.55rem;border-radius:50%;background:var(--ac);animation:pcp 1.4s ease-in-out infinite;vertical-align:.08em}
 @keyframes pcp{50%{opacity:.3}}
 #pc-main{position:absolute;left:0;right:0;top:4.75rem;bottom:0;overflow-x:hidden;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent}
 #pc .head{padding:2.2rem 0 1.6rem}#pc .head>span:first-child{display:flex;align-items:baseline;gap:1.2rem}#pc .head .coin{align-self:center;font-size:1.25rem}

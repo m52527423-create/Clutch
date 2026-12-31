@@ -30,6 +30,10 @@ import { PAINT_GAP, paintDrop, type Airdrop } from './airdrop';
 import { CHECK_WHY, CK, checkBanText, checkStep, checkSweep, postSignal, type Check, type CheckCard, type CheckJob, type CheckMe, type CheckPatch, type CheckSt, type CheckVerdict } from './anticheat';
 import { VOICE, dropVoice, makeVoice, voiceText, type Side, type VoiceData, type VoiceMode } from './voice';
 import { DC_ERR, addLink, fatal, findServer, type DcServer } from './discord';
+import { Tours, type TourHost, type Who } from './tourhub';
+import { postTour, sendTour } from './tourbot';
+import type { CardTour } from './tourcard';
+import { podium } from './tour';
 import { HELLO, HELLO_SIZE, dropLine, giveRole, headCount, helloCard, helloSetup, postHello, type HelloCfg, type HelloCheck, type Join } from './hello';
 import { QUAL, DAY, stdFrom, stdOk, type League, type QualProfile, type QualStd } from './qual';
 import { C as CAT, SPIN_FREE_MS, THEMES, rollCase, WCASE, rollWheel, dailyReward, mergeCfg, validateCfg, defaultCfg, cleanReward, rewardText, itemName, goneFrame, VOUCHERS, type Drop, type EconCfg, type Reward, PREM, premCfg } from './econ';
@@ -103,6 +107,8 @@ function cfgDiff(a: EconCfg, b: EconCfg): string[] {
 
 export interface MatchHist { id: number; map: string; win: boolean; k: number; a: number; d: number; before: number; after: number; at: number; cal: boolean }
 
+/** An answer that goes to the app as it is. */
+export type Json = Record<string, unknown>;
 type Res<T = Record<string, unknown>> = ({ ok: true } & T) | { ok: false; error: string; wait?: number };
 
 const MAX_AVATAR = 220_000; // data URL of a 256x256 jpeg is ~20-60 KB
@@ -432,6 +438,7 @@ export class Hub extends DurableObject<Env> {
     if (!this.sql.exec('PRAGMA table_info(players)').toArray().some((c) => c.name === 'nick_sk')) this.sql.exec('ALTER TABLE players ADD COLUMN nick_sk TEXT');
     this.sql.exec('CREATE INDEX IF NOT EXISTS players_sk ON players (nick_sk)');
     for (const r of this.sql.exec('SELECT tg_id, nick FROM players WHERE nick_sk IS NULL').toArray()) this.sql.exec('UPDATE players SET nick_sk = ? WHERE tg_id = ?', skeleton(String(r.nick)), Number(r.tg_id));
+    Tours.schema(this.sql);
     this.dropGone();
     this.achHarder();
     setOwn(this.sql.exec("SELECT v FROM settings WHERE k = 'emoji_own'").toArray().map((x) => String(x.v))[0] ?? null); // our own emoji in the messages the Hub sends
@@ -648,7 +655,7 @@ export class Hub extends DurableObject<Env> {
     return until;
   }
 
-  async me(user: TgUser): Promise<Res<{ profile: Profile | null; progress: Record<string, unknown> | null; unread?: number; prefs?: Prefs; daily?: string; punish?: ActivePunish; check?: CheckMe; pend?: { id: number; map: string; lg: string; why: string }[]; role?: string | null; econ?: EconState; cfg?: EconCfg; clan?: ReturnType<Hub['myClan']>; clanCfg?: typeof CLAN; liveBots?: boolean; pt?: string; ab?: { id: number; off: number }; ach?: { done: number; total: number; ready: number } }>> {
+  async me(user: TgUser): Promise<Res<{ profile: Profile | null; progress: Record<string, unknown> | null; unread?: number; prefs?: Prefs; daily?: string; punish?: ActivePunish; check?: CheckMe; pend?: { id: number; map: string; lg: string; why: string }[]; role?: string | null; econ?: EconState; cfg?: EconCfg; clan?: ReturnType<Hub['myClan']>; clanCfg?: typeof CLAN; liveBots?: boolean; pt?: string; ab?: { id: number; off: number }; ach?: { done: number; total: number; ready: number }; tour?: Record<string, unknown> | null }>> {
     if (!this.row(user.id)) return { ok: true, profile: null, progress: null };
     this.qualCheck(user.id);
     const r = this.row(user.id)!;
@@ -664,7 +671,7 @@ export class Hub extends DurableObject<Env> {
     const pend = this.sql.exec(`SELECT m.id, m.map, m.lg, j.why FROM match_meta x JOIN matches m ON m.id = x.match_id LEFT JOIN match_rej j ON j.match_id = m.id AND j.tg_id = x.tg_id
       WHERE x.tg_id = ? AND m.status != 'done' AND m.cancelled = 0 AND m.created_at > ? ORDER BY j.why IS NULL, m.id DESC LIMIT 4`, user.id, Date.now() - 3 * DAY).toArray()
       .map((x) => ({ id: Number(x.id), map: String(x.map ?? ''), lg: String(x.lg ?? ''), why: x.why == null ? '' : String(x.why) }));
-    return { ok: true, pend, check: this.checkMe(user.id), ach: A ? { done: A.done, total: A.total, ready: A.ready } : undefined, profile: this.profileOf(r), progress, pt: this.patchesOf(user.id), unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ''), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id), ab: this.abOf(user.id), cfg: this.cfgFor(r), clan: this.myClan(user.id), clanCfg: CLAN, liveBots: await this.liveBotsOn() };
+    return { ok: true, pend, check: this.checkMe(user.id), ach: A ? { done: A.done, total: A.total, ready: A.ready } : undefined, tour: this.tours.hint(user.id), profile: this.profileOf(r), progress, pt: this.patchesOf(user.id), unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ''), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id), ab: this.abOf(user.id), cfg: this.cfgFor(r), clan: this.myClan(user.id), clanCfg: CLAN, liveBots: await this.liveBotsOn() };
   }
 
   async register(user: TgUser, body: { nick?: unknown; gid?: unknown; device?: unknown }): Promise<Res<{ profile: Profile; fresh?: boolean }>> {
@@ -1107,7 +1114,7 @@ export class Hub extends DurableObject<Env> {
   }
 
   async avatarOf(key: string): Promise<string | null> {
-    const id = this.targetOf(key);
+    const id = key[0] === 'p' ? this.tours.avatar(Number(key.slice(1))) : this.targetOf(key); // p = a place in a tournament team: the open page names no Telegram ids
     if (!id) return null;
     const r = this.sql.exec('SELECT avatar FROM players WHERE tg_id = ?', id).toArray()[0];
     return r && r.avatar ? String(r.avatar) : null;
@@ -1257,6 +1264,8 @@ export class Hub extends DurableObject<Env> {
     if (this.bcastDue() <= Date.now() + 100) this.beside('bcast', () => this.bcastStep());
     if (this.dropDue() <= Date.now() + 100) this.beside('drop', () => this.dropStep());
     if (this.weekDue() <= Date.now() + 100) this.weekTick();
+    if (this.tours.due() <= Date.now() + 100) this.tours.tick();
+    if (this.tours.outDue() <= Date.now() + 100) this.beside('tour', () => this.tourStep());
     if (this.voiceDue() <= Date.now() + 100) this.beside('voice', () => this.voiceStep());
     if (this.helloDue() <= Date.now() + 100) this.beside('hello', () => this.helloStep());
     if ((this.emojiNow()?.at ?? Infinity) <= Date.now() + 100) this.beside('emoji', () => this.emojiTick());
@@ -1284,7 +1293,7 @@ export class Hub extends DurableObject<Env> {
   /** One alarm for every clock: lobby timers, QUAL terms, matches left by a registrar, held-back messages, broadcasts, group cards (one every POST_GAP_MS). */
   private async armAlarm(): Promise<void> {
     const w = (what: string, due: () => number) => (this.busyWith.has(what) ? Infinity : due());
-    let t = Math.min(Lv.nextDue(this.liveGet()), this.qualDue(), w('reg', () => this.regDue()), w('check', () => this.checkDue()), w('tg', () => this.tgDue()), w('bcast', () => this.bcastDue()), w('drop', () => this.dropDue()), this.weekDue(), w('voice', () => this.voiceDue()), w('hello', () => this.helloDue()), w('emoji', () => this.emojiNow()?.at ?? Infinity));
+    let t = Math.min(Lv.nextDue(this.liveGet()), this.qualDue(), w('reg', () => this.regDue()), w('check', () => this.checkDue()), w('tg', () => this.tgDue()), w('bcast', () => this.bcastDue()), w('drop', () => this.dropDue()), this.weekDue(), this.tours.due(), w('tour', () => this.tours.outDue()), w('voice', () => this.voiceDue()), w('hello', () => this.helloDue()), w('emoji', () => this.emojiNow()?.at ?? Infinity));
     if (!this.busyWith.has('post') && this.sql.exec('SELECT 1 FROM post_queue LIMIT 1').toArray().length) {
       const next = Number((await this.getSetting('post_next')) || 0) || Number((await this.getSetting('post_last')) || 0) + POST_GAP_MS;
       t = Math.min(t, Math.max(Date.now() + 200, next));
@@ -1296,12 +1305,13 @@ export class Hub extends DurableObject<Env> {
 
   private async postStep(): Promise<void> {
     // «Матч готов» first (5 minutes to join), then results, then case drops
-    const job = this.sql.exec("SELECT * FROM post_queue ORDER BY CASE kind WHEN 'ranked' THEN 0 WHEN 'history' THEN 1 WHEN 'banner' THEN 2 WHEN 'week' THEN 2 WHEN 'hello' THEN 2 ELSE 3 END, id LIMIT 1").toArray()[0];
+    const job = this.sql.exec("SELECT * FROM post_queue ORDER BY CASE kind WHEN 'ranked' THEN 0 WHEN 'history' THEN 1 WHEN 'banner' THEN 2 WHEN 'week' THEN 2 WHEN 'tour' THEN 2 WHEN 'hello' THEN 2 ELSE 3 END, id LIMIT 1").toArray()[0];
     if (!job) return;
     const id = Number(job.id), key = job.key == null ? null : String(job.key);
     let done = false;
     try {
-      if (String(job.kind) === 'week') { await this.weekStep(JSON.parse(String(job.data)), Number(job.tries) >= 2); done = true; }
+      if (String(job.kind) === 'tour') { await this.tourPost(JSON.parse(String(job.data)), Number(job.tries) >= 2); done = true; }
+      else if (String(job.kind) === 'week') { await this.weekStep(JSON.parse(String(job.data)), Number(job.tries) >= 2); done = true; }
       else if (String(job.kind) === 'hello') { await this.helloPost(JSON.parse(String(job.data)), Number(job.tries) < 2); done = true; }
       // After two failed screenshots the card goes out as text.
       else {
@@ -2637,6 +2647,44 @@ export class Hub extends DurableObject<Env> {
   }
 
   /** Punishments that still act now (warns always count, they have no end). */
+  /* ---------- tournaments (tourhub.ts) ---------- */
+  private toursIt: Tours | null = null;
+  private get tours(): Tours { return (this.toursIt ??= new Tours(this.tourHost())); }
+  private tourHost(): TourHost {
+    return {
+      sql: this.sql, players: (ids) => this.players([...new Set(ids)].filter((x) => x > 0)), banned: (tg) => this.isBanned(tg),
+      user: (tg) => String(this.sql.exec('SELECT tg_username FROM players WHERE tg_id = ?', tg).toArray()[0]?.tg_username ?? ''),
+      push: (id, v, tgs) => {
+        const msg = JSON.stringify({ t: 'tr', id, v }), re = JSON.stringify({ t: 're' }), mine = new Set(tgs);
+        for (const ws of this.ctx.getWebSockets()) { const a = ws.deserializeAttachment() as { tg?: number } | null; try { ws.send(msg); if (a?.tg && mine.has(a.tg)) ws.send(re); } catch { /* closed */ } }
+      },
+      arm: () => this.ctx.waitUntil(this.armAlarm()),
+      card: (id, what, key) => this.ctx.waitUntil(this.postAdd('tour', { id, what }, key).then(() => undefined)),
+      log: (by, nick, what) => this.logAction(by, nick, 'tour', null, what),
+    };
+  }
+  async tourPub(id: number): Promise<Json> { return this.tours.pub(id); }
+  async tourList(): Promise<Json> { return this.tours.list(); }
+  async tourMine(tg: number, id: number, staff: boolean): Promise<Json> { return this.tours.mine(tg, id, staff); }
+  async tourAct(u: Who, route: string, body: Record<string, unknown>): Promise<Json> { return this.tours.act(u, route, body); }
+  async tourTap(u: Who, what: string, team: number): Promise<Json> { return this.tours.tap(u, what, team); }
+  async tourAdm(u: Who, act: string, body: Record<string, unknown>): Promise<Json> { return this.tours.adm(u, act, body); }
+  async tourReply(u: Who, chat: string, msg: number, nums: [number, number][]): Promise<Json | null> { return this.tours.reply(u, chat, msg, nums); }
+  async tourAdminTeam(u: Who, team: number, st: string): Promise<Json> { return this.tours.adm(u, 'team', { id: Number(this.sql.exec('SELECT tour FROM tour_teams WHERE id = ?', team).toArray()[0]?.tour ?? 0), team, st }); }
+  /** What the bot has to say, up to ten messages at a time; the groups go through the common line. */
+  private async tourStep(): Promise<void> {
+    await Promise.all(this.tours.outTake().map(async (x) => {
+      let wait = 0; try { wait = await sendTour(this.env, this, x.m, (team, chat, msg) => this.tours.staffMsg(team, chat, msg), (id, chat, msg) => this.tours.shotMsg(id, chat, msg)); } catch (e) { console.error('tour message', String(e)); wait = 5000; }
+      this.tours.outDone(x.id, x.tries < 8 ? wait : 0);
+    }));
+  }
+  private async tourPost(j: { id: number; what: 'open' | 'grid' | 'win' }, textOnly: boolean): Promise<void> {
+    const t = this.tours.get(j.id); if (!t || t.st === 'cancel' || t.st === 'draft') return;
+    const host = await appHost(this), S = t.S, L = this.tours.teams(j.id).filter((x) => S && S.seeds[x.id]), P = new Map(this.players(L.flatMap((x) => x.mem.map((m) => m.tg))).map((p) => [p.key, p])), av = (tg: number) => (P.get('u' + tg)?.av ? `https://${host}/api/av/u${tg}` : null);
+    const d: CardTour = { teams: L.map((x) => ({ id: x.id, name: x.name, av: av(x.cap), who: x.mem.map((m) => ({ nick: P.get('u' + m.tg)?.nick ?? '—', av: av(m.tg) })) })), top: S ? podium(S) : [] };
+    await postTour(this.env, this, j.what, t, d, textOnly);
+  }
+
   /* ---------- limits against spam and floods (guard.ts) ---------- */
   private cool = new Cool();
   /** Every POST of a player: is he banned, and how long he has to wait (ms, 0 = go on). */

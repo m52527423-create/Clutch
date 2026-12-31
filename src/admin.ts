@@ -14,6 +14,7 @@ import { CHECK_ERR, CHECK_WHY, startCheck, cancelCheck } from './anticheat';
 import { postDrop, type Airdrop } from './airdrop';
 import { tellOff } from './abanner';
 import { tgLink } from './hubposts';
+import { tourApi } from './tourhub';
 
 type HubStub = DurableObjectStub<Hub>;
 
@@ -41,6 +42,7 @@ const CAN: Record<string, string[]> = {
   economy: ['owner', 'admin'],
   settings: ['owner'],
   edit: ['owner', 'admin'], // nick, WalkerX ID, avatar, clans
+  tour: ['owner', 'admin'], // tournaments (tourhub.ts)
   danger: ['owner'], // Stars back, delete an account
 };
 
@@ -107,6 +109,7 @@ export async function handleAdmin(req: Request, env: Env, url: URL, ctx: Executi
   const myNick = me ? me.nick : String(user.id);
   const meAct: Actor = { nick: myNick, tg: user.id, user: user.username };
   const deny = () => json({ ok: false, error: 'forbidden' }, 403);
+  if (route.startsWith('admin/tour/') && body) return can(role, 'tour') ? json(await tourApi(h).tourAdm({ tg: user.id, nick: myNick }, route.slice(11), body)) : deny();
   const id = (v: unknown) => { const n = Number(v); return Number.isSafeInteger(n) && n > 0 ? n : 0; };
 
   switch (route) {

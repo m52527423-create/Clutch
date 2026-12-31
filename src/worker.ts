@@ -16,6 +16,8 @@ import { onCron, postRegistration, staffCommand, staffSend, mskFull, personLink,
 import { onDropButton } from './airdrop';
 import { AB_MAX, AB_MINI, onBannerButton, postClanAvatar } from './abanner';
 import { clanStart, onClanButton, sendClanInv } from './clanbot';
+import { onTourButton, onTourText, tourStart } from './tourbot';
+import { tourApi } from './tourhub';
 import { ipOf, pass, secs, type GuardEnv } from './guard';
 import { askLater, joinCheck, onCheckButton, onCheckText, onPlayerButton, postComplaint, readyCheck, relayFromPlayer, seenCheck, type AcMessage } from './anticheat';
 import { C as ECON, RARITY_RU, type Drop, type EconCfg } from './econ';
@@ -76,6 +78,7 @@ async function cached(req: Request, env: Env, key: string, keep: number, make: (
   if (hit) return hit;
   if (!(await pass(env.RL_IP, 'img:' + ipOf(req)))) return new Response('slow down', { status: 429, headers: { 'Retry-After': '10', 'Cache-Control': 'no-store' } });
   const r = await make();
+  if (r.headers.get('X-Keep') === '0') return r; // an answer that must not stay
   // the copy lives a short time, so a picture the staff took off goes for everybody; the phone keeps what the answer says
   const copy = new Response(r.clone().body, r); copy.headers.set('Cache-Control', 'public, max-age=' + (r.status === 200 ? keep : 30));
   await c.put(k, copy).catch(() => {});
@@ -135,7 +138,7 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
   if (route === 'health') return json({ ok: true, token: !!env.BOT_TOKEN });
   if ((route.startsWith('av/') || route.startsWith('cimg/')) && req.method === 'GET') {
     const k = route.slice(route.indexOf('/') + 1), v = /^\d{1,12}$/.exec(url.searchParams.get('v') || '')?.[0];
-    if (!/^([uc]\d{1,16}|[0-9a-f]{24})$/.test(k)) return new Response('no avatar', { status: 404 });
+    if (!/^([ucp]\d{1,16}|[0-9a-f]{24})$/.test(k)) return new Response('no avatar', { status: 404 });
     return cached(req, env, url.origin + url.pathname + (v ? '?v=' + v : ''), 60, async () => {
     const data = route.startsWith('cimg/') ? (/^[0-9a-f]{24}$/.test(k) ? await hub(env).chatImgGet(k) : null) : /^c\d+$/.test(k) ? await hub(env).clanAvatar(Number(k.slice(1))) : await hub(env).avatarOf(k);
     const m = data && /^data:(image\/[a-z]+);base64,(.+)$/.exec(data);
@@ -153,6 +156,12 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
     if (!b) return new Response('no banner', { status: 404, headers: { 'Cache-Control': 'no-store' } });
     return new Response(b, { headers: { 'Content-Type': 'image/webp', 'Cache-Control': 'public, max-age=604800, immutable', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'" } });
     });
+  }
+  // Tournaments are open to everybody who has the link: the list and a page, a few seconds old for a stranger; ?v= is the version the Hub has just named.
+  if ((route === 't' || /^t\/\d{1,9}$/.test(route)) && req.method === 'GET') {
+    const v = /^\d{1,9}$/.exec(url.searchParams.get('v') || '')?.[0], id = Number(route.slice(2)) || 0;
+    const r = await cached(req, env, url.origin + url.pathname + (v ? '?v=' + v : ''), v ? 120 : id ? 5 : 10, async () => { const d = id ? await tourApi(hub(env)).tourPub(id) : await tourApi(hub(env)).tourList(), a = json(d); if (v && Number(d.v ?? 0) < Number(v)) a.headers.set('X-Keep', '0'); return a; }); // a version that is not there yet: somebody guesses, or reads right after his own change
+    return new Response(r.body, { status: r.status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
   }
   if (!env.BOT_TOKEN) return json({ ok: false, error: 'no_token' }, 503);
   if (!(await pass(env.RL_IP, 'api:' + ipOf(req)))) return slow(); // whoever it is: before the login is even checked
@@ -193,6 +202,7 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
     const b = req.method === 'POST' ? await readJson(req) : null;
     return handleAdmin(req, env, url, ctx, h, user, route, b);
   }
+  if (route === 'tour/me' && req.method === 'GET') { const id = Math.floor(Number(url.searchParams.get('id'))) || 0; return json(await tourApi(h).tourMine(user.id, id, can(await roleFor(env, h, user.id), 'tour'))); }
   if (route === 'notifs' && req.method === 'GET') return json({ ok: true, list: await h.notifs(user.id) });
   if (route === 'tickets' && req.method === 'GET') return json({ ok: true, tickets: await h.myTickets(user.id) });
   if (route === 'ref' && req.method === 'GET') {
@@ -227,7 +237,7 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
     if (!b) return json({ ok: false, error: 'bad_body' }, 400);
     return json(await sendMatchResult(env, url, user, b));
   }
-  const body = await readJson(req, route === 'match/img' ? 800_000 : undefined);
+  const body = await readJson(req, route === 'match/img' || route === 'tour/shot' ? 800_000 : undefined);
   if (!body) return json({ ok: false, error: 'bad_body' }, 400);
   // Local testing only: DEV_OWNER exists only in .dev.vars, never in the deployed Worker.
   if (route === 'dev/report' && env.DEV_OWNER && String(user.id) === env.DEV_OWNER) {
@@ -273,6 +283,11 @@ async function handleApi(req: Request, env: Env, url: URL, ctx: ExecutionContext
     case 'site/outall':
       await h.siteOutAll(user.id, w!.site?.sid ?? ''); forget();
       return json({ ok: true });
+    // Tournaments (tourhub.ts)
+    case 'tour/apply': case 'tour/edit': case 'tour/leave': case 'tour/checkin': case 'tour/ban': case 'tour/shot': {
+      const me = await h.reporter(user);
+      return json(me ? await tourApi(h).tourAct({ tg: user.id, nick: me.nick }, route, body) : { ok: false, error: 'not_registered' });
+    }
     // Clans (hub.ts «clans», prices and limits in clans.ts)
     case 'clan/list':
       return json(await h.clanList(user.id, body.q));
@@ -664,6 +679,10 @@ async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionCon
     try { const h = hub(env), me = await h.reporter(cb.from as TgUser), role = await roleFor(env, h, cb.from.id); await onBannerButton(env, h, url.host, cb as Parameters<typeof onBannerButton>[3], can(role, 'edit'), { nick: me ? me.nick : cb.from.first_name || String(cb.from.id), tg: cb.from.id, user: cb.from.username }); } catch (e) { console.error('banner button failed', cb.data, String(e)); }
     return new Response('ok');
   }
+  if (cb && String(cb.data || '').startsWith('to:')) {
+    try { await onTourButton(env, hub(env), url.host, cb as CbQuery, async () => can(await roleFor(env, hub(env), cb.from.id), 'tour')); } catch (e) { console.error('tournament button failed', cb.data, String(e)); }
+    return new Response('ok');
+  }
   if (cb && /^s[lo]:/.test(String(cb.data || ''))) {
     try { await onLoginButton(env, hub(env), cb as CbQuery); } catch (e) { console.error('login button failed', String(e)); }
     return new Response('ok');
@@ -704,6 +723,8 @@ async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionCon
     return new Response('ok');
   }
   if (gm && gm.chat.type === 'supergroup' && gm.message_thread_id && gm.from) {
+    const from = gm.from;
+    try { if (await onTourText(env, hub(env), gm as Parameters<typeof onTourText>[2], async () => can(await roleFor(env, hub(env), from.id), 'tour'))) return new Response('ok'); } catch (e) { console.error('tournament score failed', String(e)); }
     try { if (await onCheckText(env, hub(env), gm as AcMessage)) return new Response('ok'); } catch (e) { console.error('check text failed', String(e)); }
   }
   if (gm && gm.chat.type === 'supergroup' && gm.message_thread_id && gm.text) {
@@ -730,6 +751,8 @@ async function handleWebhook(req: Request, env: Env, url: URL, ctx: ExecutionCon
       if (promo) { await promoFromBot(env, url, from, promo[1]); return; }
       const cl = /^\/start\s+clan_([A-Za-z0-9]{8,20})/.exec(text);
       if (cl) { await clanStart(env, hub(env), url.host, from, cl[1]); return; }
+      const tr = /^\/start\s+tour_(\d{1,9})(?:_(\d{1,4}))?/.exec(text);
+      if (tr) { await tourStart(env, hub(env), url.host, from, Number(tr[1]), Number(tr[2]) || 0); return; }
       const lg = /^\/start\s+login_([A-Za-z0-9_-]{16,40})/.exec(text);
       if (lg) { await loginStart(env, hub(env), url.host, from, lg[1]); return; }
       const emo = /^\/emoji(?:@\w+)?(?:\s+(.*))?$/i.exec(text);
@@ -892,6 +915,17 @@ async function helloWatch(env: Env, h: DurableObjectStub<Hub>): Promise<void> {
   }
 }
 
+/** /t/<id>: the same app, opened on a tournament. The link shows its name in a chat. */
+async function tourPage(req: Request, env: Env, url: URL, id: number): Promise<Response> {
+  const page = await env.ASSETS.fetch(new Request(url.origin + '/')).then((r) => r.text()), build = /data-build="(\w+)"/.exec(page)?.[1] ?? ''; // a new version of the app is never mixed with an old page
+  return cached(req, env, `${url.origin}/t/${id}?b=${build}`, 60, async () => {
+    const t = await tourApi(hub(env)).tourPub(id).catch(() => null);
+    const c = t?.ok ? t.cfg as { title: string; size: number; map: number; prize: string } : null, title = esc(c ? c.title : 'Турнир'), text = esc(c ? `Турнир ${c.size}×${c.size} на Clutch Faceit: сетка, команды и счёт${c.prize ? `. Приз: ${c.prize}` : ''}` : 'Clutch Faceit');
+    const meta = `<base href="/"><meta property="og:title" content="${title}"><meta property="og:description" content="${text}"><meta property="og:image" content="${url.origin}/maps/${['sandstone', 'rust', 'province', 'zone7', 'dune', 'breeze', 'sakura'][c?.map ?? 0]}.webp"><meta name="description" content="${text}">`;
+    return new Response(page.replace('<head>', '<head>' + meta).replace(/<title>[^<]*<\/title>/, `<title>${title}, Clutch Faceit</title>`), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' } });
+  });
+}
+
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
@@ -900,6 +934,8 @@ export default {
       if (url.pathname === '/tg/webhook') await loadOwn(hub(env)).catch(() => {});
       if (url.pathname === '/tg/webhook') return await handleWebhook(req, env, url, ctx);
       if (url.pathname === '/tg/setup') return await handleSetup(env, url);
+      const tour = /^\/t\/(\d{1,9})\/?$/.exec(url.pathname);
+      if (tour) return await tourPage(req, env, url, Number(tour[1]));
     } catch (e) {
       console.error('request failed', url.pathname, e);
       return json({ ok: false, error: 'server' }, 500);

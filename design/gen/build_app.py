@@ -376,6 +376,8 @@ s = PZ['PARTY_PATCH'](s)
 s = PZ['VOICE_PATCH'](s)
 # --- the menu: a fan round the logo (fan_ui.py) ---
 s = PZ['FAN_PATCH'](s)
+# --- tournaments: the card on «Играть», the row in «Ещё» (tour_ui.py) ---
+s = PZ['TOUR_PATCH'](s)
 # --- one background on every page: flat, with the sparks (bg_ui.py) ---
 s = PZ['BG_PATCH'](s)
 # --- and the background itself: big soft lights that wander (glow_ui.py) ---

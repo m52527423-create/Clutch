@@ -19,7 +19,7 @@ import { CALIB_MATCHES } from './elo';
 import { isCheckBan, type Check } from './anticheat';
 
 type HubStub = DurableObjectStub<Hub>;
-export type StaffKind = 'logs' | 'payouts' | 'regs' | 'picks' | 'report' | 'shots' | 'cancelled' | 'checks';
+export type StaffKind = 'logs' | 'payouts' | 'regs' | 'picks' | 'report' | 'shots' | 'cancelled' | 'checks' | 'tour';
 
 export const STAFF_TOPICS: { kind: StaffKind; name: string; icons: string[] }[] = [
   { kind: 'logs', name: 'logs', icons: ['⚙️', '⚙', '🛠', '🔧'] },
@@ -30,6 +30,7 @@ export const STAFF_TOPICS: { kind: StaffKind; name: string; icons: string[] }[] 
   { kind: 'shots', name: 'Скрины матчей', icons: ['📥', '📸', '📷'] },
   { kind: 'cancelled', name: 'Отменённые матчи', icons: ['🚫', '⛔', '❌'] },
   { kind: 'checks', name: 'Проверки', icons: ['👮‍♂️', '🔎', '🛃'] },
+  { kind: 'tour', name: 'Турниры', icons: ['🏆'] },
 ];
 
 export const LINE = '━━━━━━━━━━━━━━';

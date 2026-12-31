@@ -50,7 +50,7 @@ const R: Record<string, string> = {
   'friends/add': 'friend', 'friends/accept': 'friend', 'friends/decline': 'friend', 'friends/cancel': 'friend', 'friends/remove': 'friend', block: 'friend',
   'clan/list': 'read', 'clan/get': 'read', 'clan/join': 'clanIo', 'clan/unask': 'clanIo', 'clan/leave': 'clanIo', 'clan/member': 'clanMan', 'clan/invite': 'clanMan', 'clan/link': 'clanMan', 'clan/answer': 'clanMan',
   'clan/set': 'clanSet', 'clan/create': 'clanNew', 'clan/delete': 'clanNew', 'shop/buy': 'pay', 'econ/case': 'luck', 'econ/spin': 'luck', 'promo/activate': 'promo',
-  'site/setpass': 'site', 'site/outall': 'site', ticket: 'ticket', 'ticket/say': 'say', 'match/report': 'report', 'check/seen': 'check', 'check/ready': 'check', 'check/later': 'check', 'check/join': 'check',
+  'tour/apply': 'clanNew', 'tour/edit': 'clanSet', 'tour/leave': 'clanIo', 'tour/shot': 'up', 'site/setpass': 'site', 'site/outall': 'site', ticket: 'ticket', 'ticket/say': 'say', 'match/report': 'report', 'check/seen': 'check', 'check/ready': 'check', 'check/later': 'check', 'check/join': 'check',
 };
 export const ruleOf = (route: string): string => R[route] ?? 'any';
 export const LIVE_RULE: Record<string, string> = { l_join: 'lobby', l_leave: 'lobby', l_bots: 'lobby', p_acc: 'lobby', p_leave: 'lobby', p_bot: 'lobby', p_inv: 'lobby', m_cancel: 'vote', m_voice: 'vote' };

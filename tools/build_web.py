@@ -206,11 +206,12 @@ def main():
     write(os.path.join(OUT, v_anim), r.stdout)
     # The site in a browser: the login page and the desktop screens (web/src/pc, Preact), loaded only there.
     extra = {}
-    for key, src, args in (('SITE', 'site.js', ['--format=iife']), ('PCJS', 'pc/main.jsx', ['--format=iife', '--jsx=automatic', '--jsx-import-source=preact']), ('PCCSS', 'pc/pc.css', [])):
+    for key, src, args in (('SITE', 'site.js', ['--format=iife']), ('PCJS', 'pc/main.jsx', ['--format=iife', '--jsx=automatic', '--jsx-import-source=preact']), ('PCCSS', 'pc/pc.css', []),
+                           ('TRJS', 'tour/main.jsx', ['--format=iife', '--jsx=automatic', '--jsx-import-source=preact']), ('TRCSS', 'tour/tour.css', [])):  # tournaments: the mini app, the site and the open link
         r = subprocess.run(['npx', 'esbuild', os.path.join(SRC, src), '--bundle', '--minify', '--target=es2020', '--external:/card/*', '--log-level=error'] + args, cwd=ROOT, capture_output=True, text=True)
         if r.returncode:
             sys.exit(src + ': ' + r.stderr)
-        extra[key] = '%s-%s.%s' % (key.lower().replace('js', '').replace('css', ''), short_hash(r.stdout), 'css' if key == 'PCCSS' else 'js')
+        extra[key] = '%s-%s.%s' % (key.lower().replace('js', '').replace('css', ''), short_hash(r.stdout), 'css' if key.endswith('CSS') else 'js')
         write(os.path.join(OUT, extra[key]), r.stdout)
     wasm = open(os.path.join(ROOT, 'web', 'vendor', 'webp', 'webp_enc.wasm'), 'rb').read()
     v_wasm = 'webp-%s.wasm' % short_hash(wasm)
@@ -227,6 +228,8 @@ def main():
                   .replace('{{SITE}}', extra['SITE'])
                   .replace('{{PCJS}}', extra['PCJS'])
                   .replace('{{PCCSS}}', extra['PCCSS'])
+                  .replace('{{TRJS}}', extra['TRJS'])
+                  .replace('{{TRCSS}}', extra['TRCSS'])
                   .replace('{{WASM}}', v_wasm)
                   .replace('{{BUILD}}', build_id))
     write(os.path.join(OUT, 'index.html'), index)
