@@ -11,7 +11,7 @@ import type { TMsg } from './tourbot';
 
 export interface Member { id: number; tg: number; sub: boolean }
 export interface Team { id: number; name: string; cap: number; st: 'new' | 'ok' | 'res' | 'no' | 'out'; ci: number; at: number; why: string; chat: string; msg: number; mem: Member[] }
-export interface Tour { id: number; st: TSt; cfg: TCfg; ck: number; v: number; by: number; byNick: string; at: number; open: number; done: number; fl: { ping?: 1; go?: 1; late?: 1 }; S: TState | null }
+export interface Tour { id: number; st: TSt; cfg: TCfg; ck: number; v: number; by: number; byNick: string; at: number; open: number; done: number; fl: { say?: number; ping?: 1; go?: 1; late?: 1 }; S: TState | null }
 type Err = { ok: false; error: string; nick?: string; need?: number; have?: number };
 type Res<X = Record<string, unknown>> = ({ ok: true } & X) | Err;
 const no = (error: string): Err => ({ ok: false, error });
@@ -91,7 +91,9 @@ export class Tours {
   pub(id: number): Record<string, unknown> { const t = this.get(id); return t && t.st !== 'draft' ? this.view(t) : no('not_found'); }
   private brief(t: Tour): Record<string, unknown> {
     const n = Number(this.h.sql.exec("SELECT COUNT(*) AS n FROM tour_teams WHERE tour = ? AND st IN ('ok', 'out')", t.id).one().n), top = t.st === 'done' && t.S ? T.podium(t.S)[0] : 0;
-    return { id: t.id, v: t.v, st: t.st, title: t.cfg.title, size: t.cfg.size, fmt: t.cfg.fmt, slots: t.cfg.slots, start: t.cfg.start, regTill: this.regTill(t), prize: t.cfg.prize, map: t.cfg.map, teams: n, done: t.done, ...(top ? { win: String(this.h.sql.exec('SELECT name FROM tour_teams WHERE id = ?', top).toArray()[0]?.name ?? '') } : {}) };
+    // the faces on the card of the list: the captains who have a picture
+    const av = t.st === 'done' || t.st === 'draft' ? [] : this.h.sql.exec("SELECT m.id, m.tg FROM tour_teams g JOIN tour_members m ON m.team = g.id AND m.tg = g.cap WHERE g.tour = ? AND g.st = 'ok' ORDER BY g.at LIMIT 24", t.id).toArray(), P = new Set(av.length ? this.h.players(av.map((r) => Number(r.tg))).filter((p) => p.av).map((p) => Number(p.key.slice(1))) : []);
+    return { id: t.id, v: t.v, st: t.st, title: t.cfg.title, size: t.cfg.size, fmt: t.cfg.fmt, slots: t.cfg.slots, start: t.cfg.start, regTill: this.regTill(t), prize: t.cfg.prize, teams: n, done: t.done, ...(P.size ? { av: av.filter((r) => P.has(Number(r.tg))).slice(0, 6).map((r) => Number(r.id)) } : {}), ...(top ? { win: String(this.h.sql.exec('SELECT name FROM tour_teams WHERE id = ?', top).toArray()[0]?.name ?? '') } : {}) };
   }
   list(): Record<string, unknown> {
     const L = this.h.sql.exec("SELECT id FROM tours WHERE st NOT IN ('draft', 'cancel') ORDER BY CASE st WHEN 'live' THEN 0 WHEN 'check' THEN 1 WHEN 'reg' THEN 2 ELSE 3 END, CASE st WHEN 'done' THEN -done_at ELSE json_extract(cfg, '$.start') END LIMIT 60").toArray();
@@ -101,7 +103,7 @@ export class Tours {
   mine(tg: number, id: number, staff: boolean): Record<string, unknown> {
     if (!id) {
       const my = this.h.sql.exec("SELECT m.tour, g.st FROM tour_members m JOIN tour_teams g ON g.id = m.team JOIN tours t ON t.id = m.tour WHERE m.tg = ? AND t.st IN ('reg', 'check', 'live')", tg).toArray();
-      return { ok: true, staff, my: Object.fromEntries(my.map((r) => [Number(r.tour), String(r.st)])), drafts: staff ? this.h.sql.exec("SELECT id FROM tours WHERE st = 'draft' ORDER BY id DESC LIMIT 30").toArray().map((r) => this.brief(this.get(Number(r.id))!)) : [] };
+      return { ok: true, staff, my: Object.fromEntries(my.map((r) => [Number(r.tour), String(r.st)])), todo: staff ? Object.fromEntries(this.active().map((t) => [t.id, this.todo(t)])) : undefined, drafts: staff ? this.h.sql.exec("SELECT id FROM tours WHERE st = 'draft' ORDER BY id DESC LIMIT 30").toArray().map((r) => this.brief(this.get(Number(r.id))!)) : [] };
     }
     const t = this.get(id); if (!t || (t.st === 'draft' && !staff)) return no('not_found');
     const all = this.teams(id), my = all.find((x) => x.mem.some((m) => m.tg === tg)), P = new Map(this.h.players(all.flatMap((x) => x.mem.map((m) => m.tg))).map((p) => [Number(p.key.slice(1)), p]));
@@ -114,8 +116,14 @@ export class Tours {
       ...(staff ? { t: t.st === 'draft' ? this.view(t, true) : undefined, apps: all.filter((x) => x.st === 'new' || x.st === 'no').map(full), shots: this.h.sql.exec('SELECT * FROM tour_shots WHERE tour = ? ORDER BY at DESC LIMIT 100', id).toArray().map((s) => ({ id: String(s.id), n: Number(s.n), at: Number(s.at), by: P.get(Number(s.tg))?.nick ?? '' })) } : {}),
     };
   }
+  /** What waits for the staff: applications without an answer, matches with a screenshot but no score, a start that is late. */
+  private todo(t: Tour): { apps: number; score: number; go: number } {
+    const apps = t.st === 'reg' || t.st === 'check' ? Number(this.h.sql.exec("SELECT COUNT(*) AS n FROM tour_teams WHERE tour = ? AND st = 'new'", t.id).one().n) : 0;
+    const on = t.st === 'live' && t.S ? t.S.ms.filter((m) => m.st === 'play').map((m) => m.n) : [], sent = on.length ? new Set(this.h.sql.exec('SELECT DISTINCT n FROM tour_shots WHERE tour = ?', t.id).toArray().map((r) => Number(r.n))) : new Set<number>();
+    return { apps, score: on.filter((n) => sent.has(n)).length, go: t.st === 'check' && Date.now() >= t.cfg.start ? 1 : 0 };
+  }
   /** One line for the main screen: the tournament that concerns the player most. */
-  hint(tg: number): Record<string, unknown> | null {
+  hint(tg: number, staff = false): Record<string, unknown> | null {
     const A = this.active(); if (!A.length) return null;
     const inn = new Set(this.h.sql.exec('SELECT tour FROM tour_members WHERE tg = ?', tg).toArray().map((r) => Number(r.tour)));
     const L = A.map((t) => {
@@ -124,7 +132,8 @@ export class Tours {
       if (my && t.st === 'live' && S) for (const m of S.ms) if (m.t.includes(my.id) && (m.st === 'ban' || m.st === 'play')) { n = m.n; act = m.st === 'play' ? 'play' : m.t[T.turnOf(m)] === my.id && my.cap === tg ? 'ban' : 'wait'; }
       return { t, my, act, n, rank: act && act !== 'wait' ? 0 : act ? 1 : my ? 2 : t.st === 'reg' ? 3 : 4 }; // what waits for him first, then his own, then what he can still join
     }).sort((a, b) => a.rank - b.rank || a.t.cfg.start - b.t.cfg.start), { t, my, act, n } = L[0];
-    return { ...this.brief(t), my: my ? my.st : '', act, n, more: A.length - 1 };
+    const D = staff ? A.map((x) => this.todo(x)) : [], sum = (k: 'apps' | 'score' | 'go') => D.reduce((q, x) => q + x[k], 0);
+    return { ...this.brief(t), my: my ? my.st : '', act, n, more: A.length - 1, ...(staff ? { todo: { apps: sum('apps'), score: sum('score'), go: sum('go') } } : {}) };
   }
   avatar(member: number): number { return Number(this.h.sql.exec('SELECT tg FROM tour_members WHERE id = ?', member).toArray()[0]?.tg ?? 0); }
 
@@ -316,6 +325,23 @@ export class Tours {
         }
         return { ok: true, st };
       }
+      case 'all': { // every new application, in the order they came: who does not fit goes to the reserve
+        if (t.st !== 'reg' && t.st !== 'check') return no('started');
+        const n = { ok: 0, res: 0, skip: 0 }; for (const x of L.filter((q) => q.st === 'new')) { const r = this.adm(u, 'team', { id: t.id, team: x.id, st: 'ok' }); if (r.ok) n[r.st === 'ok' ? 'ok' : 'res']++; else n.skip++; }
+        return { ok: true, n };
+      }
+      case 'shift': { // later by some minutes; the check-in goes on, the marks stay
+        const min = int(b.min); if (t.st !== 'reg' && t.st !== 'check') return no('bad_state'); if (min < 5 || min > 240) return no('bad_time');
+        const till = this.regTill(t); t.cfg = { ...t.cfg, start: Math.max(t.cfg.start, now) + min * MIN }; if (t.st === 'check') t.ck = t.cfg.start - till; delete t.fl.go; if (t.cfg.start - T.TOUR.ping > now) delete t.fl.ping;
+        this.dm(caps(L.filter((x) => x.st !== 'no')), B.movedText(t), t); this.save(t); log(`турнир #${t.id}: начало позже на ${min} мин`);
+        return { ok: true };
+      }
+      case 'say': { // a few words from the staff to everybody who plays
+        const s = text(b.text, 400), who = L.filter((x) => (t.st === 'live' ? x.st === 'ok' && !t.S?.out.includes(x.id) : x.st === 'ok' || x.st === 'res' || x.st === 'new')); if (t.st === 'draft' || t.st === 'cancel') return no('bad_state');
+        if (s.length < 2) return no('bad_text'); if (!who.length) return no('nobody'); if (now - (t.fl.say ?? 0) < MIN / 2) return no('say_soon');
+        t.fl.say = now; const tgs = b.caps === true ? caps(who) : who.flatMap((x) => x.mem.map((m) => m.tg)); this.dm(tgs, B.sayText(t, s), t); this.save(t); log(`написал участникам турнира #${t.id}: ${s.slice(0, 120)}`);
+        return { ok: true, n: new Set(tgs).size };
+      }
       case 'ci': {
         const x = L.find((q) => q.id === int(b.team)); if (!x || t.st !== 'check' || (x.st !== 'ok' && x.st !== 'res')) return no('bad_state');
         this.h.sql.exec('UPDATE tour_teams SET ci = ? WHERE id = ?', x.ci ? 0 : now, x.id); this.save(t, [x.cap]);
@@ -350,6 +376,14 @@ export class Tours {
         for (const q of ['tour_members', 'tour_teams', 'tour_shots']) this.h.sql.exec(`DELETE FROM ${q} WHERE tour = ?`, t.id); this.h.sql.exec('DELETE FROM tours WHERE id = ?', t.id); this.cache.delete(t.id); this.h.push(t.id, 0, []); log(`удалил турнир #${t.id} «${t.cfg.title}»`);
         return { ok: true };
       }
+    }
+    if (act === 'times') { // a schedule in one go: match after match, or a whole round at once
+      const S = t.S, from = int(b.from), step = int(b.step); if (!S || t.st !== 'live') return no('bad_state'); if (!(from > now - MIN && from < now + 90 * 86_400_000)) return no('bad_time'); if (step < 5 || step > 1440) return no('bad_time');
+      const D = T.depths(S), M = T.real(S).filter((m) => m.st === 'wait').sort((p, q) => D.get(p.n)! - D.get(q.n)! || Number(p.b === 'f') - Number(q.b === 'f') || p.n - q.n), // the match for the third place before the final
+        R = [...new Set(M.map((m) => D.get(m.n)!))], N = this.names(t);
+      M.forEach((m, i) => { m.at = from + (b.by === 'one' ? i : R.indexOf(D.get(m.n)!)) * step * MIN; delete m.rem; if (m.t[0] > 0 && m.t[1] > 0) this.dm(this.people(t, m), B.timeText(t, m, N), t, 'Открыть матч', m.n); });
+      this.step(t, now); this.save(t); log(`расставил время матчей турнира #${t.id}: ${M.length}`);
+      return { ok: true, n: M.length };
     }
     // a match
     const S = t.S, m = S ? T.byN(S, int(b.n)) : undefined; if (!S || !m || (t.st !== 'live' && t.st !== 'done') || T.ghost(m)) return no('no_match');

@@ -252,6 +252,16 @@ export function tech(S: TState, m: TMatch, loser: Side, now: number, ev: TEvent[
   return '';
 }
 
+/** How many matches have to end before this one can begin: the order of a schedule. The playoffs go after all the groups. */
+export function depths(S: TState): Map<number, number> {
+  const D = new Map<number, number>(), G = Math.max(0, ...S.ms.filter((m) => m.b === 'g').map((m) => m.r));
+  const of = (m: TMatch): number => {
+    const k = D.get(m.n); if (k !== undefined) return k; if (m.b === 'g') { D.set(m.n, m.r); return m.r; }
+    const v = 1 + Math.max(G, ...S.ms.filter((x) => (x.to?.[0] === m.n || x.lo?.[0] === m.n)).map((x) => (ghost(x) ? of(x) - 1 : of(x)))); D.set(m.n, v); return v;
+  };
+  S.ms.forEach(of); return D;
+}
+
 /* ---------- names and places ---------- */
 export const letter = (g: number) => 'ABCDEFGH'[g] ?? String(g + 1);
 const stage = (left: number) => (left <= 1 ? 'Финал' : `1/${left}`);

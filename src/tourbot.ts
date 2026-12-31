@@ -61,6 +61,8 @@ export function verdictText(t: Tour, team: string, st: 'ok' | 'res' | 'no', why:
   if (st === 'res') return q(`${em('hourglass')} <b>КОМАНДА В ЗАПАСЕ</b>`) + `Все места на ${b(t.cfg.title)} заняты, ${b(team)} первая в очереди на замену.\n\nОтметься на чек-ине вместе со всеми: если кто-то не придёт, сыграете вы.`;
   return q(`${em('no')} <b>ЗАЯВКА ОТКЛОНЕНА</b>`) + `${b(team)}, турнир ${b(t.cfg.title)}.${why ? `\nПричина: ${esc(why)}` : ''}\n\nМожешь исправить и подать новую, пока открыт приём.`;
 }
+/** The staff's own words to the players. */
+export const sayText = (t: Tour, s: string) => q(`${em('mega')} <b>СООБЩЕНИЕ ОТ АДМИНИСТРАЦИИ</b>`) + `${b(t.cfg.title)}\n\n${esc(s)}`;
 export const movedText = (t: Tour) => q(`${em('calendar')} <b>ВРЕМЯ ТУРНИРА ПОМЕНЯЛОСЬ</b>`) + `${b(t.cfg.title)} начнётся ${b(msk(t.cfg.start))}. Предупреди свою команду.`;
 export const checkText = (t: Tour, team: string, res: boolean) => q(`${em('bell')} <b>ЧЕК-ИН ОТКРЫТ</b>`) + `${em('trophy')} ${b(t.cfg.title)}, начало в ${b(hm(t.cfg.start))}\n\nСобери ${b(team)} и нажми «Мы здесь».${res ? ' Вы в запасе: сыграете, если кто-то не отметится.' : ' Кто не нажмёт до начала, уступит место запасу.'}`;
 export const pingText = (t: Tour, team: string) => q(`${em('warn')} <b>ВЫ ЕЩЁ НЕ ОТМЕТИЛИСЬ</b>`) + `${b(t.cfg.title)} начинается в ${b(hm(t.cfg.start))}. Нажми «Мы здесь», иначе место ${b(team)} уйдёт запасу.`;

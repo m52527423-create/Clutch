@@ -920,8 +920,8 @@ async function tourPage(req: Request, env: Env, url: URL, id: number): Promise<R
   const page = await env.ASSETS.fetch(new Request(url.origin + '/')).then((r) => r.text()), build = /data-build="(\w+)"/.exec(page)?.[1] ?? ''; // a new version of the app is never mixed with an old page
   return cached(req, env, `${url.origin}/t/${id}?b=${build}`, 60, async () => {
     const t = await tourApi(hub(env)).tourPub(id).catch(() => null);
-    const c = t?.ok ? t.cfg as { title: string; size: number; map: number; prize: string } : null, title = esc(c ? c.title : 'Турнир'), text = esc(c ? `Турнир ${c.size}×${c.size} на Clutch Faceit: сетка, команды и счёт${c.prize ? `. Приз: ${c.prize}` : ''}` : 'Clutch Faceit');
-    const meta = `<base href="/"><meta property="og:title" content="${title}"><meta property="og:description" content="${text}"><meta property="og:image" content="${url.origin}/maps/${['sandstone', 'rust', 'province', 'zone7', 'dune', 'breeze', 'sakura'][c?.map ?? 0]}.webp"><meta name="description" content="${text}">`;
+    const c = t?.ok ? t.cfg as { title: string; size: number; prize: string } : null, title = esc(c ? c.title : 'Турнир'), text = esc(c ? `Турнир ${c.size}×${c.size} на Clutch Faceit: сетка, команды и счёт${c.prize ? `. Приз: ${c.prize}` : ''}` : 'Clutch Faceit');
+    const meta = `<base href="/"><meta property="og:title" content="${title}"><meta property="og:description" content="${text}"><meta property="og:image" content="${url.origin}/card/tour.jpg"><meta name="description" content="${text}">`;
     return new Response(page.replace('<head>', '<head>' + meta).replace(/<title>[^<]*<\/title>/, `<title>${title}, Clutch Faceit</title>`), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' } });
   });
 }

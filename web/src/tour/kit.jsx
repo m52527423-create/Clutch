@@ -5,7 +5,7 @@ import NC from '../../../src/nickcolors.json';
 import * as T from '../../../src/tour.ts';
 
 /** env = who hosts the page (main.jsx); id 0 = the list; n = the open match; d = the tournament, m = what is mine in it; pop = a window. */
-export const X = { env: null, wide: false, id: 0, n: 0, tab: '', list: null, mine: null, d: null, m: null, pop: null, toast: '', toastOn: false, err: '', rd: -1, seen: 0, draw: () => {} };
+export const X = { env: null, wide: false, id: 0, n: 0, tab: '', list: null, mine: null, d: null, m: null, pop: null, toast: '', toastOn: false, err: '', rd: -1, seen: 0, pic: null, draw: () => {} };
 export const set = (o) => { Object.assign(X, o); X.draw(); };
 
 export const cx = (...a) => a.filter(Boolean).join(' ');
@@ -46,6 +46,7 @@ const TX = {
   no_match: 'Этот матч уже недоступен', ban_over: 'Карты уже выбраны', not_turn: 'Сейчас ходит соперник', map_gone: 'Эта карта уже занята', bad_image: 'Картинка не подошла', img_many: 'Больше пяти скринов на матч не нужно',
   bad_title: 'Название турнира: от 3 до 40 символов', bad_fmt: 'Выбери формат', bad_slots: 'Выбери число команд', bad_start: 'Начало: не раньше чем через 10 минут', far_start: 'Начало: не позже чем через 90 дней', has_teams: 'Заявки уже есть, размер команды не поменять', bad_state: 'Сейчас так нельзя', cancelled: 'Турнир отменён',
   has_results: 'Результаты уже есть', bad_score: 'Проверь счёт: ничьей быть не может', extra_map: 'Матч решился раньше, лишняя карта', same_map: 'Одна карта указана дважды', next_done: 'Следующий матч уже сыгран. Сначала сними его результат', not_open: 'Соперники ещё не известны', not_wait: 'Матч уже идёт', bad_time: 'Это время уже прошло', not_done: 'Матч ещё не сыгран',
+  bad_text: 'Напиши хотя бы пару слов', nobody: 'Пока некому писать: команд нет', say_soon: 'Подожди полминуты перед следующим сообщением',
 };
 export function why(r) {
   if (r.error === 'mate_in_team') return `${r.nick || 'Игрок'} уже в другой команде этого турнира`; if (r.error === 'mate_banned') return `${r.nick || 'Игрок'} заблокирован`;
@@ -75,6 +76,7 @@ export const tillOf = (m) => (m.left || 0) - (Date.now() - X.d.got);
 /* ---------- parts ---------- */
 const P = {
   x: <path d="M6 6l12 12M18 6L6 18" />, back: <path d="M15 5l-7 7 7 7" />, right: <path d="M9 5l7 7-7 7" />, check: <path d="M5 12.500l4.500 4.500L19 7" />, plus: <path d="M12 5v14M5 12h14" />, pen: <path d="M4 20l1-4.500L16.500 4 20 7.500 8.500 19z" />, link: <path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.700l-1.500 1.500M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700l1.500-1.500" />,
+  dots: <path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3.6" />, gear: <><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2.2" /><circle cx="9" cy="17" r="2.2" /></>, send: <path d="M20 4L3.8 10.6l6.4 2.9L20 4zm0 0l-5.800 15.600-4-6.100" stroke-linejoin="round" />, again: <path d="M4 12a8 8 0 0 1 13.700-5.600L20 8.600M20 4v4.600h-4.600M20 12a8 8 0 0 1-13.700 5.600L4 15.400M4 20v-4.600h4.600" />, mix: <path d="M4 7h3.500l8 10H20M4 17h3.500l2.300-2.900M13.300 9.700L15.500 7H20M17.500 4.500L20 7l-2.500 2.500M17.500 14.500L20 17l-2.500 2.500" />, flag: <path d="M6 20V4.500h11.500l-2.500 4 2.500 4H6" stroke-linejoin="round" />, down: <path d="M6 9.500l6 6 6-6" />, net: <path d="M3 4.500h4.500a1.500 1.500 0 0 1 1.500 1.500v3a1.500 1.500 0 0 1-1.500 1.500H3M3 13.500h4.500a1.500 1.500 0 0 1 1.500 1.500v3a1.500 1.500 0 0 1-1.500 1.500H3M9 7.500h4a1.500 1.500 0 0 1 1.500 1.500v6a1.500 1.500 0 0 1-1.500 1.500H9M14.500 12H21" />,
   crown: <path d="M4 18h16M4.500 15L3 6.500l5 3.500 4-6 4 6 5-3.500L19.500 15z" stroke-linejoin="round" />, img: <><rect x="4" y="5" width="16" height="14" rx="2" /><path d="M4 16l4.500-4.500 4 4 2.500-2.500 5 5" /></>, clock: <><circle cx="12" cy="12" r="8.500" /><path d="M12 7v5.200l3.400 2" /></>, trash: <path d="M5 7h14M10 7V4.500h4V7M7 7l1 13h8l1-13" />, search: <><circle cx="11" cy="11" r="6.500" /><path d="M16 16l4.500 4.500" /></>, copy: <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></>,
 };
 export const Ic = ({ k, s = 1.25 }) => <svg viewBox="0 0 24 24" width={s + 'rem'} height={s + 'rem'} fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{P[k]}</svg>;
@@ -108,11 +110,39 @@ export function Win({ title, sub, children, foot, big, close = shut }) {
   useEffect(() => { const was = document.activeElement; if (ref.current) ref.current.focus({ preventScroll: true }); return () => { if (was && was.focus && document.contains(was)) was.focus({ preventScroll: true }); }; }, []);
   return <div class="dim" onClick={(e) => { if (e.target === e.currentTarget) close(); }}><section class={cx('win', big && 'wbig')} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}><header><div><h2>{title}</h2>{sub && <p>{sub}</p>}</div><button type="button" class="ib" aria-label="Закрыть" onClick={close}><Ic k="x" /></button></header><div class="win-b">{children}</div>{foot && <footer>{foot}</footer>}</section></div>;
 }
-/** A question before something that cannot be taken back; input = a line of text to add. Answers null (no) or the text. */
+/** A choice out of a few: big rows with a word of explanation; answers the key or null. */
+export const pick = (o) => new Promise((res) => set({ pop: { k: 'pick', ...o, under: X.pop && X.pop.k !== 'pick' ? X.pop : null, res } }));
+export function Pick1({ p }) {
+  const end = (x) => { set({ pop: p.under }); p.res(x); };
+  return <Win title={p.title} sub={p.sub} close={() => end(null)}><div class="menu">{p.list.filter(Boolean).map(([k, ic, t, s, bad]) => <button type="button" key={k} class={bad ? 'bad' : ''} onClick={() => end(k)}><Ic k={ic} s={1.4} /><span><strong>{t}</strong>{s && <small>{s}</small>}</span></button>)}</div></Win>;
+}
+/** The screenshots of a match over everything, one after another. */
+export const show = (list, i = 0) => set({ pic: { list, i } });
+export function Pic() {
+  const { list, i } = X.pic, s = list[i]; return <div class="pic" role="dialog" aria-modal="true" aria-label="Скрин матча" onClick={() => set({ pic: null })}><img src={'/api/cimg/' + s.id} alt={'Скрин от ' + s.by} /><p>{s.by}, {hm(s.at)}{list.length > 1 ? `. Скрин ${i + 1} из ${list.length}` : ''}</p><div class="acts">{list.length > 1 && <Btn kind="ghost" onClick={(e) => { e.stopPropagation(); show(list, (i + 1) % list.length); }}>Следующий</Btn>}<Btn>Закрыть</Btn></div></div>;
+}
+/** The places of a tournament (or its matches) as a row of cells. on = how many are full, hot = how many of them go on now. */
+export const Cells = ({ n, on, hot = 0, ok = 0 }) => <span class="cells" style={{ '--n': n > 20 ? 16 : n }} aria-hidden="true">{Array.from({ length: n }, (_, i) => <i key={i} class={i < ok ? 'ok' : i < on ? 'on' : i < on + hot ? 'hot' : ''} />)}</span>;
+/** The lines of a bracket, the drawing of the tournaments: they come together at the right edge. */
+export const Tree = ({ c = '' }) => <svg class={'tree ' + c} viewBox="0 0 300 240" fill="none" aria-hidden="true"><path d="M0 15H60V45H0M0 75H60V105H0M0 135H60V165H0M0 195H60V225H0M60 30H130V90H60M60 150H130V210H60M130 60H200V180H130M200 120H300" /></svg>;
+/** The moving light of the whole app (glow_ui.py), the same five spots, on a tiny canvas. */
+const LT = [[120, 190, 120, 120, 23, 31, 0.4, 270, 235, 0.34, 9, 0], [285, 400, 115, 150, 29, 21, 2.1, 235, 250, 0.3, 11, 1], [200, 330, 185, 130, 26, 37, 4, 175, 165, 0.13, 7.5, 2], [90, 610, 110, 130, 33, 25, 1.2, 220, 205, 0.27, 10, 1], [290, 760, 130, 110, 21, 28, 5.2, 255, 210, 0.3, 8.2, 0]];
+export function Light({ c }) {
+  const ref = useRef();
+  useEffect(() => {
+    const cv = ref.current, g = cv.getContext('2d'), main = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), top = main.indexOf(Math.max(...main)), lo = Math.min(...main), red = (k, b) => main.map((v, j) => Math.round(j === top ? v : lo + (v - lo) * k + b)).join(',');
+    const S = [red(0.8, 0), red(0.42, 10), '205,212,226'].map((w) => { const e = document.createElement('canvas'); e.width = e.height = 128; const q = e.getContext('2d'), r = q.createRadialGradient(64, 64, 0, 64, 64, 64); for (let i = 0; i <= 16; i++) r.addColorStop(i / 16, `rgba(${w},${(Math.cos((i / 16) * Math.PI / 2) ** 2.2).toFixed(4)})`); q.fillStyle = r; q.fillRect(0, 0, 128, 128); return e; });
+    cv.width = 78; cv.height = 169; g.scale(0.2, 0.2); const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; let raf = 0, was = 0;
+    const draw = (t) => { if (!calm) raf = requestAnimationFrame(draw); if (t - was < 40 && was) return; was = t; const s = t / 1000 + 40, W = 6.2832; g.clearRect(0, 0, 390, 845); for (const [x, y, ax, ay, tx, ty, p, rx, ry, a, b, k] of LT) { g.globalAlpha = a * (0.72 + 0.28 * Math.sin((s / b) * W + p)); g.drawImage(S[k], x + ax * Math.sin((s / tx) * W + p) - rx, y + ay * Math.cos((s / ty) * W + p * 1.7) - ry, rx * 2, ry * 2); } };
+    raf = requestAnimationFrame(draw); return () => cancelAnimationFrame(raf);
+  }, [c]);
+  return <canvas class="light" ref={ref} aria-hidden="true" />;
+}
+/** A question before something that cannot be taken back; input = a line of text to add, chips = ready words for it. Answers null (no) or the text. */
 export const ask = (o) => new Promise((res) => set({ pop: { k: 'ask', ...o, under: X.pop && X.pop.k !== 'ask' ? X.pop : null, res } }));
 export function Ask({ p }) {
   const [v, setV] = useState(''), end = (x) => { set({ pop: p.under }); p.res(x); };
-  return <Win title={p.title} close={() => end(null)} foot={<><Btn kind="ghost" onClick={() => end(null)}>{p.no || 'Нет'}</Btn><Btn kind={p.bad ? 'bad' : ''} onClick={() => end(v.trim())}>{p.yes}</Btn></>}>{p.text && <p class="t">{p.text}</p>}{p.input && <label class="f"><span>{p.input}</span><input value={v} maxLength={120} onInput={(e) => setV(e.target.value)} placeholder={p.ph} /></label>}</Win>;
+  return <Win title={p.title} close={() => end(null)} foot={<><Btn kind="ghost" onClick={() => end(null)}>{p.no || 'Нет'}</Btn><Btn kind={p.bad ? 'bad' : ''} onClick={() => end(v.trim())}>{p.yes}</Btn></>}>{p.text && <p class="t">{p.text}</p>}{p.input && <label class="f"><span>{p.input}</span><input value={v} maxLength={120} onInput={(e) => setV(e.target.value)} placeholder={p.ph} /></label>}{p.chips && <div class="chips">{p.chips.map((t) => <button type="button" key={t} class={v === t ? 'on' : ''} aria-pressed={v === t} onClick={() => setV(v === t ? '' : t)}>{t}</button>)}</div>}</Win>;
 }
 export async function copy(t, done) {
   let ok = false; try { await navigator.clipboard.writeText(t); ok = true; } catch { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.append(a); a.select(); try { ok = document.execCommand('copy'); } catch { ok = false; } a.remove(); }

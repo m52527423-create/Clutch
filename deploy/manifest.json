@@ -1,6 +1,6 @@
 {
  "worker": "dist/worker.js",
- "worker_sha": "4709ab4ab303bb81",
+ "worker_sha": "116e9376c8916eca",
  "headers": "public/_headers",
  "files": [
   {
@@ -22,16 +22,16 @@
   {
    "path": "/index.html",
    "src": "public/index.html",
-   "hash": "ce883bca9d09205b2e143705e54c4c4b",
+   "hash": "6ac241f17f01a2f14f37449d19d51c96",
    "size": 1737,
    "type": "text/html",
    "binary": false
   },
   {
-   "path": "/pc-96025e8cc6.js",
-   "src": "public/pc-96025e8cc6.js",
-   "hash": "0b0e76a0caeb2accb7365d54c6402d37",
-   "size": 94806,
+   "path": "/pc-9cdb50b2bd.js",
+   "src": "public/pc-9cdb50b2bd.js",
+   "hash": "664d8d4767f0290a811919099dac884b",
+   "size": 94953,
    "type": "application/javascript",
    "binary": false
   },
@@ -52,10 +52,10 @@
    "binary": false
   },
   {
-   "path": "/screen-96ec315ca7.html",
-   "src": "public/screen-96ec315ca7.html",
-   "hash": "c52fb856d6d05e5fa03cff3ce5366769",
-   "size": 2838583,
+   "path": "/screen-f5f5895a28.html",
+   "src": "public/screen-f5f5895a28.html",
+   "hash": "f3e1a48a56a1c51f056fa00f9531c448",
+   "size": 2838868,
    "type": "text/html",
    "binary": false
   },
@@ -76,25 +76,25 @@
    "binary": false
   },
   {
-   "path": "/tr-3c53cee8a1.css",
-   "src": "public/tr-3c53cee8a1.css",
-   "hash": "a923c80021c1dd60d190ed03be497cd5",
-   "size": 26258,
+   "path": "/tr-0ecd37e02b.css",
+   "src": "public/tr-0ecd37e02b.css",
+   "hash": "0223862ee52a1895db5523e2d00c9bec",
+   "size": 35603,
    "type": "text/css",
    "binary": false
   },
   {
-   "path": "/tr-4b0d0c27b2.js",
-   "src": "public/tr-4b0d0c27b2.js",
-   "hash": "e507ec762eb7505675b2428ce4ee2bea",
-   "size": 109002,
+   "path": "/tr-c781455a10.js",
+   "src": "public/tr-c781455a10.js",
+   "hash": "d5a67041b1ae928912de870f23c7c413",
+   "size": 141705,
    "type": "application/javascript",
    "binary": false
   },
   {
    "path": "/version.json",
    "src": "public/version.json",
-   "hash": "da404beb90c216cab203a812be2422ff",
+   "hash": "70570660fe5f94e704f5036916129e42",
    "size": 24,
    "type": "application/json",
    "binary": false
@@ -1425,6 +1425,14 @@
    "hash": "7ea1e47c6d7b9bfe39715dd0cb8422fe",
    "size": 71530,
    "type": "image/png",
+   "binary": true
+  },
+  {
+   "path": "/card/tour.jpg",
+   "src": "public/card/tour.jpg",
+   "hash": "7e9678b55d5883b8e8ac65fa0040938d",
+   "size": 43931,
+   "type": "image/jpeg",
    "binary": true
   },
   {

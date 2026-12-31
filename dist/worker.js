@@ -2008,7 +2008,7 @@ var RANKED_SIZE = { width: 1110, height: 844, scale: 1.8 };
 function rankedCard(base, d) {
   const avg = /* @__PURE__ */ __name((l) => l.length ? Math.round(l.reduce((n, p) => n + p.elo, 0) / l.length) : 0, "avg");
   const aCt = avg(d.ct), aT = avg(d.t);
-  const slug2 = mapSlug(d.map);
+  const slug = mapSlug(d.map);
   const team = /* @__PURE__ */ __name((side, list, wr, av) => {
     const col = side === "ct" ? CT : TT;
     const rows = list.map((p) => `
@@ -2077,7 +2077,7 @@ function rankedCard(base, d) {
   <div class="mid">
     <div class="chips">
       <div class="ch panel">${ICON.swords}<div><small>\u0424\u043E\u0440\u043C\u0430\u0442</small><b>5 \xD7 5 \xB7 BO1</b></div></div>
-      <div class="ch panel">${slug2 ? `<img class="mthumb" src="${base}maps/${slug2}-s.webp" alt="">` : ""}<div><small>\u041A\u0430\u0440\u0442\u0430</small><b>${esc2(d.map || "\u2014")}</b></div></div>
+      <div class="ch panel">${slug ? `<img class="mthumb" src="${base}maps/${slug}-s.webp" alt="">` : ""}<div><small>\u041A\u0430\u0440\u0442\u0430</small><b>${esc2(d.map || "\u2014")}</b></div></div>
       <div class="ch panel"><img src="${base}card/league-${d.league === "Default" ? "default" : "qual"}.png" style="width:30px;height:30px;margin:-4px" alt=""><div><small>\u041B\u0438\u0433\u0430</small><b>${esc2(d.league)}</b></div></div>
       <div class="ch panel">${ICON.clock}<div><small>\u041D\u0430 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435</small><b>5 \u043C\u0438\u043D\u0443\u0442</b></div></div>
     </div>
@@ -2086,7 +2086,7 @@ function rankedCard(base, d) {
       <div class="eb"><div style="width:${aCt / sum * 100}%;background:linear-gradient(90deg,#3F6FE0,${CT})"></div><div style="width:2px;background:#09090B"></div><div style="flex:1;background:linear-gradient(90deg,${TT},${ORANGE2})"></div></div>
       <div class="ec">\u0421\u0440\u0435\u0434\u043D\u0438\u0439 \u0440\u0435\u0439\u0442\u0438\u043D\u0433 \u043A\u043E\u043C\u0430\u043D\u0434</div></div>
     <div class="map panel"><div class="lab">Selected map</div>
-      ${slug2 ? `<div class="mimg" style="background-image:url(${base}maps/${slug2}.webp)"></div>` : '<div style="flex:1"></div>'}
+      ${slug ? `<div class="mimg" style="background-image:url(${base}maps/${slug}.webp)"></div>` : '<div style="flex:1"></div>'}
       <div class="mname">${esc2(d.map || "\u2014")}</div><div class="msub">\u0418\u0433\u0440\u0430 \u0434\u043E 13 \u0440\u0430\u0443\u043D\u0434\u043E\u0432 \xB7 BO1</div></div>
   </div>
   ${team("t", d.t, d.tWr, aT)}
@@ -2114,7 +2114,7 @@ function resultCard(base, d) {
   const ctScore = sc ? winH2 === "ct" ? sc[0] : sc[1] : null;
   const tScore = sc ? winH2 === "t" ? sc[0] : sc[1] : null;
   const mvp = d.players.find((p) => p.mvp);
-  const slug2 = mapSlug(d.map);
+  const slug = mapSlug(d.map);
   const hidden = /* @__PURE__ */ __name((p) => p.calib, "hidden");
   const sub = /* @__PURE__ */ __name((p) => p.delta == null ? '<span class="dm">\u0414\u0435\u043C\u043E-\u0438\u0433\u0440\u043E\u043A</span>' : p.calib ? '<span class="dm">\u041A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043A\u0430</span>' : `<span style="color:${p.delta >= 0 ? "#3BD27A" : "#FF5A6A"}">${p.delta >= 0 ? "+" : "\u2212"}${Math.abs(p.delta)} ELO</span>`, "sub");
   const table2 = /* @__PURE__ */ __name((h2) => {
@@ -2177,7 +2177,7 @@ function resultCard(base, d) {
   const body = `
 <div class="head"><div><div class="lab kick">Match results</div><div class="title">${esc2(d.league)} <span>#${d.id}</span></div></div>
   <div class="chips"><div class="ch panel">${ICON.swords}<div><small>\u0424\u043E\u0440\u043C\u0430\u0442</small><b>5 \xD7 5</b></div></div>
-    <div class="ch panel">${slug2 ? `<img class="mthumb" src="${base}maps/${slug2}-s.webp" alt="">` : ""}<div><small>\u041A\u0430\u0440\u0442\u0430</small><b>${esc2(d.map || "\u2014")}</b></div></div>
+    <div class="ch panel">${slug ? `<img class="mthumb" src="${base}maps/${slug}-s.webp" alt="">` : ""}<div><small>\u041A\u0430\u0440\u0442\u0430</small><b>${esc2(d.map || "\u2014")}</b></div></div>
     <div class="ch panel"><img src="${base}card/league-${d.league === "Default" ? "default" : "qual"}.png" style="width:28px;height:28px;margin:-4px" alt=""><div><small>\u041B\u0438\u0433\u0430</small><b>${esc2(d.league)}</b></div></div></div>
   ${BRAND}</div>
 <div class="score">
@@ -2187,7 +2187,7 @@ function resultCard(base, d) {
 </div>
 <div class="tabs">${table2("ct")}${table2("t")}</div>
 <div class="bot">
-  <div class="bp panel">${slug2 ? `<div class="mi" style="background-image:url(${base}maps/${slug2}.webp)"></div>` : ""}<div><small class="lab">\u041A\u0430\u0440\u0442\u0430</small><div class="big">${esc2(d.map || "\u2014")}</div></div><div class="rt2">${esc2(d.league)}<br>5 \xD7 5 \xB7 BO1</div></div>
+  <div class="bp panel">${slug ? `<div class="mi" style="background-image:url(${base}maps/${slug}.webp)"></div>` : ""}<div><small class="lab">\u041A\u0430\u0440\u0442\u0430</small><div class="big">${esc2(d.map || "\u2014")}</div></div><div class="rt2">${esc2(d.league)}<br>5 \xD7 5 \xB7 BO1</div></div>
   <div class="bp panel">${mvp ? `${lvlImg(base, mvp.elo, hidden(mvp), 74, d.league)}<div style="min-width:0"><small class="lab" style="color:#FFC53D">\u2605 MVP \u043C\u0430\u0442\u0447\u0430${mvp.tag ? `<br>${nickHtml("", void 0, mvp.tag, mvp.tc).trim()}` : ""}</small><div class="big nick" style="max-width:215px;font-size:${mvp.nick.length > 14 ? 19 : mvp.nick.length > 10 ? 23 : 28}px">${nickOnly(mvp.nick, mvp.nc)}</div></div>
     <div class="mvs"><div><small class="lab">RTG</small><b>${mvp.rating.toFixed(2)}</b></div><div><small class="lab">K/D</small><b>${(mvp.k / Math.max(1, mvp.d)).toFixed(2)}</b></div><div><small class="lab">K/A/D</small><b>${mvp.k}/${mvp.a}/${mvp.d}</b></div></div>` : ""}</div>
 </div>
@@ -3999,6 +3999,23 @@ function tech(S, m, loser, now, ev) {
   return "";
 }
 __name(tech, "tech");
+function depths(S) {
+  const D = /* @__PURE__ */ new Map(), G = Math.max(0, ...S.ms.filter((m) => m.b === "g").map((m) => m.r));
+  const of = /* @__PURE__ */ __name((m) => {
+    const k = D.get(m.n);
+    if (k !== void 0) return k;
+    if (m.b === "g") {
+      D.set(m.n, m.r);
+      return m.r;
+    }
+    const v = 1 + Math.max(G, ...S.ms.filter((x) => x.to?.[0] === m.n || x.lo?.[0] === m.n).map((x) => ghost(x) ? of(x) - 1 : of(x)));
+    D.set(m.n, v);
+    return v;
+  }, "of");
+  S.ms.forEach(of);
+  return D;
+}
+__name(depths, "depths");
 var letter = /* @__PURE__ */ __name((g) => "ABCDEFGH"[g] ?? String(g + 1), "letter");
 var stage = /* @__PURE__ */ __name((left2) => left2 <= 1 ? "\u0424\u0438\u043D\u0430\u043B" : `1/${left2}`, "stage");
 var roundsOf = /* @__PURE__ */ __name((S) => S.ms.reduce((n, m) => m.b === "w" || m.b === "f" ? Math.max(n, m.r) : n, 0), "roundsOf");
@@ -4165,7 +4182,6 @@ __name(nickProblem, "nickProblem");
 
 // src/tourcard.ts
 var TOUR_SIZE = { width: 1600, height: 1e3, scale: 1 };
-var slug = /* @__PURE__ */ __name((i) => Object.keys(MAPS).find((k) => MAPS[k] === TOUR_MAPS[i]) ?? "sandstone", "slug");
 var MON = ["\u044F\u043D\u0432\u0430\u0440\u044F", "\u0444\u0435\u0432\u0440\u0430\u043B\u044F", "\u043C\u0430\u0440\u0442\u0430", "\u0430\u043F\u0440\u0435\u043B\u044F", "\u043C\u0430\u044F", "\u0438\u044E\u043D\u044F", "\u0438\u044E\u043B\u044F", "\u0430\u0432\u0433\u0443\u0441\u0442\u0430", "\u0441\u0435\u043D\u0442\u044F\u0431\u0440\u044F", "\u043E\u043A\u0442\u044F\u0431\u0440\u044F", "\u043D\u043E\u044F\u0431\u0440\u044F", "\u0434\u0435\u043A\u0430\u0431\u0440\u044F"];
 var day = /* @__PURE__ */ __name((ts) => {
   const d = new Date(ts + 3 * 36e5);
@@ -4176,43 +4192,40 @@ var word2 = /* @__PURE__ */ __name((n, a, b2, c) => {
   const m = n % 10, h = n % 100;
   return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b2 : c;
 }, "word");
-function page3(base, map, body, shade) {
+var LIGHT = "radial-gradient(760px 620px at 88% 18%,rgba(255,85,0,.42),transparent 72%),radial-gradient(900px 640px at 6% 104%,rgba(255,48,10,.3),transparent 72%),radial-gradient(520px 420px at 52% 58%,rgba(205,212,226,.07),transparent 72%),#0B0B0C";
+function page3(base, body, ground = LIGHT) {
   const f = /* @__PURE__ */ __name((fam, file, w) => ["latin", "cyrillic"].map((k) => `@font-face{font-family:'${fam}';src:url(${base}card/fonts/${file}-${k}-${w}-normal.woff2) format('woff2');font-weight:${w};font-display:block;unicode-range:${k === "latin" ? "U+0000-02FF,U+2000-20CF,U+2100-22FF" : "U+0400-04FF,U+2116"}}`).join(""), "f");
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${f("Russo One", "russo-one", 400)}${f("Exo 2", "exo-2", 500)}${f("Exo 2", "exo-2", 700)}${f("Exo 2", "exo-2", 800)}
 *{box-sizing:border-box;margin:0;padding:0}html,body{width:1600px;height:1000px;overflow:hidden;background:#0B0B0C}body{position:relative;font:500 26px/1.3 'Exo 2',sans-serif;color:#F4F4F6;-webkit-font-smoothing:antialiased}
 .a{position:absolute}.r{font-family:'Russo One',sans-serif;font-weight:400}.pill{display:inline-flex;align-items:center;height:62px;padding:0 26px;border-radius:16px;background:rgba(255,255,255,.12);font-weight:700;font-size:30px;white-space:nowrap}
 .av{display:block;object-fit:cover;background:#1A1A1D;flex:none}</style></head><body>
-<div class="a" style="inset:0;background:url(${base}maps/${slug(map)}.webp) center/cover"></div><div class="a" style="inset:0;background:${shade}"></div>
+<div class="a" style="inset:0;background:${ground}"></div>
 <div class="a" style="left:64px;top:44px;display:flex;align-items:center;gap:14px"><img src="${base}card/logo-w.png" style="width:62px;height:62px;object-fit:contain" alt=""><span class="r" style="font-size:30px">Clutch Faceit</span></div>${body}</body></html>`;
 }
 __name(page3, "page");
 var face2 = /* @__PURE__ */ __name((base, av, s, r = Math.round(s * 0.16)) => av ? `<img class="av" src="${esc2(av)}" style="width:${s}px;height:${s}px;border-radius:${r}px" alt="">` : `<span class="av" style="width:${s}px;height:${s}px;border-radius:${r}px;display:flex;align-items:center;justify-content:center"><img src="${base}card/logo-w.png" style="width:64%;opacity:.5" alt=""></span>`, "face");
 var fit2 = /* @__PURE__ */ __name((s, w, max) => Math.min(max, Math.floor(w / ([...s].length * 0.66))), "fit");
 function openCard(base, t) {
-  const c = t.cfg, S = fit2(c.title, 1440, 132);
-  return page3(
-    base,
-    c.map,
-    `<img class="a" src="${base}img/cupf_l.webp" style="right:40px;top:120px;width:620px;height:620px;object-fit:contain;filter:drop-shadow(0 30px 60px rgba(0,0,0,.7))" alt="">
-<div class="a" style="left:64px;top:190px;width:900px"><span class="pill r" style="background:#FF5500;font-size:32px">\u041E\u0442\u043A\u0440\u044B\u0442\u0430 \u0437\u0430\u043F\u0438\u0441\u044C</span><div style="display:flex;gap:14px;margin-top:22px"><span class="pill">${c.size}\xD7${c.size}</span><span class="pill">${c.slots} ${word2(c.slots, "\u043A\u043E\u043C\u0430\u043D\u0434\u0430", "\u043A\u043E\u043C\u0430\u043D\u0434\u044B", "\u043A\u043E\u043C\u0430\u043D\u0434")}</span></div><div style="margin-top:14px"><span class="pill">${FMT_NAME[c.fmt]}</span></div>${c.prize ? `<div style="margin-top:14px"><span class="pill" style="background:rgba(255,197,61,.2);color:#FFD977;height:auto;min-height:62px;padding:12px 26px;white-space:normal">\u041F\u0440\u0438\u0437: ${esc2(c.prize)}</span></div>` : ""}</div>
-<div class="a r" style="left:64px;right:64px;bottom:170px;font-size:${S}px;line-height:1.06">${esc2(c.title)}</div>
-<div class="a" style="left:64px;right:64px;bottom:62px;display:flex;align-items:baseline;gap:26px;font-size:38px;font-weight:700"><span class="r" style="font-size:52px;color:#FF7A33">${day(c.start)}, ${hour(c.start)}</span><span>\u043F\u043E \u041C\u043E\u0441\u043A\u0432\u0435, \u0437\u0430\u044F\u0432\u043A\u0438 \u0432 \u0431\u043E\u0442\u0435 Clutch</span></div>`,
-    "linear-gradient(90deg,rgba(8,8,10,.9),rgba(8,8,10,.45) 60%,rgba(8,8,10,.7)),linear-gradient(180deg,rgba(8,8,10,.35),rgba(8,8,10,.1) 40%,rgba(8,8,10,.95) 88%)"
-  );
+  const c = t.cfg, S = fit2(c.title, 2500, 124), P3 = fit2(c.prize, 1440, 66);
+  return page3(base, `<div class="a r" style="right:52px;top:96px;font-size:470px;line-height:.86;color:#FF5500">${c.size}\xD7${c.size}</div>
+<div class="a" style="left:64px;top:190px"><span class="pill r" style="background:#F4F4F6;color:#0B0B0C;font-size:32px">\u041E\u0442\u043A\u0440\u044B\u0442\u0430 \u0437\u0430\u043F\u0438\u0441\u044C</span></div>
+<div class="a" style="left:64px;right:64px;bottom:64px"><div class="r" style="font-size:${S}px;line-height:1.05;overflow-wrap:anywhere;max-height:${Math.round(S * 2.2)}px;overflow:hidden">${esc2(c.title)}</div>
+${c.prize ? `<div class="r" style="font-size:${P3}px;line-height:1.15;color:#FFD15C;margin-top:20px">${esc2(c.prize)}</div>` : ""}
+<div style="display:flex;align-items:center;gap:30px;margin-top:38px;padding-top:32px;border-top:3px solid rgba(255,255,255,.2);font-size:36px;font-weight:700;white-space:nowrap"><span class="r" style="font-size:50px;color:#FF7A33">${day(c.start)}, ${hour(c.start)} \u041C\u0421\u041A</span><span>${c.slots} ${word2(c.slots, "\u043A\u043E\u043C\u0430\u043D\u0434\u0430", "\u043A\u043E\u043C\u0430\u043D\u0434\u044B", "\u043A\u043E\u043C\u0430\u043D\u0434")}, ${FMT_NAME[c.fmt].toLowerCase()}</span></div></div>`);
 }
 __name(openCard, "openCard");
 var HEAD = /* @__PURE__ */ __name((t, right) => `<div class="a" style="right:64px;top:44px;height:62px;display:flex;align-items:center;font-size:30px;font-weight:700;color:#E2E2E7">${esc2(right)}</div><div class="a r" style="left:64px;right:64px;top:128px;font-size:${fit2(t.cfg.title, 1472, 58)}px;line-height:1.1;white-space:nowrap">${esc2(t.cfg.title)}</div>`, "HEAD");
 function gridCard(base, t, d) {
-  const S = t.S, by = new Map(d.teams.map((x2) => [x2.id, x2])), X = /* @__PURE__ */ __name((id) => by.get(id), "X"), n = d.teams.length, shade = "linear-gradient(180deg,rgba(8,8,10,.62),rgba(8,8,10,.9) 32%,rgba(8,8,10,.95))";
+  const S = t.S, by = new Map(d.teams.map((x2) => [x2.id, x2])), X = /* @__PURE__ */ __name((id) => by.get(id), "X"), n = d.teams.length;
   const row2 = /* @__PURE__ */ __name((id, h, fs2, ph = "\u0416\u0434\u0451\u043C \u0441\u043E\u043F\u0435\u0440\u043D\u0438\u043A\u0430") => `<div style="height:${h}px;display:flex;align-items:center;gap:${Math.round(h * 0.26)}px;padding:0 ${Math.round(h * 0.28)}px;${id ? "" : "color:#A9A9B3;"}white-space:nowrap;overflow:hidden">${face2(base, X(id)?.av ?? null, Math.round(h * 0.72))}<span style="font-size:${fs2}px;font-weight:700">${esc2(X(id)?.name ?? ph)}</span></div>`, "row");
   if (S.fmt === "gr" || S.fmt === "rr") {
     const G = S.groups ?? [d.teams.map((x2) => x2.id)], one = G.length === 1, cols = one ? 2 : G.length > 4 ? 4 : 2, w = Math.floor((1472 - (cols - 1) * 24) / cols), rows = Math.ceil(G.length / cols), H3 = Math.floor((740 - (rows - 1) * 24) / rows), big2 = Math.max(...G.map((g) => g.length)), rh2 = one ? Math.min(104, Math.floor(740 / Math.ceil(big2 / 2)) - 12) : Math.min(76, Math.floor((H3 - 70) / big2));
-    return page3(base, t.cfg.map, HEAD(t, `${n} ${word2(n, "\u043A\u043E\u043C\u0430\u043D\u0434\u0430", "\u043A\u043E\u043C\u0430\u043D\u0434\u044B", "\u043A\u043E\u043C\u0430\u043D\u0434")}, ${FMT_NAME[S.fmt].toLowerCase()}`) + `<div class="a" style="left:64px;top:216px;width:1472px;display:flex;flex-wrap:wrap;gap:${one ? 12 : 24}px">${one ? G[0].map((id) => `<div style="width:${w}px;border-radius:18px;background:rgba(26,26,29,.92)">${row2(id, rh2, Math.min(34, rh2 * 0.42))}</div>`).join("") : G.map((g, i) => `<div style="width:${w}px;height:${H3}px;border-radius:20px;background:rgba(26,26,29,.92);padding:14px 10px"><div class="r" style="font-size:30px;padding:0 16px 8px;color:#FF7A33">\u0413\u0440\u0443\u043F\u043F\u0430 ${letter(i)}</div>${g.map((id) => row2(id, rh2, Math.min(cols > 2 ? 25 : 34, rh2 * 0.46))).join("")}</div>`).join("")}</div>`, shade);
+    return page3(base, HEAD(t, `${n} ${word2(n, "\u043A\u043E\u043C\u0430\u043D\u0434\u0430", "\u043A\u043E\u043C\u0430\u043D\u0434\u044B", "\u043A\u043E\u043C\u0430\u043D\u0434")}, ${FMT_NAME[S.fmt].toLowerCase()}`) + `<div class="a" style="left:64px;top:216px;width:1472px;display:flex;flex-wrap:wrap;gap:${one ? 12 : 24}px">${one ? G[0].map((id) => `<div style="width:${w}px;border-radius:18px;background:rgba(26,26,29,.92)">${row2(id, rh2, Math.min(34, rh2 * 0.42))}</div>`).join("") : G.map((g, i) => `<div style="width:${w}px;height:${H3}px;border-radius:20px;background:rgba(26,26,29,.92);padding:14px 10px"><div class="r" style="font-size:30px;padding:0 16px 8px;color:#FF7A33">\u0413\u0440\u0443\u043F\u043F\u0430 ${letter(i)}</div>${g.map((id) => row2(id, rh2, Math.min(cols > 2 ? 25 : 34, rh2 * 0.46))).join("")}</div>`).join("")}</div>`);
   }
   const M = S.ms.filter((m) => m.b === "w" || m.b === "f" && S.fmt !== "de"), R2 = Math.max(...M.map((m) => m.r)), n1 = M.filter((m) => m.r === 1).length, top = 254, H2 = 700, gap = 46, W2 = Math.min(440, Math.floor((1472 - gap * (R2 - 1)) / R2)), rh = Math.max(20, Math.min(58, Math.floor(H2 / n1 / 2 - 4))), fs = Math.min(28, Math.round(rh * 0.62));
   if (n1 > 8) {
     const F = M.filter((m) => m.r === 1 && !ghost(m)), h = Math.min(84, Math.floor(724 / Math.ceil(F.length / 2)) - 8), side = /* @__PURE__ */ __name((id, r) => `<span style="flex:1;min-width:0;display:flex;${r ? "flex-direction:row-reverse;" : ""}align-items:center;gap:14px;overflow:hidden;white-space:nowrap">${face2(base, X(id)?.av ?? null, Math.round(h * 0.68))}<span style="font-size:${Math.min(28, Math.round(h * 0.36))}px;font-weight:700">${esc2(X(id)?.name ?? "")}</span></span>`, "side");
-    return page3(base, t.cfg.map, HEAD(t, `${n} ${word2(n, "\u043A\u043E\u043C\u0430\u043D\u0434\u0430", "\u043A\u043E\u043C\u0430\u043D\u0434\u044B", "\u043A\u043E\u043C\u0430\u043D\u0434")}, ${FMT_NAME[S.fmt].toLowerCase()}`) + `<div class="a r" style="left:64px;top:206px;font-size:30px;color:#FF7A33">\u041F\u0435\u0440\u0432\u044B\u0439 \u0440\u0430\u0443\u043D\u0434</div><div class="a" style="left:64px;top:262px;width:1472px;display:flex;flex-wrap:wrap;gap:8px 20px">${F.map((m) => `<div style="width:726px;height:${h}px;border-radius:16px;background:rgba(26,26,29,.94);display:flex;align-items:center;gap:14px;padding:0 16px">${side(m.t[0], false)}<span class="r" style="font-size:22px;color:#A9A9B3">VS</span>${side(m.t[1], true)}</div>`).join("")}</div>`, shade);
+    return page3(base, HEAD(t, `${n} ${word2(n, "\u043A\u043E\u043C\u0430\u043D\u0434\u0430", "\u043A\u043E\u043C\u0430\u043D\u0434\u044B", "\u043A\u043E\u043C\u0430\u043D\u0434")}, ${FMT_NAME[S.fmt].toLowerCase()}`) + `<div class="a r" style="left:64px;top:206px;font-size:30px;color:#FF7A33">\u041F\u0435\u0440\u0432\u044B\u0439 \u0440\u0430\u0443\u043D\u0434</div><div class="a" style="left:64px;top:262px;width:1472px;display:flex;flex-wrap:wrap;gap:8px 20px">${F.map((m) => `<div style="width:726px;height:${h}px;border-radius:16px;background:rgba(26,26,29,.94);display:flex;align-items:center;gap:14px;padding:0 16px">${side(m.t[0], false)}<span class="r" style="font-size:22px;color:#A9A9B3">VS</span>${side(m.t[1], true)}</div>`).join("")}</div>`);
   }
   const y = /* @__PURE__ */ __name((m) => top + H2 / (n1 / 2 ** (m.r - 1)) * (m.p + 0.5), "y"), x = /* @__PURE__ */ __name((r) => 64 + (r - 1) * (W2 + gap), "x");
   let L = "";
@@ -4221,22 +4234,21 @@ function gridCard(base, t, d) {
     if (to && !ghost(m)) L += `M${x(m.r) + W2} ${y(m).toFixed(1)}H${x(m.r) + W2 + gap / 2}V${y(to).toFixed(1)}H${x(to.r)}`;
   }
   const cell = /* @__PURE__ */ __name((m) => ghost(m) ? "" : `<div class="a" style="left:${x(m.r)}px;top:${(y(m) - rh).toFixed(1)}px;width:${W2}px;height:${2 * rh}px;border-radius:${Math.round(rh * 0.3)}px;overflow:hidden;background:${m.b === "f" ? "#2A2110" : "#1A1A1D"};box-shadow:inset 0 0 0 2px ${m.b === "f" ? "#C99A2E" : "rgba(255,255,255,.14)"}">${m.t.map((id, i) => row2(id, rh, fs, m.b === "f" ? "\u0424\u0438\u043D\u0430\u043B\u0438\u0441\u0442" : "\u041F\u043E\u0431\u0435\u0434\u0438\u0442\u0435\u043B\u044C \u043F\u0430\u0440\u044B")).join("")}</div>`, "cell");
-  return page3(base, t.cfg.map, HEAD(t, `${n} ${word2(n, "\u043A\u043E\u043C\u0430\u043D\u0434\u0430", "\u043A\u043E\u043C\u0430\u043D\u0434\u044B", "\u043A\u043E\u043C\u0430\u043D\u0434")}${S.fmt === "de" ? ", \u0432\u0435\u0440\u0445\u043D\u044F\u044F \u0441\u0435\u0442\u043A\u0430" : ", \u043D\u0430 \u0432\u044B\u043B\u0435\u0442"}`) + `<div class="a" style="left:0;top:204px;width:1600px;height:40px">${Array.from({ length: R2 }, (_, i) => {
+  return page3(base, HEAD(t, `${n} ${word2(n, "\u043A\u043E\u043C\u0430\u043D\u0434\u0430", "\u043A\u043E\u043C\u0430\u043D\u0434\u044B", "\u043A\u043E\u043C\u0430\u043D\u0434")}${S.fmt === "de" ? ", \u0432\u0435\u0440\u0445\u043D\u044F\u044F \u0441\u0435\u0442\u043A\u0430" : ", \u043D\u0430 \u0432\u044B\u043B\u0435\u0442"}`) + `<div class="a" style="left:0;top:204px;width:1600px;height:40px">${Array.from({ length: R2 }, (_, i) => {
     const m = M.find((z) => z.r === i + 1);
     return `<span class="a r" style="left:${x(i + 1)}px;top:0;font-size:26px;color:${m.b === "f" ? "#FFC53D" : "#fff"}">${S.fmt === "de" ? i + 1 === R2 ? "\u0424\u0438\u043D\u0430\u043B \u0432\u0435\u0440\u0445\u043D\u0435\u0439" : `\u0420\u0430\u0443\u043D\u0434 ${i + 1}` : roundName(S, m)}</span>`;
-  }).join("")}</div><svg class="a" style="left:0;top:0" width="1600" height="1000" fill="none"><path d="${L}" stroke="rgba(255,255,255,.34)" stroke-width="2.5"/></svg>${M.map(cell).join("")}`, shade);
+  }).join("")}</div><svg class="a" style="left:0;top:0" width="1600" height="1000" fill="none"><path d="${L}" stroke="rgba(255,255,255,.34)" stroke-width="2.5"/></svg>${M.map(cell).join("")}`);
 }
 __name(gridCard, "gridCard");
 function winCard2(base, t, d) {
-  const X = /* @__PURE__ */ __name((i) => d.teams.find((x) => x.id === d.top[i]), "X"), c = X(0), s = c && c.who.length > 3 ? 118 : 168, name2 = c?.name ?? "\u2014";
+  const X = /* @__PURE__ */ __name((i) => d.teams.find((x) => x.id === d.top[i]), "X"), c = X(0), who2 = (c?.who ?? []).slice(0, 6), n = Math.max(1, who2.length), z = Math.min(330, Math.floor((1472 - (n - 1) * 26) / n)), name2 = c?.name ?? "\u2014";
   return page3(
     base,
-    t.cfg.map,
-    `<img class="a" src="${base}img/cupf_l.webp" style="left:60px;top:150px;width:640px;height:640px;object-fit:contain;filter:drop-shadow(0 30px 60px rgba(0,0,0,.7))" alt="">
-<div class="a" style="left:730px;right:64px;top:190px"><div style="font-size:36px;font-weight:700;color:#E2E2E7">${esc2(t.cfg.title)}</div><div class="r" style="font-size:52px;margin-top:22px;color:#FFC53D">\u0427\u0435\u043C\u043F\u0438\u043E\u043D</div><div class="r" style="font-size:${fit2(name2, 800, 104)}px;line-height:1.1;margin-top:6px;white-space:nowrap">${esc2(name2)}</div>
-<div style="display:flex;flex-wrap:wrap;gap:18px;margin-top:34px">${(c?.who ?? []).map((w) => `<div style="width:${s}px">${face2(base, w.av, s)}<div style="margin-top:10px;font-size:23px;font-weight:700;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc2(w.nick)}</div></div>`).join("")}</div></div>
-<div class="a" style="left:64px;right:64px;bottom:56px;display:flex;gap:18px">${[1, 2].map((i) => X(i) ? `<div style="flex:1 1 0;min-width:0;overflow:hidden;height:112px;border-radius:20px;background:rgba(26,26,29,.9);display:flex;align-items:center;gap:20px;padding:0 24px"><span class="r" style="font-size:44px;color:${i === 1 ? "#D5DBE5" : "#E0A070"}">${i + 1}</span>${face2(base, X(i).av, 68)}<span style="font-size:32px;font-weight:700;white-space:nowrap">${esc2(X(i).name)}</span></div>` : "").join("")}${t.cfg.prize ? `<div style="flex:1 1 0;min-width:0;height:112px;border-radius:20px;background:rgba(255,197,61,.16);display:flex;flex-direction:column;justify-content:center;padding:0 24px"><span style="font-size:24px;color:#FFD977">\u041F\u0440\u0438\u0437</span><span style="font-size:30px;font-weight:700;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${esc2(t.cfg.prize)}</span></div>` : ""}</div>`,
-    "linear-gradient(90deg,rgba(8,8,10,.55),rgba(8,8,10,.86) 46%,rgba(8,8,10,.92)),linear-gradient(180deg,rgba(8,8,10,.3),rgba(8,8,10,.2) 40%,rgba(8,8,10,.92) 92%)"
+    `<div class="a" style="right:64px;top:44px;height:62px;display:flex;align-items:center;font-size:32px;font-weight:700;color:#E2E2E7;max-width:1000px;white-space:nowrap;overflow:hidden">${esc2(t.cfg.title)}</div>
+<div class="a" style="left:64px;right:64px;top:150px"><div class="r" style="font-size:50px;color:#FFC53D">\u0427\u0435\u043C\u043F\u0438\u043E\u043D</div><div class="r" style="font-size:${fit2(name2, 1472, 150)}px;line-height:1.1;margin-top:4px;white-space:nowrap">${esc2(name2)}</div></div>
+<div class="a" style="left:64px;top:${n > 3 ? 440 : 392}px;display:flex;gap:26px">${who2.map((w) => `<div style="width:${z}px">${face2(base, w.av, z, Math.round(z * 0.13))}<div style="margin-top:14px;font-size:${z > 260 ? 34 : 27}px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc2(w.nick)}</div></div>`).join("")}</div>
+<div class="a" style="left:64px;right:64px;bottom:56px;display:flex;gap:18px">${[1, 2].map((i) => X(i) ? `<div style="flex:1 1 0;min-width:0;overflow:hidden;height:112px;border-radius:20px;background:rgba(255,255,255,.09);display:flex;align-items:center;gap:20px;padding:0 24px"><span class="r" style="font-size:44px;color:${i === 1 ? "#D5DBE5" : "#E0A070"}">${i + 1}</span>${face2(base, X(i).av, 68)}<span style="font-size:32px;font-weight:700;white-space:nowrap">${esc2(X(i).name)}</span></div>` : "").join("")}${t.cfg.prize ? `<div style="flex:1 1 0;min-width:0;height:112px;border-radius:20px;background:rgba(255,197,61,.18);display:flex;flex-direction:column;justify-content:center;padding:0 24px"><span style="font-size:24px;color:#FFD977">\u041F\u0440\u0438\u0437</span><span style="font-size:30px;font-weight:700;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${esc2(t.cfg.prize)}</span></div>` : ""}</div>`,
+    "radial-gradient(820px 640px at 84% 22%,rgba(255,170,30,.4),transparent 72%),radial-gradient(900px 640px at 6% 104%,rgba(255,85,0,.32),transparent 72%),#0B0B0C"
   );
 }
 __name(winCard2, "winCard");
@@ -4314,6 +4326,9 @@ ${em("timer")} ${t.st === "check" ? "\u0427\u0435\u043A-\u0438\u043D \u0443\u043
 \u041C\u043E\u0436\u0435\u0448\u044C \u0438\u0441\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0438 \u043F\u043E\u0434\u0430\u0442\u044C \u043D\u043E\u0432\u0443\u044E, \u043F\u043E\u043A\u0430 \u043E\u0442\u043A\u0440\u044B\u0442 \u043F\u0440\u0438\u0451\u043C.`;
 }
 __name(verdictText, "verdictText");
+var sayText = /* @__PURE__ */ __name((t, s) => q(`${em("mega")} <b>\u0421\u041E\u041E\u0411\u0429\u0415\u041D\u0418\u0415 \u041E\u0422 \u0410\u0414\u041C\u0418\u041D\u0418\u0421\u0422\u0420\u0410\u0426\u0418\u0418</b>`) + `${b(t.cfg.title)}
+
+${esc(s)}`, "sayText");
 var movedText = /* @__PURE__ */ __name((t) => q(`${em("calendar")} <b>\u0412\u0420\u0415\u041C\u042F \u0422\u0423\u0420\u041D\u0418\u0420\u0410 \u041F\u041E\u041C\u0415\u041D\u042F\u041B\u041E\u0421\u042C</b>`) + `${b(t.cfg.title)} \u043D\u0430\u0447\u043D\u0451\u0442\u0441\u044F ${b(msk(t.cfg.start))}. \u041F\u0440\u0435\u0434\u0443\u043F\u0440\u0435\u0434\u0438 \u0441\u0432\u043E\u044E \u043A\u043E\u043C\u0430\u043D\u0434\u0443.`, "movedText");
 var checkText = /* @__PURE__ */ __name((t, team, res) => q(`${em("bell")} <b>\u0427\u0415\u041A-\u0418\u041D \u041E\u0422\u041A\u0420\u042B\u0422</b>`) + `${em("trophy")} ${b(t.cfg.title)}, \u043D\u0430\u0447\u0430\u043B\u043E \u0432 ${b(hm(t.cfg.start))}
 
@@ -4638,7 +4653,8 @@ var Tours = class {
   }
   brief(t) {
     const n = Number(this.h.sql.exec("SELECT COUNT(*) AS n FROM tour_teams WHERE tour = ? AND st IN ('ok', 'out')", t.id).one().n), top = t.st === "done" && t.S ? podium(t.S)[0] : 0;
-    return { id: t.id, v: t.v, st: t.st, title: t.cfg.title, size: t.cfg.size, fmt: t.cfg.fmt, slots: t.cfg.slots, start: t.cfg.start, regTill: this.regTill(t), prize: t.cfg.prize, map: t.cfg.map, teams: n, done: t.done, ...top ? { win: String(this.h.sql.exec("SELECT name FROM tour_teams WHERE id = ?", top).toArray()[0]?.name ?? "") } : {} };
+    const av = t.st === "done" || t.st === "draft" ? [] : this.h.sql.exec("SELECT m.id, m.tg FROM tour_teams g JOIN tour_members m ON m.team = g.id AND m.tg = g.cap WHERE g.tour = ? AND g.st = 'ok' ORDER BY g.at LIMIT 24", t.id).toArray(), P3 = new Set(av.length ? this.h.players(av.map((r) => Number(r.tg))).filter((p) => p.av).map((p) => Number(p.key.slice(1))) : []);
+    return { id: t.id, v: t.v, st: t.st, title: t.cfg.title, size: t.cfg.size, fmt: t.cfg.fmt, slots: t.cfg.slots, start: t.cfg.start, regTill: this.regTill(t), prize: t.cfg.prize, teams: n, done: t.done, ...P3.size ? { av: av.filter((r) => P3.has(Number(r.tg))).slice(0, 6).map((r) => Number(r.id)) } : {}, ...top ? { win: String(this.h.sql.exec("SELECT name FROM tour_teams WHERE id = ?", top).toArray()[0]?.name ?? "") } : {} };
   }
   list() {
     const L = this.h.sql.exec("SELECT id FROM tours WHERE st NOT IN ('draft', 'cancel') ORDER BY CASE st WHEN 'live' THEN 0 WHEN 'check' THEN 1 WHEN 'reg' THEN 2 ELSE 3 END, CASE st WHEN 'done' THEN -done_at ELSE json_extract(cfg, '$.start') END LIMIT 60").toArray();
@@ -4648,7 +4664,7 @@ var Tours = class {
   mine(tg, id, staff) {
     if (!id) {
       const my2 = this.h.sql.exec("SELECT m.tour, g.st FROM tour_members m JOIN tour_teams g ON g.id = m.team JOIN tours t ON t.id = m.tour WHERE m.tg = ? AND t.st IN ('reg', 'check', 'live')", tg).toArray();
-      return { ok: true, staff, my: Object.fromEntries(my2.map((r) => [Number(r.tour), String(r.st)])), drafts: staff ? this.h.sql.exec("SELECT id FROM tours WHERE st = 'draft' ORDER BY id DESC LIMIT 30").toArray().map((r) => this.brief(this.get(Number(r.id)))) : [] };
+      return { ok: true, staff, my: Object.fromEntries(my2.map((r) => [Number(r.tour), String(r.st)])), todo: staff ? Object.fromEntries(this.active().map((t2) => [t2.id, this.todo(t2)])) : void 0, drafts: staff ? this.h.sql.exec("SELECT id FROM tours WHERE st = 'draft' ORDER BY id DESC LIMIT 30").toArray().map((r) => this.brief(this.get(Number(r.id)))) : [] };
     }
     const t = this.get(id);
     if (!t || t.st === "draft" && !staff) return no("not_found");
@@ -4665,8 +4681,14 @@ var Tours = class {
       ...staff ? { t: t.st === "draft" ? this.view(t, true) : void 0, apps: all.filter((x) => x.st === "new" || x.st === "no").map(full), shots: this.h.sql.exec("SELECT * FROM tour_shots WHERE tour = ? ORDER BY at DESC LIMIT 100", id).toArray().map((s) => ({ id: String(s.id), n: Number(s.n), at: Number(s.at), by: P3.get(Number(s.tg))?.nick ?? "" })) } : {}
     };
   }
+  /** What waits for the staff: applications without an answer, matches with a screenshot but no score, a start that is late. */
+  todo(t) {
+    const apps = t.st === "reg" || t.st === "check" ? Number(this.h.sql.exec("SELECT COUNT(*) AS n FROM tour_teams WHERE tour = ? AND st = 'new'", t.id).one().n) : 0;
+    const on = t.st === "live" && t.S ? t.S.ms.filter((m) => m.st === "play").map((m) => m.n) : [], sent = on.length ? new Set(this.h.sql.exec("SELECT DISTINCT n FROM tour_shots WHERE tour = ?", t.id).toArray().map((r) => Number(r.n))) : /* @__PURE__ */ new Set();
+    return { apps, score: on.filter((n) => sent.has(n)).length, go: t.st === "check" && Date.now() >= t.cfg.start ? 1 : 0 };
+  }
   /** One line for the main screen: the tournament that concerns the player most. */
-  hint(tg) {
+  hint(tg, staff = false) {
     const A = this.active();
     if (!A.length) return null;
     const inn = new Set(this.h.sql.exec("SELECT tour FROM tour_members WHERE tg = ?", tg).toArray().map((r) => Number(r.tour)));
@@ -4682,7 +4704,8 @@ var Tours = class {
       }
       return { t: t2, my: my2, act: act2, n: n2, rank: act2 && act2 !== "wait" ? 0 : act2 ? 1 : my2 ? 2 : t2.st === "reg" ? 3 : 4 };
     }).sort((a, b2) => a.rank - b2.rank || a.t.cfg.start - b2.t.cfg.start), { t, my, act, n } = L[0];
-    return { ...this.brief(t), my: my ? my.st : "", act, n, more: A.length - 1 };
+    const D = staff ? A.map((x) => this.todo(x)) : [], sum = /* @__PURE__ */ __name((k) => D.reduce((q3, x) => q3 + x[k], 0), "sum");
+    return { ...this.brief(t), my: my ? my.st : "", act, n, more: A.length - 1, ...staff ? { todo: { apps: sum("apps"), score: sum("score"), go: sum("go") } } : {} };
   }
   avatar(member) {
     return Number(this.h.sql.exec("SELECT tg FROM tour_members WHERE id = ?", member).toArray()[0]?.tg ?? 0);
@@ -4984,6 +5007,43 @@ ${icon("note")} \u041A\u0430\u043F\u0438\u0442\u0430\u043D \u043F\u043E\u043C\u0
         }
         return { ok: true, st };
       }
+      case "all": {
+        if (t.st !== "reg" && t.st !== "check") return no("started");
+        const n = { ok: 0, res: 0, skip: 0 };
+        for (const x of L.filter((q3) => q3.st === "new")) {
+          const r = this.adm(u, "team", { id: t.id, team: x.id, st: "ok" });
+          if (r.ok) n[r.st === "ok" ? "ok" : "res"]++;
+          else n.skip++;
+        }
+        return { ok: true, n };
+      }
+      case "shift": {
+        const min = int2(b2.min);
+        if (t.st !== "reg" && t.st !== "check") return no("bad_state");
+        if (min < 5 || min > 240) return no("bad_time");
+        const till = this.regTill(t);
+        t.cfg = { ...t.cfg, start: Math.max(t.cfg.start, now) + min * MIN2 };
+        if (t.st === "check") t.ck = t.cfg.start - till;
+        delete t.fl.go;
+        if (t.cfg.start - TOUR.ping > now) delete t.fl.ping;
+        this.dm(caps(L.filter((x) => x.st !== "no")), movedText(t), t);
+        this.save(t);
+        log(`\u0442\u0443\u0440\u043D\u0438\u0440 #${t.id}: \u043D\u0430\u0447\u0430\u043B\u043E \u043F\u043E\u0437\u0436\u0435 \u043D\u0430 ${min} \u043C\u0438\u043D`);
+        return { ok: true };
+      }
+      case "say": {
+        const s = text(b2.text, 400), who2 = L.filter((x) => t.st === "live" ? x.st === "ok" && !t.S?.out.includes(x.id) : x.st === "ok" || x.st === "res" || x.st === "new");
+        if (t.st === "draft" || t.st === "cancel") return no("bad_state");
+        if (s.length < 2) return no("bad_text");
+        if (!who2.length) return no("nobody");
+        if (now - (t.fl.say ?? 0) < MIN2 / 2) return no("say_soon");
+        t.fl.say = now;
+        const tgs = b2.caps === true ? caps(who2) : who2.flatMap((x) => x.mem.map((m2) => m2.tg));
+        this.dm(tgs, sayText(t, s), t);
+        this.save(t);
+        log(`\u043D\u0430\u043F\u0438\u0441\u0430\u043B \u0443\u0447\u0430\u0441\u0442\u043D\u0438\u043A\u0430\u043C \u0442\u0443\u0440\u043D\u0438\u0440\u0430 #${t.id}: ${s.slice(0, 120)}`);
+        return { ok: true, n: new Set(tgs).size };
+      }
       case "ci": {
         const x = L.find((q3) => q3.id === int2(b2.team));
         if (!x || t.st !== "check" || x.st !== "ok" && x.st !== "res") return no("bad_state");
@@ -5048,6 +5108,22 @@ ${icon("note")} \u041A\u0430\u043F\u0438\u0442\u0430\u043D \u043F\u043E\u043C\u0
         log(`\u0443\u0434\u0430\u043B\u0438\u043B \u0442\u0443\u0440\u043D\u0438\u0440 #${t.id} \xAB${t.cfg.title}\xBB`);
         return { ok: true };
       }
+    }
+    if (act === "times") {
+      const S2 = t.S, from = int2(b2.from), step = int2(b2.step);
+      if (!S2 || t.st !== "live") return no("bad_state");
+      if (!(from > now - MIN2 && from < now + 90 * 864e5)) return no("bad_time");
+      if (step < 5 || step > 1440) return no("bad_time");
+      const D = depths(S2), M = real(S2).filter((m2) => m2.st === "wait").sort((p, q3) => D.get(p.n) - D.get(q3.n) || Number(p.b === "f") - Number(q3.b === "f") || p.n - q3.n), R2 = [...new Set(M.map((m2) => D.get(m2.n)))], N = this.names(t);
+      M.forEach((m2, i) => {
+        m2.at = from + (b2.by === "one" ? i : R2.indexOf(D.get(m2.n))) * step * MIN2;
+        delete m2.rem;
+        if (m2.t[0] > 0 && m2.t[1] > 0) this.dm(this.people(t, m2), timeText(t, m2, N), t, "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u043C\u0430\u0442\u0447", m2.n);
+      });
+      this.step(t, now);
+      this.save(t);
+      log(`\u0440\u0430\u0441\u0441\u0442\u0430\u0432\u0438\u043B \u0432\u0440\u0435\u043C\u044F \u043C\u0430\u0442\u0447\u0435\u0439 \u0442\u0443\u0440\u043D\u0438\u0440\u0430 #${t.id}: ${M.length}`);
+      return { ok: true, n: M.length };
     }
     const S = t.S, m = S ? byN(S, int2(b2.n)) : void 0;
     if (!S || !m || t.st !== "live" && t.st !== "done" || ghost(m)) return no("no_match");
@@ -9378,7 +9454,7 @@ ${escHtml(text2)}`, { text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C Clutch",
     if (A && !Number(r.ach_seeded)) this.achFresh(user.id, A);
     const pend = this.sql.exec(`SELECT m.id, m.map, m.lg, j.why FROM match_meta x JOIN matches m ON m.id = x.match_id LEFT JOIN match_rej j ON j.match_id = m.id AND j.tg_id = x.tg_id
       WHERE x.tg_id = ? AND m.status != 'done' AND m.cancelled = 0 AND m.created_at > ? ORDER BY j.why IS NULL, m.id DESC LIMIT 4`, user.id, Date.now() - 3 * DAY).toArray().map((x) => ({ id: Number(x.id), map: String(x.map ?? ""), lg: String(x.lg ?? ""), why: x.why == null ? "" : String(x.why) }));
-    return { ok: true, pend, check: this.checkMe(user.id), ach: A ? { done: A.done, total: A.total, ready: A.ready } : void 0, tour: this.tours.hint(user.id), profile: this.profileOf(r), progress: progress2, pt: this.patchesOf(user.id), unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ""), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id), ab: this.abOf(user.id), cfg: this.cfgFor(r), clan: this.myClan(user.id), clanCfg: CLAN, liveBots: await this.liveBotsOn() };
+    return { ok: true, pend, check: this.checkMe(user.id), ach: A ? { done: A.done, total: A.total, ready: A.ready } : void 0, tour: this.tours.hint(user.id, ["owner", "admin"].includes(await this.roleOf(user.id) ?? "") || Number(await this.getSetting("owner_id") || 0) === user.id), profile: this.profileOf(r), progress: progress2, pt: this.patchesOf(user.id), unread: this.unread(user.id), prefs: await this.prefsOf(user.id), daily: String(r.daily_at ?? ""), punish: await this.activePunish(user.id), role: await this.roleOf(user.id), econ: this.econState(user.id), ab: this.abOf(user.id), cfg: this.cfgFor(r), clan: this.myClan(user.id), clanCfg: CLAN, liveBots: await this.liveBotsOn() };
   }
   async register(user, body) {
     const mine = this.row(user.id);
@@ -12407,16 +12483,16 @@ ${escHtml(String(r.nick))} \u0441\u044B\u0433\u0440\u0430\u043B ${REF_MATCHES} \
   }
   /** The ban screen: average kills and winrate of each team on every map, from the registered matches of the players there. */
   mapStats(l) {
-    const slug2 = /* @__PURE__ */ __name((s) => s.toLowerCase().replace(/\s+/g, ""), "slug");
+    const slug = /* @__PURE__ */ __name((s) => s.toLowerCase().replace(/\s+/g, ""), "slug");
     const of = /* @__PURE__ */ __name((team) => {
       const ids = team.filter((k) => !isBot(k)).map((k) => Number(k.slice(1))), out = /* @__PURE__ */ new Map();
       if (!ids.length) return out;
       for (const r of this.sql.exec(`SELECT m.map AS m, COUNT(*) AS n, SUM(l.win) AS w, SUM(l.k) AS k FROM elo_log l JOIN matches m ON m.id = l.match_id
-        WHERE l.tg_id IN (${ids.map(() => "?").join(",")}) AND l.lg = ? AND m.map IS NOT NULL GROUP BY m.map`, ...ids, l.lg ?? "").toArray()) out.set(slug2(String(r.m)), [Math.round(Number(r.k) / Number(r.n) * 10) / 10, Math.round(Number(r.w) / Number(r.n) * 100)]);
+        WHERE l.tg_id IN (${ids.map(() => "?").join(",")}) AND l.lg = ? AND m.map IS NOT NULL GROUP BY m.map`, ...ids, l.lg ?? "").toArray()) out.set(slug(String(r.m)), [Math.round(Number(r.k) / Number(r.n) * 10) / 10, Math.round(Number(r.w) / Number(r.n) * 100)]);
       return out;
     }, "of");
     const a = of(l.tA), b2 = of(l.tB);
-    return MAPS2.map((m) => ({ a: a.get(slug2(m)) ?? null, b: b2.get(slug2(m)) ?? null }));
+    return MAPS2.map((m) => ({ a: a.get(slug(m)) ?? null, b: b2.get(slug(m)) ?? null }));
   }
   liveOnline(tg) {
     return this.ctx.getWebSockets("u" + tg).length > 0;
@@ -15376,7 +15452,7 @@ async function tourPage(req, env, url, id) {
   return cached(req, env, `${url.origin}/t/${id}?b=${build2}`, 60, async () => {
     const t = await tourApi(hub(env)).tourPub(id).catch(() => null);
     const c = t?.ok ? t.cfg : null, title = esc(c ? c.title : "\u0422\u0443\u0440\u043D\u0438\u0440"), text2 = esc(c ? `\u0422\u0443\u0440\u043D\u0438\u0440 ${c.size}\xD7${c.size} \u043D\u0430 Clutch Faceit: \u0441\u0435\u0442\u043A\u0430, \u043A\u043E\u043C\u0430\u043D\u0434\u044B \u0438 \u0441\u0447\u0451\u0442${c.prize ? `. \u041F\u0440\u0438\u0437: ${c.prize}` : ""}` : "Clutch Faceit");
-    const meta = `<base href="/"><meta property="og:title" content="${title}"><meta property="og:description" content="${text2}"><meta property="og:image" content="${url.origin}/maps/${["sandstone", "rust", "province", "zone7", "dune", "breeze", "sakura"][c?.map ?? 0]}.webp"><meta name="description" content="${text2}">`;
+    const meta = `<base href="/"><meta property="og:title" content="${title}"><meta property="og:description" content="${text2}"><meta property="og:image" content="${url.origin}/card/tour.jpg"><meta name="description" content="${text2}">`;
     return new Response(page5.replace("<head>", "<head>" + meta).replace(/<title>[^<]*<\/title>/, `<title>${title}, Clutch Faceit</title>`), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" } });
   });
 }
