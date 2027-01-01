@@ -4645,7 +4645,7 @@ var Tours = class {
     };
   }
   face(m, p, cap) {
-    return { id: m.id, n: p?.nick ?? "\u0418\u0433\u0440\u043E\u043A \u0443\u0434\u0430\u043B\u0451\u043D", ...p?.nc ? { c: p.nc } : {}, ...p?.ct ? { tag: p.ct, tc: p.cc } : {}, lv: !p || p.played < CALIB_MATCHES ? 0 : levelOf(p.elo), elo: p && p.played >= CALIB_MATCHES ? p.elo : 0, av: !!p?.av, ...m.sub ? { sub: 1 } : {}, ...m.tg === cap ? { cap: 1 } : {} };
+    return { id: m.id, n: p?.nick ?? "\u0418\u0433\u0440\u043E\u043A \u0443\u0434\u0430\u043B\u0451\u043D", ...p?.nc ? { c: p.nc } : {}, ...p?.ct ? { tag: p.ct, tc: p.cc } : {}, lv: !p || p.played < CALIB_MATCHES ? 0 : levelOf(p.elo), elo: p && p.played >= CALIB_MATCHES ? p.elo : 0, av: !!p?.av, ...p && p.fEq >= 0 ? { f: p.fEq } : {}, ...p && p.bEq >= 0 ? { b: p.bEq } : {}, ...m.sub ? { sub: 1 } : {}, ...m.tg === cap ? { cap: 1 } : {} };
   }
   pub(id) {
     const t = this.get(id);

@@ -2,7 +2,7 @@
 // a banned map breaks and falls, the map of the match opens over the screen, both teams meet before the bans. Everything is CSS or WAAPI on
 // transform / opacity / clip-path, nothing runs when nobody looks; «reduce motion» of the phone switches all of it off.
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
-import { X, set, cx, team, MAPS, mapPic, TAv, FAv, Plate, Lvl, Nick, LOGO, T } from './kit.jsx';
+import { X, set, cx, team, MAPS, mapPic, TAv, FAv, Plate, Lvl, Nick, T } from './kit.jsx';
 
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
@@ -76,20 +76,16 @@ export function Reveal() {
   return <div class="rev many" role="dialog" aria-label={`Карты матча: ${m.maps.map((x) => MAPS[x.m]).join(', ')}`} onClick={shut}>{m.maps.map((x, i) => <div key={x.m} class="rev-b" style={{ '--i': i }}><img src={mapPic(x.m)} alt="" /><div><b>{i + 1}</b><span><strong>{MAPS[x.m]}</strong><small>{x.by >= 0 ? `Выбор ${team(m.t[x.by]).n}` : 'Решающая'}</small></span></div></div>)}</div>;
 }
 
-/* ---------- two teams meet ---------- */
-const VS = 'clutch_tr_vs';
-export const meet = (m, style = window.__vsk || 'wall') => set({ vs: { m, style } });
+/* ---------- two teams meet («Стенка», the owner's pick of three, 01.01.2027) ---------- */
+const VS = 'clutch_tr_vs', LONG = 3700;
+export const meet = (m) => set({ vs: m });
 /** Once for everybody who plays in the match or watches it; the staff starts it by hand. */
 export function first(m) { const k = X.id + ':' + m.n, L = read(VS).l || []; if (L.includes(k)) return false; write(VS, { l: [...L, k].slice(-60) }); return !calm(); }
-const five = (t) => t.m.filter((x) => !x.sub);
+/** Two halves run into each other, the players ride in on their banners; a tap skips it. */
 export function Meet() {
-  const { m, style } = X.vs, A = team(m.t[0]), B = team(m.t[1]), P = [five(A), five(B)], n = Math.max(P[0].length, P[1].length), cut = n > 2 ? 440 : 760, total = style === 'pairs' ? 300 + n * cut + 1900 : 3700, shut = () => set({ vs: null });
-  useEffect(() => { const a = setTimeout(() => buzz('heavy'), style === 'pairs' ? 300 + n * cut : 430), t = setTimeout(shut, total); return () => { clearTimeout(a); clearTimeout(t); }; }, []);
-  const end = { '--end': total - 420 + 'ms', '--cut': cut + 'ms', '--all': 300 + n * cut + 'ms' }, fit = (s, k) => ({ '--n': Math.max(k, s.length) }), score = m.s[0] + m.s[1] > 0 ? `${m.s[0]}:${m.s[1]}` : 'VS';
-  const half = (t, i) => <div class={cx('wh', i ? 'wb' : 'wa', n > 2 && 'many')}><div><strong style={fit(t.n, 6)}>{t.n}</strong><div class="wp">{P[i].map((x, k) => <div key={x.id} class="wl" style={{ '--i': k }}><Plate m={x} /><FAv m={x} s={n > 2 ? 2.1 : 3.9} /><Nick m={x} /><Lvl n={x.lv} s={n > 2 ? 1.8 : 2.9} /></div>)}</div></div></div>;
-  return <div class={cx('vs', style)} role="dialog" aria-label={`${A.n} против ${B.n}`} style={end} onClick={shut}>
-    {style === 'wall' && <>{half(A, 0)}{half(B, 1)}<i class="slash" /><b class="bigvs">{score}</b></>}
-    {style === 'pairs' && <>{Array.from({ length: n }, (_, i) => <div key={i} class="cut" style={{ '--i': i }}>{[0, 1].map((k) => { const x = P[k][i]; return <div key={k} class={k ? 'cb' : 'ca'}>{x && <><img src={x.av ? '/api/av/p' + x.id : LOGO} class={x.av ? '' : 'no'} alt="" /><span><Lvl n={x.lv} s={2.6} /><strong style={fit(x.n, 7)}>{x.n}</strong></span></>}</div>; })}</div>)}<div class="sum"><div>{<strong style={fit(A.n, 8)}>{A.n}</strong>}<span>{P[0].map((x) => <FAv key={x.id} m={x} s={n > 2 ? 3.1 : 5.6} />)}</span></div><b>{score}</b><div><strong style={fit(B.n, 8)}>{B.n}</strong><span>{P[1].map((x) => <FAv key={x.id} m={x} s={n > 2 ? 3.1 : 5.6} />)}</span></div></div></>}
-    {style === 'type' && <>{[A, B].map((t, k) => <div key={k} class={cx('ty', k ? 'tb' : 'ta')}>{[0, 1, 2].map((r) => <div key={r} class="tyr" style={{ '--i': r, '--s': (r + k) % 2 ? 1 : -1 }}>{[0, 1, 2, 3, 4, 5].map((i) => <span key={i}>{t.n}</span>)}</div>)}<strong style={fit(t.n, 5)}>{t.n}</strong></div>)}<div class="tyb">{[0, 1].map((k) => <span key={k}>{P[k].map((x, i) => <span key={x.id} style={{ '--i': i }}><FAv m={x} s={X.wide ? (n > 2 ? 4.2 : 5.5) : n > 2 ? 2.1 : 2.9} /></span>)}</span>)}<b>{score}</b></div></>}
-  </div>;
+  const m = X.vs, T2 = m.t.map(team), P = T2.map((t) => t.m.filter((x) => !x.sub)), many = Math.max(P[0].length, P[1].length) > 2, shut = () => set({ vs: null });
+  useEffect(() => { const a = setTimeout(() => buzz('heavy'), 430), t = setTimeout(shut, LONG); return () => { clearTimeout(a); clearTimeout(t); }; }, []);
+  return <div class={cx('vs', innerWidth > innerHeight && 'side')} role="dialog" aria-label={`${T2[0].n} против ${T2[1].n}`} style={{ '--end': LONG - 420 + 'ms' }} onClick={shut}>
+    {T2.map((t, i) => <div key={i} class={cx('wh', i ? 'wb' : 'wa', many && 'many')}><div><strong style={{ '--n': Math.max(6, t.n.length) }}>{t.n}</strong><div class="wp">{P[i].map((x, k) => <div key={x.id} class="wl" style={{ '--i': k }}><Plate m={x} /><FAv m={x} s={many ? 2.1 : 3.9} /><Nick m={x} /><Lvl n={x.lv} s={many ? 1.8 : 2.9} /></div>)}</div></div></div>)}
+    <i class="slash" /><b class="bigvs">{m.s[0] + m.s[1] > 0 ? `${m.s[0]}:${m.s[1]}` : 'VS'}</b></div>;
 }

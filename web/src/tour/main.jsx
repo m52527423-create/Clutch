@@ -15,7 +15,7 @@ function App() {
   return <div class={cx('tr', X.wide ? 'w' : 'n', X.env.host)} style={{ '--ac': c, '--aci': r * 0.299 + g * 0.587 + b * 0.114 > 165 ? '#0B0B0C' : '#fff' }}>
     {X.env.host !== 'pc' && <Light c={c} />}{X.env.host !== 'pc' && <div class="bar"><button type="button" class="ib" aria-label="Назад" onClick={back} hidden={X.env.guest && !X.id}><Ic k="back" /></button>{X.env.guest ? <button type="button" class="lg" onClick={() => go(0)}><img src="/card/logo-w.png" alt="" />Clutch Faceit</button> : <strong>{X.id ? 'Турнир' : ''}</strong>}{X.env.guest && <button type="button" class="b ghost" onClick={X.env.login}>Войти</button>}</div>}
     <div class="scr-t" id="tr-main">{X.id ? <Tour /> : <List />}</div>
-    {m && <Match m={m} key={n} />}{p && (p.k === 'ask' ? <Ask p={p} /> : p.k === 'pick' ? <Pick1 p={p} key={p.title} /> : p.k === 'apply' ? <Apply /> : p.k === 'say' ? <Say /> : p.k === 'start' ? <Start /> : p.k === 'times' ? <Times /> : <Edit from={p.from} />)}{X.pic && <Pic />}{X.rev && <Reveal />}{X.vs && <Meet key={X.vs.style + X.vs.m.n} />}<div class="fxl" aria-hidden="true" />
+    {m && <Match m={m} key={n} />}{p && (p.k === 'ask' ? <Ask p={p} /> : p.k === 'pick' ? <Pick1 p={p} key={p.title} /> : p.k === 'apply' ? <Apply /> : p.k === 'say' ? <Say /> : p.k === 'start' ? <Start /> : p.k === 'times' ? <Times /> : <Edit from={p.from} />)}{X.pic && <Pic />}{X.rev && <Reveal />}{X.vs && <Meet key={X.vs.n} />}<div class="fxl" aria-hidden="true" />
     <div class={cx('tst', X.toastOn && 'on')} role="status">{X.toast}</div></div>;
 }
 /** One step back; false = there is nowhere to go here. */
