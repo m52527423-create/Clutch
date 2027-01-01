@@ -1,8 +1,9 @@
 // The pages of the tournaments: the list, a tournament (bracket, teams, schedule, rules, the staff's tab), a match, the forms.
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { X, set, cx, go, load, send, say, team, teamsN, myTeam, myMatch, isStaff, rname, mapPic, MAPS, FMT, ST, boText, when, hm, left, pl, tillOf, Ic, Btn, Av, TAv, Nick, Lvl, Man, Clock, useTick, Win, ask, shut, copy, picture, Cells, Tree } from './kit.jsx';
 import { Bracket, Row, points } from './bracket.jsx';
 import { Desk, StaffMatch, todoText } from './desk.jsx';
+import { crack, meet, first, buzz, calm } from './fx.jsx';
 
 const word = (k) => ({ reg: 'reg', live: 'live', check: 'check' })[k] || '';
 const Chip = ({ st }) => <span class={cx('chip', word(st))}>{ST[st]}</span>;
@@ -91,24 +92,30 @@ function Info() {
 
 /* ---------- a match ---------- */
 export function Match({ m }) {
-  useTick(); const d = X.d, t = myTeam(), i = t ? m.t.indexOf(t.id) : -1, A = team(m.t[0]), B = team(m.t[1]), staff = isStaff(), pic = useRef();
+  useTick(); const d = X.d, t = myTeam(), i = t ? m.t.indexOf(t.id) : -1, A = team(m.t[0]), B = team(m.t[1]), staff = isStaff(), pic = useRef(), was = useRef(m.st), held = useRef(false), [, again] = useState(0);
+  // the last ban is still breaking when the match is already on: the tiles stay a moment longer, then the map of the match opens
+  const hold = was.current === 'ban' && m.st === 'play' && m.maps.length > 0 && !held.current && !calm(), ban = m.st === 'ban' || hold;
+  useEffect(() => { if (!hold) { was.current = m.st; return; } const a = setTimeout(() => { const e = m.maps.length === 1 && document.querySelector(`.tr .vm[data-m="${m.maps[0].m}"]`), q = e && e.getBoundingClientRect(), o = q && document.querySelector('.tr .fxl').getBoundingClientRect(); set({ rev: { m, from: q && [q.top - o.top, o.right - q.right, o.bottom - q.bottom, q.left - o.left].map((v) => Math.round(v)) } }); setTimeout(() => { held.current = true; was.current = 'play'; again((x) => x + 1); }, 560); }, 1150); return () => clearTimeout(a); }, [hold, m.st]);
+  useEffect(() => { if (m.st === 'ban' && A && B && (!staff || i >= 0) && first(m)) meet(m); }, [m.st]);
   const Head = ({ x, k }) => <div class={cx('mt', m.st === 'done' && m.w !== k && 'lost')}><TAv t={x} s={4.5} /><strong>{x ? x.n : 'Ждём соперника'}</strong></div>, close = () => go(d.id, 0), host = A && A.m.find((x) => x.cap), gid = host && X.m && X.m.gids && X.m.gids[host.id];
   const shot = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; let img; try { img = await picture(f); } catch { say('Картинка не открылась'); return; } await send('tour/shot', { id: d.id, n: m.n, img }, 'Скрин отправлен администрации'); };
   return <Win title={rname(m)} sub={`BO${m.bo}${m.st === 'wait' ? (m.at ? `, ${when(m.at)}` : '') : m.st === 'done' ? `, сыгран ${when(m.end)}` : ''}`} close={close} big>
-    <div class="mt-h"><Head x={A} k={0} /><div class="mt-s"><b>{m.st === 'done' || points(m, 0) !== '' ? `${points(m, 0)} : ${points(m, 1)}` : 'VS'}</b><small class={m.st === 'ban' ? 'wait' : m.st === 'play' ? 'on' : ''}>{m.st === 'ban' ? 'Бан карт' : m.st === 'play' ? 'Идёт' : m.st === 'done' ? (m.tech ? 'Техническое поражение' : 'Сыграно') : 'Ещё не начался'}</small></div><Head x={B} k={1} /></div>
-    {m.st === 'ban' && <Veto m={m} side={i} />}
-    {staff && d.st !== 'draft' && <StaffMatch m={m} />}
-    {(m.st === 'play' || m.st === 'done') && m.maps.length > 0 && <div class="mps">{m.maps.map((x) => <div key={x.m} class={cx('mp', x.a < 0 && m.st === 'done' && 'off')}><img src={mapPic(x.m)} alt="" /><strong>{MAPS[x.m]}</strong><span>{x.a >= 0 ? <b>{x.a} : {x.b}</b> : m.st === 'done' ? 'не понадобилась' : `За CT начинает ${team(m.t[x.ct]).n}`}</span><small>{x.by >= 0 ? 'Выбор ' + team(m.t[x.by]).n : m.veto.length ? (m.bo > 1 ? 'Решающая' : 'Осталась после банов') : ''}</small></div>)}</div>}
-    {i >= 0 && m.st === 'play' && <div class="play-b"><p class="t">{i === 0 && host ? <>Лобби в игре создаёт <b>{host.n}</b>{t.cap ? ' (это ты)' : ''}, соперники добавляются по его ID.</> : host ? <>Лобби в игре создаёт <b>{host.n}</b>. Добавься к нему по ID.</> : null}</p>{gid && <Btn kind="ghost" onClick={() => copy(gid, 'ID скопирован')}><Ic k="copy" />ID {gid}</Btn>}<input ref={pic} type="file" accept="image/*" hidden onChange={shot} /><Btn onClick={() => pic.current.click()}><Ic k="img" />Отправить скрин</Btn></div>}
+    <div class="mt-h"><Head x={A} k={0} /><div class="mt-s"><b>{m.st === 'done' || points(m, 0) !== '' ? `${points(m, 0)} : ${points(m, 1)}` : 'VS'}</b><small class={ban ? 'wait' : m.st === 'play' ? 'on' : ''}>{ban ? 'Бан карт' : m.st === 'play' ? 'Идёт' : m.st === 'done' ? (m.tech ? 'Техническое поражение' : 'Сыграно') : 'Ещё не начался'}</small></div><Head x={B} k={1} /></div>
+    {A && B && m.st !== 'wait' && !calm() && <button type="button" class="again" onClick={() => meet(m)}><Ic k="play" s={1.1} />Заставка матча</button>}
+    {ban && <Veto m={m} side={i} />}
+    {staff && d.st !== 'draft' && !hold && <StaffMatch m={m} />}
+    {!hold && (m.st === 'play' || m.st === 'done') && m.maps.length > 0 && <div class="mps">{m.maps.map((x) => <div key={x.m} class={cx('mp', x.a < 0 && m.st === 'done' && 'off')}><img src={mapPic(x.m)} alt="" /><strong>{MAPS[x.m]}</strong><span>{x.a >= 0 ? <b>{x.a} : {x.b}</b> : m.st === 'done' ? 'не понадобилась' : `За CT начинает ${team(m.t[x.ct]).n}`}</span><small>{x.by >= 0 ? 'Выбор ' + team(m.t[x.by]).n : m.veto.length ? (m.bo > 1 ? 'Решающая' : 'Осталась после банов') : ''}</small></div>)}</div>}
+    {i >= 0 && m.st === 'play' && !hold && <div class="play-b"><p class="t">{i === 0 && host ? <>Лобби в игре создаёт <b>{host.n}</b>{t.cap ? ' (это ты)' : ''}, соперники добавляются по его ID.</> : host ? <>Лобби в игре создаёт <b>{host.n}</b>. Добавься к нему по ID.</> : null}</p>{gid && <Btn kind="ghost" onClick={() => copy(gid, 'ID скопирован')}><Ic k="copy" />ID {gid}</Btn>}<input ref={pic} type="file" accept="image/*" hidden onChange={shot} /><Btn onClick={() => pic.current.click()}><Ic k="img" />Отправить скрин</Btn></div>}
     {(A || B) && <div class="ros">{[A, B].map((x, k) => <div key={k}>{x ? x.m.map((y) => <Man key={y.id} m={y} />) : <p class="t">Соперник станет известен после предыдущего матча.</p>}</div>)}</div>}
-    {m.veto.length > 0 && m.st !== 'ban' && <p class="t log">{m.veto.filter((v) => v.act !== 'left').map((v) => `${team(m.t[v.s]).n}: ${v.act === 'ban' ? 'бан' : 'выбор'} ${MAPS[v.m]}${v.auto ? ' (время вышло)' : ''}`).join('. ')}.</p>}
+    {m.veto.length > 0 && !ban && <p class="t log">{m.veto.filter((v) => v.act !== 'left').map((v) => `${team(m.t[v.s]).n}: ${v.act === 'ban' ? 'бан' : 'выбор'} ${MAPS[v.m]}${v.auto ? ' (время вышло)' : ''}`).join('. ')}.</p>}
   </Win>;
 }
 /** The captains ban in turn: tap a map, then the button, so a slip of the finger bans nothing. */
 function Veto({ m, side }) {
-  const [p, setP] = useState(-1), d = X.d, t = myTeam(), my = side >= 0 && t.cap && m.turn === side, who = team(m.t[m.turn]), at = (k) => m.veto.find((v) => v.m === k); useEffect(() => setP(-1), [m.veto.length]);
-  return <div class="veto"><div class={cx('vt-h', my && 'my')}><strong>{my ? (m.act === 'pick' ? 'Выбери карту, на которой хочешь играть' : 'Твой ход: убери карту') : `${who.n} ${m.act === 'pick' ? 'выбирает карту' : 'банит карту'}`}</strong><Clock to={Date.now() + tillOf(m)} end="…" /></div>
-    <div class="vts">{d.pool.map((k) => { const v = at(k); return <button type="button" key={k} disabled={!my || !!v} class={cx('vm', v && v.act, p === k && 'sel')} aria-pressed={p === k} onClick={() => setP(k)}><img src={mapPic(k)} alt="" /><strong>{MAPS[k]}</strong><small>{v ? `${v.act === 'ban' ? 'Бан' : 'Выбор'}: ${team(m.t[v.s]).n}` : ''}</small></button>; })}</div>
+  const [p, setP] = useState(-1), d = X.d, t = myTeam(), my = side >= 0 && t.cap && m.turn === side, who = team(m.t[m.turn]), at = (k) => m.veto.find((v) => v.m === k), box = useRef(), had = useRef(m.veto.length), end = m.st !== 'ban'; useEffect(() => setP(-1), [m.veto.length]);
+  useLayoutEffect(() => { for (const v of m.veto.slice(had.current)) { const e = box.current.querySelector(`[data-m="${v.m}"]`); if (e && v.act === 'ban') crack(e, v.m); else if (e && v.act === 'pick') { buzz('medium'); e.classList.add('now'); } } had.current = m.veto.length; }, [m.veto.length]);
+  return <div class="veto" ref={box}><div class={cx('vt-h', my && 'my')}><strong>{end ? 'Карты выбраны' : my ? (m.act === 'pick' ? 'Выбери карту, на которой хочешь играть' : 'Твой ход: убери карту') : `${who.n} ${m.act === 'pick' ? 'выбирает карту' : 'банит карту'}`}</strong>{!end && <Clock to={Date.now() + tillOf(m)} end="…" />}</div>
+    <div class="vts">{d.pool.map((k) => { const v = at(k); return <button type="button" key={k} data-m={k} disabled={!my || !!v} class={cx('vm', v && v.act, p === k && 'sel')} aria-pressed={p === k} onClick={() => setP(k)}><img src={mapPic(k)} alt="" /><strong>{MAPS[k]}</strong><small>{v && v.act !== 'left' ? `${v.act === 'ban' ? 'Бан' : 'Выбор'}: ${team(m.t[v.s]).n}` : ''}</small></button>; })}</div>
     {my && <Btn big disabled={p < 0} onClick={() => send('tour/ban', { id: d.id, n: m.n, map: p })}>{p < 0 ? 'Нажми на карту' : `${m.act === 'pick' ? 'Выбрать' : 'Забанить'} ${MAPS[p]}`}</Btn>}</div>;
 }
 

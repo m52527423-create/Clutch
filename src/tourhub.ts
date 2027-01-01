@@ -86,7 +86,7 @@ export class Tours {
     };
   }
   private face(m: Member, p: PublicPlayer | undefined, cap: number) {
-    return { id: m.id, n: p?.nick ?? 'Игрок удалён', ...(p?.nc ? { c: p.nc } : {}), ...(p?.ct ? { tag: p.ct, tc: p.cc } : {}), lv: !p || p.played < CALIB_MATCHES ? 0 : levelOf(p.elo), elo: p && p.played >= CALIB_MATCHES ? p.elo : 0, av: !!p?.av, ...(m.sub ? { sub: 1 } : {}), ...(m.tg === cap ? { cap: 1 } : {}) };
+    return { id: m.id, n: p?.nick ?? 'Игрок удалён', ...(p?.nc ? { c: p.nc } : {}), ...(p?.ct ? { tag: p.ct, tc: p.cc } : {}), lv: !p || p.played < CALIB_MATCHES ? 0 : levelOf(p.elo), elo: p && p.played >= CALIB_MATCHES ? p.elo : 0, av: !!p?.av, ...(p && p.fEq >= 0 ? { f: p.fEq } : {}), ...(p && p.bEq >= 0 ? { b: p.bEq } : {}), ...(m.sub ? { sub: 1 } : {}), ...(m.tg === cap ? { cap: 1 } : {}) };
   }
   pub(id: number): Record<string, unknown> { const t = this.get(id); return t && t.st !== 'draft' ? this.view(t) : no('not_found'); }
   private brief(t: Tour): Record<string, unknown> {
